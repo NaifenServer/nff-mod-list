@@ -11,11 +11,14 @@ import {
   formatExportMarkdown,
   formatExportText,
   getIndexBucketKey,
+  getServerLoaders,
+  isHybridServer,
   mergeServerCatalog,
   parseBracketChinesePrefix,
+  resolveServerSources,
   stripJsoncComments,
 } from "./catalog.js";
-import type { ModItem, ServerCatalog } from "./schema.js";
+import { type ModItem, type ServerCatalog, ServerConfigEntrySchema } from "./schema.js";
 import { getSideTags, resolveSideRequirement } from "./side.js";
 
 describe("stripJsoncComments", () => {
@@ -54,8 +57,12 @@ describe("resolveSideRequirement precedence (ADR-0002)", () => {
     ).toBe("client_optional");
   });
 
-  it("falls back to JAR hint and finally unknown", () => {
+  it("falls back to JAR hint, plugin server_only default, and finally unknown", () => {
     expect(resolveSideRequirement({ jarSideHint: "server_only" }).side).toBe("server_only");
+    expect(resolveSideRequirement({ kind: "plugin", loaderName: "Paper" })).toEqual({
+      side: "server_only",
+      detail: "Paper 插件：仅服务端运行",
+    });
     expect(resolveSideRequirement({}).side).toBe("unknown");
   });
 
@@ -75,6 +82,7 @@ describe("filterAndSortMods & export formatting", () => {
       modId: "jei",
       filename: "[JEI物品管理器] jei.jar",
       source: "server",
+      kind: "mod",
       nameZh: "JEI物品管理器",
       nameEn: "Just Enough Items",
       version: "19.64.0",
@@ -95,6 +103,7 @@ describe("filterAndSortMods & export formatting", () => {
       modId: "lithium",
       filename: "lithium.jar",
       source: "server",
+      kind: "mod",
       nameZh: "锂",
       nameEn: "Lithium",
       version: "0.14.7",
@@ -111,6 +120,7 @@ describe("filterAndSortMods & export formatting", () => {
       modId: "hud",
       filename: "hud.jar",
       source: "server",
+      kind: "mod",
       nameZh: null,
       nameEn: "MiniHUD",
       version: "1.0.0",
@@ -127,6 +137,7 @@ describe("filterAndSortMods & export formatting", () => {
       modId: "create",
       filename: "create.jar",
       source: "server",
+      kind: "mod",
       nameZh: "机械动力",
       nameEn: "Create",
       version: "6.0.0",
@@ -353,6 +364,127 @@ describe("mergeServerCatalog", () => {
       curseforge: "https://www.curseforge.com/minecraft/mc-mods/custom-tech-slug",
       mcmod: "https://www.mcmod.cn/class/12345.html",
     });
+  });
+
+  it("composes multi-source hybrid servers with plugin defaults, URLs, and exports", () => {
+    const validHybrid = ServerConfigEntrySchema.parse({
+      id: "ISG1.3",
+      name: "ISG 1.3",
+      mcVersion: "1.16.5",
+      port: null,
+      hidden: false,
+      sources: [
+        { inventoryId: "ISG1.3-mods", kind: "mod", loader: "Forge" },
+        { inventoryId: "ISG1.3-plugins", kind: "plugin", loader: "Paper" },
+      ],
+    });
+    expect(resolveServerSources(validHybrid)).toHaveLength(2);
+    expect(() =>
+      ServerConfigEntrySchema.parse({ id: "bad", name: "Bad", mcVersion: "1.20.1" }),
+    ).toThrow();
+
+    const modSha = "c".repeat(128);
+    const pluginSha = "d".repeat(128);
+    const merged = mergeServerCatalog({
+      serverConfig: validHybrid,
+      sourceInventories: [
+        {
+          source: { inventoryId: "ISG1.3-mods", kind: "mod", loader: "Forge" },
+          rawInventory: {
+            serverId: "ISG1.3-mods",
+            inventoryHash: "0123456789abcdef0123456789abcdef",
+            scannedAt: "2026-12-10T01:00:00Z",
+            mods: [
+              {
+                filename: "create.jar",
+                sizeBytes: 100,
+                sha512: modSha,
+                murmur2: 111,
+                jarMeta: {
+                  loaderHint: "forge",
+                  modId: "create",
+                  displayName: "Create",
+                  version: "0.3.2g",
+                  description: null,
+                  sideHint: "both_required",
+                },
+              },
+            ],
+          },
+        },
+        {
+          source: { inventoryId: "ISG1.3-plugins", kind: "plugin", loader: "Paper" },
+          rawInventory: {
+            serverId: "ISG1.3-plugins",
+            inventoryHash: "fedcba9876543210fedcba9876543210",
+            scannedAt: "2026-12-10T02:00:00Z",
+            mods: [
+              {
+                filename: "EssentialsX.jar",
+                sizeBytes: 200,
+                sha512: pluginSha,
+                murmur2: 222,
+                jarMeta: {
+                  loaderHint: "paper",
+                  modId: "essentialsx",
+                  displayName: "EssentialsX",
+                  version: "2.19.7",
+                  description: null,
+                  sideHint: "unknown",
+                },
+              },
+            ],
+          },
+        },
+      ],
+      cacheBySha512: new Map([
+        [
+          pluginSha,
+          {
+            sha512: pluginSha,
+            murmur2: 222,
+            modrinth: {
+              projectId: "p-ess",
+              slug: "essentialsx",
+              title: "EssentialsX",
+              description: "Essential commands",
+              iconUrl: null,
+              categories: ["management"],
+              clientSide: "unknown",
+              serverSide: "unknown",
+              versionNumber: "2.19.7",
+            },
+            curseforge: null,
+            cfChecked: false,
+            incomplete: false,
+            cachedAt: "2026-12-10T02:00:00Z",
+          },
+        ],
+      ]),
+      communityIndex: new Map([["essentialsx", { nameZh: "基础指令插件" }]]),
+      overrides: {},
+    });
+
+    expect(isHybridServer(merged)).toBe(true);
+    expect(getServerLoaders(merged)).toEqual([
+      { kind: "mod", name: "Forge" },
+      { kind: "plugin", name: "Paper" },
+    ]);
+    expect(merged.loader).toBe("Forge + Paper");
+    expect(merged.lastSyncedAt).toBe("2026-12-10T02:00:00Z");
+
+    const plugin = merged.mods.find((m) => m.kind === "plugin");
+    expect(plugin?.side).toBe("server_only");
+    expect(plugin?.links.modrinth).toBe("https://modrinth.com/plugin/essentialsx");
+    expect(plugin?.searchFallbacks.modrinth).toBe("https://modrinth.com/plugins?q=EssentialsX");
+
+    const txt = formatExportText(merged, merged.mods);
+    expect(txt).toContain("(共2项)");
+    expect(txt).toContain("[模组]");
+    expect(txt).toContain("[插件]");
+    const md = formatExportMarkdown(merged, merged.mods);
+    expect(md).toContain("| 类型 | 名称 |");
+    expect(md).toContain("| 插件 |");
   });
 });
 
