@@ -1,0 +1,178 @@
+<script lang="ts">
+  import { Menu, X } from "@lucide/svelte";
+  import { SIDE_FACET_ORDER, SIDE_META } from "../../domain/schema.js";
+  import type { CatalogStore } from "../../state/catalog.svelte.js";
+  import { Button } from "../shadcn/button/index.js";
+  import { Checkbox } from "../shadcn/checkbox/index.js";
+  import { Separator } from "../shadcn/separator/index.js";
+  import ThemeSwitch from "./ThemeSwitch.svelte";
+
+  let { store }: { store: CatalogStore } = $props();
+
+  let mobileDrawerOpen = $state(false);
+</script>
+
+<!-- Mobile Top Header -->
+<div class="shrink-0 flex items-center justify-between border-b bg-card px-4 py-3 lg:hidden">
+  <div class="flex items-center gap-2">
+    <Button
+      variant="outline"
+      size="icon-sm"
+      onclick={() => (mobileDrawerOpen = !mobileDrawerOpen)}
+      aria-label="切换侧边栏"
+    >
+      {#if mobileDrawerOpen}
+        <X />
+      {:else}
+        <Menu />
+      {/if}
+    </Button>
+    <span class="text-sm font-semibold">奶粉服模组目录</span>
+  </div>
+  <ThemeSwitch theme={store.theme} onCycle={() => store.cycleTheme()} />
+</div>
+
+<!-- Left Persistent Sidebar -->
+<aside
+  class={[
+    "w-full lg:w-68 lg:shrink-0 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r bg-card/60 flex flex-col justify-between p-4 gap-5",
+    mobileDrawerOpen ? "max-h-[55vh] overflow-y-auto" : "hidden lg:flex",
+  ].join(" ")}
+>
+  <div class="space-y-5">
+    <div class="hidden lg:flex items-center justify-between gap-2">
+      <h1 class="text-sm font-semibold tracking-tight">奶粉服模组目录</h1>
+      <ThemeSwitch theme={store.theme} onCycle={() => store.cycleTheme()} />
+    </div>
+
+    <!-- Server List -->
+    <section class="space-y-1.5">
+      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">服务器列表</h2>
+      <div class="space-y-1">
+        {#each store.servers as srv (srv.id)}
+          {@const active = store.activeServer?.id === srv.id}
+          <button
+            type="button"
+            onclick={() => {
+              store.selectServer(srv.id);
+              mobileDrawerOpen = false;
+            }}
+            class={[
+              "w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
+              active
+                ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
+                : "border-transparent hover:bg-muted/60",
+            ].join(" ")}
+          >
+            <div class="flex items-center justify-between gap-2">
+              <span class="truncate text-xs font-medium">{srv.name}</span>
+              <span class="font-mono text-[11px] text-muted-foreground">{srv.mods.length}</span>
+            </div>
+            <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+              <span>{srv.loader}</span>
+              <span>·</span>
+              <span class="font-mono">{srv.mcVersion}</span>
+            </div>
+          </button>
+        {/each}
+      </div>
+    </section>
+
+    <Separator />
+
+    <!-- Side Requirement Multi-Select Checkboxes (Always 5 Rows) -->
+    <section class="space-y-1.5">
+      <div class="flex items-center justify-between px-1">
+        <h2 class="text-[11px] font-medium text-muted-foreground">端侧</h2>
+        {#if store.sideFilters.length > 0}
+          <button
+            type="button"
+            onclick={() => store.clearSideFilters()}
+            class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+          >
+            清除
+          </button>
+        {/if}
+      </div>
+      <div class="space-y-0.5">
+        <label
+          class={[
+            "flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer select-none",
+            store.sideFilters.length === 0
+              ? "bg-secondary/70 font-medium text-secondary-foreground"
+              : "text-foreground/85 hover:bg-muted/60",
+          ].join(" ")}
+        >
+          <span class="flex items-center gap-2">
+            <Checkbox
+              checked={store.sideFilters.length === 0}
+              onCheckedChange={() => store.clearSideFilters()}
+            />
+            <span>全部</span>
+          </span>
+          <span class="font-mono text-[11px] text-muted-foreground">
+            {store.activeServer?.mods.length ?? 0}
+          </span>
+        </label>
+
+        {#each SIDE_FACET_ORDER as side (side)}
+          {@const count = store.sideCounts[side]}
+          {@const checked = store.sideFilters.includes(side)}
+          <label
+            class={[
+              "flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer select-none",
+              checked
+                ? "bg-secondary/70 font-medium text-secondary-foreground"
+                : "text-foreground/85 hover:bg-muted/60",
+              count === 0 ? "opacity-45" : "",
+            ].join(" ")}
+          >
+            <span class="flex items-center gap-2">
+              <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
+              <span>{SIDE_META[side].label}</span>
+            </span>
+            <span class="font-mono text-[11px] text-muted-foreground">{count}</span>
+          </label>
+        {/each}
+      </div>
+    </section>
+
+    {#if store.availableCategories.length > 0}
+      <Separator />
+      <!-- Category Multi-Select Pills -->
+      <section class="space-y-1.5">
+        <div class="flex items-center justify-between px-1">
+          <h2 class="text-[11px] font-medium text-muted-foreground">模组分类</h2>
+          {#if store.categoryFilters.length > 0}
+            <button
+              type="button"
+              onclick={() => store.clearCategoryFilters()}
+              class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
+            >
+              清除
+            </button>
+          {/if}
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          {#each store.availableCategories as cat (cat.name)}
+            {@const active = store.categoryFilters.includes(cat.name)}
+            <button
+              type="button"
+              onclick={() => store.toggleCategoryFilter(cat.name)}
+              aria-pressed={active}
+              class={[
+                "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] transition-colors cursor-pointer",
+                active
+                  ? "border-primary bg-primary text-primary-foreground"
+                  : "bg-background text-muted-foreground hover:text-foreground",
+              ].join(" ")}
+            >
+              <span>{cat.name}</span>
+              <span class="font-mono text-[10px] opacity-70">{cat.count}</span>
+            </button>
+          {/each}
+        </div>
+      </section>
+    {/if}
+  </div>
+</aside>

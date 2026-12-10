@@ -1,0 +1,287 @@
+import {
+  computeAvailableCategories,
+  computeSideCounts,
+  filterAndSortMods,
+  formatExportMarkdown,
+  formatExportText,
+} from "../domain/catalog.js";
+import {
+  type PublishedCatalog,
+  PublishedCatalogSchema,
+  type ServerCatalog,
+  type SideRequirement,
+  type SortDir,
+  type SortField,
+  type ThemeMode,
+} from "../domain/schema.js";
+import { normalizeSideBucket } from "../domain/side.js";
+
+const THEME_STORAGE_KEY = "nff-theme";
+
+function triggerDownload(filename: string, content: string, mimeType: string): void {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+export function createCatalogStore() {
+  let catalog = $state<PublishedCatalog | null>(null);
+  let loading = $state(true);
+  let loadError = $state<string | null>(null);
+
+  let activeServerId = $state<string>("");
+  let searchQuery = $state("");
+  let sideFilters = $state<SideRequirement[]>([]);
+  let categoryFilters = $state<string[]>([]);
+  let sortBy = $state<SortField>("name");
+  let sortDir = $state<SortDir>("asc");
+  let theme = $state<ThemeMode>("auto");
+  let toastMessage = $state<string | null>(null);
+
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function showToast(message: string): void {
+    toastMessage = message;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastMessage = null;
+    }, 2200);
+  }
+
+  function applyResolvedTheme(mode: ThemeMode): void {
+    if (typeof document === "undefined" || typeof window === "undefined") return;
+    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+    document.documentElement.classList.toggle("dark", isDark);
+  }
+
+  function initTheme(): () => void {
+    if (typeof window === "undefined") return () => {};
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    const initial: ThemeMode =
+      saved === "light" || saved === "dark" || saved === "auto" ? saved : "auto";
+    theme = initial;
+    applyResolvedTheme(initial);
+
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      if (theme === "auto") {
+        applyResolvedTheme("auto");
+      }
+    };
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }
+
+  function setTheme(next: ThemeMode): void {
+    theme = next;
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    }
+    applyResolvedTheme(next);
+  }
+
+  function cycleTheme(): void {
+    const order: ThemeMode[] = ["auto", "light", "dark"];
+    const next = order[(order.indexOf(theme) + 1) % order.length];
+    setTheme(next);
+  }
+
+  async function load(): Promise<void> {
+    loading = true;
+    loadError = null;
+    try {
+      const response = await fetch("/catalog.json");
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+      }
+      const raw: unknown = await response.json();
+      const parsed = PublishedCatalogSchema.parse(raw);
+      catalog = parsed;
+      if (!activeServerId && parsed.servers.length > 0) {
+        activeServerId = parsed.servers[0].id;
+      }
+    } catch (err) {
+      loadError = err instanceof Error ? err.message : "加载数据失败";
+    } finally {
+      loading = false;
+    }
+  }
+
+  const servers = $derived<ServerCatalog[]>(catalog?.servers ?? []);
+
+  const activeServer = $derived<ServerCatalog | null>(
+    servers.find((s) => s.id === activeServerId) ?? servers[0] ?? null,
+  );
+
+  const sideCounts = $derived(computeSideCounts(activeServer?.mods ?? []));
+
+  const availableCategories = $derived(computeAvailableCategories(activeServer?.mods ?? []));
+
+  const filteredMods = $derived(
+    filterAndSortMods(activeServer?.mods ?? [], {
+      query: searchQuery,
+      sideFilters,
+      categoryFilters,
+      sortBy,
+      sortDir,
+    }),
+  );
+
+  function selectServer(serverId: string): void {
+    activeServerId = serverId;
+    categoryFilters = [];
+  }
+
+  function clearSideFilters(): void {
+    sideFilters = [];
+  }
+
+  function toggleSideFilter(side: SideRequirement): void {
+    const bucket = normalizeSideBucket(side);
+    if (sideFilters.includes(bucket)) {
+      sideFilters = sideFilters.filter((s) => s !== bucket);
+    } else {
+      sideFilters = [...sideFilters, bucket];
+    }
+  }
+
+  function clearCategoryFilters(): void {
+    categoryFilters = [];
+  }
+
+  function toggleCategoryFilter(category: string): void {
+    if (categoryFilters.includes(category)) {
+      categoryFilters = categoryFilters.filter((c) => c !== category);
+    } else {
+      categoryFilters = [...categoryFilters, category];
+    }
+  }
+
+  function toggleSort(field: SortField): void {
+    if (sortBy === field) {
+      sortDir = sortDir === "asc" ? "desc" : "asc";
+    } else {
+      sortBy = field;
+      sortDir = "asc";
+    }
+  }
+
+  function resetFilters(): void {
+    searchQuery = "";
+    sideFilters = [];
+    categoryFilters = [];
+  }
+
+  async function copyServerPort(): Promise<void> {
+    if (activeServer?.port == null) return;
+    const portText = String(activeServer.port);
+    try {
+      await navigator.clipboard.writeText(portText);
+      showToast(`已复制端口：${portText}`);
+    } catch {
+      showToast("剪贴板不可用，请检查浏览器权限");
+    }
+  }
+
+  function exportFiltered(format: "markdown" | "text"): void {
+    if (!activeServer) return;
+    const rows = filteredMods;
+    if (format === "markdown") {
+      const filename = `${activeServer.id}-mods.md`;
+      triggerDownload(
+        filename,
+        formatExportMarkdown(activeServer, rows),
+        "text/markdown;charset=utf-8",
+      );
+      showToast(`已导出${rows.length}个模组：${filename}`);
+      return;
+    }
+
+    const filename = `${activeServer.id}-mods.txt`;
+    triggerDownload(filename, formatExportText(activeServer, rows), "text/plain;charset=utf-8");
+    showToast(`已导出${rows.length}个模组：${filename}`);
+  }
+
+  return {
+    get catalog() {
+      return catalog;
+    },
+    get loading() {
+      return loading;
+    },
+    get loadError() {
+      return loadError;
+    },
+    get servers() {
+      return servers;
+    },
+    get activeServer() {
+      return activeServer;
+    },
+    get searchQuery() {
+      return searchQuery;
+    },
+    set searchQuery(v: string) {
+      searchQuery = v;
+    },
+    get sideFilters() {
+      return sideFilters;
+    },
+    get categoryFilters() {
+      return categoryFilters;
+    },
+    get sortBy() {
+      return sortBy;
+    },
+    get sortDir() {
+      return sortDir;
+    },
+    get theme() {
+      return theme;
+    },
+    get toastMessage() {
+      return toastMessage;
+    },
+    get sideCounts() {
+      return sideCounts;
+    },
+    get availableCategories() {
+      return availableCategories;
+    },
+    get filteredMods() {
+      return filteredMods;
+    },
+    initTheme,
+    load,
+    selectServer,
+    clearSideFilters,
+    toggleSideFilter,
+    clearCategoryFilters,
+    toggleCategoryFilter,
+    toggleSort,
+    resetFilters,
+    cycleTheme,
+    copyServerPort,
+    exportFiltered,
+  };
+}
+
+export type CatalogStore = ReturnType<typeof createCatalogStore>;
+
+export function formatSyncTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}

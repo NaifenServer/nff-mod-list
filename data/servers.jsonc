@@ -1,0 +1,30 @@
+{
+  // Ordered list of servers displayed in the left sidebar.
+  // Edit server names, loaders, Minecraft versions, or ports here; CI publishes to R2.
+  "servers": [
+    {
+      "id": "nff-neoforge-1211",
+      "name": "NFF机械创造服",
+      "loader": "NeoForge",
+      "mcVersion": "1.21.1",
+      "port": 25565,
+      "hidden": false
+    },
+    {
+      "id": "nff-fabric-1214",
+      "name": "NFF原版生电服",
+      "loader": "Fabric",
+      "mcVersion": "1.21.4",
+      "port": 25566,
+      "hidden": false
+    },
+    {
+      "id": "nff-forge-1201",
+      "name": "NFF经典科技整合服",
+      "loader": "Forge",
+      "mcVersion": "1.20.1",
+      "port": 25567,
+      "hidden": false
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+<script lang="ts">
+  import { RotateCcw } from "@lucide/svelte";
+  import { createVirtualizer } from "@tanstack/svelte-virtual";
+  import { get } from "svelte/store";
+  import type { ModItem } from "../../domain/schema.js";
+  import { Button } from "../shadcn/button/index.js";
+  import ModRow from "./ModRow.svelte";
+
+  let {
+    mods,
+    serverId,
+    onResetFilters,
+  }: {
+    mods: readonly ModItem[];
+    serverId: string;
+    onResetFilters: () => void;
+  } = $props();
+
+  let listElement = $state<HTMLDivElement | null>(null);
+  let lastServerId = "";
+
+  const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
+    count: 0,
+    getScrollElement: () => listElement,
+    initialRect: { width: 800, height: 640 },
+    estimateSize: () => 96,
+    overscan: 8,
+    getItemKey: (index) => mods[index]?.id ?? index,
+  });
+
+  function measureRow(node: HTMLElement): { destroy(): void } {
+    const measure = () => get(virtualizer).measureElement(node as HTMLDivElement);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(node);
+    queueMicrotask(measure);
+    return { destroy: () => observer?.disconnect() };
+  }
+
+  $effect(() => {
+    const instance = get(virtualizer) as unknown as {
+      setOptions: (opts: unknown) => void;
+    };
+    const currentMods = mods;
+    const scrollEl = listElement;
+    instance.setOptions({
+      count: currentMods.length,
+      getScrollElement: () => scrollEl,
+      estimateSize: () => 96,
+      overscan: 8,
+      getItemKey: (index: number) => currentMods[index]?.id ?? index,
+    });
+  });
+
+  $effect(() => {
+    if (serverId !== lastServerId) {
+      lastServerId = serverId;
+      listElement?.scrollTo({ top: 0 });
+    }
+  });
+</script>
+
+{#if mods.length === 0}
+  <div
+    class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs"
+  >
+    <p class="mb-2">没有符合条件的模组。</p>
+    <Button variant="outline" size="sm" onclick={onResetFilters}>
+      <RotateCcw />
+      <span>重置全部筛选</span>
+    </Button>
+  </div>
+{:else}
+  <div
+    bind:this={listElement}
+    class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
+  >
+    <div class="relative w-full" style={`height:${$virtualizer.getTotalSize()}px;`}>
+      {#each $virtualizer.getVirtualItems() as virtualRow (virtualRow.key)}
+        {@const mod = mods[virtualRow.index]}
+        {#if mod}
+          <div
+            data-index={virtualRow.index}
+            use:measureRow
+            style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);`}
+            class={virtualRow.index > 0 ? "border-t" : ""}
+          >
+            <ModRow {mod} />
+          </div>
+        {/if}
+      {/each}
+    </div>
+  </div>
+{/if}

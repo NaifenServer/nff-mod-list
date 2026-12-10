@@ -1,0 +1,18 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vite/
+.DS_Store
+temp/
+
+# Cloudflare & secrets
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+*.local
+
+# Local-only catalog generator & output (prod serves /catalog.json from R2)
+scripts/build-local-catalog.py
+public/catalog.json

@@ -1,0 +1,234 @@
+import { describe, expect, it } from "vitest";
+import {
+  buildSearchFallbacks,
+  computeSideCounts,
+  filterAndSortMods,
+  formatExportMarkdown,
+  formatExportText,
+  mergeServerCatalog,
+  parseBracketChinesePrefix,
+  stripJsoncComments,
+} from "./catalog.js";
+import type { ModItem, ServerCatalog } from "./schema.js";
+import { resolveSideRequirement } from "./side.js";
+
+describe("stripJsoncComments", () => {
+  it("strips line and block comments without corrupting URLs inside strings", () => {
+    const input = `{
+      // line comment
+      "url": "https://www.mcmod.cn/class/459.html", /* block comment */
+      "note": "keep /* inside */ // strings"
+    }`;
+    const parsed = JSON.parse(stripJsoncComments(input)) as { url: string; note: string };
+    expect(parsed.url).toBe("https://www.mcmod.cn/class/459.html");
+    expect(parsed.note).toBe("keep /* inside */ // strings");
+  });
+});
+
+describe("resolveSideRequirement precedence (ADR-0002)", () => {
+  it("gives Mod Override precedence over Modrinth and JAR hints", () => {
+    const resolved = resolveSideRequirement({
+      overrideSide: "server_only",
+      modrinthClient: "required",
+      modrinthServer: "required",
+      jarSideHint: "client_optional",
+    });
+    expect(resolved.side).toBe("server_only");
+  });
+
+  it("uses Modrinth client_side/server_side when no override exists", () => {
+    expect(
+      resolveSideRequirement({ modrinthClient: "unsupported", modrinthServer: "required" }).side,
+    ).toBe("server_only");
+    expect(
+      resolveSideRequirement({ modrinthClient: "required", modrinthServer: "required" }).side,
+    ).toBe("both_required");
+    expect(
+      resolveSideRequirement({ modrinthClient: "required", modrinthServer: "optional" }).side,
+    ).toBe("client_optional");
+  });
+
+  it("falls back to JAR hint and finally unknown", () => {
+    expect(resolveSideRequirement({ jarSideHint: "server_only" }).side).toBe("server_only");
+    expect(resolveSideRequirement({}).side).toBe("unknown");
+  });
+});
+
+describe("filterAndSortMods & export formatting", () => {
+  const sampleMods: ModItem[] = [
+    {
+      id: "s1:jei:1",
+      modId: "jei",
+      filename: "[JEI物品管理器] jei.jar",
+      source: "server",
+      nameZh: "JEI物品管理器",
+      nameEn: "Just Enough Items",
+      version: "19.64.0",
+      side: "client_optional",
+      sideDetail: "Modrinth",
+      iconUrl: null,
+      description: "查看配方",
+      categories: ["实用工具"],
+      links: {
+        modrinth: "https://modrinth.com/mod/jei",
+        curseforge: null,
+        mcmod: "https://www.mcmod.cn/class/459.html",
+      },
+      searchFallbacks: buildSearchFallbacks("Just Enough Items", "JEI物品管理器"),
+    },
+    {
+      id: "s1:lithium:1",
+      modId: "lithium",
+      filename: "lithium.jar",
+      source: "server",
+      nameZh: "锂",
+      nameEn: "Lithium",
+      version: "0.14.7",
+      side: "server_only",
+      sideDetail: "Modrinth",
+      iconUrl: null,
+      description: "服务端优化",
+      categories: ["性能优化"],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: buildSearchFallbacks("Lithium", "锂"),
+    },
+    {
+      id: "s1:hud:1",
+      modId: "hud",
+      filename: "hud.jar",
+      source: "server",
+      nameZh: null,
+      nameEn: "MiniHUD",
+      version: "1.0.0",
+      side: "client_only",
+      sideDetail: "Modrinth",
+      iconUrl: null,
+      description: null,
+      categories: [],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: buildSearchFallbacks("MiniHUD", null),
+    },
+  ];
+
+  it("buckets client_only into client_optional counts and supports multi-select side/category filters", () => {
+    const counts = computeSideCounts(sampleMods);
+    expect(counts.client_optional).toBe(2);
+
+    const singleSide = filterAndSortMods(sampleMods, {
+      query: "",
+      sideFilters: ["client_optional"],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+    });
+    expect(singleSide.map((m) => m.modId)).toEqual(["jei", "hud"]);
+
+    const multiSide = filterAndSortMods(sampleMods, {
+      query: "",
+      sideFilters: ["server_only", "client_optional"],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+    });
+    expect(multiSide).toHaveLength(3);
+
+    const multiCat = filterAndSortMods(sampleMods, {
+      query: "",
+      sideFilters: [],
+      categoryFilters: ["实用工具", "性能优化"],
+      sortBy: "name",
+      sortDir: "asc",
+    });
+    expect(multiCat.map((m) => m.modId)).toEqual(["lithium", "jei"]);
+  });
+
+  it("extracts bracket Chinese filename prefixes", () => {
+    expect(parseBracketChinesePrefix("[JEI物品管理器] jei.jar")).toBe("JEI物品管理器");
+    expect(parseBracketChinesePrefix("[1.21.1] jei.jar")).toBeNull();
+  });
+
+  it("formats text and markdown exports cleanly", () => {
+    const server: ServerCatalog = {
+      id: "s1",
+      name: "测试服",
+      loader: "NeoForge",
+      mcVersion: "1.21.1",
+      port: 25565,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: sampleMods,
+    };
+    const txt = formatExportText(server, sampleMods.slice(0, 1));
+    expect(txt).toContain("1. JEI物品管理器(Just Enough Items)");
+    const md = formatExportMarkdown(server, sampleMods.slice(0, 1));
+    expect(md).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+  });
+});
+
+describe("mergeServerCatalog", () => {
+  it("applies override fields over cache and community index", () => {
+    const merged = mergeServerCatalog({
+      serverConfig: {
+        id: "srv1",
+        name: "测试服",
+        loader: "NeoForge",
+        mcVersion: "1.21.1",
+        port: 25565,
+        hidden: false,
+      },
+      rawInventory: {
+        serverId: "srv1",
+        inventoryHash: "0123456789abcdef0123456789abcdef",
+        scannedAt: "2026-12-10T00:00:00Z",
+        mods: [
+          {
+            filename: "jei.jar",
+            sizeBytes: 123,
+            sha512: "a".repeat(128),
+            murmur2: 12345,
+            jarMeta: {
+              loaderHint: "neoforge",
+              modId: "jei",
+              displayName: "JEI",
+              version: "19.0",
+              description: "jar desc",
+              sideHint: "unknown",
+            },
+          },
+        ],
+      },
+      cacheBySha512: new Map([
+        [
+          "a".repeat(128),
+          {
+            sha512: "a".repeat(128),
+            murmur2: 12345,
+            modrinth: {
+              projectId: "p1",
+              slug: "jei",
+              title: "Just Enough Items",
+              description: "mr desc",
+              iconUrl: null,
+              categories: ["utility"],
+              clientSide: "optional",
+              serverSide: "optional",
+              versionNumber: "19.0",
+            },
+            curseforge: null,
+            cachedAt: "2026-12-10T00:00:00Z",
+          },
+        ],
+      ]),
+      communityIndex: new Map([["jei", { nameZh: "旧译名", mcmodId: 459 }]]),
+      overrides: {
+        jei: {
+          nameZh: "JEI物品管理器",
+          side: "both_required",
+        },
+      },
+    });
+
+    expect(merged.mods[0]?.nameZh).toBe("JEI物品管理器");
+    expect(merged.mods[0]?.side).toBe("both_required");
+    expect(merged.mods[0]?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
+  });
+});

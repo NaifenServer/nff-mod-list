@@ -1,0 +1,60 @@
+name: Publish Config to R2
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "data/*.jsonc"
+
+jobs:
+  publish-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Compile JSONC configs to JSON
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            function strip(s) {
+              let out = "", str = false, esc = false;
+              for (let i = 0; i < s.length; i++) {
+                const c = s[i], n = s[i+1] || "";
+                if (str) { out += c; esc = esc ? false : c === "\\"; if (!esc && c === "\"") str = false; continue; }
+                if (c === "\"") { str = true; out += c; continue; }
+                if (c === "/" && n === "/") { while (i < s.length && s[i] !== "\n") i++; out += "\n"; continue; }
+                if (c === "/" && n === "*") { i += 2; while (i + 1 < s.length && !(s[i] === "*" && s[i+1] === "/")) i++; i++; continue; }
+                out += c;
+              }
+              return out;
+            }
+            fs.mkdirSync("temp", { recursive: true });
+            fs.writeFileSync("temp/servers.json", JSON.stringify(JSON.parse(strip(fs.readFileSync("data/servers.jsonc", "utf8")))));
+            fs.writeFileSync("temp/overrides.json", JSON.stringify(JSON.parse(strip(fs.readFileSync("data/overrides.jsonc", "utf8")))));
+          '
+
+      - name: Upload configs to Cloudflare R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          pnpm dlx wrangler r2 object put nff-mod-list/config/servers.json --file temp/servers.json --content-type application/json --remote
+          pnpm dlx wrangler r2 object put nff-mod-list/config/overrides.json --file temp/overrides.json --content-type application/json --remote
+
+      - name: Rebuild published catalog
+        env:
+          REBUILD_URL: ${{ secrets.NFF_REBUILD_URL }}
+          REBUILD_TOKEN: ${{ secrets.NFF_REBUILD_TOKEN }}
+        run: |
+          curl -fsS -X POST "$REBUILD_URL" -H "Authorization: Bearer $REBUILD_TOKEN"

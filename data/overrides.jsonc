@@ -1,0 +1,46 @@
+{
+  // Human-editable mod overrides keyed by modId (preferred) or "sha512:<12-char-prefix>".
+  // Any field specified here always wins over Modrinth/CurseForge/Community Index cache.
+  "overrides": {
+    "jei": {
+      "nameZh": "JEI物品管理器",
+      "description": "经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。",
+      "links": {
+        "curseforge": "https://www.curseforge.com/minecraft/mc-mods/jei",
+        "mcmod": "https://www.mcmod.cn/class/459.html"
+      }
+    },
+    "torchmaster": {
+      "nameZh": "火炬大师",
+      "description": "添加超级火把与恐惧灯，在指定半径内阻止自然刷怪以保护建筑安全。",
+      "links": {
+        "curseforge": "https://www.curseforge.com/minecraft/mc-mods/torchmaster",
+        "mcmod": "https://www.mcmod.cn/class/1175.html"
+      }
+    },
+    "createcobblestone": {
+      "nameZh": "机械动力：圆石生成器",
+      "description": "通过机械动力应力高效产出圆石与石材的专用方块，减少传统刷石机卡顿。",
+      "links": {
+        "curseforge": "https://www.curseforge.com/minecraft/mc-mods/create-cobblestone",
+        "mcmod": "https://www.mcmod.cn/class/14328.html"
+      }
+    },
+    "extremesoundmuffler": {
+      "nameZh": "极简音效消音器",
+      "description": "可按音效类型或区域锚点选择性静音或降低游戏内吵闹的机器与生物声音。",
+      "links": {
+        "curseforge": "https://www.curseforge.com/minecraft/mc-mods/extreme-sound-muffler",
+        "mcmod": "https://www.mcmod.cn/class/3243.html"
+      }
+    },
+    "webdisplays": {
+      "nameZh": "网页显示屏（REMASTER）",
+      "description": "在游戏内建造可交互的网页浏览器大屏幕，支持多人同步浏览视频与网页。",
+      "links": {
+        "curseforge": "https://www.curseforge.com/minecraft/mc-mods/webdisplays",
+        "mcmod": "https://www.mcmod.cn/class/1039.html"
+      }
+    }
+  }
+}
