@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { ArrowLeftRight, HelpCircle, Monitor, Server } from "@lucide/svelte";
-  import { SIDE_META, type SideRequirement } from "../../domain/schema.js";
+  import { HelpCircle, Monitor, Server } from "@lucide/svelte";
+  import { SIDE_TAG_LABELS, type SideRequirement, type SideTag } from "../../domain/schema.js";
+  import { getSideTags } from "../../domain/side.js";
   import { Badge, type BadgeVariant } from "../shadcn/badge/index.js";
 
   let {
@@ -11,28 +12,30 @@
     detail?: string;
   } = $props();
 
-  const variantMap: Record<SideRequirement, BadgeVariant> = {
-    server_only: "serverOnly",
-    both_required: "bothRequired",
-    client_optional: "clientOptional",
-    client_only: "clientOptional",
+  const variantMap: Record<SideTag, BadgeVariant> = {
+    server: "serverOnly",
+    client: "clientOptional",
     unknown: "unknown",
   };
+
+  const tags = $derived(getSideTags(side));
 </script>
 
-<Badge
-  variant={variantMap[side]}
-  data-tooltip={detail || SIDE_META[side].label}
-  data-tooltip-side="top"
->
-  {#if side === "server_only"}
-    <Server />
-  {:else if side === "both_required"}
-    <ArrowLeftRight />
-  {:else if side === "client_optional" || side === "client_only"}
-    <Monitor />
-  {:else}
-    <HelpCircle />
-  {/if}
-  <span>{SIDE_META[side].label}</span>
-</Badge>
+<span class="inline-flex items-center gap-1">
+  {#each tags as tag (tag)}
+    <Badge
+      variant={variantMap[tag]}
+      data-tooltip={detail || SIDE_TAG_LABELS[tag]}
+      data-tooltip-side="top"
+    >
+      {#if tag === "server"}
+        <Server />
+      {:else if tag === "client"}
+        <Monitor />
+      {:else}
+        <HelpCircle />
+      {/if}
+      <span>{SIDE_TAG_LABELS[tag]}</span>
+    </Badge>
+  {/each}
+</span>

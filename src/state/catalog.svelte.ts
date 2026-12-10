@@ -9,12 +9,11 @@ import {
   type PublishedCatalog,
   PublishedCatalogSchema,
   type ServerCatalog,
-  type SideRequirement,
+  type SideTag,
   type SortDir,
   type SortField,
   type ThemeMode,
 } from "../domain/schema.js";
-import { normalizeSideBucket } from "../domain/side.js";
 
 const THEME_STORAGE_KEY = "nff-theme";
 
@@ -37,7 +36,7 @@ export function createCatalogStore() {
 
   let activeServerId = $state<string>("");
   let searchQuery = $state("");
-  let sideFilters = $state<SideRequirement[]>([]);
+  let sideFilters = $state<SideTag[]>([]);
   let categoryFilters = $state<string[]>([]);
   let sortBy = $state<SortField>("name");
   let sortDir = $state<SortDir>("asc");
@@ -143,12 +142,11 @@ export function createCatalogStore() {
     sideFilters = [];
   }
 
-  function toggleSideFilter(side: SideRequirement): void {
-    const bucket = normalizeSideBucket(side);
-    if (sideFilters.includes(bucket)) {
-      sideFilters = sideFilters.filter((s) => s !== bucket);
+  function toggleSideFilter(side: SideTag): void {
+    if (sideFilters.includes(side)) {
+      sideFilters = sideFilters.filter((s) => s !== side);
     } else {
-      sideFilters = [...sideFilters, bucket];
+      sideFilters = [...sideFilters, side];
     }
   }
 

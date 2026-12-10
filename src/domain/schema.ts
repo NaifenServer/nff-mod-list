@@ -195,21 +195,23 @@ export type CommunityIndexEntry = z.infer<typeof CommunityIndexEntrySchema>;
 export type SortField = "name" | "side" | "version";
 export type SortDir = "asc" | "desc";
 export type ThemeMode = "light" | "dark" | "auto";
+export type SideTag = "server" | "client" | "unknown";
+
+export const SIDE_TAG_LABELS: Record<SideTag, string> = {
+  server: "服务端",
+  client: "客户端",
+  unknown: "未知端侧",
+};
 
 export const SIDE_META: Record<SideRequirement, { label: string; order: number }> = {
-  both_required: { label: "双端", order: 1 },
+  both_required: { label: "服务端/客户端", order: 1 },
   server_only: { label: "服务端", order: 2 },
   client_optional: { label: "客户端", order: 3 },
   client_only: { label: "客户端", order: 3 },
   unknown: { label: "未知端侧", order: 4 },
 };
 
-export const SIDE_FACET_ORDER: SideRequirement[] = [
-  "both_required",
-  "server_only",
-  "client_optional",
-  "unknown",
-];
+export const SIDE_FACET_ORDER: SideTag[] = ["server", "client", "unknown"];
 
 export const CATEGORY_ZH: Record<string, string> = {
   // Modrinth categories

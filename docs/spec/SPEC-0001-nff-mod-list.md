@@ -15,7 +15,7 @@
 - Cloudflare Workers Free + R2 sync, enrichment caching, and read-only catalog delivery.
 - Git-tracked human-editable server metadata (`data/servers.jsonc`) and mod overrides (`data/overrides.jsonc`).
 - Pre-compiled sharded Community Index in R2 (`index/zh-mcmod/*.json`) for zero-scraping `zh-CN` names and `mcmod.cn` links.
-- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, locked 4 side badges (`服务端`, `双端`, `客户端`, `未知端侧`), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and 3-state icon-only cycling theme toggle (`auto` default).
+- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and 3-state icon-only cycling theme toggle (`auto` default).
 
 ### 1.2 Out of Scope / Deferred
 
@@ -223,7 +223,7 @@ export const PublishedCatalogSchema = z.object({
    - `Mod Override.side` (if defined)
    - `Modrinth` (`client_side` + `server_side`):
      - `client=unsupported` & `server in (required, optional)` -> `server_only` (`服务端`)
-     - `client=required` & `server=required` -> `both_required` (`双端`)
+     - `client=required` & `server=required` -> `both_required` (renders both `服务端` + `客户端` badges; exports as `服务端/客户端`)
      - `client in (optional, required)` & `server in (optional, required)` -> `client_optional` (`客户端`)
      - `client=required` & `server=unsupported` -> `client_only` (`客户端`)
    - `JAR manifest hint` (`fabric.mod.json` `environment`, `mods.toml` `displayTest` / `clientSideOnly`, `plugin.yml`)
@@ -253,7 +253,7 @@ Implemented in [App.svelte](../../src/App.svelte), [Sidebar.svelte](../../src/ui
 1. **Left Persistent Sidebar (`w-68` desktop, collapsible drawer on mobile):**
    - Header: `奶粉服模组目录` + icon-only cycling theme button.
    - Server list: shows `name`, `loader`, `mcVersion`, and mod count per server.
-   - `端侧` multi-select checkboxes: always renders all 5 rows (`全部`, `双端`, `服务端`, `客户端`, `未知端侧`) using rounded-square shadcn `Checkbox`; 0-count rows stay visible, dimmed (`opacity-45`), with `0`.
+   - `端侧` multi-select checkboxes: always renders all 4 rows (`全部`, `服务端`, `客户端`, `未知端侧`) using rounded-square shadcn `Checkbox`; 0-count rows stay visible, dimmed (`opacity-45`), with `0`.
    - `模组分类` multi-select pills: localized Chinese category pills with separated monospace counts.
 2. **Server Header Card:**
    - Server `name`, `loader` badge, `MC <version>` badge, total mod count, relative/formatted sync timestamp.

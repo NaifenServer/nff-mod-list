@@ -1,7 +1,17 @@
-import type { SideRequirement } from "./schema.js";
+import type { SideRequirement, SideTag } from "./schema.js";
 
-export function normalizeSideBucket(side: SideRequirement): SideRequirement {
-  return side === "client_only" ? "client_optional" : side;
+export function getSideTags(side: SideRequirement): readonly SideTag[] {
+  switch (side) {
+    case "both_required":
+      return ["server", "client"];
+    case "server_only":
+      return ["server"];
+    case "client_optional":
+    case "client_only":
+      return ["client"];
+    case "unknown":
+      return ["unknown"];
+  }
 }
 
 export function classifyModrinthSide(

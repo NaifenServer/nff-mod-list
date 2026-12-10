@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Menu, X } from "@lucide/svelte";
-  import { SIDE_FACET_ORDER, SIDE_META } from "../../domain/schema.js";
+  import { SIDE_FACET_ORDER, SIDE_TAG_LABELS } from "../../domain/schema.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
@@ -80,7 +80,7 @@
 
     <Separator />
 
-    <!-- Side Requirement Multi-Select Checkboxes (Always 5 Rows) -->
+    <!-- Side Requirement Multi-Select Checkboxes (Always 4 Rows) -->
     <section class="space-y-1.5">
       <div class="flex items-center justify-between px-1">
         <h2 class="text-[11px] font-medium text-muted-foreground">端侧</h2>
@@ -129,7 +129,7 @@
           >
             <span class="flex items-center gap-2">
               <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
-              <span>{SIDE_META[side].label}</span>
+              <span>{SIDE_TAG_LABELS[side]}</span>
             </span>
             <span class="font-mono text-[11px] text-muted-foreground">{count}</span>
           </label>

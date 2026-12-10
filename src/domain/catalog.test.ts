@@ -16,7 +16,7 @@ import {
   stripJsoncComments,
 } from "./catalog.js";
 import type { ModItem, ServerCatalog } from "./schema.js";
-import { resolveSideRequirement } from "./side.js";
+import { getSideTags, resolveSideRequirement } from "./side.js";
 
 describe("stripJsoncComments", () => {
   it("strips line and block comments without corrupting URLs inside strings", () => {
@@ -57,6 +57,14 @@ describe("resolveSideRequirement precedence (ADR-0002)", () => {
   it("falls back to JAR hint and finally unknown", () => {
     expect(resolveSideRequirement({ jarSideHint: "server_only" }).side).toBe("server_only");
     expect(resolveSideRequirement({}).side).toBe("unknown");
+  });
+
+  it("maps SideRequirement to decoupled SideTag badges", () => {
+    expect(getSideTags("both_required")).toEqual(["server", "client"]);
+    expect(getSideTags("server_only")).toEqual(["server"]);
+    expect(getSideTags("client_optional")).toEqual(["client"]);
+    expect(getSideTags("client_only")).toEqual(["client"]);
+    expect(getSideTags("unknown")).toEqual(["unknown"]);
   });
 });
 
@@ -114,29 +122,54 @@ describe("filterAndSortMods & export formatting", () => {
       links: { modrinth: null, curseforge: null, mcmod: null },
       searchFallbacks: buildSearchFallbacks("MiniHUD", null),
     },
+    {
+      id: "s1:create:1",
+      modId: "create",
+      filename: "create.jar",
+      source: "server",
+      nameZh: "机械动力",
+      nameEn: "Create",
+      version: "6.0.0",
+      side: "both_required",
+      sideDetail: "Modrinth",
+      iconUrl: null,
+      description: "自动化机械",
+      categories: ["科技"],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: buildSearchFallbacks("Create", "机械动力"),
+    },
   ];
 
-  it("buckets client_only into client_optional counts and supports multi-select side/category filters", () => {
+  it("counts both_required under both server and client tags and supports multi-select side/category filters", () => {
     const counts = computeSideCounts(sampleMods);
-    expect(counts.client_optional).toBe(2);
+    expect(counts).toEqual({ server: 2, client: 3, unknown: 0 });
 
-    const singleSide = filterAndSortMods(sampleMods, {
+    const serverFiltered = filterAndSortMods(sampleMods, {
       query: "",
-      sideFilters: ["client_optional"],
+      sideFilters: ["server"],
       categoryFilters: [],
       sortBy: "name",
       sortDir: "asc",
     });
-    expect(singleSide.map((m) => m.modId)).toEqual(["jei", "hud"]);
+    expect(serverFiltered.map((m) => m.modId)).toEqual(["create", "lithium"]);
+
+    const clientFiltered = filterAndSortMods(sampleMods, {
+      query: "",
+      sideFilters: ["client"],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+    });
+    expect(clientFiltered.map((m) => m.modId)).toEqual(["create", "jei", "hud"]);
 
     const multiSide = filterAndSortMods(sampleMods, {
       query: "",
-      sideFilters: ["server_only", "client_optional"],
+      sideFilters: ["server", "client"],
       categoryFilters: [],
       sortBy: "name",
       sortDir: "asc",
     });
-    expect(multiSide).toHaveLength(3);
+    expect(multiSide).toHaveLength(4);
 
     const multiCat = filterAndSortMods(sampleMods, {
       query: "",
@@ -153,7 +186,7 @@ describe("filterAndSortMods & export formatting", () => {
     expect(parseBracketChinesePrefix("[1.21.1] jei.jar")).toBeNull();
   });
 
-  it("formats text and markdown exports cleanly", () => {
+  it("formats text and markdown exports cleanly without 双端", () => {
     const server: ServerCatalog = {
       id: "s1",
       name: "测试服",
@@ -163,10 +196,14 @@ describe("filterAndSortMods & export formatting", () => {
       lastSyncedAt: "2026-12-10T00:00:00Z",
       mods: sampleMods,
     };
-    const txt = formatExportText(server, sampleMods.slice(0, 1));
+    const txt = formatExportText(server, sampleMods);
     expect(txt).toContain("1. JEI物品管理器(Just Enough Items)");
-    const md = formatExportMarkdown(server, sampleMods.slice(0, 1));
+    expect(txt).toContain("[服务端/客户端]");
+    expect(txt).not.toContain("双端");
+    const md = formatExportMarkdown(server, sampleMods);
     expect(md).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+    expect(md).toContain("| 服务端/客户端 |");
+    expect(md).not.toContain("双端");
   });
 });
 

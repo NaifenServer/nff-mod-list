@@ -9,11 +9,11 @@ import {
   type ServerCatalog,
   type ServerConfigEntry,
   SIDE_META,
-  type SideRequirement,
+  type SideTag,
   type SortDir,
   type SortField,
 } from "./schema.js";
-import { normalizeSideBucket, resolveSideRequirement } from "./side.js";
+import { getSideTags, resolveSideRequirement } from "./side.js";
 
 const zhCollator = new Intl.Collator("zh-Hans-CN", { sensitivity: "base", numeric: true });
 
@@ -103,7 +103,7 @@ export function filterAndSortMods(
   mods: readonly ModItem[],
   options: {
     query: string;
-    sideFilters: readonly SideRequirement[];
+    sideFilters: readonly SideTag[];
     categoryFilters: readonly string[];
     sortBy: SortField;
     sortDir: SortDir;
@@ -113,7 +113,7 @@ export function filterAndSortMods(
   const matched = mods.filter((mod) => {
     if (
       options.sideFilters.length > 0 &&
-      !options.sideFilters.includes(normalizeSideBucket(mod.side))
+      !getSideTags(mod.side).some((tag) => options.sideFilters.includes(tag))
     ) {
       return false;
     }
@@ -149,16 +149,16 @@ export function filterAndSortMods(
   });
 }
 
-export function computeSideCounts(mods: readonly ModItem[]): Record<SideRequirement, number> {
-  const counts: Record<SideRequirement, number> = {
-    server_only: 0,
-    both_required: 0,
-    client_optional: 0,
-    client_only: 0,
+export function computeSideCounts(mods: readonly ModItem[]): Record<SideTag, number> {
+  const counts: Record<SideTag, number> = {
+    server: 0,
+    client: 0,
     unknown: 0,
   };
   for (const mod of mods) {
-    counts[normalizeSideBucket(mod.side)] += 1;
+    for (const tag of getSideTags(mod.side)) {
+      counts[tag] += 1;
+    }
   }
   return counts;
 }
