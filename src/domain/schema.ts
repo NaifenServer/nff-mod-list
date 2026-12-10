@@ -93,6 +93,7 @@ export const RawInventoryRequestSchema = z.object({
   inventoryHash: z.string().min(16),
   scannedAt: z.string(),
   mods: z.array(RawModFileSchema),
+  enrichmentIncomplete: z.boolean().optional(),
 });
 
 export type RawInventoryRequest = z.infer<typeof RawInventoryRequestSchema>;
@@ -166,10 +167,20 @@ export const CachedModRecordSchema = z.object({
     })
     .nullable()
     .default(null),
+  cfChecked: z.boolean().optional().default(false),
+  incomplete: z.boolean().optional().default(false),
   cachedAt: z.string(),
 });
 
 export type CachedModRecord = z.infer<typeof CachedModRecordSchema>;
+
+export const ModCacheIndexSchema = z.object({
+  schemaVersion: z.literal(1),
+  updatedAt: z.string(),
+  records: z.record(z.string(), CachedModRecordSchema),
+});
+
+export type ModCacheIndex = z.infer<typeof ModCacheIndexSchema>;
 
 export const CommunityIndexEntrySchema = z.object({
   nameZh: z.string().optional(),

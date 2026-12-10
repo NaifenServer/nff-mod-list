@@ -1,9 +1,10 @@
 import { getIndexBucketKey, mergeServerCatalog, stripJsoncComments } from "../domain/catalog.js";
 import {
   type CachedModRecord,
-  CachedModRecordSchema,
   type CommunityIndexEntry,
   CommunityIndexEntrySchema,
+  type ModCacheIndex,
+  ModCacheIndexSchema,
   type ModOverride,
   OverridesConfigSchema,
   type PublishedCatalog,
@@ -14,8 +15,11 @@ import {
   ServersConfigSchema,
 } from "../domain/schema.js";
 
-export const MAX_UNCACHED_PER_SYNC = 50;
+export const MAX_UNCACHED_PER_SYNC = 100;
+export const MOD_CACHE_KEY = "cache/mods/index.json";
 
+const MODRINTH_CHUNK_SIZE = 100;
+const CURSEFORGE_CHUNK_SIZE = 50;
 const MODRINTH_USER_AGENT = "nff-mod-list/0.1.0 (github.com/nff-mod-list)";
 
 interface ModrinthVersionResponse {
@@ -48,6 +52,30 @@ interface CurseForgeModResponse {
   links?: { websiteUrl?: string };
 }
 
+export interface EnrichBatchResult {
+  attemptedCount: number;
+  recordsToPersist: CachedModRecord[];
+  completeCount: number;
+  failedCount: number;
+  hadTransientError: boolean;
+}
+
+function emptyModCacheIndex(): ModCacheIndex {
+  return {
+    schemaVersion: 1,
+    updatedAt: "",
+    records: {},
+  };
+}
+
+function chunkArray<T>(items: readonly T[], size: number): T[][] {
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += size) {
+    chunks.push(items.slice(i, i + size));
+  }
+  return chunks;
+}
+
 export async function readR2Json<T>(
   bucket: R2Bucket,
   key: string,
@@ -60,113 +88,189 @@ export async function readR2Json<T>(
   return parse(raw);
 }
 
+export async function readModCacheIndex(bucket: R2Bucket): Promise<ModCacheIndex> {
+  try {
+    const parsed = await readR2Json(bucket, MOD_CACHE_KEY, (raw) => ModCacheIndexSchema.parse(raw));
+    return parsed ?? emptyModCacheIndex();
+  } catch {
+    return emptyModCacheIndex();
+  }
+}
+
+export async function writeModCacheIndex(bucket: R2Bucket, cache: ModCacheIndex): Promise<void> {
+  await bucket.put(MOD_CACHE_KEY, JSON.stringify(cache), {
+    httpMetadata: { contentType: "application/json; charset=utf-8" },
+  });
+}
+
+export function needsModEnrichment(
+  cached: CachedModRecord | undefined,
+  hasCurseForgeKey: boolean,
+): boolean {
+  if (!cached) return true;
+  if (cached.incomplete) return true;
+  if (hasCurseForgeKey && !cached.cfChecked) return true;
+  return false;
+}
+
 export async function enrichUncachedBatch(options: {
   uncachedMods: readonly RawModFile[];
   curseforgeApiKey?: string;
   fetchImpl?: typeof fetch;
-}): Promise<CachedModRecord[]> {
+  existingCache?: ReadonlyMap<string, CachedModRecord>;
+  maxBatchSize?: number;
+}): Promise<EnrichBatchResult> {
   const fetcher = options.fetchImpl ?? fetch;
-  const batch = options.uncachedMods.slice(0, MAX_UNCACHED_PER_SYNC);
-  if (batch.length === 0) return [];
+  const batch = options.uncachedMods.slice(0, options.maxBatchSize ?? MAX_UNCACHED_PER_SYNC);
+  if (batch.length === 0) {
+    return {
+      attemptedCount: 0,
+      recordsToPersist: [],
+      completeCount: 0,
+      failedCount: 0,
+      hadTransientError: false,
+    };
+  }
 
-  const sha512s = batch.map((m) => m.sha512);
   const mrVersions = new Map<string, ModrinthVersionResponse>();
   const mrProjects = new Map<string, ModrinthProjectResponse>();
+  const modrinthFailedSha = new Set<string>();
 
-  // 1) Modrinth SHA-512 batch lookup (1 external subrequest)
-  try {
-    const verResp = await fetcher("https://api.modrinth.com/v2/version_files", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        "user-agent": MODRINTH_USER_AGENT,
-      },
-      body: JSON.stringify({ hashes: sha512s, algorithm: "sha512" }),
-    });
-    if (verResp.ok) {
-      const payload = (await verResp.json()) as Record<string, ModrinthVersionResponse>;
-      for (const [hash, ver] of Object.entries(payload)) {
-        mrVersions.set(hash, ver);
-      }
-    }
-  } catch {
-    // Non-fatal: partial enrichment falls back to JAR/CurseForge/overrides
-  }
+  // 1) Modrinth SHA-512 batch lookup (chunked by 100)
+  for (const chunk of chunkArray(batch, MODRINTH_CHUNK_SIZE)) {
+    const sha512s = chunk.map((m) => m.sha512);
+    let chunkOk = true;
+    const chunkVersions = new Map<string, ModrinthVersionResponse>();
 
-  // 2) Modrinth batched project metadata (1 external subrequest)
-  const projectIds = [...new Set([...mrVersions.values()].map((v) => v.project_id))];
-  if (projectIds.length > 0) {
     try {
-      const url = `https://api.modrinth.com/v2/projects?ids=${encodeURIComponent(JSON.stringify(projectIds))}`;
-      const projResp = await fetcher(url, {
-        headers: { "user-agent": MODRINTH_USER_AGENT },
-      });
-      if (projResp.ok) {
-        const list = (await projResp.json()) as ModrinthProjectResponse[];
-        for (const p of list) {
-          mrProjects.set(p.id, p);
-        }
-      }
-    } catch {
-      // Non-fatal
-    }
-  }
-
-  // 3) Optional CurseForge Murmur2 batch lookup (<= 2 external subrequests)
-  const cfByFingerprint = new Map<number, CurseForgeModResponse>();
-  if (options.curseforgeApiKey) {
-    try {
-      const fpResp = await fetcher("https://api.curseforge.com/v1/fingerprints/432", {
+      const verResp = await fetcher("https://api.modrinth.com/v2/version_files", {
         method: "POST",
         headers: {
           "content-type": "application/json",
-          "x-api-key": options.curseforgeApiKey,
+          "user-agent": MODRINTH_USER_AGENT,
         },
-        body: JSON.stringify({ fingerprints: batch.map((m) => m.murmur2) }),
+        body: JSON.stringify({ hashes: sha512s, algorithm: "sha512" }),
       });
-      if (fpResp.ok) {
-        const fpJson = (await fpResp.json()) as {
-          data?: { exactMatches?: CurseForgeFingerprintMatch[] };
-        };
-        const matches = fpJson.data?.exactMatches ?? [];
-        const cfIds = [...new Set(matches.map((m) => m.id))];
-        if (cfIds.length > 0) {
-          const modsResp = await fetcher("https://api.curseforge.com/v1/mods", {
-            method: "POST",
-            headers: {
-              "content-type": "application/json",
-              "x-api-key": options.curseforgeApiKey,
-            },
-            body: JSON.stringify({ modIds: cfIds }),
+      if (!verResp.ok) {
+        chunkOk = false;
+      } else {
+        const payload = (await verResp.json()) as Record<string, ModrinthVersionResponse>;
+        for (const [hash, ver] of Object.entries(payload)) {
+          chunkVersions.set(hash, ver);
+          mrVersions.set(hash, ver);
+        }
+      }
+    } catch {
+      chunkOk = false;
+    }
+
+    if (chunkOk) {
+      const projectIds = [...new Set([...chunkVersions.values()].map((v) => v.project_id))];
+      if (projectIds.length > 0) {
+        try {
+          const url = `https://api.modrinth.com/v2/projects?ids=${encodeURIComponent(JSON.stringify(projectIds))}`;
+          const projResp = await fetcher(url, {
+            headers: { "user-agent": MODRINTH_USER_AGENT },
           });
-          if (modsResp.ok) {
-            const modsJson = (await modsResp.json()) as { data?: CurseForgeModResponse[] };
-            const byId = new Map((modsJson.data ?? []).map((m) => [m.id, m]));
-            for (const match of matches) {
-              const mod = byId.get(match.id);
-              const fp = match.file?.fileFingerprint;
-              if (mod && fp != null) {
-                cfByFingerprint.set(fp, mod);
+          if (!projResp.ok) {
+            chunkOk = false;
+          } else {
+            const list = (await projResp.json()) as ModrinthProjectResponse[];
+            for (const p of list) {
+              mrProjects.set(p.id, p);
+            }
+          }
+        } catch {
+          chunkOk = false;
+        }
+      }
+    }
+
+    if (!chunkOk) {
+      for (const m of chunk) {
+        modrinthFailedSha.add(m.sha512);
+      }
+    }
+  }
+
+  // 2) Optional CurseForge Murmur2 batch lookup (chunked by 50)
+  const hasCfKey = Boolean(options.curseforgeApiKey);
+  const cfByFingerprint = new Map<number, CurseForgeModResponse>();
+  const curseforgeFailedSha = new Set<string>();
+
+  if (options.curseforgeApiKey) {
+    for (const chunk of chunkArray(batch, CURSEFORGE_CHUNK_SIZE)) {
+      let chunkOk = true;
+      try {
+        const fpResp = await fetcher("https://api.curseforge.com/v1/fingerprints/432", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-api-key": options.curseforgeApiKey,
+          },
+          body: JSON.stringify({ fingerprints: chunk.map((m) => m.murmur2) }),
+        });
+        if (!fpResp.ok) {
+          chunkOk = false;
+        } else {
+          const fpJson = (await fpResp.json()) as {
+            data?: { exactMatches?: CurseForgeFingerprintMatch[] };
+          };
+          const matches = fpJson.data?.exactMatches ?? [];
+          const cfIds = [...new Set(matches.map((m) => m.id))];
+          if (cfIds.length > 0) {
+            const modsResp = await fetcher("https://api.curseforge.com/v1/mods", {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                "x-api-key": options.curseforgeApiKey,
+              },
+              body: JSON.stringify({ modIds: cfIds }),
+            });
+            if (!modsResp.ok) {
+              chunkOk = false;
+            } else {
+              const modsJson = (await modsResp.json()) as { data?: CurseForgeModResponse[] };
+              const byId = new Map((modsJson.data ?? []).map((m) => [m.id, m]));
+              for (const match of matches) {
+                const mod = byId.get(match.id);
+                const fp = match.file?.fileFingerprint;
+                if (mod && fp != null) {
+                  cfByFingerprint.set(fp, mod);
+                }
               }
             }
           }
         }
+      } catch {
+        chunkOk = false;
       }
-    } catch {
-      // Non-fatal
+
+      if (!chunkOk) {
+        for (const m of chunk) {
+          curseforgeFailedSha.add(m.sha512);
+        }
+      }
     }
   }
 
   const now = new Date().toISOString();
-  return batch.map((raw) => {
+  const recordsToPersist: CachedModRecord[] = [];
+  let completeCount = 0;
+  let failedCount = 0;
+  let hadTransientError = false;
+
+  for (const raw of batch) {
+    const existing = options.existingCache?.get(raw.sha512);
+    const mrFailed = modrinthFailedSha.has(raw.sha512);
+    const cfFailed = hasCfKey && curseforgeFailedSha.has(raw.sha512);
     const mrVer = mrVersions.get(raw.sha512);
     const mrProj = mrVer ? mrProjects.get(mrVer.project_id) : undefined;
     const cfMod = cfByFingerprint.get(raw.murmur2);
 
-    return {
-      sha512: raw.sha512,
-      murmur2: raw.murmur2,
-      modrinth: mrProj
+    const modrinth = mrFailed
+      ? (existing?.modrinth ?? null)
+      : mrProj
         ? {
             projectId: mrProj.id,
             slug: mrProj.slug,
@@ -178,26 +282,77 @@ export async function enrichUncachedBatch(options: {
             serverSide: mrProj.server_side ?? "unknown",
             versionNumber: mrVer?.version_number ?? null,
           }
-        : null,
-      curseforge: cfMod
-        ? {
-            modId: cfMod.id,
-            slug: cfMod.slug,
-            name: cfMod.name,
-            summary: cfMod.summary ?? "",
-            iconUrl: cfMod.logo?.thumbnailUrl ?? cfMod.logo?.url ?? null,
-            websiteUrl: cfMod.links?.websiteUrl ?? null,
-          }
-        : null,
-      cachedAt: now,
-    };
-  });
+        : null;
+
+    const curseforge = !hasCfKey
+      ? (existing?.curseforge ?? null)
+      : cfFailed
+        ? (existing?.curseforge ?? null)
+        : cfMod
+          ? {
+              modId: cfMod.id,
+              slug: cfMod.slug,
+              name: cfMod.name,
+              summary: cfMod.summary ?? "",
+              iconUrl: cfMod.logo?.thumbnailUrl ?? cfMod.logo?.url ?? null,
+              websiteUrl: cfMod.links?.websiteUrl ?? null,
+            }
+          : null;
+
+    const isComplete = !mrFailed && !cfFailed;
+    const cfChecked = hasCfKey
+      ? !cfFailed || Boolean(existing?.cfChecked)
+      : Boolean(existing?.cfChecked);
+
+    if (isComplete) {
+      completeCount += 1;
+      recordsToPersist.push({
+        sha512: raw.sha512,
+        murmur2: raw.murmur2,
+        modrinth,
+        curseforge,
+        cfChecked,
+        incomplete: false,
+        cachedAt: now,
+      });
+    } else {
+      failedCount += 1;
+      hadTransientError = true;
+      // Only persist partial records that have at least one usable source;
+      // never cache transient all-null failures.
+      if (modrinth !== null || curseforge !== null) {
+        recordsToPersist.push({
+          sha512: raw.sha512,
+          murmur2: raw.murmur2,
+          modrinth,
+          curseforge,
+          cfChecked,
+          incomplete: true,
+          cachedAt: now,
+        });
+      }
+    }
+  }
+
+  return {
+    attemptedCount: batch.length,
+    recordsToPersist,
+    completeCount,
+    failedCount,
+    hadTransientError,
+  };
 }
 
 /**
  * Rebuild `published/catalog.json` purely from R2 state (0 external subrequests).
  */
-export async function rebuildPublishedCatalog(bucket: R2Bucket): Promise<PublishedCatalog> {
+export async function rebuildPublishedCatalog(
+  bucket: R2Bucket,
+  options?: {
+    cacheBySha512?: ReadonlyMap<string, CachedModRecord>;
+    rawOverrides?: ReadonlyMap<string, RawInventoryRequest>;
+  },
+): Promise<PublishedCatalog> {
   const serversCfg = (await readR2Json(bucket, "config/servers.json", (raw) =>
     ServersConfigSchema.parse(raw),
   )) ?? { servers: [] };
@@ -207,31 +362,24 @@ export async function rebuildPublishedCatalog(bucket: R2Bucket): Promise<Publish
   )) ?? { overrides: {} as Record<string, ModOverride> };
 
   const rawByServer = new Map<string, RawInventoryRequest>();
-  const allSha512 = new Set<string>();
 
   for (const srv of serversCfg.servers) {
     if (srv.hidden) continue;
-    const rawInv = await readR2Json(bucket, `raw/${srv.id}.json`, (raw) =>
-      RawInventoryRequestSchema.parse(raw),
-    );
+    const overrideRaw = options?.rawOverrides?.get(srv.id);
+    const rawInv =
+      overrideRaw ??
+      (await readR2Json(bucket, `raw/${srv.id}.json`, (raw) =>
+        RawInventoryRequestSchema.parse(raw),
+      ));
     if (!rawInv) continue;
     rawByServer.set(srv.id, rawInv);
-    for (const mod of rawInv.mods) {
-      allSha512.add(mod.sha512);
-    }
   }
 
-  const cacheBySha512 = new Map<string, CachedModRecord>();
-  await Promise.all(
-    [...allSha512].map(async (sha512) => {
-      const record = await readR2Json(bucket, `cache/mods/${sha512}.json`, (raw) =>
-        CachedModRecordSchema.parse(raw),
-      );
-      if (record) {
-        cacheBySha512.set(sha512, record);
-      }
-    }),
-  );
+  let cacheBySha512 = options?.cacheBySha512;
+  if (!cacheBySha512) {
+    const cacheIndex = await readModCacheIndex(bucket);
+    cacheBySha512 = new Map(Object.entries(cacheIndex.records));
+  }
 
   // Determine only the sharded index buckets needed by present modIds/slugs
   const neededBuckets = new Set<string>();
@@ -239,8 +387,9 @@ export async function rebuildPublishedCatalog(bucket: R2Bucket): Promise<Publish
     for (const raw of rawInv.mods) {
       const modId = (raw.jarMeta?.modId ?? raw.filename.replace(/\.jar$/i, "")).trim();
       neededBuckets.add(getIndexBucketKey(modId));
-      const slug = cacheBySha512.get(raw.sha512)?.modrinth?.slug;
-      if (slug) neededBuckets.add(getIndexBucketKey(slug));
+      const cached = cacheBySha512.get(raw.sha512);
+      const mrSlug = cached?.modrinth?.slug;
+      if (mrSlug) neededBuckets.add(getIndexBucketKey(mrSlug));
     }
   }
 

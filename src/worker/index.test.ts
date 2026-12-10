@@ -1,8 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
+import { MOD_CACHE_KEY } from "./enrichment.js";
 import worker, { type WorkerEnv } from "./index.js";
 
 class MemoryR2Bucket {
   private store = new Map<string, { body: string; contentType?: string; etag: string }>();
+  getCount = 0;
+  headCount = 0;
+  putCount = 0;
+
+  resetCounts(): void {
+    this.getCount = 0;
+    this.headCount = 0;
+    this.putCount = 0;
+  }
 
   private makeObject(
     key: string,
@@ -26,6 +36,7 @@ class MemoryR2Bucket {
   }
 
   async get(key: string, options?: R2GetOptions): Promise<R2ObjectBody | null> {
+    this.getCount += 1;
     const entry = this.store.get(key);
     if (!entry) return null;
     const onlyIf = options?.onlyIf as { etagDoesNotMatch?: string } | undefined;
@@ -54,6 +65,7 @@ class MemoryR2Bucket {
   }
 
   async head(key: string): Promise<R2Object | null> {
+    this.headCount += 1;
     const entry = this.store.get(key);
     if (!entry) return null;
     return this.makeObject(key, entry);
@@ -64,6 +76,7 @@ class MemoryR2Bucket {
     value: string | ArrayBuffer | ArrayBufferView | ReadableStream,
     options?: R2PutOptions,
   ): Promise<R2Object> {
+    this.putCount += 1;
     const body = typeof value === "string" ? value : "";
     const meta = options?.httpMetadata as R2HTTPMetadata | undefined;
     const etag = `etag-${this.store.size + 1}-${body.length}`;
@@ -73,12 +86,30 @@ class MemoryR2Bucket {
   }
 }
 
-function makeEnv(bucket: MemoryR2Bucket): WorkerEnv {
+function makeEnv(bucket: MemoryR2Bucket, extra?: Partial<WorkerEnv>): WorkerEnv {
   return {
     MOD_CATALOG: bucket as unknown as R2Bucket,
     SYNC_TOKEN: "secret-sync-token",
     REBUILD_TOKEN: "secret-rebuild-token",
+    ...extra,
   };
+}
+
+function makeMods(count: number) {
+  return Array.from({ length: count }, (_, i) => ({
+    filename: `mod${i}.jar`,
+    sizeBytes: 100 + i,
+    sha512: i.toString(16).padStart(128, "0"),
+    murmur2: 1000 + i,
+    jarMeta: {
+      loaderHint: "neoforge" as const,
+      modId: `mod${i}`,
+      displayName: `Mod ${i}`,
+      version: "1.0.0",
+      description: null,
+      sideHint: "unknown" as const,
+    },
+  }));
 }
 
 describe("Cloudflare Worker routes", () => {
@@ -144,7 +175,7 @@ describe("Cloudflare Worker routes", () => {
     fetchSpy.mockRestore();
   });
 
-  it("chunks >50 uncached mods into 202 partial then 200 updated and serves /catalog.json", async () => {
+  it("chunks >100 uncached mods into 202 partial then 200 updated using O(1) cache index", async () => {
     const bucket = new MemoryR2Bucket();
     const env = makeEnv(bucket);
 
@@ -165,21 +196,7 @@ describe("Cloudflare Worker routes", () => {
       }),
     );
 
-    const mods = Array.from({ length: 65 }, (_, i) => ({
-      filename: `mod${i}.jar`,
-      sizeBytes: 100 + i,
-      sha512: i.toString(16).padStart(128, "0"),
-      murmur2: 1000 + i,
-      jarMeta: {
-        loaderHint: "neoforge" as const,
-        modId: `mod${i}`,
-        displayName: `Mod ${i}`,
-        version: "1.0.0",
-        description: null,
-        sideHint: "unknown" as const,
-      },
-    }));
-
+    const mods = makeMods(130);
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.includes("/v2/version_files")) {
@@ -190,11 +207,12 @@ describe("Cloudflare Worker routes", () => {
 
     const payload = JSON.stringify({
       serverId: "s1",
-      inventoryHash: "hash-0000000000000065",
+      inventoryHash: "hash-0000000000000130",
       scannedAt: "2026-12-10T02:00:00Z",
       mods,
     });
 
+    bucket.resetCounts();
     const first = await worker.fetch(
       new Request("http://localhost/api/sync", {
         method: "POST",
@@ -210,10 +228,14 @@ describe("Cloudflare Worker routes", () => {
     expect(await first.json()).toEqual({
       status: "partial",
       serverId: "s1",
-      processed: 50,
-      remaining: 15,
+      processed: 100,
+      remaining: 30,
     });
+    expect(bucket.headCount).toBe(0);
+    expect(bucket.getCount).toBe(2); // raw/s1.json + cache/mods/index.json
+    expect(bucket.putCount).toBe(1); // cache/mods/index.json
 
+    bucket.resetCounts();
     const second = await worker.fetch(
       new Request("http://localhost/api/sync", {
         method: "POST",
@@ -231,20 +253,47 @@ describe("Cloudflare Worker routes", () => {
       serverId: "s1",
       serverCount: 1,
     });
-    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(bucket.headCount).toBe(0);
+    expect(fetchSpy).toHaveBeenCalledTimes(2); // 1 Modrinth version_files call per batch (no project hits)
     fetchSpy.mockRestore();
+
+    const cacheObj = await bucket.get(MOD_CACHE_KEY);
+    expect(cacheObj).not.toBeNull();
+    const cacheJson = (await cacheObj?.json()) as {
+      records: Record<string, { incomplete?: boolean }>;
+    };
+    expect(Object.keys(cacheJson.records)).toHaveLength(130);
+    expect(cacheJson.records[mods[0].sha512]?.incomplete).toBe(false);
 
     const catResp = await worker.fetch(new Request("http://localhost/catalog.json"), env);
     expect(catResp.status).toBe(200);
     const catalog = (await catResp.json()) as {
       servers: Array<{ mods: Array<{ modId: string; nameZh: string | null; side: string }> }>;
     };
-    expect(catalog.servers[0]?.mods).toHaveLength(65);
+    expect(catalog.servers[0]?.mods).toHaveLength(130);
     expect(catalog.servers[0]?.mods[0]).toMatchObject({
       modId: "mod0",
       nameZh: "零号模组",
       side: "server_only",
     });
+
+    // Confirmed misses were cached as complete -> immediate resync is unchanged with 0 fetches
+    const fetchSpy2 = vi.spyOn(globalThis, "fetch");
+    const third = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: payload,
+      }),
+      env,
+    );
+    expect(third.status).toBe(200);
+    expect(await third.json()).toEqual({ status: "unchanged", serverId: "s1" });
+    expect(fetchSpy2).not.toHaveBeenCalled();
+    fetchSpy2.mockRestore();
 
     const rebuild = await worker.fetch(
       new Request("http://localhost/api/rebuild", {
@@ -254,5 +303,275 @@ describe("Cloudflare Worker routes", () => {
       env,
     );
     expect(rebuild.status).toBe(200);
+  });
+
+  it("enriches 500 new mods across 5 incremental batches with CurseForge lookup", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket, { CURSEFORGE_API_KEY: "cf-test-key" });
+
+    await bucket.put(
+      "config/servers.json",
+      JSON.stringify({
+        servers: [{ id: "s1", name: "大服", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 }],
+      }),
+    );
+
+    const mods = makeMods(500);
+    const mrChunkSizes: number[] = [];
+    const cfChunkSizes: number[] = [];
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("api.modrinth.com/v2/version_files")) {
+        const body = JSON.parse(String(init?.body)) as { hashes: string[] };
+        mrChunkSizes.push(body.hashes.length);
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url.includes("api.curseforge.com/v1/fingerprints/432")) {
+        const body = JSON.parse(String(init?.body)) as { fingerprints: number[] };
+        cfChunkSizes.push(body.fingerprints.length);
+        return new Response(
+          JSON.stringify({
+            data: {
+              exactMatches: body.fingerprints.map((fp) => ({
+                id: fp,
+                file: { fileFingerprint: fp },
+              })),
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("api.curseforge.com/v1/mods")) {
+        const body = JSON.parse(String(init?.body)) as { modIds: number[] };
+        return new Response(
+          JSON.stringify({
+            data: body.modIds.map((id) => ({
+              id,
+              slug: `cf-mod-${id}`,
+              name: `CF Mod ${id}`,
+              summary: "CF description",
+              links: { websiteUrl: `https://www.curseforge.com/minecraft/mc-mods/cf-mod-${id}` },
+            })),
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const payload = JSON.stringify({
+      serverId: "s1",
+      inventoryHash: "hash-0000000000000500",
+      scannedAt: "2026-12-10T03:00:00Z",
+      mods,
+    });
+
+    for (let round = 1; round <= 4; round += 1) {
+      const resp = await worker.fetch(
+        new Request("http://localhost/api/sync", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer secret-sync-token",
+            "content-type": "application/json",
+          },
+          body: payload,
+        }),
+        env,
+      );
+      expect(resp.status).toBe(202);
+      expect(await resp.json()).toEqual({
+        status: "partial",
+        serverId: "s1",
+        processed: 100,
+        remaining: 500 - round * 100,
+      });
+    }
+
+    const finalResp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: payload,
+      }),
+      env,
+    );
+    expect(finalResp.status).toBe(200);
+    expect(await finalResp.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+
+    expect(mrChunkSizes).toEqual([100, 100, 100, 100, 100]);
+    expect(cfChunkSizes).toEqual([50, 50, 50, 50, 50, 50, 50, 50, 50, 50]);
+    fetchSpy.mockRestore();
+
+    const catResp = await worker.fetch(new Request("http://localhost/catalog.json"), env);
+    const catalog = (await catResp.json()) as {
+      servers: Array<{
+        mods: Array<{ nameEn: string; links: { curseforge: string | null } }>;
+      }>;
+    };
+    expect(catalog.servers[0]?.mods).toHaveLength(500);
+    expect(catalog.servers[0]?.mods[0]?.nameEn).toBe("CF Mod 1000");
+    expect(catalog.servers[0]?.mods[499]?.links.curseforge).toBe(
+      "https://www.curseforge.com/minecraft/mc-mods/cf-mod-1499",
+    );
+  });
+
+  it("does not permanently cache null on transient upstream error and retries on same inventoryHash", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+
+    await bucket.put(
+      "config/servers.json",
+      JSON.stringify({
+        servers: [
+          { id: "s1", name: "测试服", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 },
+        ],
+      }),
+    );
+
+    const mods = makeMods(5);
+    let modrinthHealthy = false;
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (!modrinthHealthy) {
+        return new Response("upstream error", { status: 503 });
+      }
+      if (url.includes("/v2/version_files")) {
+        return new Response(
+          JSON.stringify({
+            [mods[0].sha512]: { project_id: "proj0", version_number: "1.0.0" },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/v2/projects")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "proj0",
+              slug: "recovered-mod",
+              title: "Recovered Mod",
+              description: "Now recovered",
+              icon_url: null,
+              categories: ["utility"],
+              client_side: "required",
+              server_side: "required",
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const payload = JSON.stringify({
+      serverId: "s1",
+      inventoryHash: "hash-0000000000000503",
+      scannedAt: "2026-12-10T04:00:00Z",
+      mods,
+    });
+
+    const first = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: payload,
+      }),
+      env,
+    );
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+      partialEnrichment: true,
+      failedCount: 5,
+    });
+
+    // Transient failure must not write null cache entries
+    const cacheAfterFail = await bucket.get(MOD_CACHE_KEY);
+    expect(cacheAfterFail).toBeNull();
+
+    // Recover Modrinth and re-send the exact same inventoryHash
+    modrinthHealthy = true;
+    const second = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: payload,
+      }),
+      env,
+    );
+    expect(second.status).toBe(200);
+    expect(await second.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+
+    const catResp = await worker.fetch(new Request("http://localhost/catalog.json"), env);
+    const catalog = (await catResp.json()) as {
+      servers: Array<{
+        mods: Array<{ nameEn: string; categories: string[]; links: { modrinth: string | null } }>;
+      }>;
+    };
+    expect(catalog.servers[0]?.mods[0]).toMatchObject({
+      nameEn: "Recovered Mod",
+      categories: ["实用工具"],
+      links: { modrinth: "https://modrinth.com/mod/recovered-mod" },
+    });
+
+    fetchSpy.mockRestore();
+  });
+
+  it("returns 502 on multi-batch sync when upstream fails with zero progress", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+    const mods = makeMods(120);
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("down", { status: 503 }));
+
+    const resp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "s1",
+          inventoryHash: "hash-0000000000000120",
+          scannedAt: "2026-12-10T05:00:00Z",
+          mods,
+        }),
+      }),
+      env,
+    );
+
+    expect(resp.status).toBe(502);
+    expect(await resp.json()).toEqual({
+      status: "error",
+      error: "enrichment_upstream_failed",
+      serverId: "s1",
+      failed: 100,
+      remaining: 20,
+    });
+    fetchSpy.mockRestore();
   });
 });

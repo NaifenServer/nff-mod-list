@@ -1,5 +1,12 @@
-import { RawInventoryRequestSchema } from "../domain/schema.js";
-import { enrichUncachedBatch, readR2Json, rebuildPublishedCatalog } from "./enrichment.js";
+import { type RawInventoryRequest, RawInventoryRequestSchema } from "../domain/schema.js";
+import {
+  enrichUncachedBatch,
+  needsModEnrichment,
+  readModCacheIndex,
+  readR2Json,
+  rebuildPublishedCatalog,
+  writeModCacheIndex,
+} from "./enrichment.js";
 
 export interface WorkerEnv {
   MOD_CATALOG: R2Bucket;
@@ -86,44 +93,73 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
   const inventory = parsed.data;
   const rawKey = `raw/${inventory.serverId}.json`;
 
-  // Fast path: unchanged inventoryHash -> 1 R2 read, 0 external calls
+  // Fast path: unchanged inventoryHash and complete enrichment -> 1 R2 read, 0 external calls
   const existing = await readR2Json(env.MOD_CATALOG, rawKey, (raw) =>
     RawInventoryRequestSchema.parse(raw),
   );
-  if (existing && existing.inventoryHash === inventory.inventoryHash) {
+  if (
+    existing &&
+    existing.inventoryHash === inventory.inventoryHash &&
+    !existing.enrichmentIncomplete
+  ) {
     return jsonResponse({ status: "unchanged", serverId: inventory.serverId }, 200);
   }
 
-  // Check which SHA-512 hashes already exist in R2 cache
+  // Load aggregated mod cache index (1 R2 read)
+  const cacheIndex = await readModCacheIndex(env.MOD_CATALOG);
+  const hasCfKey = Boolean(env.CURSEFORGE_API_KEY);
+  const existingCacheMap = new Map(Object.entries(cacheIndex.records));
+
+  const seenSha = new Set<string>();
   const uncached: typeof inventory.mods = [];
-  await Promise.all(
-    inventory.mods.map(async (mod) => {
-      const head = await env.MOD_CATALOG.head(`cache/mods/${mod.sha512}.json`);
-      if (!head) {
-        uncached.push(mod);
-      }
-    }),
-  );
+  for (const mod of inventory.mods) {
+    if (seenSha.has(mod.sha512)) continue;
+    seenSha.add(mod.sha512);
+    if (needsModEnrichment(cacheIndex.records[mod.sha512], hasCfKey)) {
+      uncached.push(mod);
+    }
+  }
+
+  let hadTransientError = false;
+  let failedCount = 0;
 
   if (uncached.length > 0) {
-    const records = await enrichUncachedBatch({
+    const result = await enrichUncachedBatch({
       uncachedMods: uncached,
       curseforgeApiKey: env.CURSEFORGE_API_KEY,
+      existingCache: existingCacheMap,
     });
-    await Promise.all(
-      records.map((rec) =>
-        env.MOD_CATALOG.put(`cache/mods/${rec.sha512}.json`, JSON.stringify(rec), {
-          httpMetadata: { contentType: "application/json; charset=utf-8" },
-        }),
-      ),
-    );
-    const remaining = uncached.length - records.length;
+    hadTransientError = result.hadTransientError;
+    failedCount = result.failedCount;
+
+    if (result.recordsToPersist.length > 0) {
+      for (const rec of result.recordsToPersist) {
+        cacheIndex.records[rec.sha512] = rec;
+        existingCacheMap.set(rec.sha512, rec);
+      }
+      cacheIndex.updatedAt = new Date().toISOString();
+      await writeModCacheIndex(env.MOD_CATALOG, cacheIndex);
+    }
+
+    const remaining = uncached.length - result.attemptedCount;
     if (remaining > 0) {
+      if (result.completeCount === 0 && result.hadTransientError) {
+        return jsonResponse(
+          {
+            status: "error",
+            error: "enrichment_upstream_failed",
+            serverId: inventory.serverId,
+            failed: result.failedCount,
+            remaining,
+          },
+          502,
+        );
+      }
       return jsonResponse(
         {
           status: "partial",
           serverId: inventory.serverId,
-          processed: records.length,
+          processed: result.attemptedCount,
           remaining,
         },
         202,
@@ -131,15 +167,28 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
     }
   }
 
-  await env.MOD_CATALOG.put(rawKey, JSON.stringify(inventory), {
+  const storedInventory: RawInventoryRequest = hadTransientError
+    ? { ...inventory, enrichmentIncomplete: true }
+    : {
+        serverId: inventory.serverId,
+        inventoryHash: inventory.inventoryHash,
+        scannedAt: inventory.scannedAt,
+        mods: inventory.mods,
+      };
+
+  await env.MOD_CATALOG.put(rawKey, JSON.stringify(storedInventory), {
     httpMetadata: { contentType: "application/json; charset=utf-8" },
   });
 
-  const catalog = await rebuildPublishedCatalog(env.MOD_CATALOG);
+  const catalog = await rebuildPublishedCatalog(env.MOD_CATALOG, {
+    cacheBySha512: existingCacheMap,
+    rawOverrides: new Map([[inventory.serverId, storedInventory]]),
+  });
   return jsonResponse({
     status: "updated",
     serverId: inventory.serverId,
     serverCount: catalog.servers.length,
+    ...(hadTransientError ? { partialEnrichment: true, failedCount } : {}),
   });
 }
 

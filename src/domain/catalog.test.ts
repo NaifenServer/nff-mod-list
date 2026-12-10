@@ -214,6 +214,8 @@ describe("mergeServerCatalog", () => {
               versionNumber: "19.0",
             },
             curseforge: null,
+            cfChecked: false,
+            incomplete: false,
             cachedAt: "2026-12-10T00:00:00Z",
           },
         ],
