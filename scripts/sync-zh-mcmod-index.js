@@ -1,10 +1,6 @@
-import { execFile } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { promisify } from "node:util";
-
-const execFileAsync = promisify(execFile);
 
 export const DEFAULT_HMCL_MOD_CSV_URL =
   "https://raw.githubusercontent.com/HMCL-dev/HMCL/main/HMCL/src/main/resources/assets/addon/mod.csv";
@@ -181,23 +177,30 @@ async function main() {
 
   if (!opts.upload) return;
 
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID ?? "";
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN ?? "";
+  if (!accountId || !apiToken) {
+    throw new Error("Missing CLOUDFLARE_ACCOUNT_ID or CLOUDFLARE_API_TOKEN for R2 upload");
+  }
+
   await runWithConcurrency(shardNames, 4, async (shard) => {
     const filePath = path.join(opts.out, `${shard}.json`);
-    const objectTarget = `${opts.bucket}/index/zh-mcmod/${shard}.json`;
-    await execFileAsync("pnpm", [
-      "dlx",
-      "wrangler",
-      "r2",
-      "object",
-      "put",
-      objectTarget,
-      "--file",
-      filePath,
-      "--content-type",
-      "application/json",
-      "--remote",
-    ]);
-    console.log(`[uploaded] ${objectTarget}`);
+    const objectKey = `index/zh-mcmod/${shard}.json`;
+    const body = await fs.readFile(filePath);
+    const url = `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/r2/buckets/${encodeURIComponent(opts.bucket)}/objects/${encodeURIComponent(objectKey)}`;
+    const resp = await fetch(url, {
+      method: "PUT",
+      headers: {
+        authorization: `Bearer ${apiToken}`,
+        "content-type": "application/json",
+      },
+      body,
+    });
+    if (!resp.ok) {
+      const text = await resp.text();
+      throw new Error(`Upload ${objectKey} failed: HTTP ${resp.status} ${text}`);
+    }
+    console.log(`[uploaded] ${opts.bucket}/${objectKey}`);
   });
 
   if (opts.rebuildUrl && opts.rebuildToken) {
