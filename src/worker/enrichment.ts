@@ -395,7 +395,7 @@ export async function rebuildPublishedCatalog(
     cacheBySha512 = new Map(Object.entries(cacheIndex.records));
   }
 
-  // Determine only the sharded index buckets needed by present modIds/slugs
+  // Determine only the sharded index buckets (0-f) needed by present modIds/slugs
   const neededBuckets = new Set<string>();
   for (const rawInv of rawByServer.values()) {
     for (const raw of rawInv.mods) {
@@ -404,6 +404,8 @@ export async function rebuildPublishedCatalog(
       const cached = cacheBySha512.get(raw.sha512);
       const mrSlug = cached?.modrinth?.slug;
       if (mrSlug) neededBuckets.add(getIndexBucketKey(mrSlug));
+      const cfSlug = cached?.curseforge?.slug;
+      if (cfSlug) neededBuckets.add(getIndexBucketKey(cfSlug));
     }
   }
 

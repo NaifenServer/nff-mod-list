@@ -13,7 +13,9 @@
     "fix": "biome check --write .",
     "test": "vitest run",
     "check": "pnpm lint && pnpm typecheck",
-    "verify": "pnpm check && pnpm test && pnpm build"
+    "verify": "pnpm check && pnpm test && pnpm build",
+    "index:build": "node scripts/sync-zh-mcmod-index.js",
+    "index:upload": "node scripts/sync-zh-mcmod-index.js --upload"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

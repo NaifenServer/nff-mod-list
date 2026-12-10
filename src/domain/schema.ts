@@ -187,6 +187,7 @@ export const CommunityIndexEntrySchema = z.object({
   nameZh: z.string().optional(),
   mcmodId: z.union([z.string(), z.number()]).optional(),
   cfSlug: z.string().optional(),
+  mrSlug: z.string().optional(),
 });
 
 export type CommunityIndexEntry = z.infer<typeof CommunityIndexEntrySchema>;

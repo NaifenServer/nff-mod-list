@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildShardedIndex,
+  getIndexBucketKey as getScriptBucketKey,
+  parseHmclModCsv,
+} from "../../scripts/sync-zh-mcmod-index.js";
+import {
   buildSearchFallbacks,
   computeSideCounts,
   filterAndSortMods,
   formatExportMarkdown,
   formatExportText,
+  getIndexBucketKey,
   mergeServerCatalog,
   parseBracketChinesePrefix,
   stripJsoncComments,
@@ -234,7 +240,7 @@ describe("mergeServerCatalog", () => {
     expect(merged.mods[0]?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
   });
 
-  it("maps and deduplicates CurseForge categories and falls back cfUrl to curseforge.slug", () => {
+  it("maps and deduplicates CurseForge categories and resolves community index via cfSlug", () => {
     const sha = "b".repeat(128);
     const merged = mergeServerCatalog({
       serverConfig: {
@@ -288,14 +294,88 @@ describe("mergeServerCatalog", () => {
           },
         ],
       ]),
-      communityIndex: new Map(),
+      communityIndex: new Map([
+        [
+          "custom-tech-slug",
+          {
+            nameZh: "自定义科技",
+            mcmodId: 12345,
+            cfSlug: "custom-tech-slug",
+            mrSlug: "custom-tech-mr",
+          },
+        ],
+      ]),
       overrides: {},
     });
 
     const mod = merged.mods[0];
     expect(mod?.categories).toEqual(["科技", "前置库"]);
-    expect(mod?.links.curseforge).toBe(
-      "https://www.curseforge.com/minecraft/mc-mods/custom-tech-slug",
-    );
+    expect(mod?.nameZh).toBe("自定义科技");
+    expect(mod?.links).toEqual({
+      modrinth: "https://modrinth.com/mod/custom-tech-mr",
+      curseforge: "https://www.curseforge.com/minecraft/mc-mods/custom-tech-slug",
+      mcmod: "https://www.mcmod.cn/class/12345.html",
+    });
+  });
+});
+
+describe("sync-zh-mcmod-index parser and sharding", () => {
+  it("parses HMCL addon/mod.csv, filters CJK names, rejects malformed slugs, and matches TS shard keys", () => {
+    const csv = [
+      "# comment",
+      "260,applied-energistics-2,ae2,应用能源2,Applied Energistics 2,AE2,appliedenergistics2;ae2",
+      "2230,tweakeroo,tweakeroo,Tweakeroo,,,tweakeroo",
+      '6601,,unsuspicious-stew",Unsuspicious Stew (Reloaded),,,unsuspicious-stew',
+      "459,jei,jei,JEI物品管理器,Just Enough Items,JEI,jei;JEI",
+      "9999,jei-fake,jei-fake,假JEI,,,jei",
+      "12345,,some-mod,没有中文名,,,minecraft",
+    ].join("\n");
+
+    const parsed = parseHmclModCsv(csv);
+    expect(parsed).toHaveLength(6);
+    expect(parsed[1]?.nameZh).toBeUndefined();
+    expect(parsed[2]?.mrSlug).toBeUndefined();
+
+    const shards = buildShardedIndex(parsed);
+    expect(Object.keys(shards).sort()).toEqual([
+      "0",
+      "1",
+      "2",
+      "3",
+      "4",
+      "5",
+      "6",
+      "7",
+      "8",
+      "9",
+      "a",
+      "b",
+      "c",
+      "d",
+      "e",
+      "f",
+    ]);
+
+    for (const key of ["ae2", "appliedenergistics2", "jei", "tweakeroo", "unsuspicious-stew"]) {
+      expect(getScriptBucketKey(key)).toBe(getIndexBucketKey(key));
+    }
+
+    const jeiEntry = shards[getIndexBucketKey("jei")]?.jei;
+    expect(jeiEntry).toEqual({
+      mcmodId: 459,
+      nameZh: "JEI物品管理器",
+      cfSlug: "jei",
+      mrSlug: "jei",
+    });
+
+    const tweakEntry = shards[getIndexBucketKey("tweakeroo")]?.tweakeroo;
+    expect(tweakEntry).toEqual({
+      mcmodId: 2230,
+      cfSlug: "tweakeroo",
+      mrSlug: "tweakeroo",
+    });
+
+    // Generic loader/game keys like "minecraft" are excluded
+    expect(shards[getIndexBucketKey("minecraft")]?.minecraft).toBeUndefined();
   });
 });

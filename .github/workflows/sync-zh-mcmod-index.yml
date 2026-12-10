@@ -1,0 +1,31 @@
+name: Sync zh-mcmod Community Index to R2
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * 1"
+
+jobs:
+  sync-index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Generate and upload sharded zh-mcmod index to R2
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          NFF_REBUILD_URL: ${{ secrets.NFF_REBUILD_URL }}
+          NFF_REBUILD_TOKEN: ${{ secrets.NFF_REBUILD_TOKEN }}
+        run: node scripts/sync-zh-mcmod-index.js --upload

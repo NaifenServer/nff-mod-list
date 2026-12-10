@@ -81,11 +81,15 @@ export function buildSearchFallbacks(nameEn: string, nameZh: string | null): Sea
   };
 }
 
-/** Deterministic shard bucket for `index/zh-mcmod/<bucket>.json`. */
+/** Deterministic 16-bucket FNV-1a hex shard for `index/zh-mcmod/<bucket>.json`. */
 export function getIndexBucketKey(modIdOrSlug: string): string {
   const clean = modIdOrSlug.trim().toLowerCase();
-  const first = clean[0] ?? "_";
-  return /^[a-z0-9]$/.test(first) ? first : "_";
+  let hash = 2166136261;
+  for (let i = 0; i < clean.length; i += 1) {
+    hash ^= clean.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return ((hash >>> 0) & 0xf).toString(16);
 }
 
 export function parseBracketChinesePrefix(filename: string): string | null {
@@ -215,6 +219,9 @@ export function mergeServerCatalog(input: {
       input.communityIndex.get(modId.toLowerCase()) ??
       (cached?.modrinth?.slug
         ? input.communityIndex.get(cached.modrinth.slug.toLowerCase())
+        : undefined) ??
+      (cached?.curseforge?.slug
+        ? input.communityIndex.get(cached.curseforge.slug.toLowerCase())
         : undefined);
 
     const nameEn = (
@@ -261,7 +268,9 @@ export function mergeServerCatalog(input: {
         ? override.links.modrinth
         : cached?.modrinth?.slug
           ? `https://modrinth.com/mod/${cached.modrinth.slug}`
-          : null;
+          : indexHit?.mrSlug
+            ? `https://modrinth.com/mod/${indexHit.mrSlug}`
+            : null;
 
     const cfSlug = indexHit?.cfSlug;
     const cfUrl =
