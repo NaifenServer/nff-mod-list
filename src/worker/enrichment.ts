@@ -1,10 +1,10 @@
 import { getIndexBucketKey, mergeServerCatalog, stripJsoncComments } from "../domain/catalog.js";
 import {
   type CachedModRecord,
+  CachedModRecordSchema,
   type CommunityIndexEntry,
   CommunityIndexEntrySchema,
   type ModCacheIndex,
-  ModCacheIndexSchema,
   type ModOverride,
   OverridesConfigSchema,
   type PublishedCatalog,
@@ -95,10 +95,49 @@ export async function readR2Json<T>(
   return parse(raw);
 }
 
+function normalizeHttpUrl(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? trimmed : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function readModCacheIndex(bucket: R2Bucket): Promise<ModCacheIndex> {
   try {
-    const parsed = await readR2Json(bucket, MOD_CACHE_KEY, (raw) => ModCacheIndexSchema.parse(raw));
-    return parsed ?? emptyModCacheIndex();
+    const raw = await readR2Json(bucket, MOD_CACHE_KEY, (val) => val);
+    if (!raw || typeof raw !== "object") return emptyModCacheIndex();
+    const obj = raw as Record<string, unknown>;
+    if (obj.schemaVersion !== 1 || !obj.records || typeof obj.records !== "object") {
+      return emptyModCacheIndex();
+    }
+    const records: Record<string, CachedModRecord> = {};
+    for (const [sha, entry] of Object.entries(obj.records as Record<string, unknown>)) {
+      if (!entry || typeof entry !== "object") continue;
+      const rec = structuredClone(entry) as Record<string, unknown>;
+      if (rec.modrinth && typeof rec.modrinth === "object") {
+        const mr = rec.modrinth as Record<string, unknown>;
+        mr.iconUrl = normalizeHttpUrl(mr.iconUrl as string | null | undefined);
+      }
+      if (rec.curseforge && typeof rec.curseforge === "object") {
+        const cf = rec.curseforge as Record<string, unknown>;
+        cf.iconUrl = normalizeHttpUrl(cf.iconUrl as string | null | undefined);
+        cf.websiteUrl = normalizeHttpUrl(cf.websiteUrl as string | null | undefined);
+      }
+      const parsed = CachedModRecordSchema.safeParse(rec);
+      if (parsed.success) {
+        records[sha] = parsed.data;
+      }
+    }
+    return {
+      schemaVersion: 1,
+      updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : "",
+      records,
+    };
   } catch {
     return emptyModCacheIndex();
   }
@@ -283,7 +322,7 @@ export async function enrichUncachedBatch(options: {
             slug: mrProj.slug,
             title: mrProj.title,
             description: mrProj.description ?? "",
-            iconUrl: mrProj.icon_url ?? null,
+            iconUrl: normalizeHttpUrl(mrProj.icon_url),
             categories: mrProj.categories ?? [],
             clientSide: mrProj.client_side ?? "unknown",
             serverSide: mrProj.server_side ?? "unknown",
@@ -301,8 +340,8 @@ export async function enrichUncachedBatch(options: {
               slug: cfMod.slug,
               name: cfMod.name,
               summary: cfMod.summary ?? "",
-              iconUrl: cfMod.logo?.thumbnailUrl ?? cfMod.logo?.url ?? null,
-              websiteUrl: cfMod.links?.websiteUrl ?? null,
+              iconUrl: normalizeHttpUrl(cfMod.logo?.thumbnailUrl) ?? normalizeHttpUrl(cfMod.logo?.url),
+              websiteUrl: normalizeHttpUrl(cfMod.links?.websiteUrl),
               categories: [
                 ...new Set(
                   (cfMod.categories ?? [])
