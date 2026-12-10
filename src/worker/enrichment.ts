@@ -43,6 +43,12 @@ interface CurseForgeFingerprintMatch {
   file?: { fileFingerprint?: number };
 }
 
+interface CurseForgeCategoryResponse {
+  id?: number;
+  slug?: string;
+  name?: string;
+}
+
 interface CurseForgeModResponse {
   id: number;
   slug: string;
@@ -50,6 +56,7 @@ interface CurseForgeModResponse {
   summary?: string;
   logo?: { thumbnailUrl?: string; url?: string } | null;
   links?: { websiteUrl?: string };
+  categories?: CurseForgeCategoryResponse[];
 }
 
 export interface EnrichBatchResult {
@@ -296,6 +303,13 @@ export async function enrichUncachedBatch(options: {
               summary: cfMod.summary ?? "",
               iconUrl: cfMod.logo?.thumbnailUrl ?? cfMod.logo?.url ?? null,
               websiteUrl: cfMod.links?.websiteUrl ?? null,
+              categories: [
+                ...new Set(
+                  (cfMod.categories ?? [])
+                    .map((c) => (c.slug ?? c.name ?? "").trim().toLowerCase())
+                    .filter(Boolean),
+                ),
+              ],
             }
           : null;
 

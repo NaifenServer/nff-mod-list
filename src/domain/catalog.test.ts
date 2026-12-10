@@ -233,4 +233,69 @@ describe("mergeServerCatalog", () => {
     expect(merged.mods[0]?.side).toBe("both_required");
     expect(merged.mods[0]?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
   });
+
+  it("maps and deduplicates CurseForge categories and falls back cfUrl to curseforge.slug", () => {
+    const sha = "b".repeat(128);
+    const merged = mergeServerCatalog({
+      serverConfig: {
+        id: "srv1",
+        name: "测试服",
+        loader: "NeoForge",
+        mcVersion: "1.21.1",
+        port: 25565,
+        hidden: false,
+      },
+      rawInventory: {
+        serverId: "srv1",
+        inventoryHash: "0123456789abcdef0123456789abcdef",
+        scannedAt: "2026-12-10T00:00:00Z",
+        mods: [
+          {
+            filename: "custom-tech.jar",
+            sizeBytes: 456,
+            sha512: sha,
+            murmur2: 54321,
+            jarMeta: {
+              loaderHint: "neoforge",
+              modId: "custom_tech_internal",
+              displayName: "Custom Tech",
+              version: "2.0.0",
+              description: null,
+              sideHint: "unknown",
+            },
+          },
+        ],
+      },
+      cacheBySha512: new Map([
+        [
+          sha,
+          {
+            sha512: sha,
+            murmur2: 54321,
+            modrinth: null,
+            curseforge: {
+              modId: 99999,
+              slug: "custom-tech-slug",
+              name: "Custom Tech",
+              summary: "CF summary",
+              iconUrl: null,
+              websiteUrl: null,
+              categories: ["technology", "technology-energy", "library-api"],
+            },
+            cfChecked: true,
+            incomplete: false,
+            cachedAt: "2026-12-10T00:00:00Z",
+          },
+        ],
+      ]),
+      communityIndex: new Map(),
+      overrides: {},
+    });
+
+    const mod = merged.mods[0];
+    expect(mod?.categories).toEqual(["科技", "前置库"]);
+    expect(mod?.links.curseforge).toBe(
+      "https://www.curseforge.com/minecraft/mc-mods/custom-tech-slug",
+    );
+  });
 });

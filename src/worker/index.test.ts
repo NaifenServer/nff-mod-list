@@ -305,7 +305,7 @@ describe("Cloudflare Worker routes", () => {
     expect(rebuild.status).toBe(200);
   });
 
-  it("enriches 500 new mods across 5 incremental batches with CurseForge lookup", async () => {
+  it("enriches 500 new mods across 5 incremental batches with CurseForge categories", async () => {
     const bucket = new MemoryR2Bucket();
     const env = makeEnv(bucket, { CURSEFORGE_API_KEY: "cf-test-key" });
 
@@ -352,6 +352,7 @@ describe("Cloudflare Worker routes", () => {
               name: `CF Mod ${id}`,
               summary: "CF description",
               links: { websiteUrl: `https://www.curseforge.com/minecraft/mc-mods/cf-mod-${id}` },
+              categories: [{ slug: "technology-automation" }, { slug: "library-api" }],
             })),
           }),
           { status: 200 },
@@ -413,11 +414,11 @@ describe("Cloudflare Worker routes", () => {
     const catResp = await worker.fetch(new Request("http://localhost/catalog.json"), env);
     const catalog = (await catResp.json()) as {
       servers: Array<{
-        mods: Array<{ nameEn: string; links: { curseforge: string | null } }>;
+        mods: Array<{ categories: string[]; links: { curseforge: string | null } }>;
       }>;
     };
     expect(catalog.servers[0]?.mods).toHaveLength(500);
-    expect(catalog.servers[0]?.mods[0]?.nameEn).toBe("CF Mod 1000");
+    expect(catalog.servers[0]?.mods[0]?.categories).toEqual(["科技", "前置库"]);
     expect(catalog.servers[0]?.mods[499]?.links.curseforge).toBe(
       "https://www.curseforge.com/minecraft/mc-mods/cf-mod-1499",
     );

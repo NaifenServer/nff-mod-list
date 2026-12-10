@@ -239,9 +239,13 @@ export function mergeServerCatalog(input: {
       jarSideHint: raw.jarMeta?.sideHint,
     });
 
+    const rawCategories =
+      (cached?.modrinth?.categories?.length ?? 0) > 0
+        ? (cached?.modrinth?.categories ?? [])
+        : (cached?.curseforge?.categories ?? []);
     const categories = override?.categories
       ? override.categories
-      : (cached?.modrinth?.categories ?? []).map((c) => CATEGORY_ZH[c] ?? c);
+      : [...new Set(rawCategories.map((c) => CATEGORY_ZH[c.toLowerCase()] ?? c))];
 
     const rawDescription =
       override?.description !== undefined
@@ -264,7 +268,11 @@ export function mergeServerCatalog(input: {
       override?.links?.curseforge !== undefined
         ? override.links.curseforge
         : (cached?.curseforge?.websiteUrl ??
-          (cfSlug ? `https://www.curseforge.com/minecraft/mc-mods/${cfSlug}` : null));
+          (cached?.curseforge?.slug
+            ? `https://www.curseforge.com/minecraft/mc-mods/${cached.curseforge.slug}`
+            : cfSlug
+              ? `https://www.curseforge.com/minecraft/mc-mods/${cfSlug}`
+              : null));
 
     const mcmodUrl =
       override?.links?.mcmod !== undefined
