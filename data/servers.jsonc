@@ -27,20 +27,15 @@
       "hidden": false
     },
     {
-      "id": "ISG1.3-mods",
-      "name": "ISG 1.3（模组）",
-      "loader": "Forge",
+      "id": "ISG1.3",
+      "name": "ISG 1.3",
       "mcVersion": "1.16.5",
       "port": null,
-      "hidden": false
-    },
-    {
-      "id": "ISG1.3-plugins",
-      "name": "ISG 1.3（插件）",
-      "loader": "Paper",
-      "mcVersion": "1.16.5",
-      "port": null,
-      "hidden": false
+      "hidden": false,
+      "sources": [
+        { "inventoryId": "ISG1.3-mods", "kind": "mod", "loader": "Forge" },
+        { "inventoryId": "ISG1.3-plugins", "kind": "plugin", "loader": "Paper" }
+      ]
     },
     {
       "id": "Thaumaturge",
