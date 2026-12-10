@@ -1,7 +1,9 @@
 <script lang="ts">
-  import { ArrowUpDown, Check, Search } from "@lucide/svelte";
+  import { ArrowUpDown, Boxes, Check, Plug, Search } from "@lucide/svelte";
   import { onMount } from "svelte";
+  import { getServerLoaders } from "./domain/catalog.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
+  import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
   import ServerHeader from "./ui/components/ServerHeader.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
@@ -10,6 +12,7 @@
   import { installDelegatedTooltips } from "./ui/shared/tooltip.js";
 
   const store = createCatalogStore();
+  let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
 
   onMount(() => {
     installDelegatedTooltips(document.body);
@@ -34,6 +37,9 @@
     <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
       {#if store.activeServer}
         {@const srv = store.activeServer}
+        {@const loaders = getServerLoaders(srv)}
+        {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
+        {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin"}
 
         <ServerHeader
           server={srv}
@@ -42,7 +48,7 @@
           onExport={(fmt) => store.exportFiltered(fmt)}
         />
 
-        <!-- Search + Sort Toolbar -->
+        <!-- Search + Quick-Jump + Sort Toolbar -->
         <div class="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
           <div class="relative flex-1 min-w-[220px]">
             <Search
@@ -50,15 +56,39 @@
             />
             <Input
               bind:value={store.searchQuery}
-              placeholder="搜索模组中文名、英文名、描述或文件名..."
+              placeholder={store.isActiveHybrid
+                ? "搜索中文名、英文名、描述或文件名..."
+                : "搜索模组中文名、英文名、描述或文件名..."}
               class="pl-8"
             />
           </div>
 
-          <div class="flex items-center gap-1.5">
-            <span class="text-xs text-muted-foreground">
-              显示{store.filteredMods.length}/{srv.mods.length}
-            </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            {#if store.isActiveHybrid}
+              <Button
+                variant="outline"
+                size="sm"
+                onclick={() => hybridListRef?.jumpToSection("mod")}
+                class="border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+              >
+                <Boxes />
+                <span>模组 ({store.filteredModItems.length})</span>
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onclick={() => hybridListRef?.jumpToSection("plugin")}
+                class="border-violet-500/35 text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
+              >
+                <Plug />
+                <span>插件 ({store.filteredPluginItems.length})</span>
+              </Button>
+            {:else}
+              <span class="text-xs text-muted-foreground">
+                显示{store.filteredMods.length}/{srv.mods.length}
+              </span>
+            {/if}
+
             <Button
               variant={store.sortBy === "name" ? "secondary" : "outline"}
               size="sm"
@@ -78,11 +108,23 @@
           </div>
         </div>
 
-        <ModVirtualList
-          mods={store.filteredMods}
-          serverId={srv.id}
-          onResetFilters={() => store.resetFilters()}
-        />
+        {#if store.isActiveHybrid}
+          <HybridModList
+            bind:this={hybridListRef}
+            mods={store.filteredModItems}
+            plugins={store.filteredPluginItems}
+            {modLoader}
+            {pluginLoader}
+            serverId={srv.id}
+            onResetFilters={() => store.resetFilters()}
+          />
+        {:else}
+          <ModVirtualList
+            mods={store.filteredMods}
+            serverId={srv.id}
+            onResetFilters={() => store.resetFilters()}
+          />
+        {/if}
       {/if}
     </main>
   </div>

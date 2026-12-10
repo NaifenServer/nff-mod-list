@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Menu, X } from "@lucide/svelte";
+  import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import { SIDE_FACET_ORDER, SIDE_TAG_LABELS } from "../../domain/schema.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
@@ -51,6 +52,11 @@
       <div class="space-y-1">
         {#each store.servers as srv (srv.id)}
           {@const active = store.activeServer?.id === srv.id}
+          {@const hybrid = isHybridServer(srv)}
+          {@const loaders = getServerLoaders(srv)}
+          {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
+          {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
+          {@const total = Math.max(1, srv.mods.length)}
           <button
             type="button"
             onclick={() => {
@@ -58,7 +64,7 @@
               mobileDrawerOpen = false;
             }}
             class={[
-              "w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
+              "group w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
               active
                 ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
                 : "border-transparent hover:bg-muted/60",
@@ -68,11 +74,56 @@
               <span class="truncate text-xs font-medium">{srv.name}</span>
               <span class="font-mono text-[11px] text-muted-foreground">{srv.mods.length}</span>
             </div>
-            <div class="mt-0.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
-              <span>{srv.loader}</span>
+            <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
+              {#if hybrid}
+                {#each loaders as loader, idx (`${loader.kind}:${loader.name}`)}
+                  {#if idx > 0}
+                    <span class="text-muted-foreground">+</span>
+                  {/if}
+                  <span
+                    class={[
+                      "transition-colors duration-200",
+                      loader.kind === "plugin"
+                        ? active
+                          ? "font-medium text-violet-600 dark:text-violet-400"
+                          : "text-muted-foreground group-hover:text-violet-600 dark:group-hover:text-violet-400 group-focus-visible:text-violet-600 dark:group-focus-visible:text-violet-400"
+                        : active
+                          ? "font-medium text-sky-600 dark:text-sky-400"
+                          : "text-muted-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400 group-focus-visible:text-sky-600 dark:group-focus-visible:text-sky-400",
+                    ].join(" ")}
+                  >
+                    {loader.name}
+                  </span>
+                {/each}
+              {:else}
+                <span>{srv.loader}</span>
+              {/if}
               <span>·</span>
               <span class="font-mono">{srv.mcVersion}</span>
             </div>
+            {#if hybrid}
+              <div
+                class={[
+                  "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out",
+                  active
+                    ? "mt-1.5 grid-rows-[1fr] opacity-100"
+                    : "mt-0 grid-rows-[0fr] opacity-0 group-hover:mt-1.5 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-1.5 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100",
+                ].join(" ")}
+              >
+                <div class="overflow-hidden">
+                  <div class="flex h-1 w-full overflow-hidden rounded-full bg-muted">
+                    <div
+                      class="bg-sky-500/80"
+                      style={`width:${Math.round((modCount / total) * 100)}%`}
+                    ></div>
+                    <div
+                      class="bg-violet-500/85"
+                      style={`width:${Math.round((pluginCount / total) * 100)}%`}
+                    ></div>
+                  </div>
+                </div>
+              </div>
+            {/if}
           </button>
         {/each}
       </div>
@@ -142,7 +193,9 @@
       <!-- Category Multi-Select Pills -->
       <section class="space-y-1.5">
         <div class="flex items-center justify-between px-1">
-          <h2 class="text-[11px] font-medium text-muted-foreground">模组分类</h2>
+          <h2 class="text-[11px] font-medium text-muted-foreground">
+            {store.isActiveHybrid ? "分类" : "模组分类"}
+          </h2>
           {#if store.categoryFilters.length > 0}
             <button
               type="button"
