@@ -9,6 +9,7 @@
   import Sidebar from "./ui/components/Sidebar.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
+  import { preloadRemoteFonts } from "./ui/shared/fonts.js";
   import { installDelegatedTooltips } from "./ui/shared/tooltip.js";
 
   const store = createCatalogStore();
@@ -17,7 +18,11 @@
   onMount(() => {
     installDelegatedTooltips(document.body);
     const cleanupTheme = store.initTheme();
-    void store.load();
+    void store.load().then(() => {
+      if (store.catalog) {
+        void preloadRemoteFonts(store.catalog);
+      }
+    });
     return cleanupTheme;
   });
 </script>
