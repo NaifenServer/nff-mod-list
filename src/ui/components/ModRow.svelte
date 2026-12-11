@@ -5,7 +5,13 @@
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
 
-  let { mod }: { mod: ModItem } = $props();
+  let {
+    mod,
+    hideSideBadge = false,
+  }: {
+    mod: ModItem;
+    hideSideBadge?: boolean;
+  } = $props();
 </script>
 
 <article class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -22,7 +28,9 @@
           <Badge variant="muted" class="text-[10px]">缺中文名</Badge>
         {/if}
         <span class="font-mono text-[11px] text-muted-foreground">v{mod.version}</span>
-        <SideBadge side={mod.side} detail={mod.sideDetail} />
+        {#if !hideSideBadge}
+          <SideBadge side={mod.side} detail={mod.sideDetail} />
+        {/if}
       </div>
 
       {#if mod.description}

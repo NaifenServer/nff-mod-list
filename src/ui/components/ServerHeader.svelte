@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Copy } from "@lucide/svelte";
+  import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import type { ServerCatalog } from "../../domain/schema.js";
   import { formatSyncTime } from "../../state/catalog.svelte.js";
   import { Badge } from "../shadcn/badge/index.js";
@@ -16,6 +17,11 @@
     onCopyPort: () => void;
     onExport: (format: "markdown" | "text") => void;
   } = $props();
+
+  const hybrid = $derived(isHybridServer(server));
+  const loaders = $derived(getServerLoaders(server));
+  const modCount = $derived(server.mods.filter((m) => m.kind !== "plugin").length);
+  const pluginCount = $derived(server.mods.filter((m) => m.kind === "plugin").length);
 </script>
 
 <div class="shrink-0 rounded-xl border bg-card p-4 shadow-xs">
@@ -23,11 +29,17 @@
     <div>
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="text-lg font-semibold tracking-tight">{server.name}</h2>
-        <Badge variant="secondary">{server.loader}</Badge>
+        {#each loaders as loader (`${loader.kind}:${loader.name}`)}
+          <Badge variant="secondary">{loader.name}</Badge>
+        {/each}
         <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
       </div>
       <p class="mt-1 text-xs text-muted-foreground">
-        共{server.mods.length}个模组 · 最近同步{formatSyncTime(server.lastSyncedAt)}
+        {#if hybrid}
+          共 {server.mods.length} 项（{modCount} 模组 + {pluginCount} 插件） · 最近同步{formatSyncTime(server.lastSyncedAt)}
+        {:else}
+          共{server.mods.length}个模组 · 最近同步{formatSyncTime(server.lastSyncedAt)}
+        {/if}
       </p>
     </div>
 

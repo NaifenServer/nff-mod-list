@@ -2,12 +2,15 @@ import {
   CATEGORY_ZH,
   type CachedModRecord,
   type CommunityIndexEntry,
+  type EntryKind,
   type ModItem,
   type ModOverride,
   type RawInventoryRequest,
   type SearchFallbacks,
   type ServerCatalog,
   type ServerConfigEntry,
+  type ServerLoader,
+  type ServerSource,
   SIDE_META,
   type SideTag,
   type SortDir,
@@ -71,11 +74,52 @@ export function stripJsoncComments(source: string): string {
   return out;
 }
 
-export function buildSearchFallbacks(nameEn: string, nameZh: string | null): SearchFallbacks {
+export function resolveServerSources(entry: ServerConfigEntry): ServerSource[] {
+  if (entry.sources && entry.sources.length > 0) {
+    return [...entry.sources];
+  }
+  return [
+    {
+      inventoryId: entry.id,
+      kind: "mod",
+      loader: entry.loader ?? "Unknown",
+    },
+  ];
+}
+
+export function getServerLoaders(
+  server: Pick<ServerCatalog, "loader" | "loaders">,
+): ServerLoader[] {
+  if (server.loaders && server.loaders.length > 0) {
+    return [...server.loaders];
+  }
+  return [{ kind: "mod", name: server.loader }];
+}
+
+export function isHybridServer(
+  server: Pick<ServerCatalog, "loader" | "loaders" | "mods">,
+): boolean {
+  const loaders = getServerLoaders(server);
+  const hasModLoader = loaders.some((l) => l.kind === "mod");
+  const hasPluginLoader = loaders.some((l) => l.kind === "plugin");
+  if (hasModLoader && hasPluginLoader) return true;
+  const hasModItem = server.mods.some((m) => m.kind === "mod");
+  const hasPluginItem = server.mods.some((m) => m.kind === "plugin");
+  return hasModItem && hasPluginItem;
+}
+
+export function buildSearchFallbacks(
+  nameEn: string,
+  nameZh: string | null,
+  kind: EntryKind = "mod",
+): SearchFallbacks {
   const qEn = encodeURIComponent(nameEn);
   const qZh = encodeURIComponent(nameZh ?? nameEn);
   return {
-    modrinth: `https://modrinth.com/mods?q=${qEn}`,
+    modrinth:
+      kind === "plugin"
+        ? `https://modrinth.com/plugins?q=${qEn}`
+        : `https://modrinth.com/mods?q=${qEn}`,
     curseforge: `https://www.curseforge.com/minecraft/search?search=${qEn}`,
     mcmod: `https://search.mcmod.cn/s?key=${qZh}`,
   };
@@ -182,15 +226,21 @@ function formatModTitle(mod: ModItem): string {
 }
 
 export function formatExportText(server: ServerCatalog, mods: readonly ModItem[]): string {
-  const header = `${server.name}[${server.loader} ${server.mcVersion}](共${mods.length}个模组)`;
-  const lines = mods.map(
-    (m, idx) => `${idx + 1}. ${formatModTitle(m)} — v${m.version} [${SIDE_META[m.side].label}]`,
-  );
+  const hybrid = isHybridServer(server);
+  const unit = hybrid ? "项" : "个模组";
+  const header = `${server.name}[${server.loader} ${server.mcVersion}](共${mods.length}${unit})`;
+  const lines = mods.map((m, idx) => {
+    const kindPrefix = hybrid ? `[${m.kind === "plugin" ? "插件" : "模组"}] ` : "";
+    return `${idx + 1}. ${kindPrefix}${formatModTitle(m)} — v${m.version} [${SIDE_META[m.side].label}]`;
+  });
   return `${header}\n${lines.join("\n")}\n`;
 }
 
 export function formatExportMarkdown(server: ServerCatalog, mods: readonly ModItem[]): string {
-  const header = `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| 模组名称 | 版本 | 端侧 | 外部链接 |\n| --- | --- | --- | --- |`;
+  const hybrid = isHybridServer(server);
+  const header = hybrid
+    ? `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| 类型 | 名称 | 版本 | 端侧 | 外部链接 |\n| --- | --- | --- | --- | --- |`
+    : `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| 模组名称 | 版本 | 端侧 | 外部链接 |\n| --- | --- | --- | --- |`;
   const lines = mods.map((m) => {
     const links = [
       m.links.modrinth ? `[Modrinth](${m.links.modrinth})` : null,
@@ -199,131 +249,177 @@ export function formatExportMarkdown(server: ServerCatalog, mods: readonly ModIt
     ]
       .filter(Boolean)
       .join(" / ");
+    if (hybrid) {
+      const kindLabel = m.kind === "plugin" ? "插件" : "模组";
+      return `| ${kindLabel} | ${formatModTitle(m)} | \`${m.version}\` | ${SIDE_META[m.side].label} | ${links || "仅本地"} |`;
+    }
     return `| ${formatModTitle(m)} | \`${m.version}\` | ${SIDE_META[m.side].label} | ${links || "仅本地"} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;
 }
 
+export interface SourceInventoryInput {
+  source: ServerSource;
+  rawInventory: RawInventoryRequest;
+}
+
 export function mergeServerCatalog(input: {
   serverConfig: ServerConfigEntry;
-  rawInventory: RawInventoryRequest;
+  rawInventory?: RawInventoryRequest;
+  sourceInventories?: readonly SourceInventoryInput[];
   cacheBySha512: ReadonlyMap<string, CachedModRecord>;
   communityIndex: ReadonlyMap<string, CommunityIndexEntry>;
   overrides: Readonly<Record<string, ModOverride>>;
 }): ServerCatalog {
-  const mods: ModItem[] = input.rawInventory.mods.map((raw) => {
-    const cached = input.cacheBySha512.get(raw.sha512);
-    const modId = (raw.jarMeta?.modId ?? raw.filename.replace(/\.jar$/i, "")).trim();
-    const override = input.overrides[`sha512:${raw.sha512.slice(0, 12)}`] ?? input.overrides[modId];
-    const indexHit =
-      input.communityIndex.get(modId.toLowerCase()) ??
-      (cached?.modrinth?.slug
-        ? input.communityIndex.get(cached.modrinth.slug.toLowerCase())
-        : undefined) ??
-      (cached?.curseforge?.slug
-        ? input.communityIndex.get(cached.curseforge.slug.toLowerCase())
-        : undefined);
+  const configuredSources = resolveServerSources(input.serverConfig);
+  const entries: SourceInventoryInput[] =
+    input.sourceInventories && input.sourceInventories.length > 0
+      ? [...input.sourceInventories]
+      : input.rawInventory
+        ? [{ source: configuredSources[0], rawInventory: input.rawInventory }]
+        : [];
 
-    const nameEn = (
-      override?.nameEn ??
-      cached?.modrinth?.title ??
-      cached?.curseforge?.name ??
-      raw.jarMeta?.displayName ??
-      modId
-    ).trim();
+  const mods: ModItem[] = [];
+  for (const { source, rawInventory } of entries) {
+    const mrPathSegment = source.kind === "plugin" ? "plugin" : "mod";
+    const cfPathSegment = source.kind === "plugin" ? "bukkit-plugins" : "mc-mods";
 
-    const nameZh =
-      override?.nameZh !== undefined
-        ? override.nameZh
-        : (indexHit?.nameZh ?? parseBracketChinesePrefix(raw.filename) ?? null);
+    for (const raw of rawInventory.mods) {
+      const cached = input.cacheBySha512.get(raw.sha512);
+      const modId = (raw.jarMeta?.modId ?? raw.filename.replace(/\.jar$/i, "")).trim();
+      const override =
+        input.overrides[`sha512:${raw.sha512.slice(0, 12)}`] ?? input.overrides[modId];
+      const indexHit =
+        input.communityIndex.get(modId.toLowerCase()) ??
+        (cached?.modrinth?.slug
+          ? input.communityIndex.get(cached.modrinth.slug.toLowerCase())
+          : undefined) ??
+        (cached?.curseforge?.slug
+          ? input.communityIndex.get(cached.curseforge.slug.toLowerCase())
+          : undefined);
 
-    const version = (raw.jarMeta?.version ?? cached?.modrinth?.versionNumber ?? "unknown").trim();
+      const nameEn = (
+        override?.nameEn ??
+        cached?.modrinth?.title ??
+        cached?.curseforge?.name ??
+        raw.jarMeta?.displayName ??
+        modId
+      ).trim();
 
-    const { side, detail } = resolveSideRequirement({
-      overrideSide: override?.side,
-      modrinthClient: cached?.modrinth?.clientSide,
-      modrinthServer: cached?.modrinth?.serverSide,
-      jarSideHint: raw.jarMeta?.sideHint,
-    });
+      const nameZh =
+        override?.nameZh !== undefined
+          ? override.nameZh
+          : (indexHit?.nameZh ?? parseBracketChinesePrefix(raw.filename) ?? null);
 
-    const rawCategories =
-      (cached?.modrinth?.categories?.length ?? 0) > 0
-        ? (cached?.modrinth?.categories ?? [])
-        : (cached?.curseforge?.categories ?? []);
-    const categories = override?.categories
-      ? override.categories
-      : [...new Set(rawCategories.map((c) => CATEGORY_ZH[c.toLowerCase()] ?? c))];
+      const version = (raw.jarMeta?.version ?? cached?.modrinth?.versionNumber ?? "unknown").trim();
 
-    const rawDescription =
-      override?.description !== undefined
-        ? override.description
-        : (cached?.modrinth?.description ??
-          cached?.curseforge?.summary ??
-          raw.jarMeta?.description ??
-          null);
-    const description = rawDescription ? rawDescription.replace(/\s+/g, " ").trim() : null;
+      const { side, detail } = resolveSideRequirement({
+        overrideSide: override?.side,
+        modrinthClient: cached?.modrinth?.clientSide,
+        modrinthServer: cached?.modrinth?.serverSide,
+        jarSideHint: raw.jarMeta?.sideHint,
+        kind: source.kind,
+        loaderName: source.loader,
+      });
 
-    const mrUrl =
-      override?.links?.modrinth !== undefined
-        ? override.links.modrinth
-        : cached?.modrinth?.slug
-          ? `https://modrinth.com/mod/${cached.modrinth.slug}`
-          : indexHit?.mrSlug
-            ? `https://modrinth.com/mod/${indexHit.mrSlug}`
+      const rawCategories =
+        (cached?.modrinth?.categories?.length ?? 0) > 0
+          ? (cached?.modrinth?.categories ?? [])
+          : (cached?.curseforge?.categories ?? []);
+      const categories = override?.categories
+        ? override.categories
+        : [...new Set(rawCategories.map((c) => CATEGORY_ZH[c.toLowerCase()] ?? c))];
+
+      const rawDescription =
+        override?.description !== undefined
+          ? override.description
+          : (cached?.modrinth?.description ??
+            cached?.curseforge?.summary ??
+            raw.jarMeta?.description ??
+            null);
+      const description = rawDescription ? rawDescription.replace(/\s+/g, " ").trim() : null;
+
+      const mrUrl =
+        override?.links?.modrinth !== undefined
+          ? override.links.modrinth
+          : cached?.modrinth?.slug
+            ? `https://modrinth.com/${mrPathSegment}/${cached.modrinth.slug}`
+            : indexHit?.mrSlug
+              ? `https://modrinth.com/${mrPathSegment}/${indexHit.mrSlug}`
+              : null;
+
+      const cfSlug = indexHit?.cfSlug;
+      const cfUrl =
+        override?.links?.curseforge !== undefined
+          ? override.links.curseforge
+          : (cached?.curseforge?.websiteUrl ??
+            (cached?.curseforge?.slug
+              ? `https://www.curseforge.com/minecraft/${cfPathSegment}/${cached.curseforge.slug}`
+              : cfSlug
+                ? `https://www.curseforge.com/minecraft/${cfPathSegment}/${cfSlug}`
+                : null));
+
+      const mcmodUrl =
+        override?.links?.mcmod !== undefined
+          ? override.links.mcmod
+          : indexHit?.mcmodId
+            ? `https://www.mcmod.cn/class/${indexHit.mcmodId}.html`
             : null;
 
-    const cfSlug = indexHit?.cfSlug;
-    const cfUrl =
-      override?.links?.curseforge !== undefined
-        ? override.links.curseforge
-        : (cached?.curseforge?.websiteUrl ??
-          (cached?.curseforge?.slug
-            ? `https://www.curseforge.com/minecraft/mc-mods/${cached.curseforge.slug}`
-            : cfSlug
-              ? `https://www.curseforge.com/minecraft/mc-mods/${cfSlug}`
-              : null));
+      const iconUrl =
+        override?.iconUrl !== undefined
+          ? override.iconUrl
+          : (cached?.modrinth?.iconUrl ?? cached?.curseforge?.iconUrl ?? null);
 
-    const mcmodUrl =
-      override?.links?.mcmod !== undefined
-        ? override.links.mcmod
-        : indexHit?.mcmodId
-          ? `https://www.mcmod.cn/class/${indexHit.mcmodId}.html`
-          : null;
+      mods.push({
+        id: `${input.serverConfig.id}:${source.kind}:${modId}:${raw.sha512.slice(0, 10)}`,
+        modId,
+        filename: raw.filename,
+        source: "server",
+        kind: source.kind,
+        loader: source.loader,
+        nameZh,
+        nameEn,
+        version,
+        side,
+        sideDetail: detail,
+        iconUrl,
+        description: description || null,
+        categories,
+        links: {
+          modrinth: mrUrl,
+          curseforge: cfUrl,
+          mcmod: mcmodUrl,
+        },
+        searchFallbacks: buildSearchFallbacks(nameEn, nameZh, source.kind),
+      });
+    }
+  }
 
-    const iconUrl =
-      override?.iconUrl !== undefined
-        ? override.iconUrl
-        : (cached?.modrinth?.iconUrl ?? cached?.curseforge?.iconUrl ?? null);
+  const seenLoaderKeys = new Set<string>();
+  const loaders: ServerLoader[] = [];
+  for (const src of configuredSources) {
+    const key = `${src.kind}:${src.loader}`;
+    if (seenLoaderKeys.has(key)) continue;
+    seenLoaderKeys.add(key);
+    loaders.push({ kind: src.kind, name: src.loader });
+  }
 
-    return {
-      id: `${input.serverConfig.id}:${modId}:${raw.sha512.slice(0, 10)}`,
-      modId,
-      filename: raw.filename,
-      source: "server",
-      nameZh,
-      nameEn,
-      version,
-      side,
-      sideDetail: detail,
-      iconUrl,
-      description: description || null,
-      categories,
-      links: {
-        modrinth: mrUrl,
-        curseforge: cfUrl,
-        mcmod: mcmodUrl,
-      },
-      searchFallbacks: buildSearchFallbacks(nameEn, nameZh),
-    };
-  });
+  let lastSyncedAt = "";
+  for (const { rawInventory } of entries) {
+    if (!lastSyncedAt || rawInventory.scannedAt > lastSyncedAt) {
+      lastSyncedAt = rawInventory.scannedAt;
+    }
+  }
 
   return {
     id: input.serverConfig.id,
     name: input.serverConfig.name,
-    loader: input.serverConfig.loader,
+    loader: loaders.map((l) => l.name).join(" + "),
+    loaders,
     mcVersion: input.serverConfig.mcVersion,
     port: input.serverConfig.port,
-    lastSyncedAt: input.rawInventory.scannedAt,
+    lastSyncedAt,
     mods,
   };
 }

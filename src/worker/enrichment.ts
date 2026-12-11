@@ -1,4 +1,10 @@
-import { getIndexBucketKey, mergeServerCatalog, stripJsoncComments } from "../domain/catalog.js";
+import {
+  getIndexBucketKey,
+  mergeServerCatalog,
+  resolveServerSources,
+  type SourceInventoryInput,
+  stripJsoncComments,
+} from "../domain/catalog.js";
 import {
   type CachedModRecord,
   CachedModRecordSchema,
@@ -340,7 +346,8 @@ export async function enrichUncachedBatch(options: {
               slug: cfMod.slug,
               name: cfMod.name,
               summary: cfMod.summary ?? "",
-              iconUrl: normalizeHttpUrl(cfMod.logo?.thumbnailUrl) ?? normalizeHttpUrl(cfMod.logo?.url),
+              iconUrl:
+                normalizeHttpUrl(cfMod.logo?.thumbnailUrl) ?? normalizeHttpUrl(cfMod.logo?.url),
               websiteUrl: normalizeHttpUrl(cfMod.links?.websiteUrl),
               categories: [
                 ...new Set(
@@ -414,18 +421,34 @@ export async function rebuildPublishedCatalog(
     OverridesConfigSchema.parse(raw),
   )) ?? { overrides: {} as Record<string, ModOverride> };
 
-  const rawByServer = new Map<string, RawInventoryRequest>();
+  const rawByInventoryId = new Map<string, RawInventoryRequest>();
+  const sourcesByServerId = new Map<string, SourceInventoryInput[]>();
 
   for (const srv of serversCfg.servers) {
     if (srv.hidden) continue;
-    const overrideRaw = options?.rawOverrides?.get(srv.id);
-    const rawInv =
-      overrideRaw ??
-      (await readR2Json(bucket, `raw/${srv.id}.json`, (raw) =>
-        RawInventoryRequestSchema.parse(raw),
-      ));
-    if (!rawInv) continue;
-    rawByServer.set(srv.id, rawInv);
+    const sources = resolveServerSources(srv);
+    const loaded: SourceInventoryInput[] = [];
+    for (const source of sources) {
+      let rawInv = rawByInventoryId.get(source.inventoryId);
+      if (rawInv === undefined) {
+        const overrideRaw = options?.rawOverrides?.get(source.inventoryId);
+        const fetched =
+          overrideRaw ??
+          (await readR2Json(bucket, `raw/${source.inventoryId}.json`, (raw) =>
+            RawInventoryRequestSchema.parse(raw),
+          ));
+        if (fetched) {
+          rawInv = fetched;
+          rawByInventoryId.set(source.inventoryId, fetched);
+        }
+      }
+      if (rawInv) {
+        loaded.push({ source, rawInventory: rawInv });
+      }
+    }
+    if (loaded.length > 0) {
+      sourcesByServerId.set(srv.id, loaded);
+    }
   }
 
   let cacheBySha512 = options?.cacheBySha512;
@@ -436,7 +459,7 @@ export async function rebuildPublishedCatalog(
 
   // Determine only the sharded index buckets (0-f) needed by present modIds/slugs
   const neededBuckets = new Set<string>();
-  for (const rawInv of rawByServer.values()) {
+  for (const rawInv of rawByInventoryId.values()) {
     for (const raw of rawInv.mods) {
       const modId = (raw.jarMeta?.modId ?? raw.filename.replace(/\.jar$/i, "")).trim();
       neededBuckets.add(getIndexBucketKey(modId));
@@ -466,12 +489,12 @@ export async function rebuildPublishedCatalog(
   const servers: ServerCatalog[] = [];
   for (const srv of serversCfg.servers) {
     if (srv.hidden) continue;
-    const rawInv = rawByServer.get(srv.id);
-    if (!rawInv) continue;
+    const sourceInventories = sourcesByServerId.get(srv.id);
+    if (!sourceInventories || sourceInventories.length === 0) continue;
     servers.push(
       mergeServerCatalog({
         serverConfig: srv,
-        rawInventory: rawInv,
+        sourceInventories,
         cacheBySha512,
         communityIndex,
         overrides: overridesCfg.overrides,

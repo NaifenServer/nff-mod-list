@@ -575,4 +575,121 @@ describe("Cloudflare Worker routes", () => {
     });
     fetchSpy.mockRestore();
   });
+
+  it("composes multi-source hybrid server from independent raw inventories", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+
+    await bucket.put(
+      "config/servers.json",
+      JSON.stringify({
+        servers: [
+          {
+            id: "ISG1.3",
+            name: "ISG 1.3",
+            mcVersion: "1.16.5",
+            port: null,
+            sources: [
+              { inventoryId: "ISG1.3-mods", kind: "mod", loader: "Forge" },
+              { inventoryId: "ISG1.3-plugins", kind: "plugin", loader: "Paper" },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/v2/version_files")) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const modFile = makeMods(1)[0];
+    const modSync = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "ISG1.3-mods",
+          inventoryHash: "hash-isg-mods-0001",
+          scannedAt: "2026-12-10T01:00:00Z",
+          mods: [modFile],
+        }),
+      }),
+      env,
+    );
+    expect(modSync.status).toBe(200);
+
+    // Partial availability: server appears with its mod source even before plugins sync
+    const catAfterMods = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{ id: string; loader: string; mods: Array<{ kind: string }> }>;
+    };
+    expect(catAfterMods.servers).toHaveLength(1);
+    expect(catAfterMods.servers[0]?.id).toBe("ISG1.3");
+    expect(catAfterMods.servers[0]?.mods).toHaveLength(1);
+
+    const pluginFile = {
+      filename: "EssentialsX.jar",
+      sizeBytes: 250,
+      sha512: "e".repeat(128),
+      murmur2: 9999,
+      jarMeta: {
+        loaderHint: "paper" as const,
+        modId: "essentialsx",
+        displayName: "EssentialsX",
+        version: "2.19.7",
+        description: null,
+        sideHint: "unknown" as const,
+      },
+    };
+    const pluginSync = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "ISG1.3-plugins",
+          inventoryHash: "hash-isg-plugins-0001",
+          scannedAt: "2026-12-10T02:00:00Z",
+          mods: [pluginFile],
+        }),
+      }),
+      env,
+    );
+    expect(pluginSync.status).toBe(200);
+    fetchSpy.mockRestore();
+
+    const catAfterPlugins = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        id: string;
+        loader: string;
+        loaders: Array<{ kind: string; name: string }>;
+        lastSyncedAt: string;
+        mods: Array<{ kind: string; loader: string; side: string }>;
+      }>;
+    };
+    expect(catAfterPlugins.servers).toHaveLength(1);
+    const srv = catAfterPlugins.servers[0];
+    expect(srv?.loader).toBe("Forge + Paper");
+    expect(srv?.loaders).toEqual([
+      { kind: "mod", name: "Forge" },
+      { kind: "plugin", name: "Paper" },
+    ]);
+    expect(srv?.lastSyncedAt).toBe("2026-12-10T02:00:00Z");
+    expect(srv?.mods.map((m) => [m.kind, m.loader, m.side])).toEqual([
+      ["mod", "Forge", "unknown"],
+      ["plugin", "Paper", "server_only"],
+    ]);
+  });
 });

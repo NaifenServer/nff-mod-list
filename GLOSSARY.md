@@ -5,8 +5,12 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 ## Language
 
 **Server**:
-A managed Minecraft server instance with its own mod loader, Minecraft version, optional server address, and installed mod list.
+A managed Minecraft server instance with its own Minecraft version, optional server port, one or more loaders (a mod loader, a plugin platform, or both in a Hybrid Server), and installed Mod and Plugin lists.
 _Avoid_: Instance, node, host
+
+**Hybrid Server**:
+A single managed Minecraft Server that runs both a mod loader and a plugin platform concurrently (such as Forge alongside Paper), presented as one server identity whose installed Mods and Plugins are visually distinguished.
+_Avoid_: Split server, dual server, mod+plugin pair
 
 **Host**:
 The Windows Server machine running one or more managed Minecraft servers.
@@ -15,6 +19,10 @@ _Avoid_: Server (when referring to the physical or OS machine), box
 **Mod**:
 A distinct Minecraft modification identified across servers, carrying canonical bilingual display names (`zh-CN` primary, English secondary), metadata, and external catalog links.
 _Avoid_: Plugin (unless explicitly referring to server-only plugin platforms), jar
+
+**Plugin**:
+A server-side extension installed on a plugin platform (such as Paper, Spigot, or Bukkit) that runs exclusively on the Server and never requires client installation.
+_Avoid_: Server mod, addon, jar
 
 **Installed Mod**:
 A specific mod file version present in a given Server's `mods/` directory.
@@ -25,7 +33,7 @@ The execution-side classification of a Mod indicating whether it is required on 
 _Avoid_: Environment tag, side flag
 
 **Raw Inventory**:
-The minimal snapshot of installed mod files collected from the Host before external metadata lookup.
+The minimal snapshot of installed `.jar` files collected from a single directory (`mods/` or `plugins/`) on the Host before external metadata lookup; a Hybrid Server combines multiple Raw Inventories into one Server in the Published Catalog.
 _Avoid_: Dump, export
 
 **Enrichment**:

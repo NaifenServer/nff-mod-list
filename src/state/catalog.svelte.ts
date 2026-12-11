@@ -4,6 +4,7 @@ import {
   filterAndSortMods,
   formatExportMarkdown,
   formatExportText,
+  isHybridServer,
 } from "../domain/catalog.js";
 import {
   type PublishedCatalog,
@@ -133,6 +134,12 @@ export function createCatalogStore() {
     }),
   );
 
+  const isActiveHybrid = $derived(activeServer ? isHybridServer(activeServer) : false);
+
+  const filteredModItems = $derived(filteredMods.filter((m) => m.kind !== "plugin"));
+
+  const filteredPluginItems = $derived(filteredMods.filter((m) => m.kind === "plugin"));
+
   function selectServer(serverId: string): void {
     activeServerId = serverId;
     categoryFilters = [];
@@ -255,6 +262,15 @@ export function createCatalogStore() {
     },
     get filteredMods() {
       return filteredMods;
+    },
+    get isActiveHybrid() {
+      return isActiveHybrid;
+    },
+    get filteredModItems() {
+      return filteredModItems;
+    },
+    get filteredPluginItems() {
+      return filteredPluginItems;
     },
     initTheme,
     load,

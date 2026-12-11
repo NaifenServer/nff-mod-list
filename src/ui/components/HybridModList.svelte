@@ -1,0 +1,148 @@
+<script lang="ts">
+  import { Boxes, ChevronDown, ChevronRight, Plug, RotateCcw } from "@lucide/svelte";
+  import type { ModItem } from "../../domain/schema.js";
+  import { Badge } from "../shadcn/badge/index.js";
+  import { Button } from "../shadcn/button/index.js";
+  import ModRow from "./ModRow.svelte";
+
+  let {
+    mods,
+    plugins,
+    modLoader,
+    pluginLoader,
+    serverId,
+    onResetFilters,
+  }: {
+    mods: readonly ModItem[];
+    plugins: readonly ModItem[];
+    modLoader: string;
+    pluginLoader: string;
+    serverId: string;
+    onResetFilters: () => void;
+  } = $props();
+
+  let modsCollapsed = $state(false);
+  let pluginsCollapsed = $state(false);
+  let lastServerId = "";
+
+  let scrollContainer = $state<HTMLDivElement | null>(null);
+  let modSectionEl = $state<HTMLElement | null>(null);
+  let pluginSectionEl = $state<HTMLElement | null>(null);
+
+  export function jumpToSection(target: "mod" | "plugin"): void {
+    const el = target === "mod" ? modSectionEl : pluginSectionEl;
+    if (target === "mod") modsCollapsed = false;
+    if (target === "plugin") pluginsCollapsed = false;
+    if (el && scrollContainer) {
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+
+  $effect(() => {
+    if (serverId !== lastServerId) {
+      lastServerId = serverId;
+      modsCollapsed = false;
+      pluginsCollapsed = false;
+      scrollContainer?.scrollTo({ top: 0 });
+    }
+  });
+</script>
+
+{#if mods.length === 0 && plugins.length === 0}
+  <div
+    class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs"
+  >
+    <p class="mb-2">没有符合条件的条目。</p>
+    <Button variant="outline" size="sm" onclick={onResetFilters}>
+      <RotateCcw />
+      <span>重置全部筛选</span>
+    </Button>
+  </div>
+{:else}
+  <div
+    bind:this={scrollContainer}
+    class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
+  >
+    {#if mods.length > 0}
+      <section bind:this={modSectionEl}>
+        <div
+          class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-card/95 px-4 py-2.5 backdrop-blur"
+        >
+          <button
+            type="button"
+            onclick={() => (modsCollapsed = !modsCollapsed)}
+            class="flex items-center gap-2 text-left cursor-pointer"
+          >
+            {#if modsCollapsed}
+              <ChevronRight class="size-4 text-muted-foreground" />
+            {:else}
+              <ChevronDown class="size-4 text-muted-foreground" />
+            {/if}
+            <span
+              class="inline-flex size-5 items-center justify-center rounded bg-sky-500/15 text-sky-700 dark:text-sky-300"
+            >
+              <Boxes class="size-3.5" />
+            </span>
+            <span class="text-xs font-semibold">模组 · {modLoader}</span>
+            <Badge variant="secondary" class="font-mono text-[10px]">
+              {mods.length}
+            </Badge>
+          </button>
+        </div>
+
+        {#if !modsCollapsed}
+          {#each mods as mod, idx (mod.id)}
+            <div class={idx > 0 ? "border-t" : ""}>
+              <ModRow {mod} />
+            </div>
+          {/each}
+        {/if}
+      </section>
+    {/if}
+
+    {#if plugins.length > 0}
+      <section bind:this={pluginSectionEl} class={mods.length > 0 ? "border-t" : ""}>
+        <div
+          class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 backdrop-blur"
+        >
+          <button
+            type="button"
+            onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
+            class="flex items-center gap-2 text-left cursor-pointer"
+          >
+            {#if pluginsCollapsed}
+              <ChevronRight class="size-4 text-violet-600 dark:text-violet-300" />
+            {:else}
+              <ChevronDown class="size-4 text-violet-600 dark:text-violet-300" />
+            {/if}
+            <span
+              class="inline-flex size-5 items-center justify-center rounded bg-violet-500/20 text-violet-700 dark:text-violet-300"
+            >
+              <Plug class="size-3.5" />
+            </span>
+            <span class="text-xs font-semibold text-violet-950 dark:text-violet-100">
+              插件 · {pluginLoader}
+            </span>
+            <Badge
+              variant="outline"
+              class="border-violet-500/35 bg-violet-500/10 font-mono text-[10px] text-violet-700 dark:text-violet-300"
+            >
+              {plugins.length}
+            </Badge>
+          </button>
+          <span class="text-[11px] text-violet-700/90 dark:text-violet-300/90">
+            仅服务端
+          </span>
+        </div>
+
+        {#if !pluginsCollapsed}
+          {#each plugins as mod, idx (mod.id)}
+            <div class={idx > 0 ? "border-t border-violet-500/10" : ""}>
+              <ModRow {mod} hideSideBadge={true} />
+            </div>
+          {/each}
+        {/if}
+      </section>
+    {/if}
+  </div>
+{/if}

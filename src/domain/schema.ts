@@ -26,11 +26,32 @@ export const SearchFallbacksSchema = z.object({
 
 export type SearchFallbacks = z.infer<typeof SearchFallbacksSchema>;
 
+export const EntryKindSchema = z.enum(["mod", "plugin"]);
+
+export type EntryKind = z.infer<typeof EntryKindSchema>;
+
+export const ServerLoaderSchema = z.object({
+  kind: EntryKindSchema,
+  name: z.string().min(1),
+});
+
+export type ServerLoader = z.infer<typeof ServerLoaderSchema>;
+
+export const ServerSourceSchema = z.object({
+  inventoryId: z.string().min(1),
+  kind: EntryKindSchema,
+  loader: z.string().min(1),
+});
+
+export type ServerSource = z.infer<typeof ServerSourceSchema>;
+
 export const ModItemSchema = z.object({
   id: z.string(),
   modId: z.string(),
   filename: z.string(),
   source: z.enum(["server", "client"]).default("server"),
+  kind: EntryKindSchema.default("mod"),
+  loader: z.string().min(1).optional(),
   nameZh: z.string().nullable(),
   nameEn: z.string(),
   version: z.string(),
@@ -49,6 +70,7 @@ export const ServerCatalogSchema = z.object({
   id: z.string(),
   name: z.string(),
   loader: z.string(),
+  loaders: z.array(ServerLoaderSchema).optional(),
   mcVersion: z.string(),
   port: z.number().int().nullable(),
   lastSyncedAt: z.string(),
@@ -98,14 +120,19 @@ export const RawInventoryRequestSchema = z.object({
 
 export type RawInventoryRequest = z.infer<typeof RawInventoryRequestSchema>;
 
-export const ServerConfigEntrySchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  loader: z.string().min(1),
-  mcVersion: z.string().min(1),
-  port: z.number().int().nullable().default(null),
-  hidden: z.boolean().optional().default(false),
-});
+export const ServerConfigEntrySchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    loader: z.string().min(1).optional(),
+    mcVersion: z.string().min(1),
+    port: z.number().int().nullable().default(null),
+    hidden: z.boolean().optional().default(false),
+    sources: z.array(ServerSourceSchema).min(1).optional(),
+  })
+  .refine((entry) => Boolean(entry.loader) || (entry.sources?.length ?? 0) > 0, {
+    message: "ServerConfigEntry must specify either loader or sources",
+  });
 
 export type ServerConfigEntry = z.infer<typeof ServerConfigEntrySchema>;
 

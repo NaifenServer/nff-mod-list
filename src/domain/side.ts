@@ -1,4 +1,4 @@
-import type { SideRequirement, SideTag } from "./schema.js";
+import type { EntryKind, SideRequirement, SideTag } from "./schema.js";
 
 export function getSideTags(side: SideRequirement): readonly SideTag[] {
   switch (side) {
@@ -38,14 +38,16 @@ export function classifyModrinthSide(
 }
 
 /**
- * Precedence (ADR-0002):
- * Mod Override > Modrinth (client_side + server_side) > JAR manifest hint > 未知端侧.
+ * Precedence (ADR-0002, SPEC-0003):
+ * Mod Override > Modrinth (client_side + server_side) > JAR manifest hint > plugin server_only / 未知端侧.
  */
 export function resolveSideRequirement(input: {
   overrideSide?: SideRequirement;
   modrinthClient?: string | null;
   modrinthServer?: string | null;
   jarSideHint?: SideRequirement;
+  kind?: EntryKind;
+  loaderName?: string;
 }): { side: SideRequirement; detail: string } {
   if (input.overrideSide) {
     return { side: input.overrideSide, detail: "人工覆写" };
@@ -58,6 +60,13 @@ export function resolveSideRequirement(input: {
 
   if (input.jarSideHint && input.jarSideHint !== "unknown") {
     return { side: input.jarSideHint, detail: "JAR元数据推断" };
+  }
+
+  if (input.kind === "plugin") {
+    return {
+      side: "server_only",
+      detail: input.loaderName ? `${input.loaderName} 插件：仅服务端运行` : "插件：仅服务端运行",
+    };
   }
 
   return { side: "unknown", detail: "待确认端侧" };
