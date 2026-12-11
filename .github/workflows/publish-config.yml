@@ -65,4 +65,4 @@ jobs:
           REBUILD_URL: ${{ secrets.NFF_REBUILD_URL }}
           REBUILD_TOKEN: ${{ secrets.NFF_REBUILD_TOKEN }}
         run: |
-          curl -fsS -X POST "$REBUILD_URL" -H "Authorization: Bearer $REBUILD_TOKEN"
+          curl -fsS --retry 5 --retry-delay 30 -X POST "$REBUILD_URL" -H "Authorization: Bearer $REBUILD_TOKEN"
