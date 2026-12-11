@@ -28,12 +28,19 @@
     getItemKey: (index) => mods[index]?.id ?? index,
   });
 
-  function measureRow(node: HTMLElement): { destroy(): void } {
-    const measure = () => get(virtualizer).measureElement(node as HTMLDivElement);
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(node);
-    queueMicrotask(measure);
-    return { destroy: () => observer?.disconnect() };
+  function measureRow(
+    node: HTMLDivElement,
+    _index: number,
+  ): { update(nextIndex: number): void; destroy(): void } {
+    get(virtualizer).measureElement(node);
+    return {
+      update() {
+        get(virtualizer).measureElement(node);
+      },
+      destroy() {
+        get(virtualizer).measureElement(null);
+      },
+    };
   }
 
   $effect(() => {
@@ -78,7 +85,7 @@
         {#if mod}
           <div
             data-index={virtualRow.index}
-            use:measureRow
+            use:measureRow={virtualRow.index}
             style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);`}
             class={virtualRow.index > 0 ? "border-t" : ""}
           >
