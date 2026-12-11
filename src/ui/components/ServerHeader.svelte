@@ -36,7 +36,8 @@
       </div>
       <p class="mt-1 text-xs text-muted-foreground">
         {#if hybrid}
-          共 {server.mods.length} 项（{modCount} 模组 + {pluginCount} 插件） · 最近同步{formatSyncTime(server.lastSyncedAt)}
+          共 {server.mods.length} 项（{modCount} 模组 + {pluginCount} 插件） ·
+          最近同步{formatSyncTime(server.lastSyncedAt)}
         {:else}
           共{server.mods.length}个模组 · 最近同步{formatSyncTime(server.lastSyncedAt)}
         {/if}

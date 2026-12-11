@@ -1,7 +1,6 @@
 # SPEC-0001: nff-mod-list Multi-Server Mod Directory
 
-**Status:** Ready for Implementation
-**Related:** [GLOSSARY.md](../../GLOSSARY.md), [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [ADR-0001](../adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](../adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md)
+**Status:** Ready for Implementation **Related:** [GLOSSARY.md](../../GLOSSARY.md), [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [ADR-0001](../adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](../adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md)
 
 ---
 
@@ -63,7 +62,9 @@ export const RawJarMetaSchema = z.object({
   displayName: z.string().nullable(),
   version: z.string().nullable(),
   description: z.string().nullable(),
-  sideHint: z.enum(["server_only", "both_required", "client_optional", "client_only", "unknown"]).default("unknown"),
+  sideHint: z
+    .enum(["server_only", "both_required", "client_optional", "client_only", "unknown"])
+    .default("unknown"),
 });
 
 export const RawModFileSchema = z.object({

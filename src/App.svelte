@@ -57,8 +57,8 @@
             <Input
               bind:value={store.searchQuery}
               placeholder={store.isActiveHybrid
-                ? "搜索中文名、英文名、描述或文件名..."
-                : "搜索模组中文名、英文名、描述或文件名..."}
+              ? "搜索中文名、英文名、描述或文件名..."
+              : "搜索模组中文名、英文名、描述或文件名..."}
               class="pl-8"
             />
           </div>

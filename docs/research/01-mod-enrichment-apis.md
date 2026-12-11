@@ -1,7 +1,6 @@
 # Research: Mod Enrichment APIs & Cloudflare Workers Constraints
 
-**Issue:** [01-research-mod-enrichment-apis.md](../tix/TIX-0001-nff-mod-list/issues/01-research-mod-enrichment-apis.md)
-**Scope:** Primary-source investigation of Modrinth API v2, CurseForge Core API v1, `mcmod.cn` lookup approaches (`TixXin/MCMod-Search-API` vs. community mapping datasets/APIs), and Cloudflare Workers Free vs. Paid limits for enriching 150–300 mods.
+**Issue:** [01-research-mod-enrichment-apis.md](../tix/TIX-0001-nff-mod-list/issues/01-research-mod-enrichment-apis.md) **Scope:** Primary-source investigation of Modrinth API v2, CurseForge Core API v1, `mcmod.cn` lookup approaches (`TixXin/MCMod-Search-API` vs. community mapping datasets/APIs), and Cloudflare Workers Free vs. Paid limits for enriching 150–300 mods.
 
 ---
 
@@ -12,19 +11,20 @@
 - **Rate Limits:** Fixed at **300 requests per minute per IP address**, regardless of authentication status ([Modrinth API Docs](https://docs.modrinth.com/api/)). Every response exposes:
   - `X-Ratelimit-Limit`
   - `X-Ratelimit-Remaining`
-  - `X-Ratelimit-Reset` (seconds until reset)
-  Exceeding the limit returns HTTP `429 Too Many Requests`. On shared-egress platforms like Cloudflare Workers, IP-level rate limits make batching and caching essential.
+  - `X-Ratelimit-Reset` (seconds until reset) Exceeding the limit returns HTTP `429 Too Many Requests`. On shared-egress platforms like Cloudflare Workers, IP-level rate limits make batching and caching essential.
 
 ### Key Endpoints
 
 1. **Get versions from hashes (`POST /v2/version_files`)** ([Modrinth API – Get versions from hashes](https://docs.modrinth.com/api/operations/versionsfromhashes/))
    - **Request Body (`application/json`):**
+
      ```json
      {
        "hashes": ["..."],
        "algorithm": "sha512"
      }
      ```
+
      `algorithm` accepts `"sha1"` or `"sha512"`.
    - **Response (`200 OK`):** JSON map keyed by the matched input hash, where each value is a `Version` object containing:
      - `id` (base62 version ID), `project_id` (base62 project ID), `author_id`
@@ -103,14 +103,14 @@
   - The scoring function evaluates keyword match quality across Chinese name (`chinese_name`), English subtitle (`sub_name`), abbreviation (`abbr`), description completeness, and internal `mcmod_id` (giving weight to lower/older IDs and main mod entries).
   - Response JSON includes `success`, `search_term`, `timestamp`, `total_results`, `best_result` (`score`, `address` such as `https://www.mcmod.cn/class/2.html`, `title`, `description`, `snapshot_time`, and `data: { mcmod_id, abbr, chinese_name, sub_name }`), and `other_results`.
 - **Porting to TypeScript on Cloudflare Workers — Feasibility & Risks:**
-  - *Technical feasibility:* Porting the HTTP fetch, HTML extraction (via Workers' native `HTMLRewriter` or a pure-JS HTML parser), and scoring math to TypeScript is straightforward.
-  - *Operational fragility (High risk):* `mcmod.cn` / `search.mcmod.cn` sits behind WAF/Cloudflare anti-bot protections that inspect IP reputation, TLS/browser fingerprints, and request velocity. Cloud/datacenter egress IPs (including Cloudflare Workers) commonly hit `403 Forbidden`, rate-limit blocks (`1015`/`1020`), or JavaScript/CAPTCHA `Managed Challenge` pages. In addition, scraping HTML per mod adds 1 external subrequest per mod, breaks if `search.mcmod.cn` alters its markup, and offers no official API stability guarantees.
+  - _Technical feasibility:_ Porting the HTTP fetch, HTML extraction (via Workers' native `HTMLRewriter` or a pure-JS HTML parser), and scoring math to TypeScript is straightforward.
+  - _Operational fragility (High risk):_ `mcmod.cn` / `search.mcmod.cn` sits behind WAF/Cloudflare anti-bot protections that inspect IP reputation, TLS/browser fingerprints, and request velocity. Cloud/datacenter egress IPs (including Cloudflare Workers) commonly hit `403 Forbidden`, rate-limit blocks (`1015`/`1020`), or JavaScript/CAPTCHA `Managed Challenge` pages. In addition, scraping HTML per mod adds 1 external subrequest per mod, breaks if `search.mcmod.cn` alters its markup, and offers no official API stability guarantees.
 
 ### 3.2 Community Mapping Alternatives & Complements
 
 | Approach / Source | What It Provides | Strengths | Limitations | Source |
-| :--- | :--- | :--- | :--- | :--- |
-| **MCIM (`mod.mcimirror.top`)** | Rust-backed Modrinth & CurseForge API/CDN mirror plus LLM-translated `zh-CN` descriptions (`POST /translate/modrinth?project_id=...`, `POST /translate/curseforge?modId=...`) | Structured JSON with `translated`, `original`, `translated_at`; avoids scraping `mcmod.cn` | Community volunteer service (no SLA, sync delay tracked via `sync_at` header); translates *descriptions*, does **not** supply `mcmod.cn` IDs or canonical Chinese mod titles | [mcimirror.top](https://www.mcimirror.top/), [mcim-rust-api](https://github.com/mcmod-info-mirror/mcim-rust-api), [mcim-translate](https://github.com/mcmod-info-mirror/mcim-translate) |
+| :-- | :-- | :-- | :-- | :-- |
+| **MCIM (`mod.mcimirror.top`)** | Rust-backed Modrinth & CurseForge API/CDN mirror plus LLM-translated `zh-CN` descriptions (`POST /translate/modrinth?project_id=...`, `POST /translate/curseforge?modId=...`) | Structured JSON with `translated`, `original`, `translated_at`; avoids scraping `mcmod.cn` | Community volunteer service (no SLA, sync delay tracked via `sync_at` header); translates _descriptions_, does **not** supply `mcmod.cn` IDs or canonical Chinese mod titles | [mcimirror.top](https://www.mcimirror.top/), [mcim-rust-api](https://github.com/mcmod-info-mirror/mcim-rust-api), [mcim-translate](https://github.com/mcmod-info-mirror/mcim-translate) |
 | **HMCL `mod_data.txt`** | Semicolon-delimited offline mapping table bundled in HMCL (`parse_mcmod_data.py` updates from `mcmod.cn`) linking `mcmod_id`, internal `modid`, Chinese names, and CurseForge/Modrinth references | Zero live scraping at runtime; fast local/R2 lookup; maintained by HMCL community | Static snapshot that lags behind newly released mods unless periodically synced | [HMCL-dev/HMCL](https://github.com/HMCL-dev/HMCL) |
 | **PCL2 `ModData.txt` / `ModData.db`** | Bundled localization/metadata table used with `ModComp.vb` for Chinese titles, descriptions, and CurseForge/Modrinth cross-referencing | Battle-tested across popular Chinese mods | Launcher-specific internal format; requires parsing into a clean JSON index | [Hex-Dragon/PCL2](https://github.com/Hex-Dragon/PCL2) |
 | **`Voxelum/minecraft-mods-database`** | JSON hash buckets (`files-v1/*.json`) mapping SHA-1 file hashes to Modrinth project/version IDs, CurseForge project/file IDs, and internal `modid`s | Bridges Modrinth/CurseForge IDs with internal Forge/Fabric `modid`s needed to join against `mod_data.txt` | Does not include Chinese names directly; acts as the ID-bridge layer | [Voxelum/minecraft-mods-database](https://github.com/Voxelum/minecraft-mods-database) |
@@ -124,7 +124,7 @@
 ### Platform Limits Comparison
 
 | Resource | Workers Free Plan | Workers Paid Plan ($5/mo base) | Source |
-| :--- | :--- | :--- | :--- |
+| :-- | :-- | :-- | :-- |
 | **External Subrequests (`fetch()`)** | **50 per invocation** (note: internal CF service subrequests such as D1 reads have higher separate thresholds, e.g., 1,000) | **10,000 default** per invocation (configurable up to 10M via `[limits] subrequests`) | [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/) |
 | **CPU Time per Invocation** | **10 ms** | **30 seconds default**, configurable up to **5 minutes max** (`[limits] cpu_ms`) | [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/) |
 | **Memory / Concurrency** | 128 MB / 6 simultaneous outgoing connections | 128 MB / 6 simultaneous outgoing connections | [Workers Limits](https://developers.cloudflare.com/workers/platform/limits/) |
@@ -135,8 +135,7 @@
 - **Storage:** 10 GB-months/month free
 - **Class A Operations** (`PUT`, `POST`, `LIST`): 1,000,000/month free
 - **Class B Operations** (`GET`, `HEAD`): 10,000,000/month free
-- **Egress:** $0 (free)
-([Cloudflare R2 Pricing](https://developers.cloudflare.com/r2/pricing/))
+- **Egress:** $0 (free) ([Cloudflare R2 Pricing](https://developers.cloudflare.com/r2/pricing/))
 
 ### Concrete Implications for 150–300 Mods (Cold-Start vs. Diff-Sync)
 

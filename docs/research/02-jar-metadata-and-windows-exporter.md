@@ -1,7 +1,6 @@
 # Research: Cross-Loader JAR Metadata Formats, CurseForge Murmur2 Fingerprinting, and Minimal Windows Server Scanning
 
-**Date:** 2026-12-10
-**Related Issue:** [02-research-jar-metadata-and-windows-exporter.md](../tix/TIX-0001-nff-mod-list/issues/02-research-jar-metadata-and-windows-exporter.md)
+**Date:** 2026-12-10 **Related Issue:** [02-research-jar-metadata-and-windows-exporter.md](../tix/TIX-0001-nff-mod-list/issues/02-research-jar-metadata-and-windows-exporter.md)
 
 ---
 
@@ -110,7 +109,7 @@ Plugins for Bukkit, Spigot, and Paper servers are **always server-only** (there 
 | `plugin.yml` (Bukkit/Spigot/Paper) | `plugin.yml` (JAR root) | `name`, `version`, `main` (required); `description`, `api-version`, `author`/`authors`, `depend` (optional) ([PaperMC plugin.yml Docs](https://docs.papermc.io/paper/dev/plugin-yml)) | Always `"server"` |
 | `paper-plugin.yml` (Paper) | `paper-plugin.yml` (JAR root) | `name`, `version`, `main`, `api-version`, `description`, plus Paper-specific `bootstrapper`, `loader`, and structured `dependencies` (`bootstrap` / `server`) ([PaperMC Paper plugins Docs](https://docs.papermc.io/paper/dev/paper-plugins)) | Always `"server"` |
 
-*(Note: Some hybrid Paper plugins ship both `paper-plugin.yml` and `plugin.yml`; prefer `paper-plugin.yml` if present and fall back to `plugin.yml`.)*
+_(Note: Some hybrid Paper plugins ship both `paper-plugin.yml` and `plugin.yml`; prefer `paper-plugin.yml` if present and fall back to `plugin.yml`.)_
 
 ---
 
@@ -135,23 +134,21 @@ Verified across reverse-engineered CurseForge client behavior and standard open-
 4. **Initialize state:**
    - `h = uint32(1 ^ normalizedLen)`
    - `chunk = 0`, `shift = 0`
-5. **Pass 2 — Stream non-whitespace bytes (little-endian 4-byte chunks):**
-   For each byte `b` in the file not in `{9, 10, 13, 32}`:
+5. **Pass 2 — Stream non-whitespace bytes (little-endian 4-byte chunks):** For each byte `b` in the file not in `{9, 10, 13, 32}`:
    - `chunk |= uint32(b) << shift`
    - `shift += 8`
    - When `shift == 32`:
      - `k = uint32(chunk * m)`
-     - `k ^= k >> 24` *(logical unsigned right shift)*
+     - `k ^= k >> 24` _(logical unsigned right shift)_
      - `k = uint32(k * m)`
      - `h = uint32(h * m) ^ k`
      - `chunk = 0`, `shift = 0`
 6. **Tail (1–3 remaining bytes, `shift > 0`):**
-   - `h = uint32((h ^ chunk) * m)`
-   *(Because `chunk` packs bytes 0, 1, 2 at bit offsets 0, 8, 16, `h ^ chunk` is algebraically identical to the standard MurmurHash2 switch-case tail XORs.)*
+   - `h = uint32((h ^ chunk) * m)` _(Because `chunk` packs bytes 0, 1, 2 at bit offsets 0, 8, 16, `h ^ chunk` is algebraically identical to the standard MurmurHash2 switch-case tail XORs.)_
 7. **Finalization avalanche:**
-   - `h ^= h >> 13` *(logical unsigned right shift)*
+   - `h ^= h >> 13` _(logical unsigned right shift)_
    - `h = uint32(h * m)`
-   - `h ^= h >> 15` *(logical unsigned right shift)*
+   - `h ^= h >> 15` _(logical unsigned right shift)_
 8. **Return value:** Unsigned 32-bit integer `h` (`0` to `4294967295`), transmitted in the CurseForge API JSON `"fingerprints"` array as an integer (`int64` in API schema to hold full `uint32` range without sign overflow) ([CurseForge REST API Docs](https://docs.curseforge.com/rest-api/)).
 
 ### 2.2 Critical Language/Runtime Pitfall (PowerShell)

@@ -1,5 +1,10 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
   "files": {
     "includes": [
       "**/*.ts",
@@ -8,6 +13,9 @@
       "**/*.jsonc",
       "**/*.css",
       "**/*.html",
+      "**/*.md",
+      "**/*.yml",
+      "**/*.yaml",
       "!**/node_modules",
       "!**/dist",
       "!**/temp",
@@ -22,6 +30,15 @@
     "indentWidth": 2,
     "lineEnding": "lf",
     "lineWidth": 100
+  },
+  "markdown": {
+    "parser": {
+      "frontmatter": true
+    },
+    "formatter": {
+      "enabled": true,
+      "proseWrap": "never"
+    }
   },
   "css": {
     "parser": {

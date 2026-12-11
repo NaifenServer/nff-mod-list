@@ -115,11 +115,13 @@
                     <div
                       class="bg-sky-500/80"
                       style={`width:${Math.round((modCount / total) * 100)}%`}
-                    ></div>
+                    >
+                    </div>
                     <div
                       class="bg-violet-500/85"
                       style={`width:${Math.round((pluginCount / total) * 100)}%`}
-                    ></div>
+                    >
+                    </div>
                   </div>
                 </div>
               </div>

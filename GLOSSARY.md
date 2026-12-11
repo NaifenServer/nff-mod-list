@@ -4,50 +4,26 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 ## Language
 
-**Server**:
-A managed Minecraft server instance with its own Minecraft version, optional server port, one or more loaders (a mod loader, a plugin platform, or both in a Hybrid Server), and installed Mod and Plugin lists.
-_Avoid_: Instance, node, host
+**Server**: A managed Minecraft server instance with its own Minecraft version, optional server port, one or more loaders (a mod loader, a plugin platform, or both in a Hybrid Server), and installed Mod and Plugin lists. _Avoid_: Instance, node, host
 
-**Hybrid Server**:
-A single managed Minecraft Server that runs both a mod loader and a plugin platform concurrently (such as Forge alongside Paper), presented as one server identity whose installed Mods and Plugins are visually distinguished.
-_Avoid_: Split server, dual server, mod+plugin pair
+**Hybrid Server**: A single managed Minecraft Server that runs both a mod loader and a plugin platform concurrently (such as Forge alongside Paper), presented as one server identity whose installed Mods and Plugins are visually distinguished. _Avoid_: Split server, dual server, mod+plugin pair
 
-**Host**:
-The Windows Server machine running one or more managed Minecraft servers.
-_Avoid_: Server (when referring to the physical or OS machine), box
+**Host**: The Windows Server machine running one or more managed Minecraft servers. _Avoid_: Server (when referring to the physical or OS machine), box
 
-**Mod**:
-A distinct Minecraft modification identified across servers, carrying canonical bilingual display names (`zh-CN` primary, English secondary), metadata, and external catalog links.
-_Avoid_: Plugin (unless explicitly referring to server-only plugin platforms), jar
+**Mod**: A distinct Minecraft modification identified across servers, carrying canonical bilingual display names (`zh-CN` primary, English secondary), metadata, and external catalog links. _Avoid_: Plugin (unless explicitly referring to server-only plugin platforms), jar
 
-**Plugin**:
-A server-side extension installed on a plugin platform (such as Paper, Spigot, or Bukkit) that runs exclusively on the Server and never requires client installation.
-_Avoid_: Server mod, addon, jar
+**Plugin**: A server-side extension installed on a plugin platform (such as Paper, Spigot, or Bukkit) that runs exclusively on the Server and never requires client installation. _Avoid_: Server mod, addon, jar
 
-**Installed Mod**:
-A specific mod file version present in a given Server's `mods/` directory.
-_Avoid_: Mod entry, file row
+**Installed Mod**: A specific mod file version present in a given Server's `mods/` directory. _Avoid_: Mod entry, file row
 
-**Side Requirement**:
-The execution-side classification of a Mod indicating whether it is required on the server only, required on both client and server, optional on the client, client-only, or unknown.
-_Avoid_: Environment tag, side flag
+**Side Requirement**: The execution-side classification of a Mod indicating whether it is required on the server only, required on both client and server, optional on the client, client-only, or unknown. _Avoid_: Environment tag, side flag
 
-**Raw Inventory**:
-The minimal snapshot of installed `.jar` files collected from a single directory (`mods/` or `plugins/`) on the Host before external metadata lookup; a Hybrid Server combines multiple Raw Inventories into one Server in the Published Catalog.
-_Avoid_: Dump, export
+**Raw Inventory**: The minimal snapshot of installed `.jar` files collected from a single directory (`mods/` or `plugins/`) on the Host before external metadata lookup; a Hybrid Server combines multiple Raw Inventories into one Server in the Published Catalog. _Avoid_: Dump, export
 
-**Enrichment**:
-The off-host process of resolving a Raw Inventory into bilingual names, icons, descriptions, categories, Side Requirements, and external links (Modrinth, CurseForge, mcmod.cn).
-_Avoid_: Scraping, sync
+**Enrichment**: The off-host process of resolving a Raw Inventory into bilingual names, icons, descriptions, categories, Side Requirements, and external links (Modrinth, CurseForge, mcmod.cn). _Avoid_: Scraping, sync
 
-**Published Catalog**:
-The enriched, read-only multi-server mod dataset served to the web UI.
-_Avoid_: Database, manifest
+**Published Catalog**: The enriched, read-only multi-server mod dataset served to the web UI. _Avoid_: Database, manifest
 
-**Mod Override**:
-A human-authored record specifying canonical names, description, icon, categories, Side Requirement, or external links for a Mod, taking precedence over automatic Enrichment.
-_Avoid_: Patch, hotfix
+**Mod Override**: A human-authored record specifying canonical names, description, icon, categories, Side Requirement, or external links for a Mod, taking precedence over automatic Enrichment. _Avoid_: Patch, hotfix
 
-**Community Index**:
-A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping.
-_Avoid_: Scraper cache, dump
+**Community Index**: A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping. _Avoid_: Scraper cache, dump

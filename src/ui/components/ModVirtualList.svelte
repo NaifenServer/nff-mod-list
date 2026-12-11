@@ -60,9 +60,7 @@
 </script>
 
 {#if mods.length === 0}
-  <div
-    class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs"
-  >
+  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
     <p class="mb-2">没有符合条件的模组。</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw />

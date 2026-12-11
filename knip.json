@@ -1,0 +1,10 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/main.ts",
+    "src/worker/index.ts",
+    "svelte.config.ts",
+    "scripts/sync-zh-mcmod-index.d.ts"
+  ],
+  "ignoreBinaries": ["actionlint"]
+}

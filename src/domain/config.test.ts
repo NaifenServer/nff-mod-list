@@ -1,0 +1,33 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { resolveServerSources, stripJsoncComments } from "./catalog.js";
+import { OverridesConfigSchema, ServersConfigSchema } from "./schema.js";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+
+function readJsonc(relativePath: string): unknown {
+  const raw = readFileSync(resolve(REPO_ROOT, relativePath), "utf8");
+  return JSON.parse(stripJsoncComments(raw));
+}
+
+describe("data/*.jsonc configuration", () => {
+  it("validates data/servers.jsonc against ServersConfigSchema with unique server and inventory IDs", () => {
+    const config = ServersConfigSchema.parse(readJsonc("data/servers.jsonc"));
+    expect(config.servers.length).toBeGreaterThan(0);
+
+    const serverIds = config.servers.map((server) => server.id);
+    expect(new Set(serverIds).size).toBe(serverIds.length);
+
+    const inventoryIds = config.servers.flatMap((server) =>
+      resolveServerSources(server).map((source) => source.inventoryId),
+    );
+    expect(new Set(inventoryIds).size).toBe(inventoryIds.length);
+  });
+
+  it("validates data/overrides.jsonc against OverridesConfigSchema", () => {
+    const config = OverridesConfigSchema.parse(readJsonc("data/overrides.jsonc"));
+    expect(Object.keys(config.overrides).length).toBeGreaterThan(0);
+  });
+});

@@ -1,0 +1,97 @@
+# AGENTS.md - AI Agent Guidelines for nff-mod-list
+
+`nff-mod-list` is a bilingual (`zh-CN` primary, English secondary) Minecraft multi-server mod directory built with strict TypeScript and Zod v4 domain/Worker modules, a Svelte 5 runes UI shell, Tailwind CSS v4 with vendored shadcn-svelte primitives, and Cloudflare Workers Free + R2.
+
+---
+
+## 1. AI Agent Guidelines
+
+1. **Locate owner and callers**: Identify the owning subsystem, public entry points, existing callers, and current contract before modifying code.
+2. **Read progressive-disclosure docs**: Inspect the owning document from §2 and relevant ADRs/specs before changing architecture, schemas, or domain behavior.
+3. **Test behavior at public seams**: Add or update focused Vitest tests before implementation for behavior changes; keep `data/*.jsonc` valid against `src/domain/config.test.ts`.
+4. **Implement smallest vertical slice**: Keep changes narrow and end-to-end. In Svelte 5, use `$state`, `$derived`, `$effect`, `$props`, keyed `{#each}`, and modern event attributes (`onclick`) according to their semantics.
+5. **Verify changed surface**: Run the narrowest relevant check, then `pnpm check` (or `pnpm verify` when code, scripts, or build configs change). Smoke UI or Worker routes for non-trivial behavior.
+6. **Update the owning document**: Architectural, schema, scope, and behavior changes require same-change documentation updates. Report changed files and exercised verification only.
+
+---
+
+## 2. Documentation Map — Where to Look, Where to Write
+
+Each document has one job. Read the owner; reference it instead of copying it.
+
+| Document | Owns | Consult / write it when |
+| --- | --- | --- |
+| `AGENTS.md` (this file) | Universal agent rules, documentation map, subsystem map, core invariants, build/test/deploy commands | Always; any command, path, boundary, or workflow change |
+| `GLOSSARY.md` | Canonical domain terminology (`Server`, `Hybrid Server`, `Host`, `Mod`, `Plugin`, `Raw Inventory`, `Enrichment`, `Published Catalog`, `Mod Override`, `Community Index`) | Naming anything domain-facing or UI-visible |
+| `docs/adr/ADR-NNNN-*.md` | Decision history: context, alternatives, consequences. Immutable once accepted; supersede rather than rewrite | Learning why a design is the way it is, or changing an accepted decision |
+| `docs/spec/SPEC-NNNN-*.md` | Product requirements, R2 key layout, and schema/UI contracts | Scoping or verifying a feature |
+| `docs/research/*.md` | External API behavior and Windows host exporter research | Checking Modrinth, CurseForge, MCIM, or JAR constraints |
+| `docs/tix/*` | Task maps and historical investigation issue logs | Reviewing prior task breakdowns |
+
+Rules:
+
+- **One owner per fact.** Reference `path §section` instead of restating another document's facts.
+- **Write to the owner**: new decisions get new ADRs; new domain terms go in `GLOSSARY.md`; new commands go in §5 here.
+- **This file stays universal.** Task-specific exploration belongs in `docs/tix/` or `docs/spec/`.
+- **Markdown style**: one paragraph is one line; `pnpm lint` (Biome Markdown) enforces this.
+
+---
+
+## 3. Subsystem Map
+
+- `src/domain`: Framework-free Zod v4 schemas (`schema.ts`), side resolution (`side.ts`), catalog composition/filtering/export (`catalog.ts`), and `data/*.jsonc` validation (`config.test.ts`).
+- `src/worker`: Cloudflare Worker router (`index.ts`) and chunked R2/upstream enrichment (`enrichment.ts`).
+- `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, and exports.
+- `src/ui/components`: Feature Svelte components (`Sidebar`, `ServerHeader`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`, `ThemeSwitch`).
+- `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `input`, `separator`, `utils.ts`).
+- `src/ui/shared`: Imperative DOM helpers for floating layers and tooltips (`floatingLayer.ts`, `tooltip.ts`).
+- `data`: Git-tracked JSONC server registry (`servers.jsonc`) and human-authored mod overrides (`overrides.jsonc`).
+- `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`) and gitignored local catalog builder (`build-local-catalog.py`).
+- `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, and R2 publishing workflows.
+
+Exact repository structure is discoverable through `glob`/`find`; do not maintain a second file tree here.
+
+---
+
+## 4. Coding Standards & Architectural Boundaries
+
+- **Framework-free core and Worker**: `src/domain` and `src/worker` stay framework-free and MUST never import `.svelte`, `svelte`, `svelte/*`, or `@lucide/svelte*` (enforced by Biome `noRestrictedImports` and `noImportCycles`).
+- **Runtime data contracts**: All payloads, R2 caches, and `data/*.jsonc` configs are validated with Zod v4 in `src/domain/schema.ts`. Keep `PublishedCatalog` `schemaVersion: 1` backward-compatible unless an ADR supersedes it.
+- **UI shell and styling**: `src/ui/shadcn` holds vendored shell primitives only; Tailwind CSS v4 tokens and CJK typography rules (`text-autospace`, `text-spacing-trim`) live in `src/style.css`.
+- **Domain language and copy**: Primary UI language is Simplified Chinese (`zh-CN` mod name primary, English secondary); use canonical terms from `GLOSSARY.md`.
+- **Workers Free & host exporter split**: Host scanning runs in the external `mc-mod-metadata-exporter.exe` binary and sends bounded batches to `POST /api/sync` (`docs/adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md`).
+- **Layered R2 cache & side precedence**: Overrides always win over auto-enrichment (`Mod Override > Modrinth > JAR manifest hints > 未知端侧`), and editing `data/*.jsonc` triggers zero-API catalog rebuilds (`docs/adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md`).
+- **Hybrid Server composition**: Multi-source entries in `data/servers.jsonc` merge multiple `raw/<inventoryId>.json` snapshots into one `ServerCatalog` with grouped Mod/Plugin display (`docs/adr/ADR-0003-hybrid-server-composition-and-grouped-display.md`, `docs/spec/SPEC-0003-hybrid-server-support.md`).
+
+---
+
+## 5. Build, Test & Verification Commands
+
+All package management, build, lint, and test commands MUST use `pnpm` (Node 26 runtime).
+
+### Quality and tests
+
+- `pnpm lint`: Read-only static check (`biome check .`, `dprint check --allow-no-files`, `actionlint`). `actionlint` must be on `PATH`; a missing binary fails `pnpm lint` and git hooks instead of skipping.
+- `pnpm fix`: Auto-formats JS/TS/JSON/JSONC/CSS/HTML/Markdown/YAML via Biome and `.svelte` files via dprint.
+- `pnpm typecheck`: Runs `tsc --noEmit` and `svelte-check --tsconfig ./tsconfig.json`.
+- `pnpm dead`: Runs `knip --include dependencies,unlisted,files,binaries` to catch unused files and dependencies.
+- `pnpm check`: Full static gate (`pnpm lint && pnpm typecheck && pnpm dead`).
+- `pnpm test`: Runs Vitest suite (`src/**/*.test.ts`, including live `data/*.jsonc` schema checks in `src/domain/config.test.ts`).
+- `pnpm build`: Builds production SPA bundle via `vite build`.
+- `pnpm verify`: Full aggregate gate (`pnpm check && pnpm test && pnpm build`).
+- `pnpm index:build` / `pnpm index:upload`: Builds (or builds and uploads to R2) the 16-shard HMCL `zh-mcmod` Community Index.
+
+### Local UI & Worker verification
+
+- UI checks use `pnpm dev` (Vite dev server) with local gitignored `public/catalog.json`.
+- Worker route, R2 cache, or enrichment changes (`/catalog.json`, `/api/*`, `/health`) require Vitest worker tests (`src/worker/index.test.ts`) and/or `wrangler dev`.
+
+### Cloudflare deployment & publishing safety
+
+- Production Worker deployment is controlled by Cloudflare Git-connected Workers Builds; never run `wrangler deploy` from a local shell.
+- Declare every deployable Worker setting in `wrangler.jsonc` first: Wrangler deploys replace undeclared settings, so dashboard-only keys silently disappear on the next deploy.
+- R2 `config/` (`data/*.jsonc`) and `index/zh-mcmod/` are CI-published via `.github/workflows/publish-config.yml` and `.github/workflows/sync-zh-mcmod-index.yml`; never manually write production R2 config or index objects locally.
+
+### Local workspace hygiene
+
+- `temp/`, `public/catalog.json`, `scripts/build-local-catalog.py`, `.wrangler/`, and `.dev.vars*` are local-only and gitignored; never commit them.

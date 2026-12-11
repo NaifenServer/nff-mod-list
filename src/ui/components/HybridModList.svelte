@@ -49,9 +49,7 @@
 </script>
 
 {#if mods.length === 0 && plugins.length === 0}
-  <div
-    class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs"
-  >
+  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
     <p class="mb-2">没有符合条件的条目。</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw />
@@ -65,9 +63,7 @@
   >
     {#if mods.length > 0}
       <section bind:this={modSectionEl}>
-        <div
-          class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-card/95 px-4 py-2.5 backdrop-blur"
-        >
+        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-card/95 px-4 py-2.5 backdrop-blur">
           <button
             type="button"
             onclick={() => (modsCollapsed = !modsCollapsed)}
@@ -102,9 +98,7 @@
 
     {#if plugins.length > 0}
       <section bind:this={pluginSectionEl} class={mods.length > 0 ? "border-t" : ""}>
-        <div
-          class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 backdrop-blur"
-        >
+        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 backdrop-blur">
           <button
             type="button"
             onclick={() => (pluginsCollapsed = !pluginsCollapsed)}

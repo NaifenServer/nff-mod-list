@@ -1,0 +1,57 @@
+min_version: 1.7.0
+glob_matcher: doublestar
+
+# Hooks stay thin: pre-commit formats and validates staged files; pre-push runs
+# static checks and conditional build/test gates.
+pre-commit:
+  parallel: false
+  commands:
+    biome:
+      glob: "**/*.{ts,js,json,jsonc,css,html,md,yml,yaml}"
+      run: pnpm exec biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+      stage_fixed: true
+    svelte:
+      glob: "**/*.svelte"
+      run: pnpm exec dprint fmt --allow-no-files {staged_files}
+      stage_fixed: true
+    config:
+      glob: "data/*.jsonc"
+      run: pnpm exec vitest run src/domain/config.test.ts
+
+pre-push:
+  # Serialized to avoid CPU oversubscription across Biome, tsc, svelte-check,
+  # Vite build, and Vitest workers. `actionlint` requires a binary on PATH and
+  # fails `pnpm check` if missing.
+  parallel: false
+  commands:
+    static:
+      priority: 1
+      run: pnpm check
+    config:
+      priority: 2
+      glob:
+        - "data/*.jsonc"
+        - "src/domain/schema.ts"
+      run: pnpm exec vitest run src/domain/config.test.ts
+    build:
+      priority: 3
+      glob:
+        - "src/**"
+        - "scripts/**"
+        - "index.html"
+        - "package.json"
+        - "vite.config.ts"
+        - "tsconfig.json"
+        - "svelte.config.ts"
+        - "wrangler.jsonc"
+      run: pnpm run build
+    tests:
+      priority: 4
+      glob:
+        - "src/**"
+        - "scripts/**"
+        - "package.json"
+        - "vite.config.ts"
+        - "tsconfig.json"
+        - "svelte.config.ts"
+      run: pnpm test
