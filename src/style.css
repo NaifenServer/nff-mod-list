@@ -25,6 +25,17 @@
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.705 0.015 286.067);
   --radius: 0.625rem;
+  --font-sans-stack:
+    "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC", "Microsoft YaHei UI",
+    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.fonts-ready {
+  --font-sans-stack:
+    "Inter", "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC",
+    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 .dark {
@@ -72,8 +83,8 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
 
-  --font-sans: "Inter", "Noto Sans SC", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-sans-stack);
+  --font-mono: var(--font-mono-stack);
 }
 
 @layer base {
