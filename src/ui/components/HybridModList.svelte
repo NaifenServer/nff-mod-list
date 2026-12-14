@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Boxes, ChevronDown, ChevronRight, Plug, RotateCcw } from "@lucide/svelte";
-  import type { ModItem } from "../../domain/schema.js";
+  import type { ModItem, SideTag } from "../../domain/schema.js";
   import { Badge } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
   import ModRow from "./ModRow.svelte";
@@ -11,6 +11,10 @@
     modLoader,
     pluginLoader,
     serverId,
+    selectedSides = [],
+    selectedCategories = [],
+    onToggleSide,
+    onToggleCategory,
     onResetFilters,
   }: {
     mods: readonly ModItem[];
@@ -18,6 +22,10 @@
     modLoader: string;
     pluginLoader: string;
     serverId: string;
+    selectedSides?: readonly SideTag[];
+    selectedCategories?: readonly string[];
+    onToggleSide?: (side: SideTag) => void;
+    onToggleCategory?: (category: string) => void;
     onResetFilters: () => void;
   } = $props();
 
@@ -89,7 +97,13 @@
         {#if !modsCollapsed}
           {#each mods as mod, idx (mod.id)}
             <div class={idx > 0 ? "border-t" : ""}>
-              <ModRow {mod} />
+              <ModRow
+                {mod}
+                {selectedSides}
+                {selectedCategories}
+                {onToggleSide}
+                {onToggleCategory}
+              />
             </div>
           {/each}
         {/if}
@@ -132,7 +146,14 @@
         {#if !pluginsCollapsed}
           {#each plugins as mod, idx (mod.id)}
             <div class={idx > 0 ? "border-t border-violet-500/10" : ""}>
-              <ModRow {mod} hideSideBadge={true} />
+              <ModRow
+                {mod}
+                hideSideBadge={true}
+                {selectedSides}
+                {selectedCategories}
+                {onToggleSide}
+                {onToggleCategory}
+              />
             </div>
           {/each}
         {/if}

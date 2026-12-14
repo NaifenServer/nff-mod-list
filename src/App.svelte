@@ -121,12 +121,20 @@
             {modLoader}
             {pluginLoader}
             serverId={srv.id}
+            selectedSides={store.sideFilters}
+            selectedCategories={store.categoryFilters}
+            onToggleSide={(side) => store.toggleSideFilter(side)}
+            onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
           />
         {:else}
           <ModVirtualList
             mods={store.filteredMods}
             serverId={srv.id}
+            selectedSides={store.sideFilters}
+            selectedCategories={store.categoryFilters}
+            onToggleSide={(side) => store.toggleSideFilter(side)}
+            onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
           />
         {/if}

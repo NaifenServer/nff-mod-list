@@ -2,17 +2,25 @@
   import { RotateCcw } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { get } from "svelte/store";
-  import type { ModItem } from "../../domain/schema.js";
+  import type { ModItem, SideTag } from "../../domain/schema.js";
   import { Button } from "../shadcn/button/index.js";
   import ModRow from "./ModRow.svelte";
 
   let {
     mods,
     serverId,
+    selectedSides = [],
+    selectedCategories = [],
+    onToggleSide,
+    onToggleCategory,
     onResetFilters,
   }: {
     mods: readonly ModItem[];
     serverId: string;
+    selectedSides?: readonly SideTag[];
+    selectedCategories?: readonly string[];
+    onToggleSide?: (side: SideTag) => void;
+    onToggleCategory?: (category: string) => void;
     onResetFilters: () => void;
   } = $props();
 
@@ -89,7 +97,13 @@
             style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);`}
             class={virtualRow.index > 0 ? "border-t" : ""}
           >
-            <ModRow {mod} />
+            <ModRow
+              {mod}
+              {selectedSides}
+              {selectedCategories}
+              {onToggleSide}
+              {onToggleCategory}
+            />
           </div>
         {/if}
       {/each}

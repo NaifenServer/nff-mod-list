@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { ModItem } from "../../domain/schema.js";
-  import { Badge } from "../shadcn/badge/index.js";
+  import type { ModItem, SideTag } from "../../domain/schema.js";
+  import { Badge, badgeVariants } from "../shadcn/badge/index.js";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
@@ -8,9 +8,17 @@
   let {
     mod,
     hideSideBadge = false,
+    selectedSides = [],
+    selectedCategories = [],
+    onToggleSide,
+    onToggleCategory,
   }: {
     mod: ModItem;
     hideSideBadge?: boolean;
+    selectedSides?: readonly SideTag[];
+    selectedCategories?: readonly string[];
+    onToggleSide?: (side: SideTag) => void;
+    onToggleCategory?: (category: string) => void;
   } = $props();
 </script>
 
@@ -29,7 +37,12 @@
         {/if}
         <span class="font-mono text-[11px] text-muted-foreground">v{mod.version}</span>
         {#if !hideSideBadge}
-          <SideBadge side={mod.side} detail={mod.sideDetail} />
+          <SideBadge
+            side={mod.side}
+            detail={mod.sideDetail}
+            activeSides={selectedSides}
+            {onToggleSide}
+          />
         {/if}
       </div>
 
@@ -39,7 +52,24 @@
 
       <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
         {#each mod.categories as cat (cat)}
-          <Badge variant="secondary" class="text-[10px]">{cat}</Badge>
+          {@const active = selectedCategories.includes(cat)}
+          {#if onToggleCategory}
+            <button
+              type="button"
+              onclick={() => onToggleCategory(cat)}
+              aria-pressed={active}
+              data-tooltip={active ? "点击取消该分类筛选" : `筛选“${cat}”分类`}
+              data-tooltip-side="top"
+              class={[
+                badgeVariants({ variant: active ? "default" : "secondary" }),
+                "text-[10px] cursor-pointer hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              ].join(" ")}
+            >
+              {cat}
+            </button>
+          {:else}
+            <Badge variant="secondary" class="text-[10px]">{cat}</Badge>
+          {/if}
         {/each}
         <span class="font-mono font-mono-multiline text-[10px] text-muted-foreground/80">
           {mod.filename}
