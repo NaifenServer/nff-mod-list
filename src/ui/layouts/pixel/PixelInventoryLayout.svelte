@@ -1,0 +1,803 @@
+<script lang="ts">
+  import "@fontsource/fusion-pixel-12px-proportional-sc";
+  import {
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    ChevronDown,
+    ChevronRight,
+    Copy,
+    Download,
+    FileText,
+    RotateCcw,
+    Search,
+    Settings2,
+    X,
+  } from "@lucide/svelte";
+  import { getServerLoaders } from "../../../domain/catalog.js";
+  import type { ModItem } from "../../../domain/schema.js";
+  import { type CatalogStore, formatSyncTime } from "../../../state/catalog.svelte.js";
+  import { getCopy } from "../../shared/i18n.js";
+  import McTooltip from "./McTooltip.svelte";
+  import ModBookModal from "./ModBookModal.svelte";
+  import ModIconPixel from "./ModIconPixel.svelte";
+  import ModSlotGrid from "./ModSlotGrid.svelte";
+  import { getCategoryPixelSprite, getSideRarityLabel, SIDE_RARITY_META } from "./pixelSprites.js";
+  import ServerSidebar from "./ServerSidebar.svelte";
+
+  let {
+    store,
+    onOpenSettings,
+  }: {
+    store: CatalogStore;
+    onOpenSettings: () => void;
+  } = $props();
+
+  const t = $derived(getCopy(store.language));
+
+  let hoveredMod = $state<ModItem | null>(null);
+  let hoveredAnchor = $state<HTMLElement | null>(null);
+  let selectedModId = $state<string | null>(null);
+  let showSlotNames = $state(false);
+  let modsCollapsed = $state(false);
+  let pluginsCollapsed = $state(false);
+
+  let scrollContainer = $state<HTMLDivElement | null>(null);
+  let modSectionEl = $state<HTMLElement | null>(null);
+  let pluginSectionEl = $state<HTMLElement | null>(null);
+
+  let lastServerId = "";
+
+  $effect(() => {
+    const srvId = store.activeServer?.id ?? "";
+    if (srvId !== lastServerId) {
+      lastServerId = srvId;
+      hoveredMod = null;
+      hoveredAnchor = null;
+      selectedModId = null;
+      modsCollapsed = false;
+      pluginsCollapsed = false;
+      scrollContainer?.scrollTo({ top: 0 });
+    }
+  });
+
+  const activeBookIndex = $derived.by(() => {
+    if (!selectedModId) return -1;
+    return store.filteredMods.findIndex((m) => m.id === selectedModId);
+  });
+
+  const activeBookMod = $derived(
+    activeBookIndex >= 0 ? (store.filteredMods[activeBookIndex] ?? null) : null,
+  );
+
+  const inspectMod = $derived(hoveredMod ?? activeBookMod ?? store.filteredMods[0] ?? null);
+
+  function handleSlotHover(mod: ModItem, anchor: HTMLElement): void {
+    hoveredMod = mod;
+    hoveredAnchor = anchor;
+  }
+
+  function handleSlotLeave(mod: ModItem): void {
+    if (hoveredMod?.id === mod.id) {
+      hoveredMod = null;
+      hoveredAnchor = null;
+    }
+  }
+
+  function handleSlotSelect(mod: ModItem): void {
+    hoveredMod = null;
+    hoveredAnchor = null;
+    selectedModId = mod.id;
+  }
+
+  function stepBook(delta: number): void {
+    const total = store.filteredMods.length;
+    if (total === 0 || activeBookIndex < 0) return;
+    const nextIndex = (activeBookIndex + delta + total) % total;
+    selectedModId = store.filteredMods[nextIndex]?.id ?? null;
+  }
+
+  function jumpToSection(target: "mod" | "plugin"): void {
+    if (target === "mod") {
+      modsCollapsed = false;
+      modSectionEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    } else {
+      pluginsCollapsed = false;
+      pluginSectionEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+</script>
+
+<div class="mc-root mc-dirt-bg h-dvh w-screen overflow-hidden text-[12px] leading-[18px] text-[#3F3F3F]">
+  <div class="mx-auto flex h-full max-w-[1640px] flex-col gap-4 p-4 lg:flex-row">
+    <ServerSidebar {store} />
+
+    <main class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+      {#if store.activeServer}
+        {@const srv = store.activeServer}
+        {@const loaders = getServerLoaders(srv)}
+        {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? t.modsLabel}
+        {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? t.pluginsLabel}
+        {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
+        {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
+        {@const allCatActive = store.categoryFilters.length === 0}
+        {@const allCatSprite = getCategoryPixelSprite("全部")}
+
+        <!-- Top Server Header Plaque -->
+        <header class="mc-gui-panel shrink-0 px-4 py-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-[24px] leading-[28px] text-[#262626]">{srv.name}</h2>
+                {#each loaders as loader (`${loader.kind}:${loader.name}`)}
+                  <span
+                    class={[
+                      "border-2 border-[#000000] px-2 py-0.5 text-[12px] leading-[14px] text-white mc-text-shadow",
+                      loader.kind === "plugin" ? "bg-[#7A3FA8]" : "bg-[#2C7F9E]",
+                    ].join(" ")}
+                  >
+                    {loader.name}
+                  </span>
+                {/each}
+                <span
+                  class="border-2 border-[#373737] bg-[#8B8B8B] px-2 py-0.5 text-[12px] leading-[14px] text-white mc-text-shadow"
+                >
+                  MC {srv.mcVersion}
+                </span>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[16px] text-[#4E4E4E]">
+                {#if store.isActiveHybrid}
+                  <span>{t.hybridSummary(srv.mods.length, modCount, pluginCount)}</span>
+                {:else}
+                  <span>{t.singleSummary(srv.mods.length)}</span>
+                {/if}
+                <span>{t.lastSynced} {formatSyncTime(srv.lastSyncedAt, store.language)}</span>
+              </div>
+            </div>
+
+            <!-- Header Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2">
+              {#if srv.port != null}
+                <button
+                  type="button"
+                  onclick={() => void store.copyServerPort()}
+                  class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white"
+                  title={t.copyPortTip}
+                >
+                  <span>{t.portLabel} {srv.port}</span>
+                  <Copy class="size-3.5 text-[#FFFF55]" />
+                </button>
+              {/if}
+
+              <button
+                type="button"
+                disabled={store.filteredMods.length === 0}
+                onclick={() => store.exportFiltered("text")}
+                class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
+              >
+                <Download class="size-3.5" />
+                <span>{t.exportText}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={store.filteredMods.length === 0}
+                onclick={() => store.exportFiltered("markdown")}
+                class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
+              >
+                <FileText class="size-3.5" />
+                <span>{t.exportMarkdown}</span>
+              </button>
+
+              <button
+                type="button"
+                onclick={onOpenSettings}
+                class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-[#FFFF55]"
+                title={t.settingsTitle}
+              >
+                <Settings2 class="size-3.5" />
+                <span>{t.settings}</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <!-- Creative Inventory Section -->
+        <div class="flex min-h-0 flex-1 flex-col">
+          <nav
+            aria-label={t.categories}
+            class="flex shrink-0 flex-wrap items-end gap-1 px-1"
+          >
+            <button
+              type="button"
+              onclick={() => store.clearCategoryFilters()}
+              aria-pressed={allCatActive}
+              class={[
+                "mc-creative-tab flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px]",
+                allCatActive ? "mc-tab-active" : "mc-tab-idle",
+              ].join(" ")}
+            >
+              <svg
+                viewBox="0 0 16 16"
+                width="16"
+                height="16"
+                shape-rendering="crispEdges"
+                aria-hidden="true"
+              >
+                {#each allCatSprite as r, i (`${r.x}:${r.y}:${i}`)}
+                  <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
+                {/each}
+              </svg>
+              <span>{t.all}</span>
+            </button>
+
+            {#each store.availableCategories as cat (cat.name)}
+              {@const active = store.categoryFilters.includes(cat.name)}
+              {@const catSprite = getCategoryPixelSprite(cat.name)}
+              <button
+                type="button"
+                onclick={() => store.toggleCategoryFilter(cat.name)}
+                aria-pressed={active}
+                class={[
+                  "mc-creative-tab flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px]",
+                  active ? "mc-tab-active" : "mc-tab-idle",
+                ].join(" ")}
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  width="16"
+                  height="16"
+                  shape-rendering="crispEdges"
+                  aria-hidden="true"
+                >
+                  {#each catSprite as r, i (`${r.x}:${r.y}:${i}`)}
+                    <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
+                  {/each}
+                </svg>
+                <span>{cat.name}</span>
+                <span class={active ? "text-[#555555]" : "text-[#DCDCDC]"}>{cat.count}</span>
+              </button>
+            {/each}
+
+            {#if store.categoryFilters.length > 0}
+              <button
+                type="button"
+                onclick={() => store.clearCategoryFilters()}
+                class="ml-1 cursor-pointer border-2 border-[#000000] bg-[#6F6F6F] px-2 py-1.5 text-[12px] leading-[16px] text-[#FFFF55] hover:bg-[#6B7AC4]"
+              >
+                {t.clear}
+              </button>
+            {/if}
+          </nav>
+
+          <section class="mc-gui-panel relative z-10 flex min-h-0 flex-1 flex-col p-3.5">
+            <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
+              <div class="flex min-w-[260px] flex-1 items-center gap-2">
+                <span class="shrink-0 text-[12px] leading-[16px] text-[#3F3F3F]">
+                  {store.language === "en" ? "Search" : "检索物品"}
+                </span>
+                <div class="mc-search-box relative flex flex-1 items-center">
+                  <Search class="ml-2 size-3.5 shrink-0 text-[#AAAAAA]" />
+                  <input
+                    type="text"
+                    bind:value={store.searchQuery}
+                    placeholder={store.isActiveHybrid
+                    ? t.searchPlaceholderHybrid
+                    : t.searchPlaceholder}
+                    aria-label={t.searchPlaceholder}
+                    class="w-full bg-transparent px-2 py-1.5 text-[12px] leading-[16px] text-white placeholder-[#777777] focus:outline-none"
+                  />
+                  {#if store.searchQuery.length > 0}
+                    <button
+                      type="button"
+                      onclick={() => (store.searchQuery = "")}
+                      aria-label={t.clear}
+                      class="mr-1.5 cursor-pointer p-0.5 text-[#AAAAAA] hover:text-white"
+                    >
+                      <X class="size-3.5" />
+                    </button>
+                  {/if}
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-1.5">
+                {#if store.isActiveHybrid}
+                  <button
+                    type="button"
+                    onclick={() => jumpToSection("mod")}
+                    class="mc-btn-stone px-2.5 py-1.5 text-[12px] leading-[16px] text-[#55FFFF]"
+                  >
+                    {t.modsLabel} ({store.filteredModItems.length})
+                  </button>
+                  <button
+                    type="button"
+                    onclick={() => jumpToSection("plugin")}
+                    class="mc-btn-stone px-2.5 py-1.5 text-[12px] leading-[16px] text-[#DF9EFF]"
+                  >
+                    {t.pluginsLabel} ({store.filteredPluginItems.length})
+                  </button>
+                {:else}
+                  <span
+                    class="border-2 border-[#555555] bg-[#A8A8A8] px-2 py-1 text-[12px] leading-[16px] text-[#2B2B2B]"
+                  >
+                    {t.showingCount(store.filteredMods.length, srv.mods.length)}
+                  </span>
+                {/if}
+
+                <button
+                  type="button"
+                  onclick={() => store.toggleSort("name")}
+                  class={[
+                    "flex items-center gap-1 px-2.5 py-1.5 text-[12px] leading-[16px]",
+                    store.sortBy === "name" ? "mc-btn-active text-[#FFFF55]" : "mc-btn-stone text-white",
+                  ].join(" ")}
+                >
+                  {#if store.sortBy === "name"}
+                    {#if store.sortDir === "asc"}
+                      <ArrowUp class="size-3.5" />
+                    {:else}
+                      <ArrowDown class="size-3.5" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="size-3.5" />
+                  {/if}
+                  <span>{t.sortName}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onclick={() => store.toggleSort("side")}
+                  class={[
+                    "flex items-center gap-1 px-2.5 py-1.5 text-[12px] leading-[16px]",
+                    store.sortBy === "side" ? "mc-btn-active text-[#FFFF55]" : "mc-btn-stone text-white",
+                  ].join(" ")}
+                >
+                  {#if store.sortBy === "side"}
+                    {#if store.sortDir === "asc"}
+                      <ArrowUp class="size-3.5" />
+                    {:else}
+                      <ArrowDown class="size-3.5" />
+                    {/if}
+                  {:else}
+                    <ArrowUpDown class="size-3.5" />
+                  {/if}
+                  <span>{t.sortSide}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onclick={() => (showSlotNames = !showSlotNames)}
+                  aria-pressed={showSlotNames}
+                  class={[
+                    "px-2.5 py-1.5 text-[12px] leading-[16px]",
+                    showSlotNames ? "mc-btn-active text-[#FFFF55]" : "mc-btn-stone text-white",
+                  ].join(" ")}
+                >
+                  {
+                    store.language === "en"
+                    ? showSlotNames
+                      ? "Hide Names"
+                      : "Show Names"
+                    : showSlotNames
+                      ? "隐藏槽名"
+                      : "显示槽名"
+                  }
+                </button>
+              </div>
+            </div>
+
+            <div class="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[#100010] px-2.5 py-1 text-[12px] leading-[16px]">
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                <span class="text-[#888888]">
+                  {store.language === "en" ? "Rarity:" : "稀有度色标:"}
+                </span>
+                {#each (["both_required", "server_only", "client_optional", "client_only", "unknown"] as const) as sideKey (sideKey)}
+                  {@const meta = SIDE_RARITY_META[sideKey]}
+                  <span class="inline-flex items-center gap-1.5">
+                    <span
+                      class="inline-block h-[8px] w-[8px] border border-black"
+                      style={`background:${meta.pipBg};`}
+                    ></span>
+                    <span style={`color:${meta.color};`}>
+                      {getSideRarityLabel(sideKey, store.language)}
+                    </span>
+                  </span>
+                {/each}
+              </div>
+              <span class="text-[#AAAAAA]">
+                {
+                  store.language === "en"
+                  ? "Hover to preview / Click for codex"
+                  : "悬停查看详情 / 点击开启图鉴"
+                }
+              </span>
+            </div>
+
+            <div
+              bind:this={scrollContainer}
+              class="mc-gui-scroll min-h-0 flex-1 overflow-y-auto pr-1"
+            >
+              {#if store.filteredMods.length === 0}
+                <div class="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 border-2 border-[#373737] bg-[#8B8B8B] p-8 text-center">
+                  <div class="mc-text-shadow text-[24px] leading-[28px] text-white">
+                    {store.language === "en" ? "Inventory Empty" : "物品栏为空"}
+                  </div>
+                  <p class="mc-text-shadow text-[12px] leading-[18px] text-[#E0E0E0]">
+                    {store.isActiveHybrid ? t.emptyHybrid : t.emptyMods}
+                  </p>
+                  <button
+                    type="button"
+                    onclick={() => store.resetFilters()}
+                    class="mc-btn-stone flex items-center gap-1.5 px-4 py-2 text-[12px] leading-[16px] text-[#FFFF55]"
+                  >
+                    <RotateCcw class="size-3.5" />
+                    <span>{t.resetFilters}</span>
+                  </button>
+                </div>
+              {:else if store.isActiveHybrid}
+                <div class="space-y-4">
+                  <section bind:this={modSectionEl} class="space-y-1.5">
+                    <button
+                      type="button"
+                      onclick={() => (modsCollapsed = !modsCollapsed)}
+                      class="flex w-full cursor-pointer items-center justify-between border-2 border-[#373737] bg-[#A8A8A8] px-3 py-1.5 text-left hover:bg-[#B4B4B4]"
+                    >
+                      <span
+                        class="flex items-center gap-2 text-[12px] leading-[16px] text-[#262626]"
+                      >
+                        {#if modsCollapsed}
+                          <ChevronRight class="size-4" />
+                        {:else}
+                          <ChevronDown class="size-4" />
+                        {/if}
+                        <span>{t.modsLabel}</span>
+                        <span
+                          class="bg-[#2C7F9E] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
+                        >
+                          {modLoader}
+                        </span>
+                      </span>
+                      <span
+                        class="bg-[#2C7F9E] px-2 py-0.5 text-[12px] leading-[14px] text-white mc-text-shadow"
+                      >
+                        {store.filteredModItems.length}
+                      </span>
+                    </button>
+
+                    {#if !modsCollapsed}
+                      {#if store.filteredModItems.length > 0}
+                        <ModSlotGrid
+                          items={store.filteredModItems}
+                          selectedModId={activeBookMod?.id ?? null}
+                          showNames={showSlotNames}
+                          onHover={handleSlotHover}
+                          onLeave={handleSlotLeave}
+                          onSelect={handleSlotSelect}
+                        />
+                      {:else}
+                        <div class="border-2 border-[#373737] bg-[#8B8B8B] p-4 text-center text-[12px] text-white mc-text-shadow">
+                          {t.emptyMods}
+                        </div>
+                      {/if}
+                    {/if}
+                  </section>
+
+                  <section bind:this={pluginSectionEl} class="mc-chest-box p-2.5">
+                    <button
+                      type="button"
+                      onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
+                      class="mc-chest-header mb-2 flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left"
+                    >
+                      <span
+                        class="flex items-center gap-2 text-[12px] leading-[16px] text-white mc-text-shadow"
+                      >
+                        {#if pluginsCollapsed}
+                          <ChevronRight class="size-4" />
+                        {:else}
+                          <ChevronDown class="size-4" />
+                        {/if}
+                        <span
+                          class="inline-block h-[12px] w-[10px] border border-black bg-[#E8BA46]"
+                          aria-hidden="true"
+                        ></span>
+                        <span>{t.pluginsLabel}</span>
+                        <span
+                          class="bg-[#7A3FA8] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
+                        >
+                          {pluginLoader}
+                        </span>
+                        <span
+                          class="bg-[#55FF55] px-1.5 py-0.5 text-[12px] leading-[12px] text-[#102610]"
+                          style="text-shadow:none;"
+                        >
+                          {t.serverOnlyNote}
+                        </span>
+                      </span>
+                      <span
+                        class="bg-[#7A3FA8] px-2 py-0.5 text-[12px] leading-[14px] text-white mc-text-shadow"
+                      >
+                        {store.filteredPluginItems.length}
+                      </span>
+                    </button>
+
+                    {#if !pluginsCollapsed}
+                      {#if store.filteredPluginItems.length > 0}
+                        <ModSlotGrid
+                          items={store.filteredPluginItems}
+                          selectedModId={activeBookMod?.id ?? null}
+                          showNames={showSlotNames}
+                          onHover={handleSlotHover}
+                          onLeave={handleSlotLeave}
+                          onSelect={handleSlotSelect}
+                        />
+                      {:else}
+                        <div class="border-2 border-[#373737] bg-[#8B8B8B] p-4 text-center text-[12px] text-white mc-text-shadow">
+                          {t.emptyHybrid}
+                        </div>
+                      {/if}
+                    {/if}
+                  </section>
+                </div>
+              {:else}
+                <ModSlotGrid
+                  items={store.filteredMods}
+                  selectedModId={activeBookMod?.id ?? null}
+                  showNames={showSlotNames}
+                  onHover={handleSlotHover}
+                  onLeave={handleSlotLeave}
+                  onSelect={handleSlotSelect}
+                />
+              {/if}
+            </div>
+
+            <!-- Persistent Hotbar Inspect Strip -->
+            <footer class="mt-3 flex shrink-0 items-center justify-between gap-3 border-2 border-[#000000] bg-[#1D1D1D] px-3 py-2">
+              {#if inspectMod}
+                {@const rarity = SIDE_RARITY_META[inspectMod.side]}
+                <div class="flex min-w-0 items-center gap-2.5">
+                  <div class="flex h-[32px] w-[32px] shrink-0 items-center justify-center border border-[#555555] bg-[#8B8B8B]">
+                    <ModIconPixel mod={inspectMod} size={24} />
+                  </div>
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-baseline gap-2">
+                      <span
+                        class="truncate text-[12px] leading-[16px]"
+                        style={`color:${rarity.color};`}
+                      >
+                        {inspectMod.nameZh ?? inspectMod.nameEn}
+                      </span>
+                      {#if inspectMod.nameZh}
+                        <span class="truncate text-[12px] leading-[16px] text-[#AAAAAA]">
+                          {inspectMod.nameEn}
+                        </span>
+                      {/if}
+                      <span class="text-[12px] leading-[16px] text-[#789BFF]">
+                        v{inspectMod.version}
+                      </span>
+                    </div>
+                    <div class="truncate text-[12px] leading-[16px] text-[#CCCCCC]">
+                      {inspectMod.description ?? inspectMod.filename}
+                    </div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onclick={() => {
+                    if (inspectMod) handleSlotSelect(inspectMod);
+                  }}
+                  class="mc-btn-stone shrink-0 px-3 py-1 text-[12px] leading-[16px] text-[#FFFF55]"
+                >
+                  {store.language === "en" ? "Open Codex" : "打开图鉴"}
+                </button>
+              {:else}
+                <span class="text-[12px] leading-[16px] text-[#AAAAAA]">
+                  {
+                    store.language === "en"
+                    ? "Hover any slot to preview, or click to open its codex."
+                    : "将指针移至任意格子上方查看说明，点击格子开启模组图鉴书"
+                  }
+                </span>
+              {/if}
+            </footer>
+          </section>
+        </div>
+      {/if}
+    </main>
+  </div>
+
+  <McTooltip
+    mod={activeBookMod ? null : hoveredMod}
+    anchorEl={activeBookMod ? null : hoveredAnchor}
+    language={store.language}
+  />
+
+  <ModBookModal
+    mod={activeBookMod}
+    index={activeBookIndex}
+    total={store.filteredMods.length}
+    language={store.language}
+    onClose={() => (selectedModId = null)}
+    onPrev={() => stepBook(-1)}
+    onNext={() => stepBook(1)}
+  />
+</div>
+
+<style>
+.mc-root {
+  font-family: "Fusion Pixel 12px Proportional SC", monospace;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  font-synthesis: none;
+}
+
+.mc-dirt-bg {
+  background-color: #1f160f;
+  background-image:
+    radial-gradient(ellipse at center, rgba(28, 20, 14, 0.1) 0%, rgba(8, 5, 3, 0.72) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 220, 180, 0.03) 0px,
+      rgba(255, 220, 180, 0.03) 4px,
+      transparent 4px,
+      transparent 12px,
+      rgba(0, 0, 0, 0.14) 12px,
+      rgba(0, 0, 0, 0.14) 16px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 210, 170, 0.03) 0px,
+      rgba(255, 210, 170, 0.03) 4px,
+      transparent 4px,
+      transparent 12px,
+      rgba(0, 0, 0, 0.16) 12px,
+      rgba(0, 0, 0, 0.16) 16px
+    ),
+    repeating-conic-gradient(
+      from 0deg at 50% 50%,
+      #261b13 0% 25%,
+      #1c130d 25% 50%,
+      #2b1f16 50% 75%,
+      #211710 75% 100%
+    );
+  background-size:
+    100% 100%,
+    64px 64px,
+    64px 64px,
+    32px 32px;
+}
+
+.mc-text-shadow {
+  text-shadow: 2px 2px 0 #3f3f3f;
+}
+
+.mc-gui-panel {
+  background: #c6c6c6;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 #555555;
+}
+
+.mc-btn-stone {
+  cursor: pointer;
+  background: #6f6f6f;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 2px 2px 0 #a8a8a8,
+    inset -2px -2px 0 #484848;
+  text-shadow: 2px 2px 0 #3f3f3f;
+}
+
+.mc-btn-stone:hover:not(:disabled),
+.mc-btn-stone:focus-visible:not(:disabled) {
+  background: #6b7ac4;
+  box-shadow:
+    inset 2px 2px 0 #9aa9f0,
+    inset -2px -2px 0 #424f8f;
+  outline: none;
+}
+
+.mc-btn-stone:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
+.mc-btn-stone:disabled {
+  cursor: not-allowed;
+}
+
+.mc-btn-active {
+  cursor: pointer;
+  background: #3d4d34;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 2px 2px 0 #232d1e,
+    inset -2px -2px 0 #6b885c;
+  text-shadow: 2px 2px 0 #1d2618;
+}
+
+.mc-btn-active:hover,
+.mc-btn-active:focus-visible {
+  outline: 2px solid #ffff55;
+  outline-offset: -4px;
+}
+
+.mc-creative-tab {
+  position: relative;
+  border: 2px solid #000000;
+}
+
+.mc-tab-idle {
+  background: #777777;
+  color: #ffffff;
+  text-shadow: 1px 1px 0 #3f3f3f;
+  box-shadow:
+    inset 2px 2px 0 #a4a4a4,
+    inset -2px -2px 0 #4d4d4d;
+}
+
+.mc-tab-idle:hover,
+.mc-tab-idle:focus-visible {
+  background: #8a94c4;
+  color: #ffff55;
+  outline: none;
+}
+
+.mc-tab-active {
+  background: #c6c6c6;
+  color: #1f1f1f;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px 0 0 #555555,
+    inset 0 -3px 0 #ffff55;
+}
+
+.mc-search-box {
+  background: #000000;
+  border: 2px solid #a0a0a0;
+  box-shadow: inset 2px 2px 0 #000000;
+}
+
+.mc-search-box:focus-within {
+  border-color: #ffff55;
+}
+
+.mc-chest-box {
+  background: #b8aa96;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 2px 2px 0 #e0d3be,
+    inset -2px -2px 0 #6e5a44;
+}
+
+.mc-chest-header {
+  background: #7a5230;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 2px 2px 0 #9f6f44,
+    inset -2px -2px 0 #4d321b;
+}
+
+.mc-chest-header:hover,
+.mc-chest-header:focus-visible {
+  background: #8b5f39;
+  outline: none;
+}
+
+.mc-gui-scroll::-webkit-scrollbar {
+  width: 12px;
+}
+
+.mc-gui-scroll::-webkit-scrollbar-track {
+  background: #373737;
+  border: 2px solid #000000;
+}
+
+.mc-gui-scroll::-webkit-scrollbar-thumb {
+  background: #c6c6c6;
+  border: 2px solid #000000;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 #555555;
+}
+</style>

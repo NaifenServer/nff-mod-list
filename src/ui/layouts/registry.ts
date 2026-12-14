@@ -23,4 +23,11 @@ export const PAGE_LAYOUTS: readonly LayoutOption[] = [
     descZh: "高密度电子表格视图，支持列显隐、表头筛选与行内展开",
     descEn: "Dense spreadsheet view with column toggles, header filters, and expandable rows",
   },
+  {
+    id: "pixel",
+    labelZh: "像素背包",
+    labelEn: "Pixel Inventory",
+    descZh: "Minecraft 物品栏像素风界面，支持分类标签与书本详情",
+    descEn: "Minecraft-style pixel inventory UI with category tabs and book details",
+  },
 ];
