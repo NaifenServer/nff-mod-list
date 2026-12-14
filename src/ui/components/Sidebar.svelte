@@ -20,6 +20,9 @@
 
   let mobileDrawerOpen = $state(false);
   const t = $derived(getCopy(store.language));
+  const isMac =
+    typeof navigator !== "undefined" &&
+    /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
 </script>
 
 <!-- Mobile Top Header -->
@@ -260,11 +263,18 @@
           <Terminal class="size-3.5" />
           <span>{t.commandPalette}</span>
         </span>
-        <kbd
-          class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-        >
-          /
-        </kbd>
+        <span class="flex shrink-0 items-center gap-1">
+          <kbd
+            class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+          >
+            {isMac ? "⌘K" : "Ctrl K"}
+          </kbd>
+          <kbd
+            class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+          >
+            /
+          </kbd>
+        </span>
       </button>
     {/if}
 
