@@ -28,14 +28,14 @@
   --font-sans-stack:
     "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC", "Microsoft YaHei UI",
     "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, monospace, sans-serif;
 }
 
 .fonts-ready {
   --font-sans-stack:
     "Inter", "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC",
     "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace, sans-serif;
 }
 
 .dark {

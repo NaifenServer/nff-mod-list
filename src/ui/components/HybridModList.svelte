@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Boxes, ChevronDown, ChevronRight, Plug, RotateCcw } from "@lucide/svelte";
-  import type { ModItem, SideTag } from "../../domain/schema.js";
+  import type { ModItem, SideTag, UiLanguage } from "../../domain/schema.js";
   import { Badge } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
+  import { getCopy } from "../shared/i18n.js";
   import ModRow from "./ModRow.svelte";
 
   let {
@@ -13,6 +14,7 @@
     serverId,
     selectedSides = [],
     selectedCategories = [],
+    language = "zh-CN",
     onToggleSide,
     onToggleCategory,
     onResetFilters,
@@ -24,10 +26,13 @@
     serverId: string;
     selectedSides?: readonly SideTag[];
     selectedCategories?: readonly string[];
+    language?: UiLanguage;
     onToggleSide?: (side: SideTag) => void;
     onToggleCategory?: (category: string) => void;
     onResetFilters: () => void;
   } = $props();
+
+  const t = $derived(getCopy(language));
 
   let modsCollapsed = $state(false);
   let pluginsCollapsed = $state(false);
@@ -58,10 +63,10 @@
 
 {#if mods.length === 0 && plugins.length === 0}
   <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
-    <p class="mb-2">没有符合条件的条目。</p>
+    <p class="mb-2">{t.emptyHybrid}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw />
-      <span>重置全部筛选</span>
+      <span>{t.resetFilters}</span>
     </Button>
   </div>
 {:else}
@@ -87,7 +92,7 @@
             >
               <Boxes class="size-3.5" />
             </span>
-            <span class="text-xs font-semibold">模组 · {modLoader}</span>
+            <span class="text-xs font-semibold">{t.modsLabel} · {modLoader}</span>
             <Badge variant="secondary" class="font-mono text-[10px]">
               {mods.length}
             </Badge>
@@ -101,6 +106,7 @@
                 {mod}
                 {selectedSides}
                 {selectedCategories}
+                {language}
                 {onToggleSide}
                 {onToggleCategory}
               />
@@ -129,7 +135,7 @@
               <Plug class="size-3.5" />
             </span>
             <span class="text-xs font-semibold text-violet-950 dark:text-violet-100">
-              插件 · {pluginLoader}
+              {t.pluginsLabel} · {pluginLoader}
             </span>
             <Badge
               variant="outline"
@@ -139,7 +145,7 @@
             </Badge>
           </button>
           <span class="text-[11px] text-violet-700/90 dark:text-violet-300/90">
-            仅服务端
+            {t.serverOnlyNote}
           </span>
         </div>
 
@@ -151,6 +157,7 @@
                 hideSideBadge={true}
                 {selectedSides}
                 {selectedCategories}
+                {language}
                 {onToggleSide}
                 {onToggleCategory}
               />

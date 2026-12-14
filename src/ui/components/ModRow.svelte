@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { ModItem, SideTag } from "../../domain/schema.js";
+  import type { ModItem, SideTag, UiLanguage } from "../../domain/schema.js";
   import { Badge, badgeVariants } from "../shadcn/badge/index.js";
+  import { getCopy } from "../shared/i18n.js";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
@@ -10,6 +11,7 @@
     hideSideBadge = false,
     selectedSides = [],
     selectedCategories = [],
+    language = "zh-CN",
     onToggleSide,
     onToggleCategory,
   }: {
@@ -17,9 +19,12 @@
     hideSideBadge?: boolean;
     selectedSides?: readonly SideTag[];
     selectedCategories?: readonly string[];
+    language?: UiLanguage;
     onToggleSide?: (side: SideTag) => void;
     onToggleCategory?: (category: string) => void;
   } = $props();
+
+  const t = $derived(getCopy(language));
 </script>
 
 <article class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -33,7 +38,7 @@
         {#if mod.nameZh}
           <span class="text-xs text-muted-foreground">{mod.nameEn}</span>
         {:else}
-          <Badge variant="muted" class="text-[10px]">缺中文名</Badge>
+          <Badge variant="muted" class="text-[10px]">{t.missingZhBadge}</Badge>
         {/if}
         <span class="font-mono text-[11px] text-muted-foreground">v{mod.version}</span>
         {#if !hideSideBadge}
@@ -41,6 +46,7 @@
             side={mod.side}
             detail={mod.sideDetail}
             activeSides={selectedSides}
+            {language}
             {onToggleSide}
           />
         {/if}
@@ -58,7 +64,7 @@
               type="button"
               onclick={() => onToggleCategory(cat)}
               aria-pressed={active}
-              data-tooltip={active ? "点击取消该分类筛选" : `筛选“${cat}”分类`}
+              data-tooltip={`${cat} (${active ? t.clickToClearFilter : t.clickToFilter})`}
               data-tooltip-side="top"
               class={[
                 badgeVariants({ variant: active ? "default" : "secondary" }),

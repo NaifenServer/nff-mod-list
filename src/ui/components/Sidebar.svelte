@@ -1,16 +1,23 @@
 <script lang="ts">
-  import { Menu, X } from "@lucide/svelte";
+  import { Menu, Settings, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
-  import { SIDE_FACET_ORDER, SIDE_TAG_LABELS } from "../../domain/schema.js";
+  import { SIDE_FACET_ORDER } from "../../domain/schema.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
   import { Separator } from "../shadcn/separator/index.js";
-  import ThemeSwitch from "./ThemeSwitch.svelte";
+  import { getCopy } from "../shared/i18n.js";
 
-  let { store }: { store: CatalogStore } = $props();
+  let {
+    store,
+    onOpenSettings,
+  }: {
+    store: CatalogStore;
+    onOpenSettings: () => void;
+  } = $props();
 
   let mobileDrawerOpen = $state(false);
+  const t = $derived(getCopy(store.language));
 </script>
 
 <!-- Mobile Top Header -->
@@ -20,7 +27,7 @@
       variant="outline"
       size="icon-sm"
       onclick={() => (mobileDrawerOpen = !mobileDrawerOpen)}
-      aria-label="切换侧边栏"
+      aria-label={t.toggleSidebar}
     >
       {#if mobileDrawerOpen}
         <X />
@@ -28,9 +35,18 @@
         <Menu />
       {/if}
     </Button>
-    <span class="text-sm font-semibold">奶粉服模组目录</span>
+    <span class="text-sm font-semibold">{t.siteTitle}</span>
   </div>
-  <ThemeSwitch theme={store.theme} onCycle={() => store.cycleTheme()} />
+  <Button
+    variant="outline"
+    size="icon-sm"
+    onclick={onOpenSettings}
+    aria-label={t.settings}
+    data-tooltip={t.settings}
+    data-tooltip-side="bottom"
+  >
+    <Settings />
+  </Button>
 </div>
 
 <!-- Left Persistent Sidebar -->
@@ -42,13 +58,12 @@
 >
   <div class="space-y-5">
     <div class="hidden lg:flex items-center justify-between gap-2">
-      <h1 class="text-sm font-semibold tracking-tight">奶粉服模组目录</h1>
-      <ThemeSwitch theme={store.theme} onCycle={() => store.cycleTheme()} />
+      <h1 class="text-sm font-semibold tracking-tight">{t.siteTitle}</h1>
     </div>
 
     <!-- Server List -->
     <section class="space-y-1.5">
-      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">服务器列表</h2>
+      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">{t.serverList}</h2>
       <div class="space-y-1">
         {#each store.servers as srv (srv.id)}
           {@const active = store.activeServer?.id === srv.id}
@@ -136,14 +151,14 @@
     <!-- Side Requirement Multi-Select Checkboxes (Always 4 Rows) -->
     <section class="space-y-1.5">
       <div class="flex items-center justify-between px-1">
-        <h2 class="text-[11px] font-medium text-muted-foreground">端侧</h2>
+        <h2 class="text-[11px] font-medium text-muted-foreground">{t.sideTitle}</h2>
         {#if store.sideFilters.length > 0}
           <button
             type="button"
             onclick={() => store.clearSideFilters()}
             class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
           >
-            清除
+            {t.clear}
           </button>
         {/if}
       </div>
@@ -161,7 +176,7 @@
               checked={store.sideFilters.length === 0}
               onCheckedChange={() => store.clearSideFilters()}
             />
-            <span>全部</span>
+            <span>{t.all}</span>
           </span>
           <span class="font-mono text-[11px] text-muted-foreground">
             {store.activeServer?.mods.length ?? 0}
@@ -182,7 +197,7 @@
           >
             <span class="flex items-center gap-2">
               <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
-              <span>{SIDE_TAG_LABELS[side]}</span>
+              <span>{t.sideTagLabels[side]}</span>
             </span>
             <span class="font-mono text-[11px] text-muted-foreground">{count}</span>
           </label>
@@ -196,7 +211,7 @@
       <section class="space-y-1.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-[11px] font-medium text-muted-foreground">
-            {store.isActiveHybrid ? "分类" : "模组分类"}
+            {store.isActiveHybrid ? t.categories : t.modCategories}
           </h2>
           {#if store.categoryFilters.length > 0}
             <button
@@ -204,7 +219,7 @@
               onclick={() => store.clearCategoryFilters()}
               class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              清除
+              {t.clear}
             </button>
           {/if}
         </div>
@@ -229,5 +244,24 @@
         </div>
       </section>
     {/if}
+  </div>
+
+  <!-- Webpage Settings Trigger (Prototype B footer button style, neutral shadcn tokens) -->
+  <div class="shrink-0 border-t pt-3">
+    <button
+      type="button"
+      onclick={onOpenSettings}
+      class="flex w-full items-center justify-between rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <span class="flex items-center gap-1.5">
+        <Settings class="size-3.5" />
+        <span>{t.settings}</span>
+      </span>
+      <span
+        class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+      >
+        {t.themeShort[store.theme]}
+      </span>
+    </button>
   </div>
 </aside>

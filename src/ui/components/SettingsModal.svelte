@@ -1,0 +1,161 @@
+<script lang="ts">
+  import { Check, Languages, LayoutGrid, Monitor, Moon, Settings, Sun, X } from "@lucide/svelte";
+  import { Dialog } from "bits-ui";
+  import type { ThemeMode, UiLanguage } from "../../domain/schema.js";
+  import type { CatalogStore } from "../../state/catalog.svelte.js";
+  import { PAGE_LAYOUTS } from "../layouts/registry.js";
+  import { Button } from "../shadcn/button/index.js";
+  import { Separator } from "../shadcn/separator/index.js";
+  import { getCopy } from "../shared/i18n.js";
+
+  let {
+    open = $bindable(false),
+    store,
+  }: {
+    open: boolean;
+    store: CatalogStore;
+  } = $props();
+
+  const t = $derived(getCopy(store.language));
+
+  const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
+  const languageOptions: readonly UiLanguage[] = ["zh-CN", "en"];
+</script>
+
+<Dialog.Root bind:open>
+  <Dialog.Portal>
+    <Dialog.Overlay class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]" />
+    <Dialog.Content
+      class="fixed left-1/2 top-1/2 z-50 w-[min(480px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-background text-foreground shadow-lg focus:outline-none"
+    >
+      <div class="flex items-start justify-between gap-4 border-b px-5 py-4">
+        <div class="flex items-start gap-2.5">
+          <div class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-foreground">
+            <Settings class="size-4" />
+          </div>
+          <div>
+            <Dialog.Title class="text-sm font-semibold leading-snug">
+              {t.settingsTitle}
+            </Dialog.Title>
+            <Dialog.Description class="mt-0.5 text-xs text-muted-foreground">
+              {t.settingsDescription}
+            </Dialog.Description>
+          </div>
+        </div>
+        <Dialog.Close>
+          {#snippet child({ props })}
+            <Button
+              {...props}
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t.close}
+            >
+              <X />
+            </Button>
+          {/snippet}
+        </Dialog.Close>
+      </div>
+
+      <div class="space-y-5 p-5">
+        <!-- Appearance Theme -->
+        <section class="space-y-2">
+          <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Sun class="size-3.5 text-muted-foreground" />
+            <span>{t.appearanceTitle}</span>
+          </h3>
+          <div class="grid grid-cols-3 gap-2">
+            {#each themeOptions as mode (mode)}
+              {@const active = store.theme === mode}
+              <button
+                type="button"
+                onclick={() => store.setTheme(mode)}
+                aria-pressed={active}
+                class={[
+                  "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-primary bg-accent text-accent-foreground shadow-xs"
+                    : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                ].join(" ")}
+              >
+                {#if mode === "light"}
+                  <Sun class="size-3.5" />
+                {:else if mode === "dark"}
+                  <Moon class="size-3.5" />
+                {:else}
+                  <Monitor class="size-3.5" />
+                {/if}
+                <span>{t.themeLabels[mode]}</span>
+              </button>
+            {/each}
+          </div>
+        </section>
+
+        <Separator />
+
+        <!-- Page Layout -->
+        <section class="space-y-2">
+          <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <LayoutGrid class="size-3.5 text-muted-foreground" />
+            <span>{t.layoutTitle}</span>
+          </h3>
+          <div class="space-y-2">
+            {#each PAGE_LAYOUTS as opt (opt.id)}
+              {@const active = store.layout === opt.id}
+              <button
+                type="button"
+                onclick={() => store.setLayout(opt.id)}
+                aria-pressed={active}
+                class={[
+                  "flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-primary bg-accent text-accent-foreground shadow-xs"
+                    : "border-border bg-card text-foreground hover:bg-muted/60",
+                ].join(" ")}
+              >
+                <div class="min-w-0">
+                  <div class="text-xs font-medium">
+                    {store.language === "en" ? opt.labelEn : opt.labelZh}
+                  </div>
+                  <div class="mt-0.5 text-[11px] text-muted-foreground">
+                    {store.language === "en" ? opt.descEn : opt.descZh}
+                  </div>
+                </div>
+                {#if active}
+                  <Check class="size-4 shrink-0 text-primary" />
+                {/if}
+              </button>
+            {/each}
+          </div>
+        </section>
+
+        <Separator />
+
+        <!-- UI Language -->
+        <section class="space-y-2">
+          <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Languages class="size-3.5 text-muted-foreground" />
+            <span>{t.languageTitle}</span>
+          </h3>
+          <div class="grid grid-cols-2 gap-2">
+            {#each languageOptions as lang (lang)}
+              {@const active = store.language === lang}
+              <button
+                type="button"
+                onclick={() => store.setLanguage(lang)}
+                aria-pressed={active}
+                class={[
+                  "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  active
+                    ? "border-primary bg-accent text-accent-foreground shadow-xs"
+                    : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
+                ].join(" ")}
+              >
+                <span>{t.languageNames[lang]}</span>
+              </button>
+            {/each}
+          </div>
+        </section>
+      </div>
+    </Dialog.Content>
+  </Dialog.Portal>
+</Dialog.Root>

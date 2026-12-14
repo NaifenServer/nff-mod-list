@@ -6,18 +6,24 @@
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
   import ServerHeader from "./ui/components/ServerHeader.svelte";
+  import SettingsModal from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
   import { preloadRemoteFonts } from "./ui/shared/fonts.js";
+  import { getCopy } from "./ui/shared/i18n.js";
   import { installDelegatedTooltips } from "./ui/shared/tooltip.js";
 
   const store = createCatalogStore();
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
+  let settingsOpen = $state(false);
+  const t = $derived(getCopy(store.language));
 
   onMount(() => {
     installDelegatedTooltips(document.body);
     const cleanupTheme = store.initTheme();
+    store.initLayout();
+    store.initLanguage();
     void store.load().then(() => {
       if (store.catalog) {
         void preloadRemoteFonts(store.catalog);
@@ -29,15 +35,15 @@
 
 {#if store.loading}
   <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
-    正在加载模组目录...
+    {t.loadingCatalog}
   </div>
 {:else if store.loadError}
   <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
-    加载失败：{store.loadError}
+    {t.loadErrorPrefix}{store.loadError}
   </div>
 {:else}
   <div class="h-dvh overflow-hidden flex flex-col lg:flex-row">
-    <Sidebar {store} />
+    <Sidebar {store} onOpenSettings={() => (settingsOpen = true)} />
 
     <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
       {#if store.activeServer}
@@ -49,6 +55,7 @@
         <ServerHeader
           server={srv}
           filteredCount={store.filteredMods.length}
+          language={store.language}
           onCopyPort={() => void store.copyServerPort()}
           onExport={(fmt) => store.exportFiltered(fmt)}
         />
@@ -61,9 +68,7 @@
             />
             <Input
               bind:value={store.searchQuery}
-              placeholder={store.isActiveHybrid
-              ? "搜索中文名、英文名、描述或文件名..."
-              : "搜索模组中文名、英文名、描述或文件名..."}
+              placeholder={store.isActiveHybrid ? t.searchPlaceholderHybrid : t.searchPlaceholder}
               class="pl-8"
             />
           </div>
@@ -77,7 +82,7 @@
                 class="border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
               >
                 <Boxes />
-                <span>模组 ({store.filteredModItems.length})</span>
+                <span>{t.modsLabel} ({store.filteredModItems.length})</span>
               </Button>
               <Button
                 variant="outline"
@@ -86,11 +91,11 @@
                 class="border-violet-500/35 text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
               >
                 <Plug />
-                <span>插件 ({store.filteredPluginItems.length})</span>
+                <span>{t.pluginsLabel} ({store.filteredPluginItems.length})</span>
               </Button>
             {:else}
               <span class="text-xs text-muted-foreground">
-                显示{store.filteredMods.length}/{srv.mods.length}
+                {t.showingCount(store.filteredMods.length, srv.mods.length)}
               </span>
             {/if}
 
@@ -100,7 +105,7 @@
               onclick={() => store.toggleSort("name")}
             >
               <ArrowUpDown />
-              <span>名称</span>
+              <span>{t.sortName}</span>
             </Button>
             <Button
               variant={store.sortBy === "side" ? "secondary" : "outline"}
@@ -108,7 +113,7 @@
               onclick={() => store.toggleSort("side")}
             >
               <ArrowUpDown />
-              <span>端侧</span>
+              <span>{t.sortSide}</span>
             </Button>
           </div>
         </div>
@@ -123,6 +128,7 @@
             serverId={srv.id}
             selectedSides={store.sideFilters}
             selectedCategories={store.categoryFilters}
+            language={store.language}
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
@@ -133,6 +139,7 @@
             serverId={srv.id}
             selectedSides={store.sideFilters}
             selectedCategories={store.categoryFilters}
+            language={store.language}
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
@@ -142,6 +149,8 @@
     </main>
   </div>
 {/if}
+
+<SettingsModal bind:open={settingsOpen} {store} />
 
 {#if store.toastMessage}
   <div

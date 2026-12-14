@@ -1,18 +1,21 @@
 <script lang="ts">
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
-  import { SIDE_TAG_LABELS, type SideRequirement, type SideTag } from "../../domain/schema.js";
+  import type { SideRequirement, SideTag, UiLanguage } from "../../domain/schema.js";
   import { getSideTags } from "../../domain/side.js";
   import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/badge/index.js";
+  import { getCopy } from "../shared/i18n.js";
 
   let {
     side,
     detail = "",
     activeSides = [],
+    language = "zh-CN",
     onToggleSide,
   }: {
     side: SideRequirement;
     detail?: string;
     activeSides?: readonly SideTag[];
+    language?: UiLanguage;
     onToggleSide?: (side: SideTag) => void;
   } = $props();
 
@@ -23,18 +26,20 @@
   };
 
   const tags = $derived(getSideTags(side));
+  const t = $derived(getCopy(language));
 </script>
 
 <span class="inline-flex items-center gap-1">
   {#each tags as tag (tag)}
+    {@const label = t.sideTagLabels[tag]}
     {#if onToggleSide}
       {@const active = activeSides.includes(tag)}
-      {@const baseTip = detail || SIDE_TAG_LABELS[tag]}
+      {@const baseTip = detail || label}
       <button
         type="button"
         onclick={() => onToggleSide(tag)}
         aria-pressed={active}
-        data-tooltip={`${baseTip}（点击${active ? "取消筛选" : "筛选"}）`}
+        data-tooltip={`${baseTip} (${active ? t.clickToClearFilter : t.clickToFilter})`}
         data-tooltip-side="top"
         class={[
           badgeVariants({ variant: variantMap[tag] }),
@@ -49,12 +54,12 @@
         {:else}
           <HelpCircle />
         {/if}
-        <span>{SIDE_TAG_LABELS[tag]}</span>
+        <span>{label}</span>
       </button>
     {:else}
       <Badge
         variant={variantMap[tag]}
-        data-tooltip={detail || SIDE_TAG_LABELS[tag]}
+        data-tooltip={detail || label}
         data-tooltip-side="top"
       >
         {#if tag === "server"}
@@ -64,7 +69,7 @@
         {:else}
           <HelpCircle />
         {/if}
-        <span>{SIDE_TAG_LABELS[tag]}</span>
+        <span>{label}</span>
       </Badge>
     {/if}
   {/each}
