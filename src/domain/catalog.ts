@@ -1,3 +1,4 @@
+import { matchesModQuery, parseSearchQuery } from "./query.js";
 import {
   CATEGORY_ZH,
   type CachedModRecord,
@@ -151,9 +152,10 @@ export function filterAndSortMods(
     categoryFilters: readonly string[];
     sortBy: SortField;
     sortDir: SortDir;
+    server?: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">;
   },
 ): ModItem[] {
-  const q = options.query.trim().toLowerCase();
+  const parsedQuery = parseSearchQuery(options.query);
   const matched = mods.filter((mod) => {
     if (
       options.sideFilters.length > 0 &&
@@ -167,15 +169,8 @@ export function filterAndSortMods(
     ) {
       return false;
     }
-    if (!q) return true;
-    return (
-      (mod.nameZh?.toLowerCase().includes(q) ?? false) ||
-      mod.nameEn.toLowerCase().includes(q) ||
-      mod.modId.toLowerCase().includes(q) ||
-      mod.filename.toLowerCase().includes(q) ||
-      (mod.description?.toLowerCase().includes(q) ?? false) ||
-      mod.categories.some((c) => c.toLowerCase().includes(q))
-    );
+    if (!parsedQuery) return true;
+    return matchesModQuery(mod, parsedQuery, { server: options.server });
   });
 
   const dir = options.sortDir === "asc" ? 1 : -1;

@@ -175,6 +175,7 @@ export function createCatalogStore() {
       categoryFilters,
       sortBy,
       sortDir,
+      server: activeServer ?? undefined,
     }),
   );
 

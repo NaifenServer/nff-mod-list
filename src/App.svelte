@@ -2,6 +2,7 @@
   import { ArrowUpDown, Boxes, Check, Plug, Search } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { getServerLoaders } from "./domain/catalog.js";
+  import { SORT_FIELD_ORDER } from "./domain/schema.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
   import CommandPalette from "./ui/components/CommandPalette.svelte";
   import HybridModList from "./ui/components/HybridModList.svelte";
@@ -135,22 +136,16 @@
               </span>
             {/if}
 
-            <Button
-              variant={store.sortBy === "name" ? "secondary" : "outline"}
-              size="sm"
-              onclick={() => store.toggleSort("name")}
-            >
-              <ArrowUpDown />
-              <span>{t.sortName}</span>
-            </Button>
-            <Button
-              variant={store.sortBy === "side" ? "secondary" : "outline"}
-              size="sm"
-              onclick={() => store.toggleSort("side")}
-            >
-              <ArrowUpDown />
-              <span>{t.sortSide}</span>
-            </Button>
+            {#each SORT_FIELD_ORDER as field (field)}
+              <Button
+                variant={store.sortBy === field ? "secondary" : "outline"}
+                size="sm"
+                onclick={() => store.toggleSort(field)}
+              >
+                <ArrowUpDown />
+                <span>{t.sortFieldLabels[field]}</span>
+              </Button>
+            {/each}
           </div>
         </div>
 

@@ -11,6 +11,32 @@ describe("webpage i18n and layout registry", () => {
     expect(en.siteTitle).toBe("NFF Mod Directory");
     expect(zh.settingsTitle).toBe("网页设置");
     expect(en.settingsTitle).toBe("Webpage Settings");
+    expect(zh.commandCategories).toEqual({
+      actions: "快捷操作",
+      sorts: "排序",
+      filters: "过滤器",
+    });
+    expect(en.commandCategories).toEqual({
+      actions: "Actions",
+      sorts: "Sorts",
+      filters: "Filters",
+    });
+    expect(zh.sortFieldLabels).toEqual({ name: "名称", side: "端侧" });
+    expect(en.sortFieldLabels).toEqual({ name: "Name", side: "Side" });
+    expect(zh.filterFacetLabels).toEqual({
+      server: "服务器",
+      side: "端侧",
+      category: "分类",
+      mod: "模组",
+      plugin: "插件",
+    });
+    expect(en.filterFacetLabels).toEqual({
+      server: "Server",
+      side: "Side",
+      category: "Category",
+      mod: "Mod",
+      plugin: "Plugin",
+    });
   });
 
   it("registers valid page layouts", () => {

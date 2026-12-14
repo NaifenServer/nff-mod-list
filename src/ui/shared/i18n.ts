@@ -1,4 +1,7 @@
 import {
+  type ActiveSortField,
+  type CommandCategory,
+  type FilterFacet,
   SIDE_TAG_LABELS,
   type SideTag,
   type ThemeMode,
@@ -51,6 +54,9 @@ export interface UiCopy {
   clickToFilter: string;
   clickToClearFilter: string;
   commandPalette: string;
+  commandCategories: Record<CommandCategory, string>;
+  sortFieldLabels: Record<ActiveSortField, string>;
+  filterFacetLabels: Record<FilterFacet, string>;
 }
 
 const ZH_COPY: UiCopy = {
@@ -110,6 +116,22 @@ const ZH_COPY: UiCopy = {
   clickToFilter: "点击筛选",
   clickToClearFilter: "点击取消筛选",
   commandPalette: "命令面板",
+  commandCategories: {
+    actions: "快捷操作",
+    sorts: "排序",
+    filters: "过滤器",
+  },
+  sortFieldLabels: {
+    name: "名称",
+    side: "端侧",
+  },
+  filterFacetLabels: {
+    server: "服务器",
+    side: "端侧",
+    category: "分类",
+    mod: "模组",
+    plugin: "插件",
+  },
 };
 
 const EN_COPY: UiCopy = {
@@ -173,6 +195,22 @@ const EN_COPY: UiCopy = {
   clickToFilter: "Click to filter",
   clickToClearFilter: "Click to clear filter",
   commandPalette: "Command Palette",
+  commandCategories: {
+    actions: "Actions",
+    sorts: "Sorts",
+    filters: "Filters",
+  },
+  sortFieldLabels: {
+    name: "Name",
+    side: "Side",
+  },
+  filterFacetLabels: {
+    server: "Server",
+    side: "Side",
+    category: "Category",
+    mod: "Mod",
+    plugin: "Plugin",
+  },
 };
 
 export function getCopy(language: UiLanguage): UiCopy {
