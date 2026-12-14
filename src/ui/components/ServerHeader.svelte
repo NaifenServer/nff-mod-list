@@ -10,12 +10,14 @@
   let {
     server,
     filteredCount,
+    condensed = false,
     language = "zh-CN",
     onCopyPort,
     onExport,
   }: {
     server: ServerCatalog;
     filteredCount: number;
+    condensed?: boolean;
     language?: UiLanguage;
     onCopyPort: () => void;
     onExport: (format: "markdown" | "text") => void;
@@ -29,25 +31,53 @@
   const t = $derived(getCopy(language));
 </script>
 
-<div class="shrink-0 rounded-xl border bg-card p-4 shadow-xs">
+<div
+  class={[
+    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+    condensed ? "py-2.5" : "py-4",
+  ].join(" ")}
+>
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="text-lg font-semibold tracking-tight">{server.name}</h2>
+        <h2
+          class={[
+            "font-semibold tracking-tight transition-[font-size] duration-200 ease-out motion-reduce:transition-none",
+            condensed ? "text-base" : "text-lg",
+          ].join(" ")}
+        >
+          {server.name}
+        </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary">{loader.name}</Badge>
         {/each}
         <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
-      </div>
-      <p class="mt-1 text-xs text-muted-foreground">
-        {#if hybrid}
-          {t.hybridSummary(server.mods.length, modCount, pluginCount)} ·
-          {language === "en" ? `${t.lastSynced} ${syncTime}` : `${t.lastSynced}${syncTime}`}
-        {:else}
-          {t.singleSummary(server.mods.length)} ·
-          {language === "en" ? `${t.lastSynced} ${syncTime}` : `${t.lastSynced}${syncTime}`}
+        {#if condensed}
+          <span class="text-xs text-muted-foreground tabular-nums">
+            {#if hybrid}
+              {t.hybridSummary(server.mods.length, modCount, pluginCount)}
+            {:else}
+              {t.singleSummary(server.mods.length)}
+            {/if}
+          </span>
         {/if}
-      </p>
+      </div>
+      <div
+        class={[
+          "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
+          condensed ? "mt-0 grid-rows-[0fr] opacity-0" : "mt-1 grid-rows-[1fr] opacity-100",
+        ].join(" ")}
+      >
+        <p class="overflow-hidden text-xs text-muted-foreground">
+          {#if hybrid}
+            {t.hybridSummary(server.mods.length, modCount, pluginCount)} ·
+            {language === "en" ? `${t.lastSynced} ${syncTime}` : `${t.lastSynced}${syncTime}`}
+          {:else}
+            {t.singleSummary(server.mods.length)} ·
+            {language === "en" ? `${t.lastSynced} ${syncTime}` : `${t.lastSynced}${syncTime}`}
+          {/if}
+        </p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">

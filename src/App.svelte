@@ -17,7 +17,25 @@
   const store = createCatalogStore();
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let settingsOpen = $state(false);
+  let headerCondensed = $state(false);
+  let lastActiveServerId = "";
   const t = $derived(getCopy(store.language));
+
+  function handleListScroll(scrollTop: number, maxScroll: number): void {
+    if (!headerCondensed && scrollTop > 36 && maxScroll >= 96) {
+      headerCondensed = true;
+    } else if (headerCondensed && (scrollTop < 12 || maxScroll < 64)) {
+      headerCondensed = false;
+    }
+  }
+
+  $effect(() => {
+    const id = store.activeServer?.id ?? "";
+    if (id !== lastActiveServerId) {
+      lastActiveServerId = id;
+      headerCondensed = false;
+    }
+  });
 
   onMount(() => {
     installDelegatedTooltips(document.body);
@@ -55,6 +73,7 @@
         <ServerHeader
           server={srv}
           filteredCount={store.filteredMods.length}
+          condensed={headerCondensed}
           language={store.language}
           onCopyPort={() => void store.copyServerPort()}
           onExport={(fmt) => store.exportFiltered(fmt)}
@@ -132,6 +151,7 @@
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
+            onScrollChange={handleListScroll}
           />
         {:else}
           <ModVirtualList
@@ -143,6 +163,7 @@
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
+            onScrollChange={handleListScroll}
           />
         {/if}
       {/if}
