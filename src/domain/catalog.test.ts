@@ -10,6 +10,7 @@ import {
   filterAndSortMods,
   formatExportMarkdown,
   formatExportText,
+  getBestModLink,
   getIndexBucketKey,
   getServerLoaders,
   isHybridServer,
@@ -546,5 +547,61 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
 
     // Generic loader/game keys like "minecraft" are excluded
     expect(shards[getIndexBucketKey("minecraft")]?.minecraft).toBeUndefined();
+  });
+
+  it("picks the highest-priority direct link or falls back to Modrinth search", () => {
+    const base: ModItem = {
+      id: "s1:mod:test:1",
+      modId: "test",
+      filename: "test.jar",
+      source: "server",
+      kind: "mod",
+      nameZh: "测试模组",
+      nameEn: "Test Mod",
+      version: "1.0.0",
+      side: "both_required",
+      sideDetail: "Modrinth",
+      iconUrl: null,
+      description: null,
+      categories: [],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: buildSearchFallbacks("Test Mod", "测试模组"),
+    };
+
+    expect(getBestModLink(base)).toEqual({
+      label: "Modrinth",
+      url: base.searchFallbacks.modrinth,
+      direct: false,
+    });
+
+    expect(
+      getBestModLink({
+        ...base,
+        links: {
+          modrinth: null,
+          curseforge: "https://www.curseforge.com/minecraft/mc-mods/test",
+          mcmod: "https://www.mcmod.cn/class/1.html",
+        },
+      }),
+    ).toEqual({
+      label: "CurseForge",
+      url: "https://www.curseforge.com/minecraft/mc-mods/test",
+      direct: true,
+    });
+
+    expect(
+      getBestModLink({
+        ...base,
+        links: {
+          modrinth: "https://modrinth.com/mod/test",
+          curseforge: "https://www.curseforge.com/minecraft/mc-mods/test",
+          mcmod: null,
+        },
+      }),
+    ).toEqual({
+      label: "Modrinth",
+      url: "https://modrinth.com/mod/test",
+      direct: true,
+    });
   });
 });

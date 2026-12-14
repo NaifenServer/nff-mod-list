@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Menu, Settings, X } from "@lucide/svelte";
+  import { Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
@@ -11,9 +11,11 @@
   let {
     store,
     onOpenSettings,
+    onOpenCommandPalette,
   }: {
     store: CatalogStore;
     onOpenSettings: () => void;
+    onOpenCommandPalette?: () => void;
   } = $props();
 
   let mobileDrawerOpen = $state(false);
@@ -246,8 +248,26 @@
     {/if}
   </div>
 
-  <!-- Webpage Settings Trigger (Prototype B footer button style, neutral shadcn tokens) -->
-  <div class="shrink-0 border-t pt-3">
+  <!-- Webpage Footer Triggers -->
+  <div class="shrink-0 space-y-1.5 border-t pt-3">
+    {#if onOpenCommandPalette}
+      <button
+        type="button"
+        onclick={onOpenCommandPalette}
+        class="flex w-full items-center justify-between rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span class="flex items-center gap-1.5">
+          <Terminal class="size-3.5" />
+          <span>{t.commandPalette}</span>
+        </span>
+        <kbd
+          class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+        >
+          /
+        </kbd>
+      </button>
+    {/if}
+
     <button
       type="button"
       onclick={onOpenSettings}

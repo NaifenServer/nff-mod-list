@@ -423,3 +423,20 @@ export function mergeServerCatalog(input: {
     mods,
   };
 }
+
+export function getBestModLink(mod: ModItem): {
+  label: string;
+  url: string;
+  direct: boolean;
+} {
+  if (mod.links.modrinth) {
+    return { label: "Modrinth", url: mod.links.modrinth, direct: true };
+  }
+  if (mod.links.curseforge) {
+    return { label: "CurseForge", url: mod.links.curseforge, direct: true };
+  }
+  if (mod.links.mcmod) {
+    return { label: "MC百科", url: mod.links.mcmod, direct: true };
+  }
+  return { label: "Modrinth", url: mod.searchFallbacks.modrinth, direct: false };
+}

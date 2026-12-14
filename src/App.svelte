@@ -3,6 +3,7 @@
   import { onMount } from "svelte";
   import { getServerLoaders } from "./domain/catalog.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
+  import CommandPalette from "./ui/components/CommandPalette.svelte";
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
   import ServerHeader from "./ui/components/ServerHeader.svelte";
@@ -17,7 +18,36 @@
   const store = createCatalogStore();
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let settingsOpen = $state(false);
+  let commandPaletteOpen = $state(false);
   const t = $derived(getCopy(store.language));
+
+  function handleWindowKeydown(event: KeyboardEvent): void {
+    const target = event.target as HTMLElement | null;
+    const isTypingTarget =
+      target !== null &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable);
+
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !settingsOpen) {
+      event.preventDefault();
+      commandPaletteOpen = !commandPaletteOpen;
+      return;
+    }
+
+    if (
+      event.key === "/" &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey &&
+      !isTypingTarget &&
+      !settingsOpen
+    ) {
+      event.preventDefault();
+      commandPaletteOpen = true;
+    }
+  }
 
   onMount(() => {
     installDelegatedTooltips(document.body);
@@ -33,6 +63,8 @@
   });
 </script>
 
+<svelte:window onkeydown={handleWindowKeydown} />
+
 {#if store.loading}
   <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
     {t.loadingCatalog}
@@ -43,7 +75,11 @@
   </div>
 {:else}
   <div class="h-dvh overflow-hidden flex flex-col lg:flex-row">
-    <Sidebar {store} onOpenSettings={() => (settingsOpen = true)} />
+    <Sidebar
+      {store}
+      onOpenSettings={() => (settingsOpen = true)}
+      onOpenCommandPalette={() => (commandPaletteOpen = true)}
+    />
 
     <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
       {#if store.activeServer}
@@ -151,6 +187,11 @@
 {/if}
 
 <SettingsModal bind:open={settingsOpen} {store} />
+<CommandPalette
+  bind:open={commandPaletteOpen}
+  {store}
+  onOpenSettings={() => (settingsOpen = true)}
+/>
 
 {#if store.toastMessage}
   <div
