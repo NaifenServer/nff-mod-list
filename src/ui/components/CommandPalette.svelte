@@ -345,8 +345,10 @@
 
       <div class="flex flex-col">
         <!-- Input Bar (no Esc pill inside input bar) -->
-        <div class="flex items-center gap-2.5 border-b px-3.5 py-2.5">
-          <Search class="size-4 shrink-0 text-muted-foreground" />
+        <div class="group flex items-center gap-2.5 border-b px-3.5 py-2.5">
+          <Search
+            class="commandPaletteSearchIcon size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
+          />
           <div class="relative min-w-0 flex-1">
             {#if searchValue.length > 0}
               <div
@@ -407,7 +409,7 @@
           class="max-h-[400px] overflow-y-auto p-1.5"
         >
           {#if model.items.length === 0}
-            <div class="py-10 text-center text-xs text-muted-foreground">
+            <div class="commandPaletteEmpty py-10 text-center text-xs text-muted-foreground">
               {
                 isEn ? "No matching commands, filters, or mods." : "没有匹配的命令、筛选条件或模组。"
               }
@@ -501,7 +503,7 @@
                           <Check class="size-3.5 text-primary" />
                         {/if}
                         {#if item.kind === "filter-facet"}
-                          <ChevronRight class="size-3.5 opacity-70" />
+                          <ChevronRight class="commandPaletteChevron size-3.5 opacity-70" />
                         {:else if item.kind === "mod"}
                           <ExternalLink class="size-3 opacity-75" />
                         {/if}

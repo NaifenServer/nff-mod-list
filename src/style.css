@@ -157,27 +157,56 @@
   }
 }
 
-/* Command palette entry + hover motion (subtle, reduced-motion aware). */
-.commandPaletteOverlay {
-  animation: commandPaletteOverlayFade 130ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-/*
- * The panel keeps its -translate-x-1/2 centering on the `translate` property, so this
- * transform animation composes with it and the panel stays horizontally centered.
- */
-.commandPaletteContent {
-  animation: commandPaletteContentIn 140ms cubic-bezier(0.16, 1, 0.3, 1);
-}
-
+/* Command palette hover + non-spatial transitions. */
 .commandPaletteRow {
   transition-property: color, background-color, border-color;
   transition-duration: 75ms;
   transition-timing-function: ease-out;
 }
 
-.commandPaletteHint {
-  animation: commandPaletteHintIn 100ms cubic-bezier(0.16, 1, 0.3, 1);
+.commandPaletteSearchIcon {
+  transition: color 150ms ease-out;
+}
+
+/*
+ * Motion is opt-in: reduced-motion users get static styles. The panel keeps its
+ * -translate-x-1/2 centering on the `translate` property, so these transform
+ * animations compose with it and the panel stays horizontally centered.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .commandPaletteOverlay[data-state="open"] {
+    animation: commandPaletteOverlayFade 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .commandPaletteOverlay[data-state="closed"] {
+    animation: commandPaletteOverlayFadeOut 100ms ease-in forwards;
+  }
+
+  .commandPaletteContent[data-state="open"] {
+    animation: commandPaletteContentIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .commandPaletteContent[data-state="closed"] {
+    animation: commandPaletteContentOut 100ms ease-in forwards;
+  }
+
+  .commandPaletteEmpty {
+    animation: commandPaletteEmptyIn 140ms cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
+  }
+
+  .commandPaletteHint {
+    animation: commandPaletteHintIn 100ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .commandPaletteChevron {
+    transition:
+      transform 110ms ease-out,
+      opacity 110ms ease-out;
+  }
+
+  .commandPaletteRow[data-selected] .commandPaletteChevron {
+    transform: translateX(2px);
+  }
 }
 
 /*
@@ -242,14 +271,45 @@
   }
 }
 
+@keyframes commandPaletteOverlayFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 @keyframes commandPaletteContentIn {
   from {
     opacity: 0;
-    transform: translateY(-5px) scale(0.985);
+    transform: translateY(-6px) scale(0.985);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes commandPaletteContentOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+}
+
+@keyframes commandPaletteEmptyIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
@@ -261,17 +321,5 @@
   to {
     opacity: 1;
     transform: translateY(0);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .commandPaletteOverlay,
-  .commandPaletteContent,
-  .commandPaletteHint {
-    animation: none;
-  }
-
-  .commandPaletteRow {
-    transition: none;
   }
 }
