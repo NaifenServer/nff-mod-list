@@ -1,0 +1,773 @@
+import { describe, expect, it, vi } from "vitest";
+import { buildSearchFallbacks } from "../../domain/catalog.js";
+import { matchesModQuery, parseSearchQuery } from "../../domain/query.js";
+import type { ModItem, ServerCatalog, UiLanguage } from "../../domain/schema.js";
+import {
+  applyTabCompletion,
+  buildNextFilterQuery,
+  buildPaletteModel,
+  getPaletteKeyHints,
+  type PaletteContextInput,
+  type PaletteOpHost,
+  runPaletteOp,
+  serializeKeyHints,
+} from "./commandPalette.js";
+
+function makeMod(overrides: Partial<ModItem> & { id: string; nameEn: string }): ModItem {
+  const { id, nameEn, ...rest } = overrides;
+  return {
+    id,
+    modId: id,
+    filename: `${id}.jar`,
+    source: "server",
+    kind: "mod",
+    nameZh: null,
+    nameEn,
+    version: "1.0.0",
+    side: "both_required",
+    sideDetail: "Modrinth",
+    iconUrl: null,
+    description: null,
+    categories: [],
+    links: { modrinth: null, curseforge: null, mcmod: null },
+    searchFallbacks: buildSearchFallbacks(nameEn, rest.nameZh ?? null, rest.kind ?? "mod"),
+    ...rest,
+  };
+}
+
+const sampleMods: ModItem[] = [
+  makeMod({
+    id: "lithium",
+    nameZh: "锂",
+    nameEn: "Lithium",
+    side: "server_only",
+    categories: ["性能优化"],
+  }),
+  makeMod({
+    id: "twilight",
+    nameZh: "暮色森林",
+    nameEn: "The Twilight Forest",
+    side: "both_required",
+    categories: ["冒险"],
+  }),
+  makeMod({
+    id: "essentialsx",
+    nameZh: "基础插件",
+    nameEn: "EssentialsX",
+    kind: "plugin",
+    side: "server_only",
+    categories: ["管理"],
+  }),
+];
+
+const sampleServers: ServerCatalog[] = [
+  {
+    id: "isg",
+    name: "ISG 1.3",
+    loader: "Forge + Paper",
+    mcVersion: "1.16.5",
+    port: 25565,
+    lastSyncedAt: "2026-12-10T00:00:00Z",
+    mods: sampleMods,
+  },
+  {
+    id: "ncraft",
+    name: "NCraft",
+    loader: "Forge",
+    mcVersion: "1.20.1",
+    port: null,
+    lastSyncedAt: "2026-12-10T00:00:00Z",
+    mods: [sampleMods[0]],
+  },
+];
+
+function makeContext(inputValue: string, language: UiLanguage = "en"): PaletteContextInput {
+  return {
+    inputValue,
+    language,
+    servers: sampleServers,
+    activeServer: sampleServers[0],
+    sideFilters: [],
+    sideCounts: { server: 3, client: 1, unknown: 0 },
+    categoryFilters: [],
+    availableCategories: [
+      { name: "性能优化", count: 1 },
+      { name: "冒险", count: 1 },
+      { name: "管理", count: 1 },
+    ],
+    sortBy: "name",
+    sortDir: "asc",
+    theme: "auto",
+    filteredCount: sampleMods.length,
+  };
+}
+
+describe("buildPaletteModel root and colon hinting", () => {
+  it("flattens Actions, Sorts, and Filters into sections when empty or ':' / '：'", () => {
+    for (const q of ["", ":", "："]) {
+      const enModel = buildPaletteModel(makeContext(q, "en"));
+      expect(enModel.mode).toBe("root");
+      expect(enModel.groups.map((g) => g.heading)).toEqual(["Actions", "Sorts", "Filters"]);
+      expect(enModel.groups[0]?.items.map((i) => i.id)).toEqual([
+        "action:reset-filters",
+        "action:copy-port",
+        "action:export-txt",
+        "action:export-markdown",
+        "action:open-settings",
+        "action:cycle-theme",
+      ]);
+      const enSorts = enModel.groups[1]?.items ?? [];
+      expect(enSorts.map((i) => i.id)).toEqual(["sort:name", "sort:side"]);
+      expect(enSorts.map((i) => i.primaryText)).toEqual(["Name", "Side"]);
+      expect(enSorts.map((i) => i.fillRule)).toEqual(["query", "query"]);
+      expect(enSorts.map((i) => i.fillValue)).toEqual(["Sorts:(Name:)", "Sorts:(Side:)"]);
+      expect(enSorts.map((i) => i.execute)).toEqual([
+        { type: "fill", nextInput: "Sorts:(Name:)", caret: 12 },
+        { type: "fill", nextInput: "Sorts:(Side:)", caret: 12 },
+      ]);
+      if (enSorts[0]) expect(applyTabCompletion("", enSorts[0])).toBe("Sorts:(Name:)");
+      expect(enModel.groups[2]?.items.map((i) => i.primaryText)).toEqual([
+        "Server",
+        "Side",
+        "Category",
+        "Mod",
+        "Plugin",
+      ]);
+
+      const zhModel = buildPaletteModel(makeContext(q, "zh-CN"));
+      expect(zhModel.groups.map((g) => g.heading)).toEqual(["快捷操作", "排序", "过滤器"]);
+      const zhSorts = zhModel.groups[1]?.items ?? [];
+      expect(zhSorts.map((i) => i.primaryText)).toEqual(["名称", "端侧"]);
+      expect(zhSorts.map((i) => i.fillRule)).toEqual(["query", "query"]);
+      expect(zhSorts.map((i) => i.fillValue)).toEqual(["Sorts:(名称:)", "Sorts:(端侧:)"]);
+      expect(zhSorts.map((i) => i.execute)).toEqual([
+        { type: "fill", nextInput: "Sorts:(名称:)", caret: 10 },
+        { type: "fill", nextInput: "Sorts:(端侧:)", caret: 10 },
+      ]);
+      if (zhSorts[0]) expect(applyTabCompletion("", zhSorts[0])).toBe("Sorts:(名称:)");
+      expect(zhModel.groups[2]?.items.map((i) => i.primaryText)).toEqual([
+        "服务器",
+        "端侧",
+        "分类",
+        "模组",
+        "插件",
+      ]);
+    }
+  });
+
+  it("reveals a whole section when the root term matches its aliases", () => {
+    const enSorts = buildPaletteModel(makeContext(":sor", "en"));
+    expect(enSorts.mode).toBe("root");
+    expect(enSorts.groups.map((g) => g.id)).toEqual(["sorts"]);
+    expect(enSorts.items.map((i) => i.id)).toEqual(["sort:name", "sort:side"]);
+    expect(enSorts.items.every((i) => i.fillRule === "query")).toBe(true);
+    expect(enSorts.items.map((i) => applyTabCompletion(":sor", i))).toEqual([
+      "Sorts:(Name:)",
+      "Sorts:(Side:)",
+    ]);
+    const sortHints = getPaletteKeyHints({
+      language: "en",
+      itemCount: enSorts.items.length,
+      selectedItem: enSorts.items[0] ?? null,
+      caretAtEnd: true,
+    });
+    expect(sortHints.map((h) => h.id)).toEqual(["navigate", "autocomplete", "execute", "close"]);
+    expect(sortHints.find((h) => h.id === "execute")?.label).toBe("Sort");
+
+    const zhSorts = buildPaletteModel(makeContext("：sor", "zh-CN"));
+    expect(zhSorts.groups.map((g) => g.heading)).toEqual(["排序"]);
+    expect(zhSorts.items.map((i) => i.primaryText)).toEqual(["名称", "端侧"]);
+
+    const zhFilters = buildPaletteModel(makeContext("：过滤器", "zh-CN"));
+    expect(zhFilters.groups.map((g) => g.id)).toEqual(["filters"]);
+    expect(zhFilters.items.map((i) => i.primaryText)).toEqual([
+      "服务器",
+      "端侧",
+      "分类",
+      "模组",
+      "插件",
+    ]);
+
+    // Item-level filtering still applies when no section alias is hit.
+    const enServer = buildPaletteModel(makeContext(":serv", "en"));
+    expect(enServer.groups.map((g) => g.id)).toEqual(["filters"]);
+    expect(enServer.items.map((i) => i.id)).toEqual(["facet:server"]);
+  });
+
+  it("hints facet keys for a `:term` token even after a completed clause", () => {
+    const zhModel = buildPaletteModel(makeContext("服务器:NCraft :ser", "zh-CN"));
+    expect(zhModel.mode).toBe("root");
+    const zhServer = zhModel.items.find((item) => item.id === "facet:server");
+    expect(zhServer?.primaryText).toBe("服务器");
+    if (zhServer) {
+      expect(applyTabCompletion("服务器:NCraft :ser", zhServer)).toBe(
+        "Filters:(服务器:NCraft OR 服务器:)",
+      );
+    }
+
+    const enModel = buildPaletteModel(makeContext("Server:NCraft :ser", "en"));
+    const enServer = enModel.items.find((item) => item.id === "facet:server");
+    expect(enServer?.primaryText).toBe("Server");
+    if (enServer) {
+      expect(applyTabCompletion("Server:NCraft :ser", enServer)).toBe(
+        "Filters:(Server:NCraft OR Server:)",
+      );
+    }
+
+    const boolModel = buildPaletteModel(makeContext("端侧:服务端 AND :ser", "zh-CN"));
+    const boolServer = boolModel.items.find((item) => item.id === "facet:server");
+    if (boolServer) {
+      expect(applyTabCompletion("端侧:服务端 AND :ser", boolServer)).toBe(
+        "Filters:(端侧:服务端 AND 服务器:)",
+      );
+    }
+    expect(boolServer).toBeDefined();
+  });
+});
+
+describe("section query builder", () => {
+  const at = (inputValue: string, caret = inputValue.length, language: UiLanguage = "en") => ({
+    ...makeContext(inputValue, language),
+    caret,
+  });
+
+  it("builds Filters and Sorts sections and keeps the caret inside", () => {
+    const emptyFilters = buildPaletteModel(at("Filters:("));
+    const sideFacet = emptyFilters.items.find((item) => item.id === "facet:side");
+    expect(sideFacet?.fillValue).toBe("Filters:(Side:)");
+    expect(sideFacet?.fillCaret).toBe(14);
+    if (sideFacet) {
+      expect(applyTabCompletion("Filters:(", sideFacet)).toBe("Filters:(Side:)");
+    }
+
+    const sideValues = buildPaletteModel(at("Filters:(Side:)", "Filters:(Side:)".length - 1));
+    const serverValue = sideValues.items.find((item) => item.id === "value:side:server");
+    expect(serverValue?.fillValue).toBe("Filters:(Side:Server)");
+    expect(serverValue?.fillCaret).toBe(20);
+    if (serverValue) {
+      expect(applyTabCompletion("Filters:(Side:)", serverValue)).toBe("Filters:(Side:Server)");
+    }
+
+    const addSort = buildPaletteModel(at("Filters:(Side:Server) AND :name"));
+    const nameSort = addSort.items.find((item) => item.id === "sort:name");
+    expect(nameSort?.fillValue).toBe("Filters:(Side:Server) AND Sorts:(Name:)");
+
+    const sortDirections = buildPaletteModel(
+      at(
+        "Filters:(Side:Server) AND Sorts:(Name:)",
+        "Filters:(Side:Server) AND Sorts:(Name:)".length - 1,
+      ),
+    );
+    const asc = sortDirections.items.find((item) => item.id === "sort-dir:name:asc");
+    expect(asc?.fillValue).toBe("Filters:(Side:Server) AND Sorts:(Name:ASC)");
+  });
+
+  it("omits empty Filters when a sort is added", () => {
+    const sortField = buildPaletteModel(at("Filters:() AND :name"));
+    const nameSort = sortField.items.find((item) => item.id === "sort:name");
+    expect(nameSort?.fillValue).toBe("Sorts:(Name:)");
+
+    const direction = buildPaletteModel(at("Sorts:(Name:)", "Sorts:(Name:)".length - 1));
+    const asc = direction.items.find((item) => item.id === "sort-dir:name:asc");
+    expect(asc?.fillValue).toBe("Sorts:(Name:ASC)");
+  });
+
+  it("keeps root Side: values distinct from Sorts directions", () => {
+    const root = buildPaletteModel(at("Side:"));
+    expect(root.groups.map((group) => group.id)).toEqual(["filter-values"]);
+
+    const filters = buildPaletteModel(at("Filters:(Side:)", "Filters:(Side:)".length - 1));
+    expect(filters.groups.map((group) => group.id)).toEqual(["filter-values"]);
+
+    const sorts = buildPaletteModel(at("Sorts:(Side:)", "Sorts:(Side:)".length - 1));
+    expect(sorts.groups.map((group) => group.id)).toEqual(["sort-directions"]);
+  });
+
+  it("previews completed sections with an apply row", () => {
+    for (const query of ["Filters:(Side:Server)", "Sorts:(Name:ASC)"]) {
+      const model = buildPaletteModel(at(query));
+      expect(model.mode).toBe("query");
+      expect(model.groups.map((group) => group.id)).toEqual(["query-apply", "mods"]);
+      expect(model.items[0]).toMatchObject({
+        id: "apply-query",
+        kind: "action",
+        fillRule: "none",
+        execute: { type: "apply-query", query },
+      });
+      expect(model.items.slice(1).every((item) => item.kind === "mod")).toBe(true);
+    }
+
+    const serverQuery = buildPaletteModel(at("Filters:(Server:NCraft)"));
+    expect(serverQuery.items[0]?.execute).toEqual({
+      type: "apply-query",
+      query: "Filters:(Server:NCraft)",
+      serverId: "ncraft",
+    });
+  });
+});
+
+describe("section drill-down and layer-2 filter choices", () => {
+  it("shows section contents for Actions, Sorts, and Filters in both languages", () => {
+    for (const q of ["Actions", "Actions:", "快捷操作", "快捷操作："]) {
+      const model = buildPaletteModel(makeContext(q, "en"));
+      expect(model.mode).toBe("actions");
+      expect(model.items.every((i) => i.kind === "action")).toBe(true);
+    }
+
+    for (const q of ["Sorts", "Sorts:", "排序", "排序："]) {
+      const enSorts = buildPaletteModel(makeContext(q, "en"));
+      expect(enSorts.mode).toBe("sorts");
+      expect(enSorts.items.map((i) => i.primaryText)).toEqual(["Name", "Side"]);
+
+      const zhSorts = buildPaletteModel(makeContext(q, "zh-CN"));
+      expect(zhSorts.items.map((i) => i.primaryText)).toEqual(["名称", "端侧"]);
+    }
+
+    for (const q of ["Filters", "Filters:", "过滤器", "过滤器："]) {
+      const enFilters = buildPaletteModel(makeContext(q, "en"));
+      expect(enFilters.mode).toBe("filters");
+      expect(enFilters.items.map((i) => i.primaryText)).toEqual([
+        "Server",
+        "Side",
+        "Category",
+        "Mod",
+        "Plugin",
+      ]);
+
+      const zhFilters = buildPaletteModel(makeContext(q, "zh-CN"));
+      expect(zhFilters.items.map((i) => i.primaryText)).toEqual([
+        "服务器",
+        "端侧",
+        "分类",
+        "模组",
+        "插件",
+      ]);
+    }
+  });
+
+  it("shows layer-2 choices under filter facets and fills only primaryText on Tab/→", () => {
+    const serverModel = buildPaletteModel(makeContext("Server:", "en"));
+    expect(serverModel.mode).toBe("filter-values");
+    expect(serverModel.activeFacet).toBe("server");
+    const isgItem = serverModel.items.find((i) => i.id === "value:server:isg");
+    expect(isgItem?.primaryText).toBe("ISG 1.3");
+    expect(isgItem?.secondaryText).toBe("Forge + Paper / MC 1.16.5");
+    expect(isgItem?.execute).toMatchObject({ type: "fill" });
+    const ncraftItem = serverModel.items.find((i) => i.id === "value:server:ncraft");
+    expect(ncraftItem?.execute).toMatchObject({ type: "fill" });
+    if (isgItem) {
+      expect(applyTabCompletion("Server:", isgItem)).toBe('Filters:(Server:"ISG 1.3")');
+    }
+
+    const sideModel = buildPaletteModel(makeContext("端侧:", "zh-CN"));
+    expect(sideModel.mode).toBe("filter-values");
+    expect(sideModel.activeFacet).toBe("side");
+    expect(sideModel.groups.map((g) => g.id)).toEqual(["filter-values"]);
+    expect(sideModel.groups.map((g) => g.heading)).toEqual(["端侧"]);
+    expect(sideModel.items.map((i) => i.primaryText)).toEqual(["服务端", "客户端", "未知端侧"]);
+    const sideClient = sideModel.items.find((i) => i.id === "value:side:client");
+    expect(sideClient?.execute).toMatchObject({ type: "fill" });
+    if (sideClient) {
+      expect(applyTabCompletion("端侧:", sideClient)).toBe("Filters:(端侧:客户端)");
+    }
+
+    const modFacetModel = buildPaletteModel(makeContext("Mod:", "en"));
+    expect(modFacetModel.mode).toBe("filter-values");
+    const twilightItem = modFacetModel.items.find((i) => i.id === "mod:twilight");
+    expect(twilightItem?.primaryText).toBe("暮色森林");
+    expect(twilightItem?.secondaryText).toContain("The Twilight Forest");
+    if (twilightItem) {
+      expect(applyTabCompletion("Mod:", twilightItem)).toBe("Filters:(Mod:暮色森林)");
+    }
+
+    const modSearchModel = buildPaletteModel(makeContext("Twilight", "en"));
+    const searchMod = modSearchModel.items.find((i) => i.id === "mod:twilight");
+    expect(searchMod).toBeDefined();
+    if (searchMod) {
+      expect(applyTabCompletion("Twilight", searchMod)).toBe("暮色森林");
+    }
+  });
+});
+
+describe("structured query evaluation and keybind footer hints", () => {
+  it("evaluates 端测:服务端, Server：服务端, and 端测：Server-side AND Category:冒险 in query mode", () => {
+    const q1 = buildPaletteModel(makeContext("端测:服务端", "zh-CN"));
+    expect(q1.mode).toBe("query");
+    expect(q1.matchedModsCount).toBe(3);
+
+    const q2 = buildPaletteModel(makeContext("Server：服务端", "zh-CN"));
+    expect(q2.mode).toBe("query");
+    expect(q2.matchedModsCount).toBe(3);
+
+    const q3 = buildPaletteModel(makeContext("端测：Server-side AND Category:冒险", "en"));
+    expect(q3.mode).toBe("query");
+    expect(q3.matchedModsCount).toBe(1);
+    expect(q3.items[0]?.id).toBe("apply-query");
+    expect(q3.items.find((item) => item.kind === "mod")?.id).toBe("mod:twilight");
+  });
+
+  it("keeps an unresolved trailing clause in the value menu without an apply row", () => {
+    const model = buildPaletteModel(makeContext("端测:服务端 AND 分类:不存在", "zh-CN"));
+    expect(model.mode).toBe("filter-values");
+    expect(model.items.some((item) => item.kind === "mod")).toBe(false);
+  });
+
+  it("computes context-aware footer keybind hints and stable serialization", () => {
+    const model = buildPaletteModel(makeContext(":", "en"));
+    const selected = model.items.find((item) => item.kind === "filter-facet") ?? null;
+    expect(selected).not.toBeNull();
+
+    const atEnd = getPaletteKeyHints({
+      language: "en",
+      itemCount: model.items.length,
+      selectedItem: selected,
+      caretAtEnd: true,
+    });
+    expect(atEnd.find((h) => h.id === "autocomplete")?.keys).toEqual(["Tab", "→"]);
+
+    const midCursor = getPaletteKeyHints({
+      language: "en",
+      itemCount: model.items.length,
+      selectedItem: selected,
+      caretAtEnd: false,
+    });
+    expect(midCursor.find((h) => h.id === "autocomplete")?.keys).toEqual(["Tab"]);
+    expect(serializeKeyHints(atEnd)).not.toBe(serializeKeyHints(midCursor));
+
+    const queryModel = buildPaletteModel(makeContext("端测:服务端", "zh-CN"));
+    const applyHint = getPaletteKeyHints({
+      language: "zh-CN",
+      itemCount: queryModel.items.length,
+      selectedItem: queryModel.items[0] ?? null,
+      caretAtEnd: true,
+    });
+    expect(applyHint.find((h) => h.id === "autocomplete")).toBeUndefined();
+    expect(applyHint.find((h) => h.id === "execute")?.label).toBe("应用");
+  });
+});
+
+describe("keybind hint set, order, and stability", () => {
+  it("keeps the full hint order for a multiple-item context", () => {
+    const model = buildPaletteModel(makeContext(":", "en"));
+    expect(model.items.length).toBeGreaterThan(2);
+    const facet = model.items.find((item) => item.kind === "filter-facet" && !item.disabled);
+    expect(facet).toBeDefined();
+
+    const hints = getPaletteKeyHints({
+      language: "en",
+      itemCount: model.items.length,
+      selectedItem: facet ?? null,
+      caretAtEnd: true,
+      canGoBack: true,
+    });
+
+    expect(hints.map((h) => h.id)).toEqual([
+      "navigate",
+      "autocomplete",
+      "execute",
+      "back",
+      "close",
+    ]);
+    expect(serializeKeyHints(hints)).toBe(
+      "navigate:↑+↓:Navigate|autocomplete:Tab+→:Fill|" +
+        "execute:Enter:Open|back:Backspace:Back|close:Esc:Exit",
+    );
+    expect(new Set(hints.map((h) => h.id)).size).toBe(hints.length);
+  });
+
+  it("never adds Home/End hints, with localized copy", () => {
+    const twoItems = getPaletteKeyHints({
+      language: "en",
+      itemCount: 2,
+      selectedItem: null,
+      caretAtEnd: true,
+    });
+    expect(twoItems.map((h) => h.id)).toEqual(["navigate", "close"]);
+
+    const threeItems = getPaletteKeyHints({
+      language: "zh-CN",
+      itemCount: 3,
+      selectedItem: null,
+      caretAtEnd: true,
+    });
+    expect(threeItems.map((h) => h.id)).toEqual(["navigate", "close"]);
+    expect(threeItems[1]).toEqual({ id: "close", keys: ["Esc"], label: "退出" });
+    expect(new Set(threeItems.map((h) => h.id)).size).toBe(threeItems.length);
+  });
+
+  it("always ends with Esc and never duplicates hint ids", () => {
+    const model = buildPaletteModel(makeContext(":", "en"));
+    const selected = model.items.find((item) => item.kind === "filter-facet") ?? null;
+    expect(selected).not.toBeNull();
+
+    for (const [caretAtEnd, canGoBack] of [
+      [true, true],
+      [false, false],
+    ] as const) {
+      const hints = getPaletteKeyHints({
+        language: "en",
+        itemCount: model.items.length,
+        selectedItem: selected,
+        caretAtEnd,
+        canGoBack,
+      });
+      const last = hints[hints.length - 1];
+      expect(last?.id).toBe("close");
+      expect(last?.keys).toEqual(["Esc"]);
+      expect(last?.label).toBe("Exit");
+      expect(new Set(hints.map((h) => h.id)).size).toBe(hints.length);
+    }
+
+    const atEnd = getPaletteKeyHints({
+      language: "en",
+      itemCount: model.items.length,
+      selectedItem: selected,
+      caretAtEnd: true,
+    });
+    const midCursor = getPaletteKeyHints({
+      language: "en",
+      itemCount: model.items.length,
+      selectedItem: selected,
+      caretAtEnd: false,
+    });
+    expect(atEnd.find((h) => h.id === "autocomplete")?.keys).toEqual(["Tab", "→"]);
+    expect(midCursor.find((h) => h.id === "autocomplete")?.keys).toEqual(["Tab"]);
+  });
+});
+
+describe("buildNextFilterQuery connector assembly", () => {
+  it("joins same-field clauses with OR inside parentheses", () => {
+    expect(buildNextFilterQuery("", "端侧", "服务端")).toBe("端侧:服务端 ");
+    expect(buildNextFilterQuery("   ", "端侧", "服务端")).toBe("端侧:服务端 ");
+    expect(buildNextFilterQuery("端侧:服务端 ", "端侧", "客户端")).toBe(
+      "(端侧:服务端 OR 端侧:客户端) ",
+    );
+  });
+
+  it("joins different fields with AND", () => {
+    expect(buildNextFilterQuery("端侧:服务端 ", "分类", "冒险")).toBe("端侧:服务端 AND 分类:冒险 ");
+  });
+
+  it("keeps existing OR groups parenthesized when adding another field", () => {
+    expect(buildNextFilterQuery("(端侧:服务端 OR 端侧:客户端)", "分类", "冒险")).toBe(
+      "(端侧:服务端 OR 端侧:客户端) AND 分类:冒险 ",
+    );
+  });
+
+  it("extends an existing OR group with a third same-field value", () => {
+    expect(
+      buildNextFilterQuery("(端侧:服务端 OR 端侧:客户端) AND 分类:冒险", "端侧", "未知端侧"),
+    ).toBe("(端侧:服务端 OR 端侧:客户端 OR 端侧:未知端侧) AND 分类:冒险 ");
+  });
+
+  it("keeps quoted values with spaces quoted", () => {
+    expect(buildNextFilterQuery("", "服务器", "ISG 1.3")).toBe('服务器:"ISG 1.3" ');
+    expect(buildNextFilterQuery('服务器:"ISG 1.3"', "端侧", "服务端")).toBe(
+      '服务器:"ISG 1.3" AND 端侧:服务端 ',
+    );
+  });
+
+  it("falls back to a flat append when the prefix is not a pure field tree", () => {
+    expect(buildNextFilterQuery("冒险 AND 端侧:服务端 ", "端侧", "客户端")).toBe(
+      "冒险 AND 端侧:服务端 OR 端侧:客户端 ",
+    );
+    expect(buildNextFilterQuery("冒险 AND 端侧:服务端 ", "分类", "冒险")).toBe(
+      "冒险 AND 端侧:服务端 AND 分类:冒险 ",
+    );
+    expect(buildNextFilterQuery("冒险 ", "端侧", "服务端")).toBe("冒险 端侧:服务端 ");
+  });
+
+  it("never changes the prefix when it does not parse", () => {
+    expect(buildNextFilterQuery("NOT ", "端侧", "服务端")).toBe("NOT 端侧:服务端 ");
+  });
+
+  it("makes Tab completion and facet clicks fill the identical string", () => {
+    const input = "端侧:服务端 AND 端侧:";
+    const model = buildPaletteModel(makeContext(input, "zh-CN"));
+    expect(model.mode).toBe("filter-values");
+    const client = model.items.find((item) => item.id === "value:side:client");
+    expect(client?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Filters:(端侧:服务端 OR 端侧:客户端)",
+    });
+    if (client) {
+      expect(applyTabCompletion(input, client)).toBe("Filters:(端侧:服务端 OR 端侧:客户端)");
+    }
+  });
+
+  it("round-trips the generated query into the expected mod matches", () => {
+    const nextQuery = buildNextFilterQuery("(端侧:服务端 OR 端侧:客户端)", "分类", "冒险");
+    expect(nextQuery).toBe("(端侧:服务端 OR 端侧:客户端) AND 分类:冒险 ");
+    const parsed = parseSearchQuery(nextQuery);
+    expect(parsed).not.toBeNull();
+    if (!parsed) return;
+    const matched = sampleMods.filter((mod) =>
+      matchesModQuery(mod, parsed, { server: sampleServers[0] }),
+    );
+    expect(matched.map((mod) => mod.id)).toEqual(["twilight"]);
+  });
+});
+
+describe("sort direction commands", () => {
+  it("fills resolved sort commands as Sorts sections", () => {
+    const en = buildPaletteModel(makeContext("Name:ASC", "en"));
+    expect(en.mode).toBe("sorts");
+    expect(en.items).toHaveLength(1);
+    expect(en.items[0]?.execute).toEqual({
+      type: "fill",
+      nextInput: "Sorts:(Name:ASC)",
+      caret: 15,
+    });
+    expect(en.items[0]?.primaryText).toBe("Sort by Name (ASC)");
+
+    const zh = buildPaletteModel(makeContext("名称:降序", "zh-CN"));
+    expect(zh.items[0]?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Sorts:(名称:降序)",
+    });
+    expect(zh.items[0]?.primaryText).toBe("按名称降序排序");
+
+    const zhSide = buildPaletteModel(makeContext("端侧:DSC", "zh-CN"));
+    expect(zhSide.items[0]?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Sorts:(端侧:降序)",
+    });
+
+    const fullWidth = buildPaletteModel(makeContext("名称：升序", "zh-CN"));
+    expect(fullWidth.items[0]?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Sorts:(名称:升序)",
+    });
+
+    const trailingSpace = buildPaletteModel(makeContext("Name:ASC ", "en"));
+    expect(trailingSpace.items[0]?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Sorts:(Name:ASC)",
+    });
+  });
+
+  it("lists matching direction choices and fills the full Sorts section", () => {
+    const zh = buildPaletteModel(makeContext("名称:", "zh-CN"));
+    expect(zh.mode).toBe("sorts");
+    expect(zh.items.map((item) => item.primaryText)).toEqual(["升序", "降序"]);
+    const zhAsc = zh.items[0];
+    if (zhAsc) expect(applyTabCompletion("名称:", zhAsc)).toBe("Sorts:(名称:升序)");
+
+    const en = buildPaletteModel(makeContext("Name:as", "en"));
+    expect(en.items.map((item) => item.primaryText)).toEqual(["ASC"]);
+    const enAsc = en.items[0];
+    if (enAsc) expect(applyTabCompletion("Name:as", enAsc)).toBe("Sorts:(Name:ASC)");
+  });
+
+  it("keeps root Side: as filter values and only shows directions inside Sorts", () => {
+    for (const [q, language, facetHeading] of [
+      ["Side:", "en", "Side"],
+      ["端侧:", "zh-CN", "端侧"],
+    ] as const) {
+      const model = buildPaletteModel(makeContext(q, language));
+      expect(model.mode).toBe("filter-values");
+      expect(model.activeFacet).toBe("side");
+      expect(model.groups.map((g) => g.id)).toEqual(["filter-values"]);
+      expect(model.groups.map((g) => g.heading)).toEqual([facetHeading]);
+      expect(model.items[0]?.execute).toMatchObject({ type: "fill" });
+    }
+
+    const enSideSort = buildPaletteModel(makeContext("Side:升序", "en"));
+    expect(enSideSort.mode).toBe("sorts");
+    expect(enSideSort.items[0]?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Sorts:(Side:ASC)",
+    });
+
+    const zhSideSort = buildPaletteModel(makeContext("端侧:升序", "zh-CN"));
+    expect(zhSideSort.mode).toBe("sorts");
+    expect(zhSideSort.items[0]?.execute).toMatchObject({
+      type: "fill",
+      nextInput: "Sorts:(端侧:升序)",
+    });
+
+    const afterClauses = buildPaletteModel(makeContext("端侧:服务端 AND 端侧:", "zh-CN"));
+    expect(afterClauses.mode).toBe("filter-values");
+    expect(afterClauses.groups.map((g) => g.id)).toEqual(["filter-values"]);
+  });
+
+  it("fills sort prompts from Layer-1 sort items and shows directions for the filled key", () => {
+    const root = buildPaletteModel(makeContext("", "en"));
+    const nameSort = root.items.find((i) => i.id === "sort:name");
+    expect(nameSort?.execute).toEqual({ type: "fill", nextInput: "Sorts:(Name:)", caret: 12 });
+    expect(nameSort?.fillValue).toBe("Sorts:(Name:)");
+
+    const host: PaletteOpHost = {
+      resetFilters: vi.fn(),
+      copyServerPort: vi.fn(),
+      exportFiltered: vi.fn(),
+      cycleTheme: vi.fn(),
+      toggleSideFilter: vi.fn(),
+      toggleCategoryFilter: vi.fn(),
+      selectServer: vi.fn(),
+      applyQuery: vi.fn(),
+      openSettings: vi.fn(),
+      openExternal: vi.fn(),
+      setSort: vi.fn(),
+    };
+    if (nameSort) {
+      expect(runPaletteOp(nameSort.execute, host)).toEqual({
+        type: "fill",
+        nextInput: "Sorts:(Name:)",
+        caret: 12,
+      });
+    }
+    expect(host.setSort).not.toHaveBeenCalled();
+
+    const directions = buildPaletteModel(makeContext("Name:", "en"));
+    expect(directions.mode).toBe("sorts");
+    expect(directions.items.map((i) => i.primaryText)).toEqual(["ASC", "DSC"]);
+
+    const prefixed = buildPaletteModel(makeContext("端侧:服务端 AND :sor", "en"));
+    const prefixedName = prefixed.items.find((i) => i.id === "sort:name");
+    expect(prefixedName?.execute).toEqual({
+      type: "fill",
+      nextInput: "Filters:(端侧:服务端) AND Sorts:(Name:)",
+      caret: 33,
+    });
+    if (prefixedName) {
+      expect(applyTabCompletion("端侧:服务端 AND :sor", prefixedName)).toBe(
+        "Filters:(端侧:服务端) AND Sorts:(Name:)",
+      );
+    }
+  });
+
+  it("runs set-sort through the shared op host", () => {
+    const host: PaletteOpHost = {
+      resetFilters: vi.fn(),
+      copyServerPort: vi.fn(),
+      exportFiltered: vi.fn(),
+      cycleTheme: vi.fn(),
+      toggleSideFilter: vi.fn(),
+      toggleCategoryFilter: vi.fn(),
+      selectServer: vi.fn(),
+      applyQuery: vi.fn(),
+      openSettings: vi.fn(),
+      openExternal: vi.fn(),
+      setSort: vi.fn(),
+    };
+    const outcome = runPaletteOp({ type: "set-sort", field: "name", dir: "desc" }, host);
+    expect(outcome).toEqual({ type: "done", close: true });
+    expect(host.setSort).toHaveBeenCalledWith("name", "desc");
+
+    const applyOutcome = runPaletteOp(
+      {
+        type: "apply-query",
+        query: "Filters:(Server:NCraft) AND Sorts:(Name:ASC)",
+        serverId: "ncraft",
+      },
+      host,
+    );
+    expect(applyOutcome).toEqual({ type: "done", close: true });
+    expect(host.applyQuery).toHaveBeenCalledWith(
+      "Filters:(Server:NCraft) AND Sorts:(Name:ASC)",
+      "ncraft",
+    );
+    expect(host.selectServer).not.toHaveBeenCalled();
+  });
+});

@@ -4,6 +4,7 @@ import {
   type FilterFacet,
   SIDE_TAG_LABELS,
   type SideTag,
+  type SortDir,
   type ThemeMode,
   type UiLanguage,
 } from "../../domain/schema.js";
@@ -56,6 +57,7 @@ export interface UiCopy {
   commandPalette: string;
   commandCategories: Record<CommandCategory, string>;
   sortFieldLabels: Record<ActiveSortField, string>;
+  sortDirectionLabels: Record<SortDir, string>;
   filterFacetLabels: Record<FilterFacet, string>;
 }
 
@@ -124,6 +126,10 @@ const ZH_COPY: UiCopy = {
   sortFieldLabels: {
     name: "名称",
     side: "端侧",
+  },
+  sortDirectionLabels: {
+    asc: "升序",
+    desc: "降序",
   },
   filterFacetLabels: {
     server: "服务器",
@@ -203,6 +209,10 @@ const EN_COPY: UiCopy = {
   sortFieldLabels: {
     name: "Name",
     side: "Side",
+  },
+  sortDirectionLabels: {
+    asc: "ASC",
+    desc: "DSC",
   },
   filterFacetLabels: {
     server: "Server",
