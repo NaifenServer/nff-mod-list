@@ -223,6 +223,19 @@ export function createCatalogStore() {
     }
   }
 
+  function setSort(field: SortField, dir: SortDir): void {
+    sortBy = field;
+    sortDir = dir;
+  }
+
+  function applyQuery(query: string, serverId?: string): void {
+    if (serverId && serverId !== activeServer?.id && servers.some((srv) => srv.id === serverId)) {
+      activeServerId = serverId;
+      categoryFilters = [];
+    }
+    searchQuery = query;
+  }
+
   function resetFilters(): void {
     searchQuery = "";
     sideFilters = [];
@@ -293,6 +306,7 @@ export function createCatalogStore() {
     set searchQuery(v: string) {
       searchQuery = v;
     },
+    applyQuery,
     get sideFilters() {
       return sideFilters;
     },
@@ -345,6 +359,7 @@ export function createCatalogStore() {
     clearCategoryFilters,
     toggleCategoryFilter,
     toggleSort,
+    setSort,
     resetFilters,
     setTheme,
     cycleTheme,
