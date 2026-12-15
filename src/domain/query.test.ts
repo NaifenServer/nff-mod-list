@@ -1,13 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { buildSearchFallbacks, filterAndSortMods } from "./catalog.js";
+import { buildSearchFallbacks, filterAndSortMods, sortMods } from "./catalog.js";
 import {
   extractServerTargetFromQuery,
+  findQuerySections,
   hasStructuredPredicates,
   matchesModQuery,
+  parseQueryPlan,
   parseSearchQuery,
   resolveCommandCategoryAlias,
   resolveQueryField,
   resolveSideAlias,
+  resolveSortDirection,
+  resolveSortField,
 } from "./query.js";
 import type { ModItem, ServerCatalog } from "./schema.js";
 
@@ -222,5 +226,204 @@ describe("structured search query parsing and matching", () => {
       sortDir: "asc",
     });
     expect(trailingOp.map((m) => m.id)).toEqual(["essentialsx", "lithium", "twilightforest"]);
+  });
+});
+
+describe("structured query sections", () => {
+  it("reports spans for closed filter and sort sections", () => {
+    const input = "端侧:服务端 Filters:(分类:冒险) Sorts:(名称:升序) 分类:实用工具";
+    const sections = findQuerySections(input);
+    expect(sections.map((s) => s.kind)).toEqual(["filters", "sorts"]);
+
+    const filters = sections[0];
+    expect(input.slice(filters.start, filters.contentStart)).toBe("Filters:(");
+    expect(input.slice(filters.contentStart, filters.contentEnd)).toBe("分类:冒险");
+    expect(input.slice(filters.contentEnd, filters.end)).toBe(")");
+    expect(filters.closed).toBe(true);
+
+    const sorts = sections[1];
+    expect(input.slice(sorts.start, sorts.contentStart)).toBe("Sorts:(");
+    expect(input.slice(sorts.contentStart, sorts.contentEnd)).toBe("名称:升序");
+    expect(sorts.closed).toBe(true);
+  });
+
+  it("accepts full-width colons and spaced headers", () => {
+    const input = "筛选 ： (分类:冒险)";
+    const sections = findQuerySections(input);
+    expect(sections).toHaveLength(1);
+    expect(sections[0].kind).toBe("filters");
+    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe("分类:冒险");
+  });
+
+  it("ignores section headers inside quotes or nested parentheses", () => {
+    expect(findQuerySections('Mod:"Filters:(x)"')).toEqual([]);
+    expect(findQuerySections("(Filters:(x))")).toEqual([]);
+  });
+
+  it("tolerates unclosed sections and reads content to end of input", () => {
+    const input = "分类:冒险 AND Filters:(端侧:服务端";
+    const sections = findQuerySections(input);
+    expect(sections).toHaveLength(1);
+    expect(sections[0].closed).toBe(false);
+    expect(sections[0].end).toBe(input.length);
+    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe("端侧:服务端");
+  });
+
+  it("keeps nested parentheses inside section content", () => {
+    const input = "Sorts:(名称:升序 AND (端侧:降序))";
+    const sections = findQuerySections(input);
+    expect(sections).toHaveLength(1);
+    expect(sections[0].closed).toBe(true);
+    expect(sections[0].end).toBe(input.length);
+    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe(
+      "名称:升序 AND (端侧:降序)",
+    );
+  });
+});
+
+describe("parseQueryPlan", () => {
+  function matchedIds(plan: ReturnType<typeof parseQueryPlan>): string[] {
+    return sampleMods
+      .filter((mod) =>
+        plan.filter ? matchesModQuery(mod, plan.filter, { server: sampleServers[0] }) : false,
+      )
+      .map((mod) => mod.id);
+  }
+
+  it("parses filter and sort sections together", () => {
+    const plan = parseQueryPlan("Filters:(端侧:服务端) AND Sorts:(名称:升序)");
+    expect(plan.sort).toEqual({ field: "name", dir: "asc" });
+    expect(matchedIds(plan)).toEqual(["lithium", "twilightforest", "essentialsx"]);
+  });
+
+  it("parses standalone sort sections with field and direction aliases", () => {
+    expect(parseQueryPlan("Sorts:(名称：降序)")).toEqual({
+      filter: null,
+      sort: { field: "name", dir: "desc" },
+    });
+    expect(parseQueryPlan("排序:(端测:升)").sort).toEqual({ field: "side", dir: "asc" });
+    expect(parseQueryPlan("sort:(Side:DSC)").sort).toEqual({ field: "side", dir: "desc" });
+  });
+
+  it("treats empty filter sections as no predicate", () => {
+    expect(parseQueryPlan("Filters:()")).toEqual({ filter: null, sort: null });
+    expect(matchedIds(parseQueryPlan("分类:冒险 Filters:()"))).toEqual(["twilightforest"]);
+  });
+
+  it("combines multiple filter sections with AND", () => {
+    const plan = parseQueryPlan("Filters:(端侧:服务端) Filters:(分类:冒险)");
+    expect(matchedIds(plan)).toEqual(["twilightforest"]);
+  });
+
+  it("supports legacy filter text before or after sections", () => {
+    const legacyFirst = parseQueryPlan("端侧:服务端 Sorts:(名称:降序)");
+    expect(legacyFirst.sort).toEqual({ field: "name", dir: "desc" });
+    expect(matchedIds(legacyFirst)).toEqual(["lithium", "twilightforest", "essentialsx"]);
+
+    const legacyLast = parseQueryPlan("Sorts:(名称:升序) 分类:冒险");
+    expect(legacyLast.sort).toEqual({ field: "name", dir: "asc" });
+    expect(matchedIds(legacyLast)).toEqual(["twilightforest"]);
+  });
+
+  it("tolerates unclosed sections and keeps parsing their content", () => {
+    expect(matchedIds(parseQueryPlan("Filters:(端侧:服务端"))).toEqual([
+      "lithium",
+      "twilightforest",
+      "essentialsx",
+    ]);
+    expect(parseQueryPlan("Sorts:(名称:升").sort).toEqual({ field: "name", dir: "asc" });
+  });
+
+  it("rejects incomplete or unsupported sort specs", () => {
+    for (const query of [
+      "Sorts:(名称)",
+      "Sorts:(版本:升序)",
+      "Sorts:(名称:侧向)",
+      "Sorts:(端侧:服务端)",
+    ]) {
+      expect(parseQueryPlan(query).sort).toBeNull();
+    }
+  });
+
+  it("keeps the last valid sort clause and ignores invalid trailing clauses", () => {
+    expect(parseQueryPlan("Sorts:(名称:升序 AND 端侧:降序)").sort).toEqual({
+      field: "side",
+      dir: "desc",
+    });
+    expect(parseQueryPlan("Sorts:(名称:升序 && 端侧:侧向)").sort).toEqual({
+      field: "name",
+      dir: "asc",
+    });
+  });
+
+  it("never treats section content as the other section kind", () => {
+    const filtersOnly = parseQueryPlan("Filters:(名称:升序)");
+    expect(filtersOnly.sort).toBeNull();
+    expect(matchedIds(filtersOnly)).toEqual([]);
+
+    const sortsOnly = parseQueryPlan("Sorts:(端侧:服务端)");
+    expect(sortsOnly.filter).toBeNull();
+  });
+});
+
+describe("parseSearchQuery section stripping", () => {
+  it("returns only the filter AST and drops sort sections", () => {
+    expect(parseSearchQuery("Sorts:(名称:升序)")).toBeNull();
+    expect(parseSearchQuery("端侧:服务端 Sorts:(名称:升序)")).toEqual(
+      parseSearchQuery("端侧:服务端"),
+    );
+  });
+});
+
+describe("query-driven sorting", () => {
+  it("resolves sort field and direction aliases", () => {
+    expect(resolveSortField("名称")).toBe("name");
+    expect(resolveSortField("端测")).toBe("side");
+    expect(resolveSortField("版本")).toBeNull();
+    expect(resolveSortDirection("升")).toBe("asc");
+    expect(resolveSortDirection("降序")).toBe("desc");
+    expect(resolveSortDirection("DSC")).toBe("desc");
+    expect(resolveSortDirection("side")).toBeNull();
+  });
+
+  it("exports the existing sort comparator", () => {
+    const sideAsc = sortMods(sampleMods, "side", "asc").map((mod) => mod.id);
+    const sideDesc = sortMods(sampleMods, "side", "desc").map((mod) => mod.id);
+    expect(sideAsc.indexOf("twilightforest")).toBe(0);
+    expect(sideDesc.indexOf("twilightforest")).toBe(sideDesc.length - 1);
+  });
+
+  it("applies query sort over the toolbar sort and falls back when absent", () => {
+    const asc = filterAndSortMods(sampleMods, {
+      query: "",
+      sideFilters: [],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+    }).map((mod) => mod.id);
+    const queryDesc = filterAndSortMods(sampleMods, {
+      query: "Sorts:(名称:降序)",
+      sideFilters: [],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+    }).map((mod) => mod.id);
+    expect(queryDesc).toEqual([...asc].reverse());
+
+    const legacyAsc = filterAndSortMods(sampleMods, {
+      query: "端侧:服务端",
+      sideFilters: [],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+    }).map((mod) => mod.id);
+    const legacyDesc = filterAndSortMods(sampleMods, {
+      query: "端侧:服务端",
+      sideFilters: [],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "desc",
+    }).map((mod) => mod.id);
+    expect(legacyDesc).toEqual([...legacyAsc].reverse());
   });
 });

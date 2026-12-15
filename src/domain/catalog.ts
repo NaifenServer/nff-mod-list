@@ -1,4 +1,4 @@
-import { matchesModQuery, parseSearchQuery } from "./query.js";
+import { matchesModQuery, parseQueryPlan } from "./query.js";
 import {
   CATEGORY_ZH,
   type CachedModRecord,
@@ -144,6 +144,22 @@ export function parseBracketChinesePrefix(filename: string): string | null {
   return /[\u4e00-\u9fff]/.test(candidate) ? candidate : null;
 }
 
+export function sortMods(mods: readonly ModItem[], sortBy: SortField, sortDir: SortDir): ModItem[] {
+  const dir = sortDir === "asc" ? 1 : -1;
+  return [...mods].sort((a, b) => {
+    if (sortBy === "side") {
+      const diff = SIDE_META[a.side].order - SIDE_META[b.side].order;
+      if (diff !== 0) return diff * dir;
+    } else if (sortBy === "version") {
+      const diff = zhCollator.compare(a.version, b.version);
+      if (diff !== 0) return diff * dir;
+    }
+    const aPrimary = a.nameZh ?? a.nameEn;
+    const bPrimary = b.nameZh ?? b.nameEn;
+    return zhCollator.compare(aPrimary, bPrimary) * dir;
+  });
+}
+
 export function filterAndSortMods(
   mods: readonly ModItem[],
   options: {
@@ -155,7 +171,7 @@ export function filterAndSortMods(
     server?: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">;
   },
 ): ModItem[] {
-  const parsedQuery = parseSearchQuery(options.query);
+  const plan = parseQueryPlan(options.query);
   const matched = mods.filter((mod) => {
     if (
       options.sideFilters.length > 0 &&
@@ -169,23 +185,12 @@ export function filterAndSortMods(
     ) {
       return false;
     }
-    if (!parsedQuery) return true;
-    return matchesModQuery(mod, parsedQuery, { server: options.server });
+    if (!plan.filter) return true;
+    return matchesModQuery(mod, plan.filter, { server: options.server });
   });
 
-  const dir = options.sortDir === "asc" ? 1 : -1;
-  return [...matched].sort((a, b) => {
-    if (options.sortBy === "side") {
-      const diff = SIDE_META[a.side].order - SIDE_META[b.side].order;
-      if (diff !== 0) return diff * dir;
-    } else if (options.sortBy === "version") {
-      const diff = zhCollator.compare(a.version, b.version);
-      if (diff !== 0) return diff * dir;
-    }
-    const aPrimary = a.nameZh ?? a.nameEn;
-    const bPrimary = b.nameZh ?? b.nameEn;
-    return zhCollator.compare(aPrimary, bPrimary) * dir;
-  });
+  if (plan.sort) return sortMods(matched, plan.sort.field, plan.sort.dir);
+  return sortMods(matched, options.sortBy, options.sortDir);
 }
 
 export function computeSideCounts(mods: readonly ModItem[]): Record<SideTag, number> {

@@ -1,4 +1,5 @@
 import {
+  type ActiveSortField,
   CATEGORY_ZH,
   type CommandCategory,
   type FilterFacet,
@@ -6,10 +7,27 @@ import {
   type ServerCatalog,
   SIDE_TAG_LABELS,
   type SideTag,
+  type SortDir,
 } from "./schema.js";
 import { getSideTags } from "./side.js";
 
 export type QueryField = FilterFacet;
+
+export type QuerySectionKind = "filters" | "sorts";
+
+export interface QuerySection {
+  kind: QuerySectionKind;
+  start: number;
+  end: number;
+  contentStart: number;
+  contentEnd: number;
+  closed: boolean;
+}
+
+export interface QueryPlan {
+  filter: QueryNode | null;
+  sort: { field: ActiveSortField; dir: SortDir } | null;
+}
 
 export type QueryNode =
   | { type: "and"; left: QueryNode; right: QueryNode }
@@ -91,8 +109,34 @@ const COMMAND_CATEGORY_ALIASES: Record<string, CommandCategory> = {
   筛选: "filters",
 };
 
+const SORT_FIELD_ALIASES: Record<string, ActiveSortField> = {
+  name: "name",
+  名称: "name",
+  side: "side",
+  端侧: "side",
+  端测: "side",
+};
+
+const SORT_DIRECTION_ALIASES: Record<string, SortDir> = {
+  asc: "asc",
+  升序: "asc",
+  升: "asc",
+  desc: "desc",
+  dsc: "desc",
+  降序: "desc",
+  降: "desc",
+};
+
 export function resolveQueryField(rawKey: string): QueryField | null {
   return FIELD_ALIASES[rawKey.trim().toLowerCase()] ?? null;
+}
+
+export function resolveSortField(raw: string): ActiveSortField | null {
+  return SORT_FIELD_ALIASES[raw.trim().toLowerCase()] ?? null;
+}
+
+export function resolveSortDirection(raw: string): SortDir | null {
+  return SORT_DIRECTION_ALIASES[raw.trim().toLowerCase()] ?? null;
 }
 
 export function resolveSideAlias(rawValue: string): SideTag | null {
@@ -216,7 +260,7 @@ function tokenizeQuery(input: string): Token[] {
   return tokens;
 }
 
-export function parseSearchQuery(input: string): QueryNode | null {
+function parseFilterExpression(input: string): QueryNode | null {
   const tokens = tokenizeQuery(input);
   if (tokens.length === 0) return null;
 
@@ -363,6 +407,161 @@ export function parseSearchQuery(input: string): QueryNode | null {
     }
   }
   return root;
+}
+
+function matchSectionHeader(
+  input: string,
+  index: number,
+): { kind: QuerySectionKind; contentStart: number } | null {
+  if (index > 0 && !/[\s()&|,;]/.test(input[index - 1])) return null;
+  let cursor = index;
+  while (cursor < input.length && !/[\s:：()"']/.test(input[cursor])) cursor += 1;
+  if (cursor === index) return null;
+  const category = resolveCommandCategoryAlias(input.slice(index, cursor));
+  if (category !== "filters" && category !== "sorts") return null;
+  while (cursor < input.length && /\s/.test(input[cursor])) cursor += 1;
+  if (input[cursor] !== ":" && input[cursor] !== "：") return null;
+  cursor += 1;
+  while (cursor < input.length && /\s/.test(input[cursor])) cursor += 1;
+  if (input[cursor] !== "(") return null;
+  return { kind: category, contentStart: cursor + 1 };
+}
+
+export function findQuerySections(input: string): QuerySection[] {
+  const sections: QuerySection[] = [];
+  let depth = 0;
+  let quote: string | null = null;
+  let i = 0;
+
+  while (i < input.length) {
+    const ch = input[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < input.length) {
+        i += 2;
+        continue;
+      }
+      if (ch === quote) quote = null;
+      i += 1;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      quote = ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "(") {
+      depth += 1;
+      i += 1;
+      continue;
+    }
+    if (ch === ")") {
+      depth = Math.max(0, depth - 1);
+      i += 1;
+      continue;
+    }
+
+    const header = depth === 0 ? matchSectionHeader(input, i) : null;
+    if (!header) {
+      i += 1;
+      continue;
+    }
+
+    let nested = 1;
+    let innerQuote: string | null = null;
+    let cursor = header.contentStart;
+    let closed = false;
+    while (cursor < input.length) {
+      const cur = input[cursor];
+      if (innerQuote) {
+        if (cur === "\\" && cursor + 1 < input.length) {
+          cursor += 2;
+          continue;
+        }
+        if (cur === innerQuote) innerQuote = null;
+        cursor += 1;
+        continue;
+      }
+      if (cur === '"' || cur === "'") {
+        innerQuote = cur;
+        cursor += 1;
+        continue;
+      }
+      if (cur === "(") {
+        nested += 1;
+        cursor += 1;
+        continue;
+      }
+      if (cur === ")") {
+        nested -= 1;
+        if (nested === 0) {
+          closed = true;
+          break;
+        }
+      }
+      cursor += 1;
+    }
+
+    const contentEnd = closed ? cursor : input.length;
+    sections.push({
+      kind: header.kind,
+      start: i,
+      end: closed ? cursor + 1 : input.length,
+      contentStart: header.contentStart,
+      contentEnd,
+      closed,
+    });
+    i = closed ? cursor + 1 : input.length;
+  }
+
+  return sections;
+}
+
+function parseSortSpec(content: string): { field: ActiveSortField; dir: SortDir } | null {
+  let sort: { field: ActiveSortField; dir: SortDir } | null = null;
+  for (const clause of content.split(/\s+and\s+|\s*&&\s*/i)) {
+    const split = splitColon(clause.trim());
+    if (!split) continue;
+    const field = resolveSortField(split.key);
+    const direction = resolveSortDirection(split.value);
+    if (field && direction) sort = { field, dir: direction };
+  }
+  return sort;
+}
+
+function combineAnd(left: QueryNode | null, right: QueryNode | null): QueryNode | null {
+  if (!left) return right;
+  if (!right) return left;
+  return { type: "and", left, right };
+}
+
+export function parseQueryPlan(input: string): QueryPlan {
+  const sections = findQuerySections(input);
+  const legacyChunks: string[] = [];
+  let filter: QueryNode | null = null;
+  let sort: QueryPlan["sort"] = null;
+  let cursor = 0;
+
+  for (const section of sections) {
+    if (section.start > cursor) legacyChunks.push(input.slice(cursor, section.start));
+    if (section.kind === "filters") {
+      filter = combineAnd(
+        filter,
+        parseFilterExpression(input.slice(section.contentStart, section.contentEnd)),
+      );
+    } else {
+      sort = parseSortSpec(input.slice(section.contentStart, section.contentEnd)) ?? sort;
+    }
+    cursor = section.end;
+  }
+  if (cursor < input.length) legacyChunks.push(input.slice(cursor));
+
+  const legacyText = legacyChunks.join(" ").trim();
+  if (legacyText) filter = combineAnd(filter, parseFilterExpression(legacyText));
+  return { filter, sort };
+}
+
+export function parseSearchQuery(input: string): QueryNode | null {
+  return parseQueryPlan(input).filter;
 }
 
 function matchesText(mod: ModItem, qRaw: string): boolean {
