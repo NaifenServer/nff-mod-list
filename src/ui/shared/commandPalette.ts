@@ -1,4 +1,9 @@
-import { getBestModLink, sortMods } from "../../domain/catalog.js";
+import {
+  computeAvailableCategories,
+  computeSideCounts,
+  getBestModLink,
+  sortMods,
+} from "../../domain/catalog.js";
 import {
   extractServerTargetFromQuery,
   findQuerySections,
@@ -13,10 +18,12 @@ import {
   resolveCommandCategoryAlias,
   resolveQueryField,
   resolveSideAlias,
+  resolveSortDirection,
   resolveSortField,
 } from "../../domain/query.js";
 import {
   type ActiveSortField,
+  CATEGORY_ZH,
   FILTER_FACET_ORDER,
   type FilterFacet,
   type ModItem,
@@ -144,35 +151,128 @@ interface ActiveSegment {
   segment: string;
 }
 
+function isEscapedAt(text: string, index: number): boolean {
+  let backslashes = 0;
+  for (let i = index - 1; i >= 0 && text[i] === "\\"; i -= 1) {
+    backslashes += 1;
+  }
+  return backslashes % 2 === 1;
+}
+
+function isInsideOpenQuote(text: string): boolean {
+  let quote: string | null = null;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < text.length) {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    }
+  }
+  return quote !== null;
+}
+
+function unquoteValue(value: string): { text: string; quoted: boolean; closed: boolean } {
+  const trimmed = value.trim();
+  if (!trimmed.startsWith('"') && !trimmed.startsWith("'")) {
+    return { text: trimmed, quoted: false, closed: true };
+  }
+  const quote = trimmed[0];
+  if (trimmed.length >= 2 && trimmed.endsWith(quote) && !isEscapedAt(trimmed, trimmed.length - 1)) {
+    return { text: trimmed.slice(1, -1), quoted: true, closed: true };
+  }
+  return { text: trimmed.slice(1), quoted: true, closed: false };
+}
+
+function findLastUnquotedColon(text: string): number {
+  let quote: string | null = null;
+  let last = -1;
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < text.length) {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === ":" || ch === "：") {
+      last = i;
+    }
+  }
+  return last;
+}
+
+function isRecognizedKey(key: string): boolean {
+  return (
+    resolveQueryField(key) !== null ||
+    resolveSortField(key) !== null ||
+    resolveCommandCategoryAlias(key) !== null
+  );
+}
+
 function splitActiveSegment(input: string): ActiveSegment {
   if (!input) return { prefixBefore: "", segment: "" };
-  const trailingSpace = /\s$/.test(input);
-  if (trailingSpace) {
+
+  let quote: string | null = null;
+  let lastBoundary = -1;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (quote) {
+      if (ch === "\\" && i + 1 < input.length) {
+        i += 1;
+        continue;
+      }
+      if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (/\s/.test(ch) || ch === "(" || ch === ")") {
+      lastBoundary = i;
+    }
+  }
+
+  if (quote === null && /\s$/.test(input)) {
+    const trailingMatch = /^(.*?)([^\s:：()]+[:：]\s+)$/.exec(input);
+    if (trailingMatch) {
+      const prefixCandidate = trailingMatch[1];
+      const keyToken = trailingMatch[2];
+      const colonIdx = findFirstColonIndex(keyToken);
+      const rawKey = colonIdx > 0 ? keyToken.slice(0, colonIdx) : "";
+      const boundaryOk = prefixCandidate.length === 0 || /[\s()]$/.test(prefixCandidate);
+      if (boundaryOk && isRecognizedKey(rawKey)) {
+        return { prefixBefore: prefixCandidate, segment: keyToken };
+      }
+    }
     return { prefixBefore: input, segment: "" };
   }
 
-  // Find boundary after boolean combinators (`AND `, `OR `, `NOT `) or last whitespace
-  const boolMatch = /^(.*?\b(?:AND|OR|NOT)\s+)(\S*)$/i.exec(input);
-  if (boolMatch) {
-    return { prefixBefore: boolMatch[1], segment: boolMatch[2] };
-  }
+  const start = lastBoundary + 1;
+  const prefixBefore = input.slice(0, start);
+  const segment = input.slice(start);
 
-  const wsIdx = Math.max(input.lastIndexOf(" "), input.lastIndexOf("\t"));
-  if (wsIdx !== -1) {
-    const before = input.slice(0, wsIdx + 1);
-    const tail = input.slice(wsIdx + 1);
-    // Keep `<facet>:value with spaces` intact if prefix before last space ends with `key:`
-    const colonSpaceMatch = /^(.*?)([^\s:：]+[:：]\s*)$/.exec(before);
+  if (lastBoundary >= 0 && /\s/.test(input[lastBoundary])) {
+    const colonSpaceMatch = /^(.*?)([^\s:：()]+[:：]\s+)$/.exec(prefixBefore);
     if (colonSpaceMatch) {
-      return {
-        prefixBefore: colonSpaceMatch[1],
-        segment: `${colonSpaceMatch[2]}${tail}`,
-      };
+      const earlierPrefix = colonSpaceMatch[1];
+      const keyAndSpace = colonSpaceMatch[2];
+      const colonIdx = findFirstColonIndex(keyAndSpace);
+      const rawKey = colonIdx > 0 ? keyAndSpace.slice(0, colonIdx) : "";
+      const boundaryOk = earlierPrefix.length === 0 || /[\s()]$/.test(earlierPrefix);
+      if (boundaryOk && isRecognizedKey(rawKey)) {
+        return {
+          prefixBefore: earlierPrefix,
+          segment: `${keyAndSpace}${segment}`,
+        };
+      }
     }
-    return { prefixBefore: before, segment: tail };
   }
 
-  return { prefixBefore: "", segment: input };
+  return { prefixBefore, segment };
 }
 
 interface QuerySectionsView {
@@ -183,46 +283,6 @@ interface QuerySectionsView {
 
 function clampCaret(input: string, caret: number | undefined): number {
   return Math.min(Math.max(caret ?? input.length, 0), input.length);
-}
-
-function stripDanglingHint(text: string): string {
-  const out = text.trim();
-  const colonHint = /(?:^|\s+)(?:AND|OR)\s+[:：][^\s()]*\s*$/i.exec(out);
-  const bareHint = /(?:^|\s+)[:：][^\s()]*\s*$/.exec(out);
-  const match = colonHint ?? bareHint;
-  if (!match) return out.replace(/\s+(?:AND|OR)\s*$/i, "").trim();
-  return out.slice(0, match.index).trim();
-}
-
-function stripTrailingSortCommand(text: string): string {
-  const base = stripDanglingHint(text);
-  const whole = /^([^\s:：()]+)[:：]([^\s()]*)$/.exec(base);
-  const match = whole ?? /(?:^|\s+)(?:AND|OR)\s+([^\s:：()]+)[:：]([^\s()]*)\s*$/i.exec(base);
-  if (!match) return base;
-  const field = resolveSortField(match[1]);
-  const value = match[2].trim();
-  if (!field) return base;
-  const facet = resolveQueryField(match[1]);
-  if (facet && value && resolveSideAlias(value) !== null) return base;
-  return base.slice(0, match.index).trim();
-}
-
-function stripIncompleteFacetCommand(ctx: PaletteContextInput, text: string): string {
-  const whole = /^([^\s:：()]+)[:：]\s*([^\s()]*)$/.exec(text.trim());
-  const match = whole ?? /(?:^|\s+)(?:AND|OR)\s+([^\s:：()]+)[:：]\s*([^\s()]*)\s*$/i.exec(text);
-  if (!match) return text;
-  const facet = resolveQueryField(match[1]);
-  if (!facet) return text;
-  const value = match[2].trim();
-  if (value && isResolvedFacetValue(ctx, facet, value)) return text;
-  return text.slice(0, match.index).trim();
-}
-
-function stripIncompleteSortCommand(text: string): string {
-  const whole = /^([^\s:：()]+)[:：]\s*([^\s()]*)$/.exec(text.trim());
-  const match = whole ?? /(?:^|\s+)(?:AND|OR)\s+([^\s:：()]+)[:：]\s*([^\s()]*)\s*$/i.exec(text);
-  if (!match || !resolveSortField(match[1])) return text;
-  return text.slice(0, match.index).trim();
 }
 
 function appendFilterClause(existing: string, clause: string): string {
@@ -255,6 +315,30 @@ function stripOuterParens(value: string): string {
 function appendFilterQueryClause(existing: string, key: string, value: string): string {
   const prefix = existing.trim();
   if (!prefix) return `${key}:${formatQueryValue(value)}`;
+
+  // Keep a facet prompt (`key:`) at the end when the field already lives in an earlier group
+  // so the caret lands inside `key:` rather than mid-expression; picking a value regroups later.
+  if (value === "") {
+    const parsed = parseSearchQuery(prefix);
+    const newField = resolveQueryField(key);
+    if (parsed && newField !== null) {
+      const { clauses, pure } = scanFieldClauses(parsed);
+      if (pure) {
+        const uniqueFields: FilterFacet[] = [];
+        for (const node of clauses) {
+          if (!uniqueFields.includes(node.field)) uniqueFields.push(node.field);
+        }
+        if (
+          uniqueFields.length > 1 &&
+          uniqueFields.includes(newField) &&
+          uniqueFields[uniqueFields.length - 1] !== newField
+        ) {
+          return `${prefix} AND ${key}:`;
+        }
+      }
+    }
+  }
+
   return stripOuterParens(buildNextFilterQuery(prefix, key, value).trim());
 }
 
@@ -278,6 +362,7 @@ function readQuerySectionsView(input: string, caret: number | undefined): QueryS
   filterText += input.slice(cursor);
   filterText = filterText
     .replace(/\s+/g, " ")
+    .trim()
     .replace(/^(?:AND|OR)\s+/i, "")
     .replace(/\s+(?:AND|OR)$/i, "")
     .trim();
@@ -314,10 +399,9 @@ function editQuerySections(
   let sorts = view.sorts;
 
   if (kind === "filters") {
-    filters = mode === "append" ? appendFilterClause(stripDanglingHint(filters), content) : content;
+    filters = mode === "append" ? appendFilterClause(filters, content) : content;
     if (view.active?.kind === "sorts" && !parseQueryPlan(`Sorts:(${sorts})`).sort) sorts = "";
   } else {
-    filters = stripTrailingSortCommand(stripDanglingHint(filters));
     sorts = content;
   }
 
@@ -327,7 +411,7 @@ function editQuerySections(
     .find((section) => section.kind === kind);
   return {
     nextInput,
-    caret: target ? target.contentStart + content.trim().length : nextInput.length,
+    caret: target ? target.contentEnd : nextInput.length,
   };
 }
 
@@ -389,6 +473,9 @@ export function buildNextFilterQuery(
   const clause = `${rawKey}:${formatQueryValue(rawValue)}`;
   const trimmed = prefixBefore.trim();
   if (!trimmed) return `${clause} `;
+  if (!isInsideOpenQuote(trimmed) && /(?:^|[\s(])NOT$/i.test(trimmed)) {
+    return `${trimmed} ${clause} `;
+  }
 
   const parsed = parseSearchQuery(trimmed);
   if (!parsed) return `${trimmed} ${clause} `;
@@ -852,66 +939,310 @@ function isResolvedFacetValue(
   facet: FilterFacet,
   value: string,
 ): boolean {
-  const trimmed = value.trim();
-  if (!trimmed) return false;
+  const { text, quoted, closed } = unquoteValue(value);
+  if (!closed || !text) return false;
+  const q = text.toLowerCase();
   if (facet === "side") {
-    return resolveSideAlias(trimmed) !== null;
+    return resolveSideAlias(text) !== null;
   }
   if (facet === "server") {
-    if (resolveSideAlias(trimmed) !== null) return true;
-    const q = trimmed.toLowerCase();
+    if (resolveSideAlias(text) !== null) return true;
     return ctx.servers.some((s) => s.name.toLowerCase() === q || s.id.toLowerCase() === q);
   }
   if (facet === "category") {
-    const q = trimmed.toLowerCase();
-    return ctx.availableCategories.some((c) => c.name.toLowerCase() === q);
+    const mappedZh = CATEGORY_ZH[q]?.toLowerCase();
+    return ctx.availableCategories.some((c) => {
+      const lower = c.name.toLowerCase();
+      return lower === q || (mappedZh !== undefined && lower === mappedZh);
+    });
   }
   if (facet === "mod" || facet === "plugin") {
-    return trimmed === "*" || trimmed.toLowerCase() === "all";
+    if (q === "*" || q === "all" || q === "全部" || q === "true") return true;
+    if (quoted) return true;
+    const targetKind = facet === "plugin" ? "plugin" : "mod";
+    const mods = (ctx.activeServer?.mods ?? []).filter((m) =>
+      targetKind === "plugin" ? m.kind === "plugin" : m.kind !== "plugin",
+    );
+    return mods.some(
+      (m) =>
+        m.nameZh?.toLowerCase() === q ||
+        m.nameEn.toLowerCase() === q ||
+        m.modId.toLowerCase() === q,
+    );
   }
   return false;
+}
+
+function hasFacetValueCandidate(
+  ctx: PaletteContextInput,
+  facet: FilterFacet,
+  rawValue: string,
+): boolean {
+  const { text } = unquoteValue(rawValue);
+  if (!text) return false;
+  const t = getCopy(ctx.language);
+  if (facet === "side") {
+    return SIDE_FACET_ORDER.some((side) => matchesSearchTerms(text, [t.sideTagLabels[side], side]));
+  }
+  if (facet === "server") {
+    return ctx.servers.some((s) => matchesSearchTerms(text, [s.name, s.id, s.loader, s.mcVersion]));
+  }
+  if (facet === "category") {
+    return ctx.availableCategories.some((c) => matchesSearchTerms(text, [c.name]));
+  }
+  const targetKind = facet === "plugin" ? "plugin" : "mod";
+  const mods = (ctx.activeServer?.mods ?? []).filter((m) =>
+    targetKind === "plugin" ? m.kind === "plugin" : m.kind !== "plugin",
+  );
+  return mods.some((m) =>
+    matchesSearchTerms(text, [m.nameZh ?? "", m.nameEn, m.modId, m.filename, ...m.categories]),
+  );
+}
+
+function withEffectiveServerContext(ctx: PaletteContextInput): PaletteContextInput {
+  const filter = parseQueryPlan(ctx.inputValue).filter;
+  const target = filter ? extractServerTargetFromQuery(filter, ctx.servers) : null;
+  if (!target || target.id === ctx.activeServer?.id) return ctx;
+  return {
+    ...ctx,
+    activeServer: target,
+    availableCategories: computeAvailableCategories(target.mods),
+    sideCounts: computeSideCounts(target.mods),
+  };
+}
+
+interface TrailingColonHint {
+  beforeHint: string;
+  filterTerm: string;
+  hintStart: number;
+}
+
+/**
+ * Detects a non-conflicting `:` / `：` command trigger at the end of `text`:
+ * - a leading colon on a new token (`:`, `:sor`, `Filters:(:)`, `Filters:(...):`)
+ * - a colon immediately after a closed quote (`Server:"ISG 1.3":`)
+ * - a colon immediately after a resolved `field:value` or `sort:dir` clause when no candidate
+ *   value matches the extended string (e.g. `服务器:NFF原版生电服:` triggers, `模组:机械动力：` does not).
+ */
+function detectTrailingColonHint(
+  ctx: PaletteContextInput,
+  text: string,
+  sectionKind: QuerySectionKind | undefined,
+): TrailingColonHint | null {
+  if (!text || isInsideOpenQuote(text)) return null;
+
+  const { prefixBefore, segment } = splitActiveSegment(text);
+  if (!segment) return null;
+
+  if (segment.startsWith(":") || segment.startsWith("：")) {
+    return {
+      beforeHint: prefixBefore,
+      filterTerm: segment.slice(1),
+      hintStart: prefixBefore.length,
+    };
+  }
+
+  const lastColon = findLastUnquotedColon(segment);
+  if (lastColon <= 0) return null;
+
+  const beforeColon = segment.slice(0, lastColon);
+  const afterColon = segment.slice(lastColon + 1);
+
+  if ((beforeColon.endsWith('"') || beforeColon.endsWith("'")) && !isInsideOpenQuote(beforeColon)) {
+    return {
+      beforeHint: `${prefixBefore}${beforeColon}`,
+      filterTerm: afterColon,
+      hintStart: prefixBefore.length + lastColon,
+    };
+  }
+
+  const firstColon = findFirstColonIndex(beforeColon);
+  if (firstColon <= 0 || firstColon >= lastColon) return null;
+
+  const rawKey = beforeColon.slice(0, firstColon).trim();
+  const valBefore = beforeColon.slice(firstColon + 1).trim();
+  const fullVal = segment.slice(firstColon + 1).trim();
+
+  if (sectionKind === "sorts" || sectionKind === undefined) {
+    if (resolveSortField(rawKey) !== null && resolveSortDirection(valBefore) !== null) {
+      return {
+        beforeHint: `${prefixBefore}${beforeColon}`,
+        filterTerm: afterColon,
+        hintStart: prefixBefore.length + lastColon,
+      };
+    }
+  }
+
+  if (sectionKind !== "sorts") {
+    const facet = resolveQueryField(rawKey);
+    if (
+      facet !== null &&
+      isResolvedFacetValue(ctx, facet, valBefore) &&
+      !hasFacetValueCandidate(ctx, facet, fullVal)
+    ) {
+      return {
+        beforeHint: `${prefixBefore}${beforeColon}`,
+        filterTerm: afterColon,
+        hintStart: prefixBefore.length + lastColon,
+      };
+    }
+  }
+
+  return null;
+}
+
+function isTrailingBooleanOp(text: string): boolean {
+  if (!text || isInsideOpenQuote(text)) return false;
+  return /(?:^|[\s(])(?:AND|OR|NOT)\s*$/i.test(text) || /(?:&&|\|\|)\s*$/.test(text);
+}
+
+function isTrailingSortConnector(text: string): boolean {
+  if (!text || isInsideOpenQuote(text)) return false;
+  return /(?:^|[\s(])AND\s*$/i.test(text) || /&&\s*$/.test(text);
 }
 
 function isIncompleteSection(
   ctx: PaletteContextInput,
   kind: QuerySectionKind,
   content: string,
+  caretInSection: number,
 ): boolean {
-  const trimmed = content.trim();
-  if (!trimmed || /[:：]\s*$/.test(trimmed) || /(?:AND|OR)\s*$/i.test(trimmed)) return true;
+  if (!content.trim()) return true;
+  const beforeCaret = content.slice(0, clampCaret(content, caretInSection));
+  const trimmed = beforeCaret.trim();
+  if (!trimmed) return true;
+  if (detectTrailingColonHint(ctx, beforeCaret, kind) !== null) return true;
 
-  if (kind === "sorts") return parseQueryPlan(`Sorts:(${trimmed})`).sort === null;
-  if (trimmed.startsWith(":")) return true;
+  if (kind === "sorts") {
+    if (isTrailingSortConnector(beforeCaret) || /[:：]\s*$/.test(trimmed)) return true;
+    const clauses = trimmed.split(/\s+and\s+|\s*&&\s*/i);
+    const lastClause = (clauses[clauses.length - 1] ?? "").trim();
+    const colonIdx = findFirstColonIndex(lastClause);
+    if (colonIdx <= 0) return true;
+    return (
+      resolveSortField(lastClause.slice(0, colonIdx)) === null ||
+      resolveSortDirection(lastClause.slice(colonIdx + 1)) === null
+    );
+  }
 
-  const { segment } = splitActiveSegment(trimmed);
+  if (/[:：]\s*$/.test(trimmed) || isTrailingBooleanOp(beforeCaret)) return true;
+
+  const { segment } = splitActiveSegment(beforeCaret);
   if (segment.startsWith(":") || segment.startsWith("：")) return true;
   const colonIdx = findFirstColonIndex(segment);
   if (colonIdx > 0) {
     const facet = resolveQueryField(segment.slice(0, colonIdx));
-    if (facet && !isResolvedFacetValue(ctx, facet, segment.slice(colonIdx + 1).trim())) {
+    if (facet && !isResolvedFacetValue(ctx, facet, segment.slice(colonIdx + 1))) {
       return true;
     }
   }
   return false;
 }
 
+function findActiveIncompleteSection(
+  ctx: PaletteContextInput,
+  rawInput: string,
+  caret: number,
+  sections: readonly QuerySection[],
+): { section: QuerySection; innerBeforeCaret: string } | null {
+  const inside = [...sections]
+    .reverse()
+    .find((section) => caret >= section.contentStart && caret <= section.contentEnd);
+  if (inside) {
+    const inner = rawInput.slice(inside.contentStart, inside.contentEnd);
+    const caretInSection = caret - inside.contentStart;
+    if (isIncompleteSection(ctx, inside.kind, inner, caretInSection)) {
+      return { section: inside, innerBeforeCaret: inner.slice(0, caretInSection) };
+    }
+  }
+
+  const atClose = [...sections]
+    .reverse()
+    .find((section) => section.closed && caret === section.end);
+  if (atClose) {
+    const inner = rawInput.slice(atClose.contentStart, atClose.contentEnd);
+    if (isIncompleteSection(ctx, atClose.kind, inner, inner.length)) {
+      return { section: atClose, innerBeforeCaret: inner };
+    }
+  }
+
+  return null;
+}
+
 function buildSectionInnerModel(
   ctx: PaletteContextInput,
   kind: QuerySectionKind,
-  section: QuerySection,
-  inner: string,
+  innerBeforeCaret: string,
 ): PaletteModelResult {
-  const trimmed = inner.trim();
-  const placeholder = trimmed ? inner : kind === "filters" ? "Filters:" : "Sorts:";
-  const caret = trimmed
-    ? clampCaret(inner, clampCaret(ctx.inputValue, ctx.caret) - section.contentStart)
-    : placeholder.length;
+  const trimmed = innerBeforeCaret.trim();
+  const placeholder = trimmed ? innerBeforeCaret : kind === "filters" ? "Filters:" : "Sorts:";
   return buildPaletteModelBase({
     ...ctx,
     inputValue: placeholder,
-    caret,
+    caret: placeholder.length,
     section: kind,
   });
+}
+
+function buildColonHintModel(
+  ctx: PaletteContextInput,
+  t: UiCopy,
+  prefixBefore: string,
+  filterTerm: string,
+  isAtRoot: boolean,
+): PaletteModelResult {
+  const isEn = ctx.language === "en";
+  const sectionTerm = (category: keyof typeof SECTION_SEARCH_ALIASES): string =>
+    matchesSearchTerms(filterTerm, [
+      t.commandCategories[category],
+      ...SECTION_SEARCH_ALIASES[category],
+    ])
+      ? ""
+      : filterTerm;
+
+  const groups: PaletteGroup[] = [];
+  const includeActions = isAtRoot || filterTerm.trim() !== "";
+  const pushActions = () => {
+    if (!includeActions) return;
+    const actions = buildAvailableActions(ctx, t, sectionTerm("actions"));
+    if (actions.length > 0) {
+      groups.push({ id: "actions", heading: t.commandCategories.actions, items: actions });
+    }
+  };
+  const pushSorts = () => {
+    const sorts = buildSortItems(ctx, t, prefixBefore, sectionTerm("sorts"));
+    if (sorts.length > 0) {
+      groups.push({ id: "sorts", heading: t.commandCategories.sorts, items: sorts });
+    }
+  };
+  const pushFilters = () => {
+    const facets = buildFilterFacetItems(ctx, t, prefixBefore, sectionTerm("filters"));
+    if (facets.length > 0) {
+      groups.push({ id: "filters", heading: t.commandCategories.filters, items: facets });
+    }
+  };
+
+  const trailingSection = !ctx.section
+    ? findQuerySections(prefixBefore.trimEnd()).find((s) => s.end === prefixBefore.trimEnd().length)
+    : undefined;
+  const preferSorts = ctx.section === "sorts" || trailingSection?.kind === "sorts";
+
+  if (isAtRoot) {
+    pushActions();
+    pushSorts();
+    pushFilters();
+  } else if (preferSorts) {
+    pushSorts();
+    pushFilters();
+    pushActions();
+  } else {
+    pushFilters();
+    pushSorts();
+    pushActions();
+  }
+
+  const items = groups.flatMap((g) => g.items);
+  return { mode: "root", activeFacet: null, groups, items, matchedModsCount: 0, isEn };
 }
 
 function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): PaletteModelResult {
@@ -983,232 +1314,262 @@ function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): Pale
   };
 }
 
-function buildPaletteModelBase(ctx: PaletteContextInput): PaletteModelResult {
+function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResult {
+  const ctx = withEffectiveServerContext(inputCtx);
   const t = getCopy(ctx.language);
   const isEn = ctx.language === "en";
   const rawInput = ctx.inputValue;
   const trimmed = rawInput.trim();
   const caret = clampCaret(rawInput, ctx.caret);
   const sections = findQuerySections(rawInput);
-  const activeSection =
-    [...sections].reverse().find((section) => {
-      return caret >= section.contentStart && caret <= section.contentEnd;
-    }) ?? null;
 
-  if (activeSection) {
-    const inner = rawInput.slice(activeSection.contentStart, activeSection.contentEnd);
-    if (isIncompleteSection(ctx, activeSection.kind, inner)) {
-      return buildSectionInnerModel(ctx, activeSection.kind, activeSection, inner);
+  // 1. Empty input -> root palette
+  if (trimmed === "") {
+    return buildColonHintModel(ctx, t, "", "", true);
+  }
+
+  // 2. Active incomplete section (inside `(...)` or right after closing `)`)
+  const activeIncomplete = findActiveIncompleteSection(ctx, rawInput, caret, sections);
+  if (activeIncomplete) {
+    return buildSectionInnerModel(
+      ctx,
+      activeIncomplete.section.kind,
+      activeIncomplete.innerBeforeCaret,
+    );
+  }
+
+  const beforeCaret = rawInput.slice(0, caret);
+  const lastSectionBeforeCaret = [...sections].reverse().find((section) => section.end <= caret);
+  const hasActiveTailBeforeCaret =
+    caret > 0 &&
+    (ctx.section !== undefined ||
+      sections.length === 0 ||
+      (lastSectionBeforeCaret !== undefined && caret > lastSectionBeforeCaret.end));
+
+  // 3. Smart non-conflicting `:` / `：` hints
+  if (caret > 0) {
+    const colonHint = detectTrailingColonHint(ctx, beforeCaret, ctx.section);
+    if (colonHint) {
+      const isAtRoot = !ctx.section && colonHint.beforeHint.trim() === "";
+      return buildColonHintModel(ctx, t, colonHint.beforeHint, colonHint.filterTerm, isAtRoot);
     }
   }
 
-  const { prefixBefore, segment } = splitActiveSegment(rawInput);
-
-  // 1. Root / leading-colon hinting (`""`, `":"`, `"："`, `":sor"`), also after prior clauses
-  // (`服务器:X :ser` must keep hinting Server instead of previewing an apply-filter row).
-  const leadingColon = segment.startsWith(":") || segment.startsWith("：");
-  if (trimmed === "" || (leadingColon && (prefixBefore === "" || segment.length > 1))) {
-    const filterTerm = leadingColon ? segment.slice(1) : "";
-    const sectionTerm = (category: keyof typeof SECTION_SEARCH_ALIASES): string =>
-      matchesSearchTerms(filterTerm, [
-        t.commandCategories[category],
-        ...SECTION_SEARCH_ALIASES[category],
-      ])
-        ? ""
-        : filterTerm;
-
-    const groups: PaletteGroup[] = [];
-    const actions = buildAvailableActions(ctx, t, sectionTerm("actions"));
-    if (actions.length > 0) {
-      groups.push({ id: "actions", heading: t.commandCategories.actions, items: actions });
+  // 4. Trailing boolean operator inside a section or after closed sections
+  if (caret > 0) {
+    if (ctx.section === "sorts" && isTrailingSortConnector(beforeCaret)) {
+      const sorts = buildSortItems(ctx, t, beforeCaret, "");
+      return {
+        mode: "sorts",
+        activeFacet: null,
+        groups:
+          sorts.length > 0
+            ? [{ id: "sorts", heading: t.commandCategories.sorts, items: sorts }]
+            : [],
+        items: sorts,
+        matchedModsCount: 0,
+        isEn,
+      };
     }
-    const sorts = buildSortItems(ctx, t, prefixBefore, sectionTerm("sorts"));
-    if (sorts.length > 0) {
-      groups.push({ id: "sorts", heading: t.commandCategories.sorts, items: sorts });
+    if (ctx.section === "filters" && isTrailingBooleanOp(beforeCaret)) {
+      const facets = buildFilterFacetItems(ctx, t, beforeCaret, "");
+      return {
+        mode: "filters",
+        activeFacet: null,
+        groups:
+          facets.length > 0
+            ? [{ id: "filters", heading: t.commandCategories.filters, items: facets }]
+            : [],
+        items: facets,
+        matchedModsCount: 0,
+        isEn,
+      };
     }
-    const facets = buildFilterFacetItems(ctx, t, prefixBefore, sectionTerm("filters"));
-    if (facets.length > 0) {
-      groups.push({ id: "filters", heading: t.commandCategories.filters, items: facets });
+    if (!ctx.section && sections.length > 0 && isTrailingBooleanOp(beforeCaret)) {
+      return buildColonHintModel(ctx, t, beforeCaret, "", false);
     }
-    const items = groups.flatMap((g) => g.items);
-    return { mode: "root", activeFacet: null, groups, items, matchedModsCount: 0, isEn };
   }
 
-  // 2. Trailing `:` or `：` after prior boolean clauses (e.g. `端侧:服务端 AND :`)
-  if (segment === ":" || segment === "：") {
-    const facets = buildFilterFacetItems(ctx, t, prefixBefore, "");
-    const groups: PaletteGroup[] =
-      facets.length > 0
-        ? [{ id: "filters", heading: t.commandCategories.filters, items: facets }]
-        : [];
-    return {
-      mode: "filters",
-      activeFacet: null,
-      groups,
-      items: facets,
-      matchedModsCount: 0,
-      isEn,
-    };
+  // 5. Active segment checks (category drill-down, sort clause, or incomplete facet value)
+  if (hasActiveTailBeforeCaret) {
+    const { prefixBefore, segment } = splitActiveSegment(beforeCaret);
+    const colonIdx = findFirstColonIndex(segment);
+    const segKey = colonIdx === -1 ? segment : segment.slice(0, colonIdx);
+    const rawSegVal = colonIdx === -1 ? "" : segment.slice(colonIdx + 1).trim();
+    const segVal = unquoteValue(rawSegVal).text;
+
+    const catAlias = resolveCommandCategoryAlias(segKey);
+    if (catAlias === "actions" && prefixBefore === "") {
+      const actions = buildAvailableActions(ctx, t, segVal);
+      const groups: PaletteGroup[] =
+        actions.length > 0
+          ? [{ id: "actions", heading: t.commandCategories.actions, items: actions }]
+          : [];
+      return {
+        mode: "actions",
+        activeFacet: null,
+        groups,
+        items: actions,
+        matchedModsCount: 0,
+        isEn,
+      };
+    }
+
+    if (catAlias === "sorts") {
+      const sorts = buildSortItems(ctx, t, prefixBefore, segVal);
+      const groups: PaletteGroup[] =
+        sorts.length > 0 ? [{ id: "sorts", heading: t.commandCategories.sorts, items: sorts }] : [];
+      return { mode: "sorts", activeFacet: null, groups, items: sorts, matchedModsCount: 0, isEn };
+    }
+
+    if (catAlias === "filters") {
+      const facets = buildFilterFacetItems(ctx, t, prefixBefore, segVal);
+      const groups: PaletteGroup[] =
+        facets.length > 0
+          ? [{ id: "filters", heading: t.commandCategories.filters, items: facets }]
+          : [];
+      return {
+        mode: "filters",
+        activeFacet: null,
+        groups,
+        items: facets,
+        matchedModsCount: 0,
+        isEn,
+      };
+    }
+
+    // 5b. Sort commands: `Name:ASC`, `名称:升序`, `端侧:DSC`
+    const sortToken =
+      parseSortCommandToken(segment) ??
+      (!segment && !ctx.section ? parseSortCommandToken(beforeCaret.trim()) : null);
+    if (sortToken) {
+      const { key, term, field, exactDir, dirMatches } = sortToken;
+      const fieldLabel = t.sortFieldLabels[field];
+
+      if (exactDir && !ctx.section) {
+        const dirLabel = t.sortDirectionLabels[exactDir];
+        const item: PaletteItem = {
+          id: `sort-apply:${field}:${exactDir}`,
+          groupId: "sort-apply",
+          kind: "sort",
+          primaryText: isEn
+            ? `Sort by ${fieldLabel} (${dirLabel})`
+            : `按${fieldLabel}${dirLabel}排序`,
+          secondaryText: segment,
+          active: ctx.sortBy === field && ctx.sortDir === exactDir,
+          iconKey: "sort",
+          fillRule: "none",
+          execute: { type: "set-sort", field, dir: exactDir },
+        };
+        return {
+          mode: "sorts",
+          activeFacet: null,
+          groups: [{ id: "sort-apply", heading: t.commandCategories.sorts, items: [item] }],
+          items: [item],
+          matchedModsCount: 0,
+          isEn,
+        };
+      }
+
+      // The same token can name a filter facet and a sort field. Section context decides:
+      // filters show values, sorts show directions, and root defaults to filter values.
+      const ambiguousFacet = term === "" ? resolveQueryField(key) : null;
+      if (ambiguousFacet) {
+        const valueItems =
+          ctx.section === "sorts"
+            ? []
+            : buildFilterValueItems(ctx, t, ambiguousFacet, prefixBefore, key, term);
+        const directionItems =
+          ctx.section === "sorts" ? buildSortDirectionItems(ctx, t, field, key, dirMatches) : [];
+        const groups: PaletteGroup[] = [];
+        if (valueItems.length > 0) {
+          groups.push({
+            id: "filter-values",
+            heading: t.filterFacetLabels[ambiguousFacet],
+            items: valueItems,
+          });
+        }
+        if (directionItems.length > 0) {
+          groups.push({
+            id: "sort-directions",
+            heading: isEn ? "Sort direction" : "排序方向",
+            items: directionItems,
+          });
+        }
+        return {
+          mode: valueItems.length > 0 ? "filter-values" : "sorts",
+          activeFacet: valueItems.length > 0 ? ambiguousFacet : null,
+          groups,
+          items: groups.flatMap((g) => g.items),
+          matchedModsCount: 0,
+          isEn,
+        };
+      }
+
+      if (dirMatches.length > 0) {
+        const items = buildSortDirectionItems(ctx, t, field, key, dirMatches);
+        return {
+          mode: "sorts",
+          activeFacet: null,
+          groups: [{ id: "sort-directions", heading: isEn ? "Sort direction" : "排序方向", items }],
+          items,
+          matchedModsCount: 0,
+          isEn,
+        };
+      }
+    }
+
+    if (ctx.section === "sorts") {
+      const sorts = buildSortItems(ctx, t, prefixBefore, segment);
+      return {
+        mode: "sorts",
+        activeFacet: null,
+        groups:
+          sorts.length > 0
+            ? [{ id: "sorts", heading: t.commandCategories.sorts, items: sorts }]
+            : [],
+        items: sorts,
+        matchedModsCount: 0,
+        isEn,
+      };
+    }
+
+    // 5c. Check if active segment is `<facetKey>:<partialOrEmpty>`
+    if (colonIdx > 0) {
+      const facet = resolveQueryField(segKey);
+      if (facet && !isResolvedFacetValue(ctx, facet, rawSegVal)) {
+        const valueItems = buildFilterValueItems(ctx, t, facet, prefixBefore, segKey, segVal);
+        const groups: PaletteGroup[] =
+          valueItems.length > 0
+            ? [{ id: "filter-values", heading: t.filterFacetLabels[facet], items: valueItems }]
+            : [];
+
+        return {
+          mode: "filter-values",
+          activeFacet: facet,
+          groups,
+          items: valueItems,
+          matchedModsCount: 0,
+          isEn,
+        };
+      }
+    }
   }
 
-  // Completed sections preview matching mods with an apply row.
+  // 6. Completed sections preview matching mods with an apply row.
+  // Use `inputCtx` so `apply-query` compares targetServer against the real toolbar activeServer.
   if (sections.length > 0) {
     const plan = parseQueryPlan(trimmed);
-    if (plan.filter || plan.sort) return buildQueryPreviewModel(ctx, plan);
+    if (plan.filter || plan.sort) return buildQueryPreviewModel(inputCtx, plan);
   }
 
-  // 3. Check if active segment is a command category (`Actions[:]`, `Sorts[:]`, `Filters[:]`)
-  const colonIdx = findFirstColonIndex(segment);
-  const segKey = colonIdx === -1 ? segment : segment.slice(0, colonIdx);
-  const segVal = colonIdx === -1 ? "" : segment.slice(colonIdx + 1).trim();
-
-  const catAlias = resolveCommandCategoryAlias(segKey);
-  if (catAlias === "actions" && prefixBefore === "") {
-    const actions = buildAvailableActions(ctx, t, segVal);
-    const groups: PaletteGroup[] =
-      actions.length > 0
-        ? [{ id: "actions", heading: t.commandCategories.actions, items: actions }]
-        : [];
-    return {
-      mode: "actions",
-      activeFacet: null,
-      groups,
-      items: actions,
-      matchedModsCount: 0,
-      isEn,
-    };
-  }
-
-  if (catAlias === "sorts" && prefixBefore === "") {
-    const sorts = buildSortItems(ctx, t, prefixBefore, segVal);
-    const groups: PaletteGroup[] =
-      sorts.length > 0 ? [{ id: "sorts", heading: t.commandCategories.sorts, items: sorts }] : [];
-    return { mode: "sorts", activeFacet: null, groups, items: sorts, matchedModsCount: 0, isEn };
-  }
-
-  if (catAlias === "filters") {
-    const facets = buildFilterFacetItems(ctx, t, prefixBefore, segVal);
-    const groups: PaletteGroup[] =
-      facets.length > 0
-        ? [{ id: "filters", heading: t.commandCategories.filters, items: facets }]
-        : [];
-    return {
-      mode: "filters",
-      activeFacet: null,
-      groups,
-      items: facets,
-      matchedModsCount: 0,
-      isEn,
-    };
-  }
-
-  // 3b. Sort commands: `Name:ASC`, `名称:升序`, `端侧:DSC`
-  const sortToken = parseSortCommandToken(trimmed);
-  if (sortToken) {
-    const { key, term, field, exactDir, dirMatches } = sortToken;
-    const fieldLabel = t.sortFieldLabels[field];
-
-    if (exactDir) {
-      const dirLabel = t.sortDirectionLabels[exactDir];
-      const item: PaletteItem = {
-        id: `sort-apply:${field}:${exactDir}`,
-        groupId: "sort-apply",
-        kind: "sort",
-        primaryText: isEn
-          ? `Sort by ${fieldLabel} (${dirLabel})`
-          : `按${fieldLabel}${dirLabel}排序`,
-        secondaryText: trimmed,
-        active: ctx.sortBy === field && ctx.sortDir === exactDir,
-        iconKey: "sort",
-        fillRule: "none",
-        execute: { type: "set-sort", field, dir: exactDir },
-      };
-      return {
-        mode: "sorts",
-        activeFacet: null,
-        groups: [{ id: "sort-apply", heading: t.commandCategories.sorts, items: [item] }],
-        items: [item],
-        matchedModsCount: 0,
-        isEn,
-      };
-    }
-
-    // The same token can name a filter facet and a sort field. Section context decides:
-    // filters show values, sorts show directions, and root defaults to filter values.
-    const ambiguousFacet = term === "" ? resolveQueryField(key) : null;
-    if (ambiguousFacet) {
-      const valueItems =
-        ctx.section === "sorts"
-          ? []
-          : buildFilterValueItems(ctx, t, ambiguousFacet, prefixBefore, key, term);
-      const directionItems =
-        ctx.section === "sorts" ? buildSortDirectionItems(ctx, t, field, key, dirMatches) : [];
-      const groups: PaletteGroup[] = [];
-      if (valueItems.length > 0) {
-        groups.push({
-          id: "filter-values",
-          heading: t.filterFacetLabels[ambiguousFacet],
-          items: valueItems,
-        });
-      }
-      if (directionItems.length > 0) {
-        groups.push({
-          id: "sort-directions",
-          heading: isEn ? "Sort direction" : "排序方向",
-          items: directionItems,
-        });
-      }
-      return {
-        mode: valueItems.length > 0 ? "filter-values" : "sorts",
-        activeFacet: valueItems.length > 0 ? ambiguousFacet : null,
-        groups,
-        items: groups.flatMap((g) => g.items),
-        matchedModsCount: 0,
-        isEn,
-      };
-    }
-
-    if (dirMatches.length > 0) {
-      const items = buildSortDirectionItems(ctx, t, field, key, dirMatches);
-      return {
-        mode: "sorts",
-        activeFacet: null,
-        groups: [{ id: "sort-directions", heading: isEn ? "Sort direction" : "排序方向", items }],
-        items,
-        matchedModsCount: 0,
-        isEn,
-      };
-    }
-  }
-
-  // 4. Check if active segment is `<facetKey>:<partialOrEmpty>`
-  if (colonIdx > 0) {
-    const facet = resolveQueryField(segKey);
-    if (facet && !isResolvedFacetValue(ctx, facet, segVal)) {
-      const valueItems = buildFilterValueItems(ctx, t, facet, prefixBefore, segKey, segVal);
-      const groups: PaletteGroup[] =
-        valueItems.length > 0
-          ? [{ id: "filter-values", heading: t.filterFacetLabels[facet], items: valueItems }]
-          : [];
-
-      return {
-        mode: "filter-values",
-        activeFacet: facet,
-        groups,
-        items: valueItems,
-        matchedModsCount: 0,
-        isEn,
-      };
-    }
-  }
-
-  // 5. Structured legacy query mode (e.g. `端测:服务端`, `Server：服务端`)
+  // 7. Structured legacy query mode (e.g. `端测:服务端`, `Server：服务端`)
   const plan = parseQueryPlan(trimmed);
   if ((plan.filter && hasStructuredPredicates(plan.filter)) || plan.sort) {
-    return buildQueryPreviewModel(ctx, plan);
+    return buildQueryPreviewModel(inputCtx, plan);
   }
 
-  // 6. General search across Actions, Sorts, Filters, and active server Mods
+  // 8. General search across Actions, Sorts, Filters, and active server Mods
   const groups: PaletteGroup[] = [];
   const actions = buildAvailableActions(ctx, t, trimmed);
   if (actions.length > 0) {
@@ -1274,7 +1635,98 @@ export function applyTabCompletion(inputValue: string, item: PaletteItem): strin
   return item.fillValue ?? item.primaryText;
 }
 
+function backOverConnectorOrSpace(text: string, segStart: number): number {
+  const before = text.slice(0, segStart);
+  const connMatch = /\s*(?:AND|OR|&&|\|\|)\s+$/i.exec(before);
+  if (connMatch) return connMatch.index;
+  const spaceMatch = /[ \t]+$/.exec(before);
+  if (spaceMatch && before.slice(0, spaceMatch.index).trim().length > 0) {
+    // Keep `NOT ` intact so negation applies to the completed replacement.
+    if (/(?:^|[\s(])NOT$/i.test(before.slice(0, spaceMatch.index))) {
+      return segStart;
+    }
+    return spaceMatch.index;
+  }
+  return segStart;
+}
+
+function cleanInputForRetarget(
+  ctx: PaletteContextInput,
+  input: string,
+  caret: number,
+): { cleanedInput: string; adjustedCaret: number } {
+  if (caret <= 0) return { cleanedInput: input, adjustedCaret: caret };
+
+  const sections = findQuerySections(input);
+  const activeIncomplete = findActiveIncompleteSection(ctx, input, caret, sections);
+  const scopeOffset = activeIncomplete ? activeIncomplete.section.contentStart : 0;
+  const scopeText = activeIncomplete ? activeIncomplete.innerBeforeCaret : input.slice(0, caret);
+  const scopeEditEnd = activeIncomplete ? scopeOffset + scopeText.length : caret;
+  const scopeKind = activeIncomplete?.section.kind;
+
+  if (!scopeText) return { cleanedInput: input, adjustedCaret: caret };
+
+  let deleteStart: number | null = null;
+
+  const colonHint = detectTrailingColonHint(ctx, scopeText, scopeKind);
+  if (colonHint) {
+    const beforeHint = scopeText.slice(0, colonHint.hintStart);
+    const connMatch = /\s*(?:AND|OR|&&|\|\|)\s+$/i.exec(beforeHint);
+    deleteStart = scopeOffset + (connMatch ? connMatch.index : colonHint.hintStart);
+  } else {
+    const { prefixBefore, segment } = splitActiveSegment(scopeText);
+    const segStart = prefixBefore.length;
+    const colonIdx = findFirstColonIndex(segment);
+    const segKey = colonIdx === -1 ? segment : segment.slice(0, colonIdx);
+    const rawSegVal = colonIdx === -1 ? "" : segment.slice(colonIdx + 1);
+
+    const facet = colonIdx > 0 && scopeKind !== "sorts" ? resolveQueryField(segKey) : null;
+    if (facet && !isResolvedFacetValue(ctx, facet, rawSegVal)) {
+      deleteStart = scopeOffset + backOverConnectorOrSpace(scopeText, segStart);
+    } else {
+      const sortToken =
+        parseSortCommandToken(segment) ??
+        (!segment && !scopeKind ? parseSortCommandToken(scopeText.trim()) : null);
+      const isAmbiguousSideFilter =
+        sortToken !== null &&
+        resolveQueryField(sortToken.key) !== null &&
+        sortToken.term.length > 0 &&
+        resolveSideAlias(sortToken.term) !== null;
+      if (sortToken && (sortToken.exactDir === null || (!scopeKind && !isAmbiguousSideFilter))) {
+        const tokenStart = segment ? segStart : 0;
+        deleteStart = scopeOffset + backOverConnectorOrSpace(scopeText, tokenStart);
+      } else if (scopeKind === "sorts" && segment && !isTrailingSortConnector(scopeText)) {
+        const lastClause = segment.trim();
+        const sortColon = findFirstColonIndex(lastClause);
+        const completeSort =
+          sortColon > 0 &&
+          resolveSortField(lastClause.slice(0, sortColon)) !== null &&
+          resolveSortDirection(lastClause.slice(sortColon + 1)) !== null;
+        if (!completeSort) {
+          deleteStart = scopeOffset + backOverConnectorOrSpace(scopeText, segStart);
+        }
+      } else if (!scopeKind) {
+        const catAlias = resolveCommandCategoryAlias(segKey);
+        if (catAlias === "filters" || catAlias === "sorts") {
+          deleteStart = scopeOffset + backOverConnectorOrSpace(scopeText, segStart);
+        }
+      }
+    }
+  }
+
+  if (deleteStart === null || deleteStart >= scopeEditEnd) {
+    return { cleanedInput: input, adjustedCaret: caret };
+  }
+
+  const cleanedInput = `${input.slice(0, deleteStart)}${input.slice(scopeEditEnd)}`;
+  const removed = scopeEditEnd - deleteStart;
+  const adjustedCaret = caret >= scopeEditEnd ? caret - removed : Math.min(caret, deleteStart);
+  return { cleanedInput, adjustedCaret };
+}
+
 interface QueryRetargetContext {
+  cleanedInput: string;
+  adjustedCaret: number;
   ctx: PaletteContextInput;
   t: UiCopy;
   baseFilters: string;
@@ -1283,12 +1735,12 @@ interface QueryRetargetContext {
 }
 
 function retargetQueryItem(item: PaletteItem, retarget: QueryRetargetContext): PaletteItem {
-  const { ctx, t, baseFilters, baseSorts, currentSort } = retarget;
+  const { cleanedInput, adjustedCaret, ctx, t, baseFilters, baseSorts, currentSort } = retarget;
 
   if (item.kind === "filter-facet") {
     const facet = item.id.slice("facet:".length) as FilterFacet;
     const content = appendFilterQueryClause(baseFilters, t.filterFacetLabels[facet], "");
-    const edit = editQuerySections(ctx.inputValue, ctx.caret, "filters", content, "replace");
+    const edit = editQuerySections(cleanedInput, adjustedCaret, "filters", content, "replace");
     return {
       ...item,
       fillRule: "query",
@@ -1305,7 +1757,7 @@ function retargetQueryItem(item: PaletteItem, retarget: QueryRetargetContext): P
   if (facet && facet in t.filterFacetLabels) {
     const value = item.fillValue ?? item.primaryText;
     const content = appendFilterQueryClause(baseFilters, t.filterFacetLabels[facet], value);
-    const edit = editQuerySections(ctx.inputValue, ctx.caret, "filters", content, "replace");
+    const edit = editQuerySections(cleanedInput, adjustedCaret, "filters", content, "replace");
     return {
       ...item,
       kind: "filter-value",
@@ -1324,8 +1776,8 @@ function retargetQueryItem(item: PaletteItem, retarget: QueryRetargetContext): P
     const fieldLabel = t.sortFieldLabels[field];
     const content = dir ? `${fieldLabel}:${t.sortDirectionLabels[dir]}` : `${fieldLabel}:`;
     const edit = editQuerySections(
-      ctx.inputValue,
-      ctx.caret,
+      cleanedInput,
+      adjustedCaret,
       "sorts",
       appendFilterClause(baseSorts, content),
       "replace",
@@ -1348,14 +1800,19 @@ function retargetQueryItem(item: PaletteItem, retarget: QueryRetargetContext): P
   return item;
 }
 
-export function buildPaletteModel(ctx: PaletteContextInput): PaletteModelResult {
-  const base = buildPaletteModelBase(ctx);
-  const view = readQuerySectionsView(ctx.inputValue, ctx.caret);
+export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelResult {
+  const ctx = withEffectiveServerContext(inputCtx);
+  const base = buildPaletteModelBase(inputCtx);
+  const caret = clampCaret(ctx.inputValue, ctx.caret);
+  const { cleanedInput, adjustedCaret } = cleanInputForRetarget(ctx, ctx.inputValue, caret);
+  const view = readQuerySectionsView(cleanedInput, adjustedCaret);
   const retarget: QueryRetargetContext = {
+    cleanedInput,
+    adjustedCaret,
     ctx,
     t: getCopy(ctx.language),
-    baseFilters: stripIncompleteFacetCommand(ctx, stripDanglingHint(view.filters)),
-    baseSorts: view.active?.kind === "sorts" ? stripIncompleteSortCommand(view.sorts) : view.sorts,
+    baseFilters: view.filters,
+    baseSorts: view.sorts,
     currentSort: parseQueryPlan(ctx.inputValue).sort,
   };
   const items =

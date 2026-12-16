@@ -771,3 +771,328 @@ describe("sort direction commands", () => {
     expect(host.selectServer).not.toHaveBeenCalled();
   });
 });
+
+describe("smart non-conflicting colon hints", () => {
+  const nffServer: ServerCatalog = {
+    id: "nff-vanilla",
+    name: "NFF原版生电服",
+    loader: "Fabric",
+    mcVersion: "1.21.1",
+    port: null,
+    lastSyncedAt: "2026-12-10T00:00:00Z",
+    mods: [
+      makeMod({
+        id: "create",
+        nameZh: "机械动力",
+        nameEn: "Create",
+        side: "both_required",
+        categories: ["科技"],
+      }),
+      makeMod({
+        id: "createcobblestone",
+        nameZh: "机械动力：圆石生成器",
+        nameEn: "Create: Steam 'n' Rails",
+        side: "both_required",
+        categories: ["科技"],
+      }),
+      ...sampleMods,
+    ],
+  };
+
+  const atNff = (
+    inputValue: string,
+    caret = inputValue.length,
+    language: UiLanguage = "zh-CN",
+  ): PaletteContextInput => ({
+    ...makeContext(inputValue, language),
+    servers: [nffServer, ...sampleServers],
+    activeServer: nffServer,
+    caret,
+  });
+
+  it("shows hints after closed section parens for : / ： and :sor without interrupting fill", () => {
+    for (const q of ["Filters:(服务器:NFF原版生电服):", "Filters:(服务器:NFF原版生电服)："]) {
+      const model = buildPaletteModel(atNff(q));
+      expect(model.mode).toBe("root");
+      expect(model.groups.map((g) => g.id)).toEqual(["filters", "sorts"]);
+      const sideFacet = model.items.find((i) => i.id === "facet:side");
+      expect(sideFacet?.fillValue).toBe("Filters:(服务器:NFF原版生电服 AND 端侧:)");
+      const nameSort = model.items.find((i) => i.id === "sort:name");
+      expect(nameSort?.fillValue).toBe("Filters:(服务器:NFF原版生电服) AND Sorts:(名称:)");
+    }
+
+    const sortFiltered = buildPaletteModel(atNff("Filters:(服务器:NFF原版生电服):sor"));
+    expect(sortFiltered.mode).toBe("root");
+    expect(sortFiltered.groups.map((g) => g.id)).toEqual(["sorts"]);
+    const nameSort = sortFiltered.items.find((i) => i.id === "sort:name");
+    expect(nameSort?.fillValue).toBe("Filters:(服务器:NFF原版生电服) AND Sorts:(名称:)");
+  });
+
+  it("shows hints immediately after resolved clause inside section (caret inside or at end)", () => {
+    for (const q of ["Filters:(服务器:NFF原版生电服:)", "Filters:(服务器:NFF原版生电服：)"]) {
+      for (const caret of [q.length - 1, q.length]) {
+        const model = buildPaletteModel(atNff(q, caret));
+        expect(model.mode).toBe("root");
+        expect(model.groups.map((g) => g.id)).toEqual(["filters", "sorts"]);
+        const sideFacet = model.items.find((i) => i.id === "facet:side");
+        expect(sideFacet?.fillValue).toBe("Filters:(服务器:NFF原版生电服 AND 端侧:)");
+        const nameSort = model.items.find((i) => i.id === "sort:name");
+        expect(nameSort?.fillValue).toBe("Filters:(服务器:NFF原版生电服) AND Sorts:(名称:)");
+      }
+    }
+
+    const innerSort = buildPaletteModel(
+      atNff("Filters:(服务器:NFF原版生电服:sor)", "Filters:(服务器:NFF原版生电服:sor)".length - 1),
+    );
+    expect(innerSort.mode).toBe("root");
+    expect(innerSort.groups.map((g) => g.id)).toEqual(["sorts"]);
+    expect(innerSort.items.find((i) => i.id === "sort:name")?.fillValue).toBe(
+      "Filters:(服务器:NFF原版生电服) AND Sorts:(名称:)",
+    );
+  });
+
+  it("keeps cross-section hints consistent for space-colon, AND-colon, quotes, Sorts, empty parens, legacy, and mid-query", () => {
+    for (const q of ["Filters:(服务器:NFF原版生电服) :", "Filters:(服务器:NFF原版生电服) AND :"]) {
+      const model = buildPaletteModel(atNff(q));
+      expect(model.mode).toBe("root");
+      expect(model.groups.map((g) => g.id)).toEqual(["filters", "sorts"]);
+    }
+
+    const afterQuote = buildPaletteModel(atNff('Filters:(Server:"ISG 1.3":)', 26, "en"));
+    expect(afterQuote.mode).toBe("root");
+    expect(afterQuote.groups.map((g) => g.id)).toEqual(["filters", "sorts"]);
+    expect(afterQuote.items.find((i) => i.id === "facet:side")?.fillValue).toBe(
+      'Filters:(Server:"ISG 1.3" AND Side:)',
+    );
+
+    for (const [q, caret] of [
+      ["Sorts:(Name:ASC:)", 16],
+      ["Sorts:(Name:ASC:)", 17],
+      ["Sorts:(Name:ASC):", 17],
+    ] as const) {
+      const model = buildPaletteModel(atNff(q, caret, "en"));
+      expect(model.mode).toBe("root");
+      expect(model.groups.map((g) => g.id)).toEqual(["sorts", "filters"]);
+    }
+
+    const emptyParens = buildPaletteModel(atNff("Filters:(:)", 10, "en"));
+    expect(emptyParens.mode).toBe("root");
+    expect(emptyParens.items.find((i) => i.id === "facet:side")?.fillValue).toBe("Filters:(Side:)");
+
+    const groupedParen = buildPaletteModel(atNff("(Side:Server):", 14, "en"));
+    expect(groupedParen.mode).toBe("root");
+    expect(groupedParen.items.find((i) => i.id === "facet:category")?.fillValue).toBe(
+      "Filters:(Side:Server AND Category:)",
+    );
+
+    const legacy = buildPaletteModel(atNff("服务器:NFF原版生电服:"));
+    expect(legacy.mode).toBe("root");
+    expect(legacy.items.find((i) => i.id === "facet:side")?.fillValue).toBe(
+      "Filters:(服务器:NFF原版生电服 AND 端侧:)",
+    );
+
+    const midQueryStr = "Filters:(服务器:NFF原版生电服: AND 分类:冒险)";
+    const midQuery = buildPaletteModel(atNff(midQueryStr, "Filters:(服务器:NFF原版生电服:".length));
+    expect(midQuery.mode).toBe("root");
+    expect(midQuery.items.find((i) => i.id === "facet:side")?.fillValue).toBe(
+      "Filters:(服务器:NFF原版生电服 AND 分类:冒险 AND 端侧:)",
+    );
+  });
+
+  it("never interrupts open quotes, candidate-value colons, key-value separators, or unknown colons", () => {
+    const openQuote1 = buildPaletteModel(atNff('Mod:"Create:', 12, "en"));
+    expect(openQuote1.mode).toBe("filter-values");
+
+    const openQuote2 = buildPaletteModel(atNff('Filters:(Mod:"Re:', 17, "en"));
+    expect(openQuote2.mode).toBe("filter-values");
+
+    const candidateCollision = buildPaletteModel(
+      atNff("Filters:(模组:机械动力：)", "Filters:(模组:机械动力：)".length - 1),
+    );
+    expect(candidateCollision.mode).toBe("filter-values");
+    expect(candidateCollision.items.some((i) => i.primaryText === "机械动力：圆石生成器")).toBe(
+      true,
+    );
+
+    const noCandidateCollision = buildPaletteModel(
+      atNff("Filters:(模组:暮色森林:)", "Filters:(模组:暮色森林:)".length - 1),
+    );
+    expect(noCandidateCollision.mode).toBe("root");
+
+    expect(buildPaletteModel(atNff("Side:", 5, "en")).mode).toBe("filter-values");
+    expect(buildPaletteModel(atNff("Name:", 5, "en")).mode).toBe("sorts");
+    expect(buildPaletteModel(atNff("Filters:", 8, "en")).mode).toBe("filters");
+    expect(buildPaletteModel(atNff("Sorts:", 6, "en")).mode).toBe("sorts");
+    expect(buildPaletteModel(atNff("Actions:", 8, "en")).mode).toBe("actions");
+
+    expect(buildPaletteModel(atNff("minecraft:", 10, "en")).mode).toBe("search");
+    expect(buildPaletteModel(atNff("https:", 6, "en")).mode).toBe("search");
+    expect(buildPaletteModel(atNff("Mod:re:", 7, "en")).mode).toBe("filter-values");
+  });
+});
+
+describe("query builder completeness, multi-clause sections, and edge cases", () => {
+  const at = (inputValue: string, caret = inputValue.length, language: UiLanguage = "en") => ({
+    ...makeContext(inputValue, language),
+    caret,
+  });
+
+  it("treats closed quotes, resolved mod names, and category slugs inside Filters as complete", () => {
+    for (const [q, caret] of [
+      ['Filters:(Server:"ISG 1.3")', 'Filters:(Server:"ISG 1.3"'.length],
+      ["Filters:(Mod:暮色森林)", "Filters:(Mod:暮色森林".length],
+      ["Filters:(Category:adventure)", "Filters:(Category:adventure".length],
+    ] as const) {
+      const model = buildPaletteModel(at(q, caret));
+      expect(model.mode).toBe("query");
+      expect(model.items[0]?.id).toBe("apply-query");
+    }
+
+    const openQuote = buildPaletteModel(at('Filters:(Server:"ISG 1'));
+    expect(openQuote.mode).toBe("filter-values");
+    const isg = openQuote.items.find((i) => i.id === "value:server:isg");
+    expect(isg?.fillValue).toBe('Filters:(Server:"ISG 1.3")');
+  });
+
+  it("handles parenthesized and spaced facet prompts", () => {
+    const paren = buildPaletteModel(at("(Side:"));
+    expect(paren.mode).toBe("filter-values");
+    expect(paren.activeFacet).toBe("side");
+
+    const spaced = buildPaletteModel(at("Category: "));
+    expect(spaced.mode).toBe("filter-values");
+    expect(spaced.activeFacet).toBe("category");
+  });
+
+  it("supports multi-clause Sorts:(...) without wiping earlier sort clauses", () => {
+    const sideDir = buildPaletteModel(
+      at("Sorts:(Name:ASC AND Side:)", "Sorts:(Name:ASC AND Side:)".length - 1),
+    );
+    expect(sideDir.mode).toBe("sorts");
+    expect(sideDir.groups.map((g) => g.id)).toEqual(["sort-directions"]);
+    expect(sideDir.items.find((i) => i.id === "sort-dir:side:asc")?.fillValue).toBe(
+      "Sorts:(Name:ASC AND Side:ASC)",
+    );
+
+    const sidePartial = buildPaletteModel(
+      at("Sorts:(Name:ASC AND Side:as)", "Sorts:(Name:ASC AND Side:as)".length - 1),
+    );
+    expect(sidePartial.mode).toBe("sorts");
+    expect(sidePartial.items.find((i) => i.id === "sort-dir:side:asc")?.fillValue).toBe(
+      "Sorts:(Name:ASC AND Side:ASC)",
+    );
+
+    const nameDir = buildPaletteModel(
+      at("Sorts:(Side:ASC AND Name:)", "Sorts:(Side:ASC AND Name:)".length - 1),
+    );
+    expect(nameDir.mode).toBe("sorts");
+    expect(nameDir.items.find((i) => i.id === "sort-dir:name:asc")?.fillValue).toBe(
+      "Sorts:(Side:ASC AND Name:ASC)",
+    );
+
+    const crossSection = buildPaletteModel(
+      at("Sorts:(Name:ASC :fil)", "Sorts:(Name:ASC :fil)".length - 1),
+    );
+    expect(crossSection.mode).toBe("root");
+    const sideFacet = crossSection.items.find((i) => i.id === "facet:side");
+    expect(sideFacet?.fillValue).toBe("Filters:(Side:) AND Sorts:(Name:ASC)");
+  });
+
+  it("handles trailing clauses after closed sections", () => {
+    const cat = buildPaletteModel(at("Filters:(Side:Server) AND Category:"));
+    expect(cat.mode).toBe("filter-values");
+    expect(cat.activeFacet).toBe("category");
+    expect(cat.items.find((i) => i.id === "value:category:冒险")?.fillValue).toBe(
+      "Filters:(Side:Server AND Category:冒险)",
+    );
+
+    const sortsCat = buildPaletteModel(at("Filters:(Side:Server) Sorts:"));
+    expect(sortsCat.mode).toBe("sorts");
+    expect(sortsCat.items.find((i) => i.id === "sort:name")?.fillValue).toBe(
+      "Filters:(Side:Server) AND Sorts:(Name:)",
+    );
+
+    const sortDir = buildPaletteModel(at("Filters:(Side:Server) AND Name:as"));
+    expect(sortDir.mode).toBe("sorts");
+    expect(sortDir.items.find((i) => i.id === "sort-dir:name:asc")?.fillValue).toBe(
+      "Filters:(Side:Server) AND Sorts:(Name:ASC)",
+    );
+  });
+
+  it("handles trailing boolean operators, implicit AND, NOT preservation, and earlier-group facet prompts", () => {
+    const trailingAnd = buildPaletteModel(
+      at("Filters:(Side:Server AND )", "Filters:(Side:Server AND )".length - 1),
+    );
+    expect(trailingAnd.mode).toBe("filters");
+    expect(trailingAnd.items.find((i) => i.id === "facet:category")?.fillValue).toBe(
+      "Filters:(Side:Server AND Category:)",
+    );
+
+    const trailingSortAnd = buildPaletteModel(
+      at("Sorts:(Name:ASC AND )", "Sorts:(Name:ASC AND )".length - 1),
+    );
+    expect(trailingSortAnd.mode).toBe("sorts");
+    expect(trailingSortAnd.items.find((i) => i.id === "sort:side")?.fillValue).toBe(
+      "Sorts:(Name:ASC AND Side:)",
+    );
+
+    const withNot = buildPaletteModel(
+      at(
+        "Filters:(Side:Server AND NOT Category:冒)",
+        "Filters:(Side:Server AND NOT Category:冒)".length - 1,
+      ),
+    );
+    expect(withNot.mode).toBe("filter-values");
+    expect(withNot.items.find((i) => i.id === "value:category:冒险")?.fillValue).toBe(
+      "Filters:(Side:Server AND NOT Category:冒险)",
+    );
+
+    const implicitAnd = buildPaletteModel(
+      at("Filters:(端侧:服务端 分类:冒)", "Filters:(端侧:服务端 分类:冒)".length - 1, "zh-CN"),
+    );
+    expect(implicitAnd.mode).toBe("filter-values");
+    expect(implicitAnd.items.find((i) => i.id === "value:category:冒险")?.fillValue).toBe(
+      "Filters:(端侧:服务端 AND 分类:冒险)",
+    );
+
+    const earlierGroupInput = "Filters:((Side:Server OR Side:Client) AND Category:冒险)";
+    const earlierGroupModel = buildPaletteModel(
+      at(earlierGroupInput, earlierGroupInput.length - 1),
+    );
+    // Add Side facet to earlier group via colon hint
+    const colonPrompt = buildPaletteModel(
+      at(
+        "Filters:((Side:Server OR Side:Client) AND Category:冒险:)",
+        "Filters:((Side:Server OR Side:Client) AND Category:冒险:)".length - 1,
+      ),
+    );
+    const sideFacet = colonPrompt.items.find((i) => i.id === "facet:side");
+    expect(sideFacet?.fillValue).toBe(
+      "Filters:((Side:Server OR Side:Client) AND Category:冒险 AND Side:)",
+    );
+    expect(sideFacet?.fillCaret).toBe(
+      "Filters:((Side:Server OR Side:Client) AND Category:冒险 AND Side:".length,
+    );
+    expect(earlierGroupModel.mode).toBe("query");
+
+    const addUnknown = buildPaletteModel(
+      at(
+        "Filters:((Side:Server OR Side:Client) AND Category:冒险 AND Side:)",
+        "Filters:((Side:Server OR Side:Client) AND Category:冒险 AND Side:".length,
+      ),
+    );
+    const unknownVal = addUnknown.items.find((i) => i.id === "value:side:unknown");
+    expect(unknownVal?.fillValue).toBe(
+      "Filters:((Side:Server OR Side:Client OR Side:Unknown) AND Category:冒险)",
+    );
+  });
+
+  it("scopes Mod suggestions to the target Server in the query", () => {
+    const model = buildPaletteModel(
+      at("Filters:(Server:NCraft AND Mod:)", "Filters:(Server:NCraft AND Mod:)".length - 1),
+    );
+    expect(model.mode).toBe("filter-values");
+    expect(model.items.some((i) => i.id === "mod:lithium")).toBe(true);
+    expect(model.items.some((i) => i.id === "mod:twilight")).toBe(false);
+  });
+});

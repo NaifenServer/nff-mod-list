@@ -30,7 +30,8 @@ The command palette is the interactive query builder for search, filter, and sor
 - Preview results apply the active side and category filters; without a `Sorts` section they follow the toolbar sort.
 - Choosing a different server value only fills its filter clause. Applying a query that targets another server switches the active server then; choosing the active server only fills the clause.
 - A bare `Side:`/`端侧:` token shows filter values only; inside `Sorts:(...)` it shows sort directions only.
-- A leading `:` hint still exposes cross-section commands, which is how a sort is added while editing filters.
+- Smart `:` / `：` command hints trigger at token boundaries (including immediately after `)` or a closed quote) and after completed clauses inside or outside sections whenever they do not conflict with an open quote, key-value separator, or a matching candidate value.
+- Multi-clause `Sorts:(...)` editing keeps direction hints on trailing clauses and preserves earlier valid sort clauses across cross-section completions.
 
 ## 4. Highlighting
 
