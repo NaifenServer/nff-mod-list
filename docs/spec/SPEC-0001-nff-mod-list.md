@@ -6,7 +6,7 @@
 
 ## 1. Overview & Scope
 
-`nff-mod-list` is a personal/friends read-only Minecraft multi-server mod directory. Everyone can inspect every installed mod across every hosted server without authentication. Primary UI language is Simplified Chinese (`zh-CN`), showing `zh-CN` mod names first and English names second.
+`nff-mod-list` is a personal/friends read-only Minecraft multi-server mod directory. Everyone can inspect every installed mod across every hosted server without authentication. English (`en`) is the base UI language, with Crowdin-friendly JSON locale catalogs in `src/i18n/locales/` (`en.json`, `zh-CN.json`): the interface auto-detects the browser locale (`en` fallback) and shows `zh-CN` mod names first when available.
 
 ### 1.1 In Scope (v1)
 
@@ -14,7 +14,7 @@
 - Cloudflare Workers Free + R2 sync, enrichment caching, and read-only catalog delivery.
 - Git-tracked human-editable server metadata (`data/servers.jsonc`) and mod overrides (`data/overrides.jsonc`).
 - Pre-compiled sharded Community Index in R2 (`index/zh-mcmod/*.json`) for zero-scraping `zh-CN` names and `mcmod.cn` links.
-- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and 3-state icon-only cycling theme toggle (`auto` default).
+- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and a settings modal centralizing theme (`auto` default), page layout, and interface language.
 
 ### 1.2 Out of Scope / Deferred
 
@@ -242,7 +242,7 @@ export const PublishedCatalogSchema = z.object({
 ### 6.1 Stack & Code Standards (Aligned with `quant-chart`)
 
 - **Runtime & UI:** Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`, keyed `{#each}`), TypeScript strict mode, Tailwind CSS v4, vendored shadcn-svelte primitives (`bits-ui` `Checkbox`, `Button`, `Badge`, `Input`, `Separator`, `@lucide/svelte`) in `src/ui/shadcn/`, `@tanstack/svelte-virtual` for the scrollable mod list, and `quant-chart`-style `@floating-ui/dom` delegated tooltips (`src/ui/shared/tooltip.ts`).
-- **Theme & Webpage Settings:** Standard shadcn-svelte neutral/zinc light + dark palette (NO `quant-chart` dark-only override). A shadcn-styled Settings modal (`SettingsModal.svelte`, triggered from the sidebar footer on desktop or header button on mobile) centralizes site-wide appearance (`auto` / `light` / `dark`), page layout (`PAGE_LAYOUTS`), and UI language (`zh-CN` / `en`), persisted in `localStorage`.
+- **Theme & Webpage Settings:** Standard shadcn-svelte neutral/zinc light + dark palette (NO `quant-chart` dark-only override). A shadcn-styled Settings modal (`SettingsModal.svelte`, triggered from the sidebar footer on desktop or header button on mobile) centralizes site-wide appearance (`auto` / `light` / `dark`), page layout (`PAGE_LAYOUTS`), and UI language (`zh-CN` / `en`, browser auto-detected on first visit), persisted in `localStorage`. Every UI string resolves from `src/i18n/locales/` through `t` / `tp` / `translate*` in `src/i18n/index.ts`; `en.json` is the `MessageKey` source of truth and both catalogs carry identical keys and `{placeholders}`.
 - **Typography & spacing:** Universal CSS rules (`:root, *, *::before, *::after`) apply `text-autospace: normal; text-spacing-trim: space-all;` across every element and floating tooltip; avoid inserting manual ASCII spaces between Chinese and English characters in raw strings.
 - **Tooling:** `pnpm`, Vite + `@cloudflare/vite-plugin`, Biome + `svelte-check`, Vitest, Playwright.
 - **Rules:** Zero `window.alert`/`confirm`/`prompt`; zero internal infrastructure labels (`R2 缓存`, `只读清单`) in user-facing copy; floating delegated `[data-tooltip]` hints (`<Platform>模组主页` / `在<Platform>搜索`).

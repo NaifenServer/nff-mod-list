@@ -1,0 +1,146 @@
+{
+  "app": {
+    "title": "奶粉服模组目录",
+    "loading": "正在加载模组目录...",
+    "loadFailed": "加载失败：{error}",
+    "loadErrorFallback": "加载数据失败"
+  },
+  "sidebar": {
+    "toggle": "切换侧边栏",
+    "servers": "服务器列表",
+    "side": "端侧",
+    "clear": "清除",
+    "all": "全部",
+    "categories": "分类",
+    "modCategories": "模组分类"
+  },
+  "settings": {
+    "open": "网页设置",
+    "title": "网页设置",
+    "description": "调整全局主题外观、页面布局与界面显示语言。",
+    "appearance": "外观主题",
+    "layout": "页面布局",
+    "language": "界面语言",
+    "close": "关闭"
+  },
+  "layout": {
+    "defaultLabel": "标准列表",
+    "defaultDesc": "侧边栏筛选与虚拟滚动模组清单"
+  },
+  "language": {
+    "en": "English",
+    "zhCN": "简体中文"
+  },
+  "header": {
+    "singleSummary_one": "共{count}个模组",
+    "singleSummary_other": "共{count}个模组",
+    "hybridSummary": "共 {total} 项（{modsText} + {pluginsText}）",
+    "modsCount_one": "{count} 模组",
+    "modsCount_other": "{count} 模组",
+    "pluginsCount_one": "{count} 插件",
+    "pluginsCount_other": "{count} 插件",
+    "lastSynced": "最近同步{time}",
+    "portLabel": "端口:",
+    "copyPortTooltip": "复制端口"
+  },
+  "toolbar": {
+    "searchPlaceholder": "搜索模组中文名、英文名、描述或文件名...",
+    "searchPlaceholderHybrid": "搜索中文名、英文名、描述或文件名...",
+    "modsJump": "模组 ({count})",
+    "pluginsJump": "插件 ({count})",
+    "showingCount": "显示{shown}/{total}",
+    "sortName": "名称",
+    "sortSide": "端侧"
+  },
+  "list": {
+    "emptyMods": "没有符合条件的模组。",
+    "emptyHybrid": "没有符合条件的条目。",
+    "resetFilters": "重置全部筛选",
+    "modsSection": "模组 · {loader}",
+    "pluginsSection": "插件 · {loader}",
+    "serverOnlyNote": "仅服务端"
+  },
+  "mod": {
+    "missingZhBadge": "缺中文名",
+    "clickToFilter": "点击筛选",
+    "clickToClearFilter": "点击取消筛选"
+  },
+  "platform": {
+    "mcmod": "MC百科",
+    "homepageTooltip": "{platform}模组主页",
+    "searchTooltip": "在{platform}搜索"
+  },
+  "export": {
+    "textButton": "导出文本",
+    "textTooltip": "导出TXT文本",
+    "markdownButton": "导出Markdown",
+    "markdownTooltip": "导出Markdown文档",
+    "textHeaderMods_one": "{serverName}[{loader} {mcVersion}](共{count}个模组)",
+    "textHeaderMods_other": "{serverName}[{loader} {mcVersion}](共{count}个模组)",
+    "textHeaderHybrid_one": "{serverName}[{loader} {mcVersion}](共{count}项)",
+    "textHeaderHybrid_other": "{serverName}[{loader} {mcVersion}](共{count}项)",
+    "kindMod": "模组",
+    "kindPlugin": "插件",
+    "mdColKind": "类型",
+    "mdColName": "名称",
+    "mdColModName": "模组名称",
+    "mdColVersion": "版本",
+    "mdColSide": "端侧",
+    "mdColLinks": "外部链接",
+    "localOnly": "仅本地"
+  },
+  "toast": {
+    "portCopied": "已复制端口：{port}",
+    "clipboardUnavailable": "剪贴板不可用，请检查浏览器权限",
+    "exported_one": "已导出{count}项：{filename}",
+    "exported_other": "已导出{count}项：{filename}",
+    "exportedMods_one": "已导出{count}个模组：{filename}",
+    "exportedMods_other": "已导出{count}个模组：{filename}"
+  },
+  "theme": {
+    "auto": "跟随系统",
+    "light": "浅色模式",
+    "dark": "深色模式"
+  },
+  "side": {
+    "server": "服务端",
+    "client": "客户端",
+    "unknown": "未知端侧"
+  },
+  "sideRequirement": {
+    "both_required": "服务端/客户端",
+    "server_only": "服务端",
+    "client_optional": "客户端",
+    "client_only": "客户端",
+    "unknown": "未知端侧"
+  },
+  "sideDetail": {
+    "manualOverride": "人工覆写",
+    "jarMetadata": "JAR元数据推断",
+    "pluginServerOnly": "插件：仅服务端运行",
+    "pluginLoaderServerOnly": "{loader} 插件：仅服务端运行",
+    "unverified": "待确认端侧"
+  },
+  "category": {
+    "technology": "科技",
+    "utility": "实用工具",
+    "library": "前置库",
+    "mobs": "生物",
+    "optimization": "性能优化",
+    "storage": "仓储",
+    "magic": "魔法",
+    "adventure": "冒险",
+    "worldgen": "世界生成",
+    "decoration": "装饰",
+    "food": "食物",
+    "equipment": "装备",
+    "management": "管理",
+    "social": "社交",
+    "game-mechanics": "游戏机制",
+    "cursed": "整活",
+    "economy": "经济",
+    "minigame": "小游戏",
+    "transportation": "交通",
+    "addons": "附属模组"
+  }
+}
