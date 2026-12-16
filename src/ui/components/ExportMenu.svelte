@@ -1,20 +1,18 @@
 <script lang="ts">
   import { Download, FileText } from "@lucide/svelte";
-  import type { UiLanguage } from "../../domain/schema.js";
+  import type { Locale } from "../../domain/schema.js";
+  import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
-  import { getCopy } from "../shared/i18n.js";
 
   let {
     onExport,
     count,
-    language = "zh-CN",
+    locale,
   }: {
     onExport: (format: "markdown" | "text") => void;
     count: number;
-    language?: UiLanguage;
+    locale: Locale;
   } = $props();
-
-  const t = $derived(getCopy(language));
 </script>
 
 <div class="inline-flex items-center rounded-md border bg-background p-0.5 shadow-xs">
@@ -23,11 +21,11 @@
     size="xs"
     disabled={count === 0}
     onclick={() => onExport("text")}
-    data-tooltip={t.exportTextTip}
+    data-tooltip={t(locale, "export.textTooltip")}
     data-tooltip-side="bottom"
   >
     <Download />
-    <span>{t.exportText}</span>
+    <span>{t(locale, "export.textButton")}</span>
   </Button>
 
   <Button
@@ -35,10 +33,10 @@
     size="xs"
     disabled={count === 0}
     onclick={() => onExport("markdown")}
-    data-tooltip={t.exportMarkdownTip}
+    data-tooltip={t(locale, "export.markdownTooltip")}
     data-tooltip-side="bottom"
   >
     <FileText />
-    <span>{t.exportMarkdown}</span>
+    <span>{t(locale, "export.markdownButton")}</span>
   </Button>
 </div>

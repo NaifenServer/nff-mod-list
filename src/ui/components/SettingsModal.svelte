@@ -1,12 +1,12 @@
 <script lang="ts">
   import { Check, Languages, LayoutGrid, Monitor, Moon, Settings, Sun, X } from "@lucide/svelte";
   import { Dialog } from "bits-ui";
-  import type { ThemeMode, UiLanguage } from "../../domain/schema.js";
+  import { SUPPORTED_LOCALES, type Locale, type ThemeMode } from "../../domain/schema.js";
+  import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { PAGE_LAYOUTS } from "../layouts/registry.js";
   import { Button } from "../shadcn/button/index.js";
   import { Separator } from "../shadcn/separator/index.js";
-  import { getCopy } from "../shared/i18n.js";
 
   let {
     open = $bindable(false),
@@ -16,10 +16,12 @@
     store: CatalogStore;
   } = $props();
 
-  const t = $derived(getCopy(store.language));
-
   const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
-  const languageOptions: readonly UiLanguage[] = ["zh-CN", "en"];
+
+  const languageLabelKeys: Record<Locale, MessageKey> = {
+    en: "language.en",
+    "zh-CN": "language.zhCN",
+  };
 </script>
 
 <Dialog.Root bind:open>
@@ -35,10 +37,10 @@
           </div>
           <div>
             <Dialog.Title class="text-sm font-semibold leading-snug">
-              {t.settingsTitle}
+              {t(store.locale, "settings.title")}
             </Dialog.Title>
             <Dialog.Description class="mt-0.5 text-xs text-muted-foreground">
-              {t.settingsDescription}
+              {t(store.locale, "settings.description")}
             </Dialog.Description>
           </div>
         </div>
@@ -48,7 +50,7 @@
               {...props}
               variant="ghost"
               size="icon-sm"
-              aria-label={t.close}
+              aria-label={t(store.locale, "settings.close")}
             >
               <X />
             </Button>
@@ -61,7 +63,7 @@
         <section class="space-y-2">
           <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
             <Sun class="size-3.5 text-muted-foreground" />
-            <span>{t.appearanceTitle}</span>
+            <span>{t(store.locale, "settings.appearance")}</span>
           </h3>
           <div class="grid grid-cols-3 gap-2">
             {#each themeOptions as mode (mode)}
@@ -84,7 +86,7 @@
                 {:else}
                   <Monitor class="size-3.5" />
                 {/if}
-                <span>{t.themeLabels[mode]}</span>
+                <span>{translateTheme(mode, store.locale)}</span>
               </button>
             {/each}
           </div>
@@ -96,7 +98,7 @@
         <section class="space-y-2">
           <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
             <LayoutGrid class="size-3.5 text-muted-foreground" />
-            <span>{t.layoutTitle}</span>
+            <span>{t(store.locale, "settings.layout")}</span>
           </h3>
           <div class="space-y-2">
             {#each PAGE_LAYOUTS as opt (opt.id)}
@@ -114,10 +116,10 @@
               >
                 <div class="min-w-0">
                   <div class="text-xs font-medium">
-                    {store.language === "en" ? opt.labelEn : opt.labelZh}
+                    {t(store.locale, opt.labelKey)}
                   </div>
                   <div class="mt-0.5 text-[11px] text-muted-foreground">
-                    {store.language === "en" ? opt.descEn : opt.descZh}
+                    {t(store.locale, opt.descKey)}
                   </div>
                 </div>
                 {#if active}
@@ -130,18 +132,18 @@
 
         <Separator />
 
-        <!-- UI Language -->
+        <!-- Interface Language -->
         <section class="space-y-2">
           <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
             <Languages class="size-3.5 text-muted-foreground" />
-            <span>{t.languageTitle}</span>
+            <span>{t(store.locale, "settings.language")}</span>
           </h3>
           <div class="grid grid-cols-2 gap-2">
-            {#each languageOptions as lang (lang)}
-              {@const active = store.language === lang}
+            {#each SUPPORTED_LOCALES as lang (lang)}
+              {@const active = store.locale === lang}
               <button
                 type="button"
-                onclick={() => store.setLanguage(lang)}
+                onclick={() => store.setLocale(lang)}
                 aria-pressed={active}
                 class={[
                   "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
@@ -150,7 +152,7 @@
                     : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                 ].join(" ")}
               >
-                <span>{t.languageNames[lang]}</span>
+                <span>{t(store.locale, languageLabelKeys[lang])}</span>
               </button>
             {/each}
           </div>

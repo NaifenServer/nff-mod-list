@@ -16,7 +16,7 @@ pre-commit:
       stage_fixed: true
     config:
       glob: "data/*.jsonc"
-      run: pnpm exec vitest run src/domain/config.test.ts
+      run: pnpm exec vitest run tests/domain/config.test.ts
 
 pre-push:
   # Serialized to avoid CPU oversubscription across Biome, tsc, svelte-check,
@@ -32,7 +32,7 @@ pre-push:
       glob:
         - "data/*.jsonc"
         - "src/domain/schema.ts"
-      run: pnpm exec vitest run src/domain/config.test.ts
+      run: pnpm exec vitest run tests/domain/config.test.ts
     build:
       priority: 3
       glob:
@@ -49,6 +49,7 @@ pre-push:
       priority: 4
       glob:
         - "src/**"
+        - "tests/**"
         - "scripts/**"
         - "package.json"
         - "vite.config.ts"
