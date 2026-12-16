@@ -507,7 +507,10 @@ export function mergeServerCatalog(input: {
   };
 }
 
-export function getBestModLink(mod: ModItem): {
+export function getBestModLink(
+  mod: ModItem,
+  locale: Locale = DEFAULT_LOCALE,
+): {
   label: string;
   url: string;
   direct: boolean;
@@ -519,7 +522,7 @@ export function getBestModLink(mod: ModItem): {
     return { label: "CurseForge", url: mod.links.curseforge, direct: true };
   }
   if (mod.links.mcmod) {
-    return { label: "MC百科", url: mod.links.mcmod, direct: true };
+    return { label: t(locale, "platform.mcmod"), url: mod.links.mcmod, direct: true };
   }
   return { label: "Modrinth", url: mod.searchFallbacks.modrinth, direct: false };
 }

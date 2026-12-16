@@ -947,7 +947,7 @@ function buildFilterValueItems(
 }
 
 function buildModItem(mod: ModItem, groupId: string, locale: Locale): PaletteItem {
-  const best = getBestModLink(mod);
+  const best = getBestModLink(mod, locale);
   const primary = mod.nameZh ?? mod.nameEn;
   const secondary = mod.nameZh ? `${mod.nameEn} · v${mod.version}` : `v${mod.version}`;
   return {
