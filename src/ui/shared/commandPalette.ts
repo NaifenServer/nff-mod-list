@@ -1,14 +1,15 @@
 import {
   computeAvailableCategories,
   computeSideCounts,
+  evaluateCrossServerQuery,
+  filterCrossServerEntries,
   getBestModLink,
-  sortMods,
+  sortCrossServerEntries,
 } from "../../domain/catalog.js";
 import {
-  extractServerTargetFromQuery,
+  extractServerTargetsFromQuery,
   findQuerySections,
   hasStructuredPredicates,
-  matchesModQuery,
   parseQueryPlan,
   parseSearchQuery,
   type QueryNode,
@@ -36,7 +37,6 @@ import {
   type SortField,
   type ThemeMode,
 } from "../../domain/schema.js";
-import { getSideTags } from "../../domain/side.js";
 import { type MessageKey, t, translateSideTag, translateTheme } from "../../i18n/index.js";
 
 export type PaletteMode =
@@ -1036,13 +1036,29 @@ function hasFacetValueCandidate(
 
 function withEffectiveServerContext(ctx: PaletteContextInput): PaletteContextInput {
   const filter = parseQueryPlan(ctx.inputValue).filter;
-  const target = filter ? extractServerTargetFromQuery(filter, ctx.servers) : null;
-  if (!target || target.id === ctx.activeServer?.id) return ctx;
+  const targets = filter ? extractServerTargetsFromQuery(filter, ctx.servers) : [];
+  if (targets.length === 0) return ctx;
+  if (targets.length === 1) {
+    const target = targets[0];
+    if (target.id === ctx.activeServer?.id) return ctx;
+    return {
+      ...ctx,
+      activeServer: target,
+      availableCategories: computeAvailableCategories(target.mods, ctx.locale),
+      sideCounts: computeSideCounts(target.mods),
+    };
+  }
+  const pooledMods = targets.flatMap((srv) => srv.mods);
   return {
     ...ctx,
-    activeServer: target,
-    availableCategories: computeAvailableCategories(target.mods, ctx.locale),
-    sideCounts: computeSideCounts(target.mods),
+    activeServer: {
+      ...targets[0],
+      id: targets.map((srv) => srv.id).join("+"),
+      name: targets.map((srv) => srv.name).join(" + "),
+      mods: pooledMods,
+    },
+    availableCategories: computeAvailableCategories(pooledMods, ctx.locale),
+    sideCounts: computeSideCounts(pooledMods),
   };
 }
 
@@ -1294,34 +1310,41 @@ function buildColonHintModel(
 function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): PaletteModelResult {
   const locale = ctx.locale;
   const filter = plan.filter;
-  const targetServer =
-    (filter ? extractServerTargetFromQuery(filter, ctx.servers) : null) ?? ctx.activeServer;
   const query = ctx.inputValue.trim();
-  const switchingServer = targetServer !== null && targetServer.id !== ctx.activeServer?.id;
-  const categoryFilters = switchingServer
-    ? []
-    : ctx.categoryFilters.map((category) => normalizeCategoryKey(category));
-  const pool = targetServer?.mods ?? [];
-  const matched = pool.filter((mod) => {
-    if (
-      ctx.sideFilters.length > 0 &&
-      !getSideTags(mod.side).some((tag) => ctx.sideFilters.includes(tag))
-    ) {
-      return false;
-    }
-    if (
-      categoryFilters.length > 0 &&
-      !mod.categories.some((category) => categoryFilters.includes(normalizeCategoryKey(category)))
-    ) {
-      return false;
-    }
-    return filter
-      ? matchesModQuery(mod, filter, { server: targetServer ?? undefined, locale })
-      : true;
+  const targetedServers = filter ? extractServerTargetsFromQuery(filter, ctx.servers) : [];
+  const targetsOtherServers =
+    targetedServers.length > 0 &&
+    !(targetedServers.length === 1 && targetedServers[0]?.id === ctx.activeServer?.id);
+  const categoryFilters = targetsOtherServers ? [] : ctx.categoryFilters;
+
+  const pool = evaluateCrossServerQuery(ctx.servers, query, locale);
+  const matched = filterCrossServerEntries(pool, {
+    viewSearch: "",
+    sideFilters: ctx.sideFilters,
+    categoryFilters,
+    locale,
   });
   const sorted = plan.sort
-    ? sortMods(matched, plan.sort.field, plan.sort.dir, locale)
-    : sortMods(matched, ctx.sortBy, ctx.sortDir, locale);
+    ? sortCrossServerEntries(matched, plan.sort.field, plan.sort.dir, locale)
+    : sortCrossServerEntries(matched, ctx.sortBy, ctx.sortDir, locale);
+
+  const uniqueServers: ServerCatalog[] = [];
+  const seenServerIds = new Set<string>();
+  for (const entry of sorted) {
+    if (!seenServerIds.has(entry.server.id)) {
+      seenServerIds.add(entry.server.id);
+      uniqueServers.push(entry.server);
+    }
+  }
+  const multiServer = uniqueServers.length > 1;
+  const matchesHeading = multiServer
+    ? t(locale, "palette.crossServerMatchesHeading", { count: sorted.length })
+    : t(locale, "palette.matchesHeading", {
+        server:
+          uniqueServers[0]?.name ?? ctx.activeServer?.name ?? t(locale, "palette.facetServer"),
+        count: sorted.length,
+      });
+
   const applyItem: PaletteItem = {
     id: "apply-query",
     groupId: "query-apply",
@@ -1333,7 +1356,6 @@ function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): Pale
     execute: {
       type: "apply-query",
       query,
-      serverId: switchingServer ? targetServer?.id : undefined,
     },
   };
   const groups: PaletteGroup[] = [
@@ -1346,11 +1368,19 @@ function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): Pale
       ? [
           {
             id: "mods",
-            heading: t(locale, "palette.matchesHeading", {
-              server: targetServer?.name ?? t(locale, "palette.facetServer"),
-              count: sorted.length,
+            heading: matchesHeading,
+            items: sorted.slice(0, 40).map((entry) => {
+              const item = buildModItem(entry.mod, "mods", locale);
+              return {
+                ...item,
+                id: `mod:${entry.server.id}:${entry.mod.id}`,
+                secondaryText: multiServer
+                  ? item.secondaryText
+                    ? `${entry.server.name} · ${item.secondaryText}`
+                    : entry.server.name
+                  : item.secondaryText,
+              };
             }),
-            items: sorted.slice(0, 40).map((mod) => buildModItem(mod, "mods", locale)),
           },
         ]
       : []),

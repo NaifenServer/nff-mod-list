@@ -23,12 +23,12 @@ The command palette is the interactive query builder for search, filter, and sor
 - Filter facets and values fill a `Filters:(...)` section; sort fields and directions fill a `Sorts:(...)` section.
 - The builder emits only non-empty sections, with `Filters` before `Sorts`, joined by `AND`.
 - Filling a section places the caret inside the target parentheses, immediately after the filled content, so the next completion can extend the same section.
-- Palette edits stay local to the palette draft; typing, completing, or selecting values never writes `store.searchQuery` or changes the background list.
+- Palette edits stay local to the palette draft; typing, completing, or selecting values never writes `store.paletteQuery`, `store.searchQuery`, or changes the background list.
 - The query input wraps and grows with its content so the full expression stays visible instead of scrolling horizontally.
 - ArrowUp/ArrowDown move the caret between query lines first; at the first or last query line they move the result selection instead.
-- A completed query previews matching mods and includes an Apply Query row. The background filters and sorts update only when that row is executed, which sets `store.searchQuery` and closes the palette.
+- A completed query previews matching mods across all matching servers and includes an Apply Query row. Executing Apply Query sets `store.paletteQuery` (never `store.searchQuery` or `store.filterViewSearch`), opens the cross-server Filter View, and closes the palette.
 - Preview results apply the active side and category filters; without a `Sorts` section they follow the toolbar sort.
-- Choosing a different server value only fills its filter clause. Applying a query that targets another server switches the active server then; choosing the active server only fills the clause.
+- Choosing a server value fills its filter clause; targeting one or more servers scopes facet suggestions (`Side`, `Category`, `Mod`, `Plugin`) to those servers, and applying the query opens the Filter View grouped by matched server without transferring the query string into any list search bar.
 - A bare `Side:`/`端侧:` token shows filter values only; inside `Sorts:(...)` it shows sort directions only.
 - Smart `:` / `：` command hints trigger at token boundaries (including immediately after `)` or a closed quote) and after completed clauses inside or outside sections whenever they do not conflict with an open quote, key-value separator, or a matching candidate value.
 - Multi-clause `Sorts:(...)` editing keeps direction hints on trailing clauses and preserves earlier valid sort clauses across cross-section completions.

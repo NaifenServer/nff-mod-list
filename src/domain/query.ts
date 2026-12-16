@@ -672,14 +672,13 @@ export function matchesModQuery(
   }
 }
 
-export function extractServerTargetFromQuery(
+export function extractServerTargetsFromQuery(
   node: QueryNode,
   servers: readonly ServerCatalog[],
-): ServerCatalog | null {
-  let found: ServerCatalog | null = null;
+): ServerCatalog[] {
+  const matchedIds = new Set<string>();
 
   function visit(cur: QueryNode): void {
-    if (found) return;
     if (cur.type === "field" && cur.field === "server") {
       const q = cur.value.trim().toLowerCase();
       if (!q) return;
@@ -687,7 +686,7 @@ export function extractServerTargetFromQuery(
         (srv) => srv.id.toLowerCase() === q || srv.name.toLowerCase() === q,
       );
       if (exact) {
-        found = exact;
+        matchedIds.add(exact.id);
         return;
       }
       if (resolveSideAlias(cur.value) === null) {
@@ -695,7 +694,7 @@ export function extractServerTargetFromQuery(
           (srv) => srv.id.toLowerCase().includes(q) || srv.name.toLowerCase().includes(q),
         );
         if (partial.length === 1) {
-          found = partial[0];
+          matchedIds.add(partial[0].id);
         }
       }
       return;
@@ -709,7 +708,14 @@ export function extractServerTargetFromQuery(
   }
 
   visit(node);
-  return found;
+  return servers.filter((srv) => matchedIds.has(srv.id));
+}
+
+export function extractServerTargetFromQuery(
+  node: QueryNode,
+  servers: readonly ServerCatalog[],
+): ServerCatalog | null {
+  return extractServerTargetsFromQuery(node, servers)[0] ?? null;
 }
 
 export function hasStructuredPredicates(node: QueryNode | null): boolean {

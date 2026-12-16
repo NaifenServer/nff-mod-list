@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Menu, Settings, Terminal, X } from "@lucide/svelte";
+  import { Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
   import { t, translateSideTag, translateTheme } from "../../i18n/index.js";
@@ -71,8 +71,51 @@
         {t(store.locale, "sidebar.servers")}
       </h2>
       <div class="space-y-1">
+        {#if store.paletteQuery.trim().length > 0 || store.activeView === "filter"}
+          {@const filterActive = store.activeView === "filter"}
+          <div
+            class={[
+              "flex items-center gap-1 rounded-lg border px-2 py-1.5 transition-colors",
+              filterActive
+                ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
+                : "border-dashed bg-muted/40 hover:bg-muted/70",
+            ].join(" ")}
+          >
+            <button
+              type="button"
+              onclick={() => {
+                store.openFilterView();
+                mobileDrawerOpen = false;
+              }}
+              class="flex min-w-0 flex-1 items-center justify-between gap-2 px-1 py-0.5 text-left cursor-pointer"
+            >
+              <span class="flex min-w-0 items-center gap-1.5">
+                <Filter class="size-3.5 shrink-0 text-primary" />
+                <span class="truncate text-xs font-medium">
+                  {t(store.locale, "filterView.title")}
+                </span>
+              </span>
+              <span class="font-mono text-[11px] text-muted-foreground">
+                {store.filterViewResults.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onclick={() => store.exitFilterView(true)}
+              aria-label={t(store.locale, "filterView.clear")}
+              data-tooltip={t(store.locale, "filterView.clear")}
+              data-tooltip-side="right"
+              class="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/80 hover:text-foreground cursor-pointer"
+            >
+              <X class="size-3" />
+            </button>
+          </div>
+        {/if}
+
         {#each store.servers as srv (srv.id)}
-          {@const active = store.activeServer?.id === srv.id}
+          {@const active = store.activeView === "server" && store.activeServer?.id === srv.id}
+          {@const inFilterView = store.activeView === "filter"}
+          {@const filterMatchCount = store.filterViewServerMatchCounts[srv.id] ?? 0}
           {@const hybrid = isHybridServer(srv)}
           {@const loaders = getServerLoaders(srv)}
           {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
@@ -88,12 +131,16 @@
               "group w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
               active
                 ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
-                : "border-transparent hover:bg-muted/60",
+                : inFilterView && filterMatchCount === 0
+                  ? "border-transparent opacity-50 hover:opacity-100 hover:bg-muted/60"
+                  : "border-transparent hover:bg-muted/60",
             ].join(" ")}
           >
             <div class="flex items-center justify-between gap-2">
               <span class="truncate text-xs font-medium">{srv.name}</span>
-              <span class="font-mono text-[11px] text-muted-foreground">{srv.mods.length}</span>
+              <span class="font-mono text-[11px] text-muted-foreground">
+                {inFilterView ? `${filterMatchCount}/${srv.mods.length}` : srv.mods.length}
+              </span>
             </div>
             <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[11px] text-muted-foreground">
               {#if hybrid}
@@ -187,7 +234,11 @@
             <span>{t(store.locale, "sidebar.all")}</span>
           </span>
           <span class="font-mono text-[11px] text-muted-foreground">
-            {store.activeServer?.mods.length ?? 0}
+            {
+              store.activeView === "filter"
+              ? store.filterViewPool.length
+              : (store.activeServer?.mods.length ?? 0)
+            }
           </span>
         </label>
 
@@ -220,7 +271,7 @@
         <div class="flex items-center justify-between px-1">
           <h2 class="text-[11px] font-medium text-muted-foreground">
             {
-              store.isActiveHybrid
+              store.activeView === "filter" || store.isActiveHybrid
               ? t(store.locale, "sidebar.categories")
               : t(store.locale, "sidebar.modCategories")
             }

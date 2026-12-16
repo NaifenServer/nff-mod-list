@@ -7,12 +7,17 @@ import {
 import {
   buildSearchFallbacks,
   computeSideCounts,
+  evaluateCrossServerQuery,
   filterAndSortMods,
+  filterCrossServerEntries,
+  formatCrossServerExportMarkdown,
+  formatCrossServerExportText,
   formatExportMarkdown,
   formatExportText,
   getBestModLink,
   getIndexBucketKey,
   getServerLoaders,
+  groupEntriesByServer,
   isHybridServer,
   mergeServerCatalog,
   parseBracketChinesePrefix,
@@ -643,5 +648,120 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
       url: "https://modrinth.com/mod/test",
       direct: true,
     });
+  });
+
+  it("evaluates, filters, groups, and exports cross-server Filter View entries", () => {
+    const serverA: ServerCatalog = {
+      id: "isg",
+      name: "ISG 1.3",
+      loader: "Forge + Paper",
+      loaders: [
+        { kind: "mod", name: "Forge" },
+        { kind: "plugin", name: "Paper" },
+      ],
+      mcVersion: "1.16.5",
+      port: 25565,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [
+        {
+          id: "isg:mod:jei:1",
+          modId: "jei",
+          filename: "jei.jar",
+          source: "server",
+          kind: "mod",
+          loader: "Forge",
+          nameZh: "JEI物品管理器",
+          nameEn: "Just Enough Items",
+          version: "7.8.0",
+          side: "client_optional",
+          sideDetail: "Modrinth",
+          iconUrl: null,
+          description: "Recipes",
+          categories: ["实用工具"],
+          links: { modrinth: "https://modrinth.com/mod/jei", curseforge: null, mcmod: null },
+          searchFallbacks: buildSearchFallbacks("Just Enough Items", "JEI物品管理器"),
+        },
+        {
+          id: "isg:plugin:ess:1",
+          modId: "essentialsx",
+          filename: "EssentialsX.jar",
+          source: "server",
+          kind: "plugin",
+          loader: "Paper",
+          nameZh: "基础插件",
+          nameEn: "EssentialsX",
+          version: "2.19.7",
+          side: "server_only",
+          sideDetail: "Paper plugin: server-only",
+          iconUrl: null,
+          description: null,
+          categories: ["管理"],
+          links: { modrinth: null, curseforge: null, mcmod: null },
+          searchFallbacks: buildSearchFallbacks("EssentialsX", "基础插件", "plugin"),
+        },
+      ],
+    };
+
+    const serverB: ServerCatalog = {
+      id: "nff",
+      name: "NFF机械服",
+      loader: "NeoForge",
+      mcVersion: "1.21.1",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [
+        {
+          id: "nff:mod:jei:2",
+          modId: "jei",
+          filename: "jei-neo.jar",
+          source: "server",
+          kind: "mod",
+          loader: "NeoForge",
+          nameZh: "JEI物品管理器",
+          nameEn: "Just Enough Items",
+          version: "19.0.0",
+          side: "client_optional",
+          sideDetail: "Modrinth",
+          iconUrl: null,
+          description: "Recipes",
+          categories: ["实用工具"],
+          links: { modrinth: null, curseforge: null, mcmod: null },
+          searchFallbacks: buildSearchFallbacks("Just Enough Items", "JEI物品管理器"),
+        },
+      ],
+    };
+
+    const pool = evaluateCrossServerQuery(
+      [serverA, serverB],
+      'Filters:(Server:"ISG 1.3" OR Server:NFF机械服)',
+    );
+    expect(pool).toHaveLength(3);
+
+    // Plain-text viewSearch does not interpret structured Filters: syntax
+    const structuredText = filterCrossServerEntries(pool, {
+      viewSearch: "Filters:(Side:Server)",
+      sideFilters: [],
+      categoryFilters: [],
+    });
+    expect(structuredText).toHaveLength(0);
+
+    const filtered = filterCrossServerEntries(pool, {
+      viewSearch: "jei",
+      sideFilters: [],
+      categoryFilters: [],
+    });
+    expect(filtered).toHaveLength(2);
+
+    const groups = groupEntriesByServer(filtered, [serverA, serverB], "name", "asc", "en");
+    expect(groups.map((g) => g.server.id)).toEqual(["isg", "nff"]);
+    expect(groups.map((g) => g.entries.length)).toEqual([1, 1]);
+
+    const txt = formatCrossServerExportText(pool, "Filters:(Side:Server)", "en");
+    expect(txt).toContain("Filter View (3 items) [Filters:(Side:Server)]");
+    expect(txt).toContain("[ISG 1.3] [Plugin]");
+
+    const md = formatCrossServerExportMarkdown(pool, "Filters:(Side:Server)", "zh-CN");
+    expect(md).toContain("# 筛选视图（共3项）");
+    expect(md).toContain("| ISG 1.3 | 插件 |");
   });
 });

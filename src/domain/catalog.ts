@@ -526,3 +526,184 @@ export function getBestModLink(
   }
   return { label: "Modrinth", url: mod.searchFallbacks.modrinth, direct: false };
 }
+
+export interface CrossServerModEntry {
+  key: string;
+  server: ServerCatalog;
+  mod: ModItem;
+}
+
+export interface ServerModGroup {
+  server: ServerCatalog;
+  entries: CrossServerModEntry[];
+  totalInServer: number;
+}
+
+export function evaluateCrossServerQuery(
+  servers: readonly ServerCatalog[],
+  paletteQuery: string,
+  locale: Locale = DEFAULT_LOCALE,
+): CrossServerModEntry[] {
+  const plan = parseQueryPlan(paletteQuery);
+  const results: CrossServerModEntry[] = [];
+  for (const server of servers) {
+    for (const mod of server.mods) {
+      if (plan.filter && !matchesModQuery(mod, plan.filter, { server, locale })) {
+        continue;
+      }
+      results.push({
+        key: `${server.id}::${mod.id}`,
+        server,
+        mod,
+      });
+    }
+  }
+  return results;
+}
+
+export function filterCrossServerEntries(
+  entries: readonly CrossServerModEntry[],
+  options: {
+    viewSearch: string;
+    sideFilters: readonly SideTag[];
+    categoryFilters: readonly string[];
+    locale?: Locale;
+  },
+): CrossServerModEntry[] {
+  const locale = options.locale ?? DEFAULT_LOCALE;
+  const normalizedCategoryFilters = new Set(options.categoryFilters.map(normalizeCategoryKey));
+  const terms = options.viewSearch.trim().toLowerCase().split(/\s+/).filter(Boolean);
+
+  return entries.filter(({ server, mod }) => {
+    if (
+      options.sideFilters.length > 0 &&
+      !getSideTags(mod.side).some((tag) => options.sideFilters.includes(tag))
+    ) {
+      return false;
+    }
+    if (
+      normalizedCategoryFilters.size > 0 &&
+      !mod.categories.some((c) => normalizedCategoryFilters.has(normalizeCategoryKey(c)))
+    ) {
+      return false;
+    }
+    if (terms.length === 0) {
+      return true;
+    }
+    const haystack = [
+      mod.nameZh ?? "",
+      mod.nameEn,
+      mod.modId,
+      mod.filename,
+      mod.description ?? "",
+      server.name,
+      server.id,
+      server.loader,
+      server.mcVersion,
+      ...mod.categories.flatMap((c) => [c, normalizeCategoryKey(c), translateCategory(c, locale)]),
+    ]
+      .join(" ")
+      .toLowerCase();
+
+    return terms.every((term) => haystack.includes(term));
+  });
+}
+
+export function sortCrossServerEntries(
+  entries: readonly CrossServerModEntry[],
+  sortBy: SortField,
+  sortDir: SortDir,
+  locale: Locale = DEFAULT_LOCALE,
+): CrossServerModEntry[] {
+  const collator = getCollator(locale);
+  const dir = sortDir === "asc" ? 1 : -1;
+
+  return [...entries].sort((a, b) => {
+    if (sortBy === "side") {
+      const diff = SIDE_ORDER[a.mod.side] - SIDE_ORDER[b.mod.side];
+      if (diff !== 0) return diff * dir;
+    } else if (sortBy === "version") {
+      const diff = collator.compare(a.mod.version, b.mod.version);
+      if (diff !== 0) return diff * dir;
+    }
+    const aName = getModDisplayNames(a.mod, locale).primary;
+    const bName = getModDisplayNames(b.mod, locale).primary;
+    const nameDiff = collator.compare(aName, bName);
+    if (nameDiff !== 0) return nameDiff * dir;
+    return collator.compare(a.server.name, b.server.name) * dir;
+  });
+}
+
+export function groupEntriesByServer(
+  entries: readonly CrossServerModEntry[],
+  servers: readonly ServerCatalog[],
+  sortBy: SortField,
+  sortDir: SortDir,
+  locale: Locale = DEFAULT_LOCALE,
+): ServerModGroup[] {
+  const buckets = new Map<string, CrossServerModEntry[]>();
+  for (const entry of entries) {
+    const list = buckets.get(entry.server.id);
+    if (list) {
+      list.push(entry);
+    } else {
+      buckets.set(entry.server.id, [entry]);
+    }
+  }
+
+  const groups: ServerModGroup[] = [];
+  for (const server of servers) {
+    const groupEntries = buckets.get(server.id);
+    if (!groupEntries || groupEntries.length === 0) continue;
+    groups.push({
+      server,
+      entries: sortCrossServerEntries(groupEntries, sortBy, sortDir, locale),
+      totalInServer: server.mods.length,
+    });
+  }
+  return groups;
+}
+
+export function formatCrossServerExportText(
+  entries: readonly CrossServerModEntry[],
+  paletteQuery: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
+  const header = paletteQuery.trim() ? `${baseHeader} [${paletteQuery.trim()}]` : baseHeader;
+  const lines = entries.map(({ server, mod }, idx) => {
+    const kindPrefix = `[${t(locale, mod.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `;
+    return `${idx + 1}. [${server.name}] ${kindPrefix}${formatModTitle(mod, locale)} — v${mod.version} [${translateSideRequirement(mod.side, locale)}]`;
+  });
+  return `${header}\n${lines.join("\n")}\n`;
+}
+
+export function formatCrossServerExportMarkdown(
+  entries: readonly CrossServerModEntry[],
+  paletteQuery: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string {
+  const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
+  const colServer = t(locale, "filterView.exportColServer");
+  const colKind = t(locale, "export.mdColKind");
+  const colName = t(locale, "export.mdColName");
+  const colVersion = t(locale, "export.mdColVersion");
+  const colSide = t(locale, "export.mdColSide");
+  const colLinks = t(locale, "export.mdColLinks");
+  const queryLine = paletteQuery.trim() ? `\n\n> \`${paletteQuery.trim()}\`` : "";
+  const header = `# ${baseHeader}${queryLine}\n\n| ${colServer} | ${colKind} | ${colName} | ${colVersion} | ${colSide} | ${colLinks} |\n| --- | --- | --- | --- | --- | --- |`;
+  const mcmodLabel = t(locale, "platform.mcmod");
+  const localOnly = t(locale, "export.localOnly");
+  const lines = entries.map(({ server, mod }) => {
+    const kindLabel = t(locale, mod.kind === "plugin" ? "export.kindPlugin" : "export.kindMod");
+    const links = [
+      mod.links.modrinth ? `[Modrinth](${mod.links.modrinth})` : null,
+      mod.links.curseforge ? `[CurseForge](${mod.links.curseforge})` : null,
+      mod.links.mcmod ? `[${mcmodLabel}](${mod.links.mcmod})` : null,
+    ]
+      .filter(Boolean)
+      .join(" / ");
+    return `| ${server.name} | ${kindLabel} | ${formatModTitle(mod, locale)} | \`${mod.version}\` | ${translateSideRequirement(mod.side, locale)} | ${links || localOnly} |`;
+  });
+  return `${header}\n${lines.join("\n")}\n`;
+}

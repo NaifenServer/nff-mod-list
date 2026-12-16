@@ -1,11 +1,18 @@
 import {
+  type CrossServerModEntry,
   computeAvailableCategories,
   computeSideCounts,
+  evaluateCrossServerQuery,
   filterAndSortMods,
+  filterCrossServerEntries,
+  formatCrossServerExportMarkdown,
+  formatCrossServerExportText,
   formatExportMarkdown,
   formatExportText,
   isHybridServer,
+  sortCrossServerEntries,
 } from "../domain/catalog.js";
+import { parseQueryPlan } from "../domain/query.js";
 import {
   isPageLayout,
   type Locale,
@@ -47,8 +54,11 @@ export function createCatalogStore() {
   let loading = $state(true);
   let loadError = $state<string | null>(null);
 
+  let activeView = $state<"server" | "filter">("server");
   let activeServerId = $state<string>("");
   let searchQuery = $state("");
+  let paletteQuery = $state("");
+  let filterViewSearch = $state("");
   let sideFilters = $state<SideTag[]>([]);
   let categoryFilters = $state<string[]>([]);
   let sortBy = $state<SortField>("name");
@@ -174,10 +184,49 @@ export function createCatalogStore() {
     servers.find((s) => s.id === activeServerId) ?? servers[0] ?? null,
   );
 
-  const sideCounts = $derived(computeSideCounts(activeServer?.mods ?? []));
+  const filterViewPool = $derived<CrossServerModEntry[]>(
+    activeView === "filter" || paletteQuery.trim().length > 0
+      ? evaluateCrossServerQuery(servers, paletteQuery, locale)
+      : [],
+  );
+
+  const filterViewResults = $derived<CrossServerModEntry[]>(
+    sortCrossServerEntries(
+      filterCrossServerEntries(filterViewPool, {
+        viewSearch: filterViewSearch,
+        sideFilters,
+        categoryFilters,
+        locale,
+      }),
+      sortBy,
+      sortDir,
+      locale,
+    ),
+  );
+
+  const filterViewServerMatchCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of filterViewResults) {
+      counts[entry.server.id] = (counts[entry.server.id] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  const sideCounts = $derived(
+    computeSideCounts(
+      activeView === "filter"
+        ? filterViewPool.map((entry) => entry.mod)
+        : (activeServer?.mods ?? []),
+    ),
+  );
 
   const availableCategories = $derived(
-    computeAvailableCategories(activeServer?.mods ?? [], locale),
+    computeAvailableCategories(
+      activeView === "filter"
+        ? filterViewPool.map((entry) => entry.mod)
+        : (activeServer?.mods ?? []),
+      locale,
+    ),
   );
 
   const filteredMods = $derived(
@@ -200,6 +249,7 @@ export function createCatalogStore() {
 
   function selectServer(serverId: string): void {
     activeServerId = serverId;
+    activeView = "server";
     categoryFilters = [];
   }
 
@@ -241,15 +291,49 @@ export function createCatalogStore() {
     sortDir = dir;
   }
 
-  function applyQuery(query: string, serverId?: string): void {
-    if (serverId && serverId !== activeServer?.id && servers.some((srv) => srv.id === serverId)) {
-      activeServerId = serverId;
+  function applyQuery(query: string, _serverId?: string): void {
+    const trimmed = query.trim();
+    if (!trimmed) {
+      paletteQuery = "";
+      filterViewSearch = "";
+      activeView = "server";
+      return;
+    }
+    paletteQuery = trimmed;
+    filterViewSearch = "";
+    categoryFilters = [];
+    activeView = "filter";
+    const plan = parseQueryPlan(trimmed);
+    if (plan.sort) {
+      sortBy = plan.sort.field;
+      sortDir = plan.sort.dir;
+    }
+  }
+
+  function openFilterView(query?: string): void {
+    if (query !== undefined) {
+      applyQuery(query);
+      return;
+    }
+    activeView = "filter";
+  }
+
+  function exitFilterView(clearQuery = false): void {
+    activeView = "server";
+    if (clearQuery) {
+      paletteQuery = "";
+      filterViewSearch = "";
       categoryFilters = [];
     }
-    searchQuery = query;
   }
 
   function resetFilters(): void {
+    if (activeView === "filter") {
+      filterViewSearch = "";
+      sideFilters = [];
+      categoryFilters = [];
+      return;
+    }
     searchQuery = "";
     sideFilters = [];
     categoryFilters = [];
@@ -267,6 +351,28 @@ export function createCatalogStore() {
   }
 
   function exportFiltered(format: "markdown" | "text"): void {
+    if (activeView === "filter") {
+      const rows = filterViewResults;
+      if (format === "markdown") {
+        const filename = "filter-view-mods.md";
+        triggerDownload(
+          filename,
+          formatCrossServerExportMarkdown(rows, paletteQuery, locale),
+          "text/markdown;charset=utf-8",
+        );
+        showToast(tp(locale, "toast.exported", rows.length, { filename }));
+        return;
+      }
+      const filename = "filter-view-mods.txt";
+      triggerDownload(
+        filename,
+        formatCrossServerExportText(rows, paletteQuery, locale),
+        "text/plain;charset=utf-8",
+      );
+      showToast(tp(locale, "toast.exported", rows.length, { filename }));
+      return;
+    }
+
     if (!activeServer) return;
     const rows = filteredMods;
     const toastKey = isActiveHybrid ? "toast.exported" : "toast.exportedMods";
@@ -303,6 +409,9 @@ export function createCatalogStore() {
     get servers() {
       return servers;
     },
+    get activeView() {
+      return activeView;
+    },
     get activeServer() {
       return activeServer;
     },
@@ -312,7 +421,27 @@ export function createCatalogStore() {
     set searchQuery(v: string) {
       searchQuery = v;
     },
+    get paletteQuery() {
+      return paletteQuery;
+    },
+    get filterViewSearch() {
+      return filterViewSearch;
+    },
+    set filterViewSearch(v: string) {
+      filterViewSearch = v;
+    },
+    get filterViewPool() {
+      return filterViewPool;
+    },
+    get filterViewResults() {
+      return filterViewResults;
+    },
+    get filterViewServerMatchCounts() {
+      return filterViewServerMatchCounts;
+    },
     applyQuery,
+    openFilterView,
+    exitFilterView,
     get sideFilters() {
       return sideFilters;
     },

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildSearchFallbacks, filterAndSortMods, sortMods } from "../../src/domain/catalog.js";
 import {
   extractServerTargetFromQuery,
+  extractServerTargetsFromQuery,
   findQuerySections,
   hasStructuredPredicates,
   matchesModQuery,
@@ -425,5 +426,32 @@ describe("query-driven sorting", () => {
       sortDir: "desc",
     }).map((mod) => mod.id);
     expect(legacyDesc).toEqual([...legacyAsc].reverse());
+  });
+
+  it("extracts one or multiple Server targets from a query AST", () => {
+    const multi = parseSearchQuery('Filters:(Server:"ISG 1.3" OR Server:NCraft)');
+    expect(multi).not.toBeNull();
+    if (multi) {
+      expect(extractServerTargetsFromQuery(multi, sampleServers).map((s) => s.id)).toEqual([
+        "isg",
+        "ncraft",
+      ]);
+      expect(extractServerTargetFromQuery(multi, sampleServers)?.id).toBe("isg");
+    }
+
+    const single = parseSearchQuery("Filters:(Server:ncraft)");
+    expect(single).not.toBeNull();
+    if (single) {
+      expect(extractServerTargetsFromQuery(single, sampleServers).map((s) => s.id)).toEqual([
+        "ncraft",
+      ]);
+    }
+
+    const none = parseSearchQuery("Filters:(Side:Server)");
+    expect(none).not.toBeNull();
+    if (none) {
+      expect(extractServerTargetsFromQuery(none, sampleServers)).toEqual([]);
+      expect(extractServerTargetFromQuery(none, sampleServers)).toBeNull();
+    }
   });
 });

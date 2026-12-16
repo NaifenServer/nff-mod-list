@@ -83,6 +83,7 @@
     "applyQuery": "应用查询",
     "query": "查询",
     "matchesHeading": "{server} 匹配结果（{count}）",
+    "crossServerMatchesHeading": "跨服匹配结果（{count}）",
     "modsHeading": "{server} 模组",
     "hintNavigate": "选择",
     "hintFill": "填充",
@@ -94,6 +95,21 @@
     "hintApply": "应用",
     "hintBack": "返回",
     "hintExit": "退出"
+  },
+  "filterView": {
+    "title": "筛选视图",
+    "clear": "清除筛选视图",
+    "noQuery": "无当前查询",
+    "searchPlaceholder": "在结果中搜索...",
+    "openServer": "打开服务器",
+    "collapseAll": "全部折叠",
+    "expandAll": "全部展开",
+    "emptyTitle": "跨服结果中没有匹配条目。",
+    "emptyHint": "可尝试重置视图内筛选，或编辑命令面板查询。",
+    "editQuery": "编辑查询",
+    "exportHeader_one": "筛选视图（共{count}项）",
+    "exportHeader_other": "筛选视图（共{count}项）",
+    "exportColServer": "服务器"
   },
   "mod": {
     "missingZhBadge": "缺中文名",

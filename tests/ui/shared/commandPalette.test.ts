@@ -301,7 +301,6 @@ describe("section query builder", () => {
     expect(serverQuery.items[0]?.execute).toEqual({
       type: "apply-query",
       query: "Filters:(Server:NCraft)",
-      serverId: "ncraft",
     });
   });
 });
@@ -393,17 +392,17 @@ describe("structured query evaluation and keybind footer hints", () => {
   it("evaluates 端测:服务端, Server：服务端, and 端测：Server-side AND Category:冒险 in query mode", () => {
     const q1 = buildPaletteModel(makeContext("端测:服务端", "zh-CN"));
     expect(q1.mode).toBe("query");
-    expect(q1.matchedModsCount).toBe(3);
+    expect(q1.matchedModsCount).toBe(4);
 
     const q2 = buildPaletteModel(makeContext("Server：服务端", "zh-CN"));
     expect(q2.mode).toBe("query");
-    expect(q2.matchedModsCount).toBe(3);
+    expect(q2.matchedModsCount).toBe(4);
 
     const q3 = buildPaletteModel(makeContext("端测：Server-side AND Category:冒险", "en"));
     expect(q3.mode).toBe("query");
     expect(q3.matchedModsCount).toBe(1);
     expect(q3.items[0]?.id).toBe("apply-query");
-    expect(q3.items.find((item) => item.kind === "mod")?.id).toBe("mod:twilight");
+    expect(q3.items.find((item) => item.kind === "mod")?.id).toBe("mod:isg:twilight");
   });
 
   it("keeps an unresolved trailing clause in the value menu without an apply row", () => {
@@ -1094,5 +1093,27 @@ describe("query builder completeness, multi-clause sections, and edge cases", ()
     expect(model.mode).toBe("filter-values");
     expect(model.items.some((i) => i.id === "mod:lithium")).toBe(true);
     expect(model.items.some((i) => i.id === "mod:twilight")).toBe(false);
+  });
+
+  it("previews multi-server queries with cross-server heading, unique mod IDs, and pooled facet suggestions", () => {
+    const preview = buildPaletteModel(at('Filters:(Server:"ISG 1.3" OR Server:NCraft)'));
+    expect(preview.mode).toBe("query");
+    expect(preview.matchedModsCount).toBe(4);
+    expect(preview.groups[1]?.heading).toBe("Cross-Server Matches (4)");
+    const previewModIds = preview.items
+      .filter((item) => item.kind === "mod")
+      .map((item) => item.id);
+    expect(previewModIds).toContain("mod:isg:lithium");
+    expect(previewModIds).toContain("mod:ncraft:lithium");
+
+    const multiFacet = buildPaletteModel(
+      at(
+        'Filters:((Server:"ISG 1.3" OR Server:NCraft) AND Mod:)',
+        'Filters:((Server:"ISG 1.3" OR Server:NCraft) AND Mod:)'.length - 1,
+      ),
+    );
+    expect(multiFacet.mode).toBe("filter-values");
+    expect(multiFacet.items.some((i) => i.id === "mod:twilight")).toBe(true);
+    expect(multiFacet.items.some((i) => i.id === "mod:lithium")).toBe(true);
   });
 });

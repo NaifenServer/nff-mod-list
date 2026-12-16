@@ -83,6 +83,7 @@
     "applyQuery": "Apply Query",
     "query": "Query",
     "matchesHeading": "{server} Matches ({count})",
+    "crossServerMatchesHeading": "Cross-Server Matches ({count})",
     "modsHeading": "{server} Mods",
     "hintNavigate": "Navigate",
     "hintFill": "Fill",
@@ -94,6 +95,21 @@
     "hintApply": "Apply",
     "hintBack": "Back",
     "hintExit": "Exit"
+  },
+  "filterView": {
+    "title": "Filter View",
+    "clear": "Clear filter view",
+    "noQuery": "No active query",
+    "searchPlaceholder": "Search in results...",
+    "openServer": "Open server",
+    "collapseAll": "Collapse all",
+    "expandAll": "Expand all",
+    "emptyTitle": "No matching entries across servers.",
+    "emptyHint": "Reset in-view filters or edit the Command Palette query.",
+    "editQuery": "Edit Query",
+    "exportHeader_one": "Filter View ({count} item)",
+    "exportHeader_other": "Filter View ({count} items)",
+    "exportColServer": "Server"
   },
   "mod": {
     "missingZhBadge": "No zh-CN",

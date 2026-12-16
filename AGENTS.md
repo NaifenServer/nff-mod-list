@@ -43,7 +43,7 @@ Rules:
 - `src/i18n`: Framework-free localization module (`index.ts`) and Crowdin-editable JSON locale catalogs (`locales/en.json`, `locales/zh-CN.json`).
 - `src/worker`: Cloudflare Worker router (`index.ts`) and chunked R2/upstream enrichment (`enrichment.ts`).
 - `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, locale, and exports.
-- `src/ui/components`: Feature Svelte components (`Sidebar`, `SettingsModal`, `ServerHeader`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`).
+- `src/ui/components`: Feature Svelte components (`Sidebar`, `CommandPalette`, `FilterView`, `FilterQueryBar`, `SettingsModal`, `ServerHeader`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`).
 - `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `input`, `separator`, `utils.ts`).
 - `src/ui/shared`: Imperative DOM helpers for floating layers, tooltips, and gated remote font loading (`floatingLayer.ts`, `tooltip.ts`, `fonts.ts`).
 - `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).

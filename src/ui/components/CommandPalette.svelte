@@ -73,7 +73,8 @@
       sortBy: store.sortBy,
       sortDir: store.sortDir,
       theme: store.theme,
-      filteredCount: store.filteredMods.length,
+      filteredCount:
+        store.activeView === "filter" ? store.filterViewResults.length : store.filteredMods.length,
     }),
   );
 
@@ -87,7 +88,7 @@
 
   $effect(() => {
     if (open) {
-      searchValue = untrack(() => store.searchQuery);
+      searchValue = untrack(() => store.paletteQuery);
       caretIndex = 0;
       selectedId = "";
       lastPointerPos = { x: -1, y: -1 };

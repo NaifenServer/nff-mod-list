@@ -6,6 +6,7 @@
   import { t } from "./i18n/index.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
   import CommandPalette from "./ui/components/CommandPalette.svelte";
+  import FilterView from "./ui/components/FilterView.svelte";
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
   import ServerHeader from "./ui/components/ServerHeader.svelte";
@@ -18,6 +19,7 @@
 
   const store = createCatalogStore();
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
+  let filterViewRef = $state<{ focusSearch: () => void } | null>(null);
   let settingsOpen = $state(false);
   let commandPaletteOpen = $state(false);
   let searchInputRef = $state<HTMLInputElement | null>(null);
@@ -47,6 +49,10 @@
       !commandPaletteOpen
     ) {
       event.preventDefault();
+      if (store.activeView === "filter") {
+        filterViewRef?.focusSearch();
+        return;
+      }
       if (store.activeServer) {
         searchInputRef?.focus();
         searchInputRef?.select();
@@ -89,7 +95,15 @@
     />
 
     <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
-      {#if store.activeServer}
+      {#if store.activeView === "filter"}
+        <FilterView
+          bind:this={filterViewRef}
+          {store}
+          onEditQuery={() => (commandPaletteOpen = true)}
+          onSelectServer={(serverId) => store.selectServer(serverId)}
+          onClearFilterView={() => store.exitFilterView(true)}
+        />
+      {:else if store.activeServer}
         {@const srv = store.activeServer}
         {@const loaders = getServerLoaders(srv)}
         {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
