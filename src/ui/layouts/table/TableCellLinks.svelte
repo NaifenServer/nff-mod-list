@@ -1,13 +1,14 @@
 <script lang="ts">
   import { Search } from "@lucide/svelte";
-  import type { ModItem, UiLanguage } from "../../../domain/schema.js";
+  import type { Locale, ModItem } from "../../../domain/schema.js";
+  import { t } from "../../../i18n/index.js";
 
   let {
     mod,
-    language = "zh-CN",
+    locale,
   }: {
     mod: ModItem;
-    language?: UiLanguage;
+    locale: Locale;
   } = $props();
 
   const items = $derived([
@@ -31,8 +32,8 @@
     },
     {
       key: "mcmod" as const,
-      short: language === "en" ? "MC" : "百科",
-      label: language === "en" ? "MCMOD" : "MC百科",
+      short: "MC",
+      label: t(locale, "platform.mcmod"),
       direct: mod.links.mcmod,
       fallback: mod.searchFallbacks.mcmod,
       activeClass:
@@ -45,14 +46,11 @@
   {#each items as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
-    {@const tip =
-    language === "en"
-      ? isDirect
-        ? `${item.label} page`
-        : `Search on ${item.label}`
-      : isDirect
-        ? `${item.label}主页`
-        : `在${item.label}搜索`}
+    {@const tip = t(
+      locale,
+      isDirect ? "platform.homepageTooltip" : "platform.searchTooltip",
+      { platform: item.label },
+    )}
     <a
       {href}
       target="_blank"

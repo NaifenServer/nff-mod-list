@@ -1,10 +1,9 @@
 <script lang="ts">
   import { computePosition, flip, offset, shift } from "@floating-ui/dom";
   import { Check } from "@lucide/svelte";
-  import type { UiLanguage } from "../../../domain/schema.js";
+  import type { Locale } from "../../../domain/schema.js";
+  import { t } from "../../../i18n/index.js";
   import { Input } from "../../shadcn/input/index.js";
-  import { getCopy } from "../../shared/i18n.js";
-  import { getTableCopy } from "./copy.js";
 
   export interface FilterOption {
     value: string;
@@ -17,7 +16,7 @@
     title,
     options,
     selected,
-    language = "zh-CN",
+    locale,
     onToggle,
     onClear,
     onClose,
@@ -26,7 +25,7 @@
     title: string;
     options: readonly FilterOption[];
     selected: readonly string[];
-    language?: UiLanguage;
+    locale: Locale;
     onToggle: (value: string) => void;
     onClear: () => void;
     onClose: () => void;
@@ -36,8 +35,6 @@
   let pos = $state<{ x: number; y: number }>({ x: 0, y: 0 });
   let catSearch = $state("");
 
-  const t = $derived(getCopy(language));
-  const tc = $derived(getTableCopy(language));
   const showSearch = $derived(options.length > 8);
   const visibleOptions = $derived.by(() => {
     const q = catSearch.trim().toLowerCase();
@@ -101,10 +98,10 @@
         onclick={onClear}
         class="cursor-pointer text-[11px] font-medium text-primary hover:underline"
       >
-        {t.clear} ({selected.length})
+        {t(locale, "sidebar.clear")} ({selected.length})
       </button>
     {:else}
-      <span class="text-[11px] text-muted-foreground">{tc.filterMultiHint}</span>
+      <span class="text-[11px] text-muted-foreground">{t(locale, "table.filterMultiHint")}</span>
     {/if}
   </div>
 
@@ -112,7 +109,7 @@
     <div class="border-b border-border p-1.5">
       <Input
         bind:value={catSearch}
-        placeholder={tc.filterCategoryPlaceholder}
+        placeholder={t(locale, "table.filterCategoryPlaceholder")}
         class="h-7 px-2 text-xs"
       />
     </div>
@@ -121,7 +118,7 @@
   <div class="max-h-60 overflow-y-auto p-1">
     {#if visibleOptions.length === 0}
       <div class="px-2 py-3 text-center text-[11px] text-muted-foreground">
-        {tc.noFilterMatches}
+        {t(locale, "table.noFilterMatches")}
       </div>
     {:else}
       {#each visibleOptions as opt (opt.value)}
