@@ -1,13 +1,11 @@
 <script lang="ts">
   import { getServerLoaders, isHybridServer } from "../../../domain/catalog.js";
-  import { SIDE_FACET_ORDER, type SideTag } from "../../../domain/schema.js";
+  import { SIDE_FACET_ORDER, type Locale, type SideTag } from "../../../domain/schema.js";
+  import { t, tp, translateSideTag } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { getCopy } from "../../shared/i18n.js";
   import { getServerPixelSprite } from "./pixelSprites.js";
 
-  let { store }: { store: CatalogStore } = $props();
-
-  const t = $derived(getCopy(store.language));
+  let { store, locale }: { store: CatalogStore; locale: Locale } = $props();
 
   const sideSwatch: Record<SideTag, string> = {
     server: "#55FF55",
@@ -24,15 +22,19 @@
 
 <aside class="flex h-full w-[290px] shrink-0 flex-col gap-3 xl:w-[320px]">
   <div class="mc-panel-dark px-3.5 py-2.5">
-    <h1 class="mc-text-shadow text-[24px] leading-[28px] text-[#FFFF55]">{t.siteTitle}</h1>
+    <h1 class="mc-text-shadow text-[24px] leading-[28px] text-[#FFFF55]">
+      {t(locale, "app.title")}
+    </h1>
     <div class="mt-1 text-[12px] leading-[16px] text-[#AAAAAA]">
-      {store.language === "en" ? "Multi-server Mod Codex" : "多服务器模组与插件图鉴"}
+      {t(locale, "pixel.siteSubtitle")}
     </div>
   </div>
 
   <section class="mc-panel-dark flex min-h-0 flex-1 flex-col p-2.5">
     <div class="mb-2 flex items-center justify-between px-1">
-      <h2 class="mc-text-shadow text-[12px] leading-[16px] text-white">{t.serverList}</h2>
+      <h2 class="mc-text-shadow text-[12px] leading-[16px] text-white">
+        {t(locale, "sidebar.servers")}
+      </h2>
       <span class="text-[12px] leading-[16px] text-[#AAAAAA]">
         {store.servers.length}
       </span>
@@ -108,7 +110,10 @@
 
               <div class="mt-1 flex items-center justify-between gap-2 text-[12px] leading-[16px] text-[#AAAAAA]">
                 {#if hybrid}
-                  <span>{modCount}{t.modsLabel} / {pluginCount}{t.pluginsLabel}</span>
+                  <span>
+                    {tp(locale, "header.modsCount", modCount)} /
+                    {tp(locale, "header.pluginsCount", pluginCount)}
+                  </span>
                 {:else}
                   <span>{srv.mods.length}</span>
                 {/if}
@@ -138,14 +143,14 @@
 
   <section class="mc-gui-panel shrink-0 p-3">
     <div class="mb-2 flex items-center justify-between gap-2">
-      <h2 class="text-[12px] leading-[16px] text-[#3F3F3F]">{t.sideTitle}</h2>
+      <h2 class="text-[12px] leading-[16px] text-[#3F3F3F]">{t(locale, "sidebar.side")}</h2>
       {#if store.sideFilters.length > 0}
         <button
           type="button"
           onclick={() => store.clearSideFilters()}
           class="mc-btn-mini px-2 py-0.5 text-[12px] leading-[14px] text-white"
         >
-          {t.clear}
+          {t(locale, "sidebar.clear")}
         </button>
       {/if}
     </div>
@@ -162,7 +167,7 @@
       >
         <span class="flex items-center gap-2">
           <span class="inline-block h-[8px] w-[8px] border border-black bg-[#FFFFFF]"></span>
-          <span class="mc-text-shadow">{t.all}</span>
+          <span class="mc-text-shadow">{t(locale, "sidebar.all")}</span>
         </span>
         <span class="mc-text-shadow">{store.activeServer?.mods.length ?? 0}</span>
       </button>
@@ -185,7 +190,7 @@
               class="inline-block h-[8px] w-[8px] border border-black"
               style={`background:${sideSwatch[side]};`}
             ></span>
-            <span class="mc-text-shadow">{t.sideTagLabels[side]}</span>
+            <span class="mc-text-shadow">{translateSideTag(side, locale)}</span>
           </span>
           <span class="mc-text-shadow">{count}</span>
         </button>
@@ -198,7 +203,7 @@
         onclick={() => store.resetFilters()}
         class="mc-btn-mini mt-2.5 w-full py-1.5 text-[12px] leading-[16px] text-[#FFFF55]"
       >
-        {t.resetFilters}
+        {t(locale, "list.resetFilters")}
       </button>
     {/if}
   </section>

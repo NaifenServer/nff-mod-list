@@ -1,4 +1,4 @@
-import type { EntryKind, ModItem, SideRequirement, UiLanguage } from "../../../domain/schema.js";
+import type { EntryKind, ModItem, SideRequirement } from "../../../domain/schema.js";
 
 export interface PixelRect {
   x: number;
@@ -15,45 +15,28 @@ export interface SpritePalette {
   accent: string;
 }
 
-export const SIDE_RARITY_META: Record<
-  SideRequirement,
-  { color: string; pipBg: string; labelZh: string; labelEn: string }
-> = {
+export const SIDE_RARITY_META: Record<SideRequirement, { color: string; pipBg: string }> = {
   both_required: {
     color: "#55FFFF",
     pipBg: "#55FFFF",
-    labelZh: "服务端/客户端",
-    labelEn: "Server & Client",
   },
   server_only: {
     color: "#55FF55",
     pipBg: "#55FF55",
-    labelZh: "仅服务端",
-    labelEn: "Server Only",
   },
   client_optional: {
     color: "#FF55FF",
     pipBg: "#FF55FF",
-    labelZh: "客户端可选",
-    labelEn: "Client Optional",
   },
   client_only: {
     color: "#FFAA00",
     pipBg: "#FFAA00",
-    labelZh: "仅客户端",
-    labelEn: "Client Only",
   },
   unknown: {
     color: "#AAAAAA",
     pipBg: "#AAAAAA",
-    labelZh: "未知端侧",
-    labelEn: "Unknown",
   },
 };
-
-export function getSideRarityLabel(side: SideRequirement, language: UiLanguage): string {
-  return language === "en" ? SIDE_RARITY_META[side].labelEn : SIDE_RARITY_META[side].labelZh;
-}
 
 const MINERAL_PALETTES: readonly SpritePalette[] = [
   { outline: "#111A22", dark: "#1E7F8C", base: "#35CBD9", light: "#9EF7FF", accent: "#FFFFFF" },
@@ -353,26 +336,26 @@ export function getCategoryPixelSprite(category: string): PixelRect[] {
 
   const map: Record<string, { tpl: SpriteTemplateKey; pal: number }> = {
     全部: { tpl: "gem", pal: 0 },
-    科技: { tpl: "gear", pal: 2 },
-    实用工具: { tpl: "wrench", pal: 7 },
-    前置库: { tpl: "book", pal: 6 },
-    性能优化: { tpl: "bolt", pal: 1 },
-    仓储: { tpl: "chest", pal: 2 },
-    魔法: { tpl: "potion", pal: 4 },
-    冒险: { tpl: "sword", pal: 0 },
-    装备: { tpl: "sword", pal: 7 },
-    生物: { tpl: "potion", pal: 1 },
-    世界生成: { tpl: "block", pal: 1 },
-    装饰: { tpl: "block", pal: 6 },
-    管理: { tpl: "scroll", pal: 4 },
-    游戏机制: { tpl: "gear", pal: 3 },
-    交通: { tpl: "bolt", pal: 2 },
-    食物: { tpl: "potion", pal: 3 },
-    经济: { tpl: "gem", pal: 2 },
-    社交: { tpl: "scroll", pal: 5 },
-    整活: { tpl: "gem", pal: 3 },
-    小游戏: { tpl: "sword", pal: 2 },
-    附属模组: { tpl: "book", pal: 0 },
+    technology: { tpl: "gear", pal: 2 },
+    utility: { tpl: "wrench", pal: 7 },
+    library: { tpl: "book", pal: 6 },
+    optimization: { tpl: "bolt", pal: 1 },
+    storage: { tpl: "chest", pal: 2 },
+    magic: { tpl: "potion", pal: 4 },
+    adventure: { tpl: "sword", pal: 0 },
+    equipment: { tpl: "sword", pal: 7 },
+    mobs: { tpl: "potion", pal: 1 },
+    worldgen: { tpl: "block", pal: 1 },
+    decoration: { tpl: "block", pal: 6 },
+    management: { tpl: "scroll", pal: 4 },
+    "game-mechanics": { tpl: "gear", pal: 3 },
+    transportation: { tpl: "bolt", pal: 2 },
+    food: { tpl: "potion", pal: 3 },
+    economy: { tpl: "gem", pal: 2 },
+    social: { tpl: "scroll", pal: 5 },
+    cursed: { tpl: "gem", pal: 3 },
+    minigame: { tpl: "sword", pal: 2 },
+    addons: { tpl: "book", pal: 0 },
   };
   const cfg = map[category] ?? {
     tpl: "block" as SpriteTemplateKey,

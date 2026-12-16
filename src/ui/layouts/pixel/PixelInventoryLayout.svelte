@@ -15,25 +15,58 @@
     X,
   } from "@lucide/svelte";
   import { getServerLoaders } from "../../../domain/catalog.js";
-  import type { ModItem } from "../../../domain/schema.js";
-  import { type CatalogStore, formatSyncTime } from "../../../state/catalog.svelte.js";
-  import { getCopy } from "../../shared/i18n.js";
+  import type { Locale, ModItem } from "../../../domain/schema.js";
+  import {
+    formatSyncTime,
+    t,
+    tp,
+    translateCategory,
+    translateSideRequirement,
+  } from "../../../i18n/index.js";
+  import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import McTooltip from "./McTooltip.svelte";
   import ModBookModal from "./ModBookModal.svelte";
   import ModIconPixel from "./ModIconPixel.svelte";
   import ModSlotGrid from "./ModSlotGrid.svelte";
-  import { getCategoryPixelSprite, getSideRarityLabel, SIDE_RARITY_META } from "./pixelSprites.js";
+  import { getCategoryPixelSprite, SIDE_RARITY_META } from "./pixelSprites.js";
   import ServerSidebar from "./ServerSidebar.svelte";
 
   let {
     store,
+    locale,
     onOpenSettings,
   }: {
     store: CatalogStore;
+    locale: Locale;
     onOpenSettings: () => void;
   } = $props();
 
-  const t = $derived(getCopy(store.language));
+  const summaryText = $derived.by(() => {
+    const srv = store.activeServer;
+    if (!srv) return "";
+    if (!store.isActiveHybrid) return tp(locale, "header.singleSummary", srv.mods.length);
+    return t(locale, "header.hybridSummary", {
+      total: srv.mods.length,
+      modsText: tp(
+        locale,
+        "header.modsCount",
+        srv.mods.filter((m) => m.kind !== "plugin").length,
+      ),
+      pluginsText: tp(
+        locale,
+        "header.pluginsCount",
+        srv.mods.filter((m) => m.kind === "plugin").length,
+      ),
+    });
+  });
+
+  const syncedText = $derived(
+    store.activeServer
+      ? t(locale, "header.lastSynced", {
+          time: formatSyncTime(store.activeServer.lastSyncedAt, locale),
+        })
+      : "",
+  );
 
   let hoveredMod = $state<ModItem | null>(null);
   let hoveredAnchor = $state<HTMLElement | null>(null);
@@ -110,16 +143,14 @@
 
 <div class="mc-root mc-dirt-bg h-dvh w-screen overflow-hidden text-[12px] leading-[18px] text-[#3F3F3F]">
   <div class="mx-auto flex h-full max-w-[1640px] flex-col gap-4 p-4 lg:flex-row">
-    <ServerSidebar {store} />
+    <ServerSidebar {store} {locale} />
 
     <main class="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       {#if store.activeServer}
         {@const srv = store.activeServer}
         {@const loaders = getServerLoaders(srv)}
-        {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? t.modsLabel}
-        {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? t.pluginsLabel}
-        {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
-        {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
+        {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "table.modsLabel")}
+        {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "table.pluginsLabel")}
         {@const allCatActive = store.categoryFilters.length === 0}
         {@const allCatSprite = getCategoryPixelSprite("全部")}
 
@@ -147,12 +178,8 @@
               </div>
 
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[16px] text-[#4E4E4E]">
-                {#if store.isActiveHybrid}
-                  <span>{t.hybridSummary(srv.mods.length, modCount, pluginCount)}</span>
-                {:else}
-                  <span>{t.singleSummary(srv.mods.length)}</span>
-                {/if}
-                <span>{t.lastSynced} {formatSyncTime(srv.lastSyncedAt, store.language)}</span>
+                <span>{summaryText}</span>
+                <span>{syncedText}</span>
               </div>
             </div>
 
@@ -163,9 +190,9 @@
                   type="button"
                   onclick={() => void store.copyServerPort()}
                   class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white"
-                  title={t.copyPortTip}
+                  title={t(locale, "header.copyPortTooltip")}
                 >
-                  <span>{t.portLabel} {srv.port}</span>
+                  <span>{t(locale, "header.portLabel")} {srv.port}</span>
                   <Copy class="size-3.5 text-[#FFFF55]" />
                 </button>
               {/if}
@@ -177,7 +204,7 @@
                 class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
               >
                 <Download class="size-3.5" />
-                <span>{t.exportText}</span>
+                <span>{t(locale, "export.textButton")}</span>
               </button>
 
               <button
@@ -187,17 +214,17 @@
                 class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
               >
                 <FileText class="size-3.5" />
-                <span>{t.exportMarkdown}</span>
+                <span>{t(locale, "export.markdownButton")}</span>
               </button>
 
               <button
                 type="button"
                 onclick={onOpenSettings}
                 class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-[#FFFF55]"
-                title={t.settingsTitle}
+                title={t(locale, "settings.title")}
               >
                 <Settings2 class="size-3.5" />
-                <span>{t.settings}</span>
+                <span>{t(locale, "settings.open")}</span>
               </button>
             </div>
           </div>
@@ -206,7 +233,7 @@
         <!-- Creative Inventory Section -->
         <div class="flex min-h-0 flex-1 flex-col">
           <nav
-            aria-label={t.categories}
+            aria-label={t(locale, "sidebar.categories")}
             class="flex shrink-0 flex-wrap items-end gap-1 px-1"
           >
             <button
@@ -229,15 +256,15 @@
                   <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
                 {/each}
               </svg>
-              <span>{t.all}</span>
+              <span>{t(locale, "sidebar.all")}</span>
             </button>
 
-            {#each store.availableCategories as cat (cat.name)}
-              {@const active = store.categoryFilters.includes(cat.name)}
-              {@const catSprite = getCategoryPixelSprite(cat.name)}
+            {#each store.availableCategories as cat (cat.id)}
+              {@const active = store.categoryFilters.includes(cat.id)}
+              {@const catSprite = getCategoryPixelSprite(cat.id)}
               <button
                 type="button"
-                onclick={() => store.toggleCategoryFilter(cat.name)}
+                onclick={() => store.toggleCategoryFilter(cat.id)}
                 aria-pressed={active}
                 class={[
                   "mc-creative-tab flex cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px]",
@@ -255,7 +282,7 @@
                     <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
                   {/each}
                 </svg>
-                <span>{cat.name}</span>
+                <span>{translateCategory(cat.id, locale)}</span>
                 <span class={active ? "text-[#555555]" : "text-[#DCDCDC]"}>{cat.count}</span>
               </button>
             {/each}
@@ -266,7 +293,7 @@
                 onclick={() => store.clearCategoryFilters()}
                 class="ml-1 cursor-pointer border-2 border-[#000000] bg-[#6F6F6F] px-2 py-1.5 text-[12px] leading-[16px] text-[#FFFF55] hover:bg-[#6B7AC4]"
               >
-                {t.clear}
+                {t(locale, "sidebar.clear")}
               </button>
             {/if}
           </nav>
@@ -275,7 +302,7 @@
             <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
               <div class="flex min-w-[260px] flex-1 items-center gap-2">
                 <span class="shrink-0 text-[12px] leading-[16px] text-[#3F3F3F]">
-                  {store.language === "en" ? "Search" : "检索物品"}
+                  {t(locale, "pixel.search")}
                 </span>
                 <div class="mc-search-box relative flex flex-1 items-center">
                   <Search class="ml-2 size-3.5 shrink-0 text-[#AAAAAA]" />
@@ -283,16 +310,16 @@
                     type="text"
                     bind:value={store.searchQuery}
                     placeholder={store.isActiveHybrid
-                    ? t.searchPlaceholderHybrid
-                    : t.searchPlaceholder}
-                    aria-label={t.searchPlaceholder}
+                    ? t(locale, "toolbar.searchPlaceholderHybrid")
+                    : t(locale, "toolbar.searchPlaceholder")}
+                    aria-label={t(locale, "toolbar.searchPlaceholder")}
                     class="w-full bg-transparent px-2 py-1.5 text-[12px] leading-[16px] text-white placeholder-[#777777] focus:outline-none"
                   />
                   {#if store.searchQuery.length > 0}
                     <button
                       type="button"
                       onclick={() => (store.searchQuery = "")}
-                      aria-label={t.clear}
+                      aria-label={t(locale, "sidebar.clear")}
                       class="mr-1.5 cursor-pointer p-0.5 text-[#AAAAAA] hover:text-white"
                     >
                       <X class="size-3.5" />
@@ -308,20 +335,25 @@
                     onclick={() => jumpToSection("mod")}
                     class="mc-btn-stone px-2.5 py-1.5 text-[12px] leading-[16px] text-[#55FFFF]"
                   >
-                    {t.modsLabel} ({store.filteredModItems.length})
+                    {t(locale, "toolbar.modsJump", { count: store.filteredModItems.length })}
                   </button>
                   <button
                     type="button"
                     onclick={() => jumpToSection("plugin")}
                     class="mc-btn-stone px-2.5 py-1.5 text-[12px] leading-[16px] text-[#DF9EFF]"
                   >
-                    {t.pluginsLabel} ({store.filteredPluginItems.length})
+                    {t(locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })}
                   </button>
                 {:else}
                   <span
                     class="border-2 border-[#555555] bg-[#A8A8A8] px-2 py-1 text-[12px] leading-[16px] text-[#2B2B2B]"
                   >
-                    {t.showingCount(store.filteredMods.length, srv.mods.length)}
+                    {
+                      t(locale, "toolbar.showingCount", {
+                        shown: store.filteredMods.length,
+                        total: srv.mods.length,
+                      })
+                    }
                   </span>
                 {/if}
 
@@ -342,7 +374,7 @@
                   {:else}
                     <ArrowUpDown class="size-3.5" />
                   {/if}
-                  <span>{t.sortName}</span>
+                  <span>{t(locale, "toolbar.sortName")}</span>
                 </button>
 
                 <button
@@ -362,7 +394,7 @@
                   {:else}
                     <ArrowUpDown class="size-3.5" />
                   {/if}
-                  <span>{t.sortSide}</span>
+                  <span>{t(locale, "toolbar.sortSide")}</span>
                 </button>
 
                 <button
@@ -375,13 +407,10 @@
                   ].join(" ")}
                 >
                   {
-                    store.language === "en"
-                    ? showSlotNames
-                      ? "Hide Names"
-                      : "Show Names"
-                    : showSlotNames
-                      ? "隐藏槽名"
-                      : "显示槽名"
+                    t(
+                      locale,
+                      showSlotNames ? "pixel.hideNames" : "pixel.showNames",
+                    )
                   }
                 </button>
               </div>
@@ -390,7 +419,7 @@
             <div class="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[#100010] px-2.5 py-1 text-[12px] leading-[16px]">
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
                 <span class="text-[#888888]">
-                  {store.language === "en" ? "Rarity:" : "稀有度色标:"}
+                  {t(locale, "pixel.rarityLegend")}
                 </span>
                 {#each (["both_required", "server_only", "client_optional", "client_only", "unknown"] as const) as sideKey (sideKey)}
                   {@const meta = SIDE_RARITY_META[sideKey]}
@@ -400,17 +429,13 @@
                       style={`background:${meta.pipBg};`}
                     ></span>
                     <span style={`color:${meta.color};`}>
-                      {getSideRarityLabel(sideKey, store.language)}
+                      {translateSideRequirement(sideKey, locale)}
                     </span>
                   </span>
                 {/each}
               </div>
               <span class="text-[#AAAAAA]">
-                {
-                  store.language === "en"
-                  ? "Hover to preview / Click for codex"
-                  : "悬停查看详情 / 点击开启图鉴"
-                }
+                {t(locale, "pixel.hoverHint")}
               </span>
             </div>
 
@@ -421,10 +446,14 @@
               {#if store.filteredMods.length === 0}
                 <div class="flex h-full min-h-[240px] flex-col items-center justify-center gap-3 border-2 border-[#373737] bg-[#8B8B8B] p-8 text-center">
                   <div class="mc-text-shadow text-[24px] leading-[28px] text-white">
-                    {store.language === "en" ? "Inventory Empty" : "物品栏为空"}
+                    {t(locale, "pixel.emptyInventory")}
                   </div>
                   <p class="mc-text-shadow text-[12px] leading-[18px] text-[#E0E0E0]">
-                    {store.isActiveHybrid ? t.emptyHybrid : t.emptyMods}
+                    {
+                      store.isActiveHybrid
+                      ? t(locale, "list.emptyHybrid")
+                      : t(locale, "list.emptyMods")
+                    }
                   </p>
                   <button
                     type="button"
@@ -432,7 +461,7 @@
                     class="mc-btn-stone flex items-center gap-1.5 px-4 py-2 text-[12px] leading-[16px] text-[#FFFF55]"
                   >
                     <RotateCcw class="size-3.5" />
-                    <span>{t.resetFilters}</span>
+                    <span>{t(locale, "list.resetFilters")}</span>
                   </button>
                 </div>
               {:else if store.isActiveHybrid}
@@ -451,7 +480,7 @@
                         {:else}
                           <ChevronDown class="size-4" />
                         {/if}
-                        <span>{t.modsLabel}</span>
+                        <span>{t(locale, "table.modsLabel")}</span>
                         <span
                           class="bg-[#2C7F9E] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
                         >
@@ -477,7 +506,7 @@
                         />
                       {:else}
                         <div class="border-2 border-[#373737] bg-[#8B8B8B] p-4 text-center text-[12px] text-white mc-text-shadow">
-                          {t.emptyMods}
+                          {t(locale, "list.emptyMods")}
                         </div>
                       {/if}
                     {/if}
@@ -501,7 +530,7 @@
                           class="inline-block h-[12px] w-[10px] border border-black bg-[#E8BA46]"
                           aria-hidden="true"
                         ></span>
-                        <span>{t.pluginsLabel}</span>
+                        <span>{t(locale, "table.pluginsLabel")}</span>
                         <span
                           class="bg-[#7A3FA8] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
                         >
@@ -511,7 +540,7 @@
                           class="bg-[#55FF55] px-1.5 py-0.5 text-[12px] leading-[12px] text-[#102610]"
                           style="text-shadow:none;"
                         >
-                          {t.serverOnlyNote}
+                          {t(locale, "list.serverOnlyNote")}
                         </span>
                       </span>
                       <span
@@ -533,7 +562,7 @@
                         />
                       {:else}
                         <div class="border-2 border-[#373737] bg-[#8B8B8B] p-4 text-center text-[12px] text-white mc-text-shadow">
-                          {t.emptyHybrid}
+                          {t(locale, "list.emptyHybrid")}
                         </div>
                       {/if}
                     {/if}
@@ -588,15 +617,11 @@
                   }}
                   class="mc-btn-stone shrink-0 px-3 py-1 text-[12px] leading-[16px] text-[#FFFF55]"
                 >
-                  {store.language === "en" ? "Open Codex" : "打开图鉴"}
+                  {t(locale, "pixel.openCodex")}
                 </button>
               {:else}
                 <span class="text-[12px] leading-[16px] text-[#AAAAAA]">
-                  {
-                    store.language === "en"
-                    ? "Hover any slot to preview, or click to open its codex."
-                    : "将指针移至任意格子上方查看说明，点击格子开启模组图鉴书"
-                  }
+                  {t(locale, "pixel.footerHint")}
                 </span>
               {/if}
             </footer>
@@ -609,14 +634,14 @@
   <McTooltip
     mod={activeBookMod ? null : hoveredMod}
     anchorEl={activeBookMod ? null : hoveredAnchor}
-    language={store.language}
+    {locale}
   />
 
   <ModBookModal
     mod={activeBookMod}
     index={activeBookIndex}
     total={store.filteredMods.length}
-    language={store.language}
+    {locale}
     onClose={() => (selectedModId = null)}
     onPrev={() => stepBook(-1)}
     onNext={() => stepBook(1)}

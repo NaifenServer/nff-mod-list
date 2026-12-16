@@ -1,23 +1,26 @@
 <script lang="ts">
   import { computePosition, flip, offset, shift } from "@floating-ui/dom";
-  import type { ModItem, UiLanguage } from "../../../domain/schema.js";
-  import { getCopy } from "../../shared/i18n.js";
-  import { getSideRarityLabel, SIDE_RARITY_META } from "./pixelSprites.js";
+  import type { Locale, ModItem } from "../../../domain/schema.js";
+  import {
+    t,
+    translateCategory,
+    translateSideDetail,
+    translateSideRequirement,
+  } from "../../../i18n/index.js";
+  import { SIDE_RARITY_META } from "./pixelSprites.js";
 
   let {
     mod,
     anchorEl,
-    language = "zh-CN",
+    locale,
   }: {
     mod: ModItem | null;
     anchorEl: HTMLElement | null;
-    language?: UiLanguage;
+    locale: Locale;
   } = $props();
 
   let tooltipEl = $state<HTMLDivElement | null>(null);
   let pos = $state<{ x: number; y: number }>({ x: -9999, y: -9999 });
-
-  const t = $derived(getCopy(language));
 
   $effect(() => {
     const target = anchorEl;
@@ -69,11 +72,13 @@
         </span>
         {#if mod.kind === "plugin"}
           <span class="mc-tip-shadow text-[12px] leading-[18px] text-[#DF9EFF]">
-            [{language === "en" ? "Plugin" : "插件"}]
+            [{t(locale, "pixel.pluginTag")}]
           </span>
         {/if}
         {#if !mod.nameZh}
-          <span class="text-[12px] leading-[18px] text-[#777777]">{t.missingZhBadge}</span>
+          <span class="text-[12px] leading-[18px] text-[#777777]">
+            {t(locale, "mod.missingZhBadge")}
+          </span>
         {/if}
       </div>
 
@@ -90,19 +95,22 @@
       <div class="mt-2 space-y-0.5 border-t border-[#321255] pt-1.5 text-[12px] leading-[17px]">
         {#if mod.categories.length > 0}
           <div class="text-[#FFAA00]">
-            {language === "en" ? "Tags:" : "分类:"} {mod.categories.join(" / ")}
+            {t(locale, "pixel.tags")}
+            {mod.categories.map((category) => translateCategory(category, locale)).join(" / ")}
           </div>
         {/if}
         <div class="flex flex-wrap items-baseline gap-x-1.5">
-          <span style={`color:${rarity.color};`}>{getSideRarityLabel(mod.side, language)}</span>
-          <span class="text-[#9E9EB8]">({mod.sideDetail})</span>
+          <span style={`color:${rarity.color};`}>
+            {translateSideRequirement(mod.side, locale)}
+          </span>
+          <span class="text-[#9E9EB8]">({translateSideDetail(mod.sideDetail, locale)})</span>
         </div>
         <div class="text-[#789BFF]">v{mod.version}</div>
         <div class="truncate text-[#787886]">{mod.filename}</div>
       </div>
 
       <div class="mt-1.5 text-[12px] leading-[16px] text-[#FFFF55]">
-        {language === "en" ? "Click slot to inspect codex" : "点击槽位打开图鉴与外链"}
+        {t(locale, "pixel.inspectHint")}
       </div>
     </div>
   </div>

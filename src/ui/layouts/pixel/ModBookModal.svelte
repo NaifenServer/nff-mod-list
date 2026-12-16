@@ -1,14 +1,20 @@
 <script lang="ts">
   import { Check, Copy, Search, X } from "@lucide/svelte";
-  import type { ModItem, UiLanguage } from "../../../domain/schema.js";
+  import type { Locale, ModItem } from "../../../domain/schema.js";
+  import {
+    t,
+    translateCategory,
+    translateSideDetail,
+    translateSideRequirement,
+  } from "../../../i18n/index.js";
   import ModIconPixel from "./ModIconPixel.svelte";
-  import { getSideRarityLabel, SIDE_RARITY_META } from "./pixelSprites.js";
+  import { SIDE_RARITY_META } from "./pixelSprites.js";
 
   let {
     mod,
     index,
     total,
-    language = "zh-CN",
+    locale,
     onClose,
     onPrev,
     onNext,
@@ -16,7 +22,7 @@
     mod: ModItem | null;
     index: number;
     total: number;
-    language?: UiLanguage;
+    locale: Locale;
     onClose: () => void;
     onPrev: () => void;
     onNext: () => void;
@@ -76,7 +82,7 @@
       },
       {
         key: "mcmod" as const,
-        name: language === "en" ? "MCMOD" : "MC百科",
+        name: t(locale, "platform.mcmod"),
         dotColor: "#4AA3FF",
         direct: mod.links.mcmod,
         fallback: mod.searchFallbacks.mcmod,
@@ -105,7 +111,7 @@
       <button
         type="button"
         onclick={onClose}
-        aria-label={language === "en" ? "Close" : "关闭图鉴"}
+        aria-label={t(locale, "pixel.closeAria")}
         class="mc-btn-stone absolute right-3 top-3 z-20 flex h-[28px] w-[28px] items-center justify-center text-white"
       >
         <X class="size-3.5" />
@@ -118,12 +124,8 @@
               <span class="bg-[#5B381E] px-2 py-0.5 text-[12px] leading-[16px] text-[#F3E5C2]">
                 {
                   mod.kind === "plugin"
-                  ? language === "en"
-                    ? "Plugin Codex"
-                    : "插件图鉴"
-                  : language === "en"
-                    ? "Mod Codex"
-                    : "模组图鉴"
+                  ? t(locale, "pixel.pluginCodex")
+                  : t(locale, "pixel.modCodex")
                 }
               </span>
               {#if mod.loader}
@@ -145,7 +147,9 @@
                 </h2>
                 <div class="break-words text-[12px] leading-[18px] text-[#6E563B]">
                   {
-                    mod.nameZh ? mod.nameEn : language === "en" ? "No zh-CN translation" : "暂缺中文译名"
+                    mod.nameZh
+                    ? mod.nameEn
+                    : t(locale, "pixel.noZhTranslation")
                   }
                 </div>
               </div>
@@ -153,21 +157,19 @@
 
             <div class="mc-inlay-dark space-y-1 p-2.5">
               <div class="flex items-center justify-between gap-2 text-[12px] leading-[18px]">
-                <span class="text-[#AAAAAA]">{language === "en" ? "Side" : "端侧需求"}</span>
-                <span style={`color:${rarity.color};`}>{
-                  getSideRarityLabel(mod.side, language)
-                }</span>
+                <span class="text-[#AAAAAA]">{t(locale, "pixel.sideLabel")}</span>
+                <span style={`color:${rarity.color};`}>
+                  {translateSideRequirement(mod.side, locale)}
+                </span>
               </div>
               <div class="break-words text-[12px] leading-[18px] text-[#D8D8D8]">
-                {mod.sideDetail}
+                {translateSideDetail(mod.sideDetail, locale)}
               </div>
             </div>
 
             <div class="space-y-2 border-t-2 border-dashed border-[#C7B084] pt-3 text-[12px] leading-[18px] text-[#3F2E1E]">
               <div class="flex items-baseline justify-between gap-3">
-                <span class="shrink-0 text-[#7A6144]">{
-                  language === "en" ? "Version" : "版本"
-                }</span>
+                <span class="shrink-0 text-[#7A6144]">{t(locale, "pixel.versionLabel")}</span>
                 <span class="break-all text-right">v{mod.version}</span>
               </div>
               <div class="flex items-baseline justify-between gap-3">
@@ -177,7 +179,7 @@
               <div class="space-y-1">
                 <div class="flex items-center justify-between gap-2">
                   <span class="text-[#7A6144]">
-                    {language === "en" ? "JAR Filename" : "JAR 文件名"}
+                    {t(locale, "pixel.jarLabel")}
                   </span>
                   <button
                     type="button"
@@ -188,10 +190,10 @@
                   >
                     {#if copiedFile}
                       <Check class="size-3 text-[#1F7A2E]" />
-                      <span>{language === "en" ? "Copied" : "已复制"}</span>
+                      <span>{t(locale, "pixel.copied")}</span>
                     {:else}
                       <Copy class="size-3" />
-                      <span>{language === "en" ? "Copy" : "复制"}</span>
+                      <span>{t(locale, "pixel.copy")}</span>
                     {/if}
                   </button>
                 </div>
@@ -203,7 +205,7 @@
           </div>
 
           <div class="hidden text-[12px] leading-[16px] text-[#8C704B] md:block">
-            {language === "en" ? "Press ESC to close" : "按 ESC 关闭图鉴"}
+            {t(locale, "pixel.escHint")}
           </div>
         </div>
 
@@ -211,18 +213,16 @@
           <div class="space-y-4">
             <div class="space-y-1.5">
               <div class="text-[12px] leading-[16px] text-[#7A6144]">
-                {language === "en" ? "Description" : "简介说明"}
+                {t(locale, "pixel.description")}
               </div>
               <p class="min-h-[72px] break-words text-[12px] leading-[20px] text-[#2B1F14]">
-                {
-                  mod.description ?? (language === "en" ? "No description." : "暂无简介说明。")
-                }
+                {mod.description ?? t(locale, "pixel.noDescription")}
               </p>
             </div>
 
             <div class="space-y-1.5 border-t-2 border-dashed border-[#C7B084] pt-3">
               <div class="text-[12px] leading-[16px] text-[#7A6144]">
-                {language === "en" ? "Categories" : "所属分类"}
+                {t(locale, "pixel.categories")}
               </div>
               {#if mod.categories.length > 0}
                 <div class="flex flex-wrap gap-1.5">
@@ -230,20 +230,20 @@
                     <span
                       class="border border-[#8C704B] bg-[#E8D5A7] px-2 py-0.5 text-[12px] leading-[16px] text-[#3F2E1E]"
                     >
-                      {cat}
+                      {translateCategory(cat, locale)}
                     </span>
                   {/each}
                 </div>
               {:else}
                 <span class="text-[12px] leading-[18px] text-[#8C704B]">
-                  {language === "en" ? "Uncategorized" : "未归类"}
+                  {t(locale, "pixel.uncategorized")}
                 </span>
               {/if}
             </div>
 
             <div class="space-y-2 border-t-2 border-dashed border-[#C7B084] pt-3">
               <div class="text-[12px] leading-[16px] text-[#7A6144]">
-                {language === "en" ? "External Resources" : "外部资源页面"}
+                {t(locale, "pixel.externalResources")}
               </div>
               <div class="space-y-2">
                 {#each platformRows as row (row.key)}
@@ -264,24 +264,20 @@
                           style={`background:${row.dotColor};`}
                         ></span>
                         <span>
-                          {language === "en" ? `Open ${row.name}` : `打开 ${row.name} 主页`}
+                          {t(locale, "pixel.openPage", { name: row.name })}
                         </span>
                       {:else}
                         <Search class="size-3.5 shrink-0 opacity-75" />
                         <span>
-                          {language === "en" ? `Search ${row.name}` : `在 ${row.name} 搜索`}
+                          {t(locale, "pixel.searchPage", { name: row.name })}
                         </span>
                       {/if}
                     </span>
                     <span class={isDirect ? "text-[#FFFF55]" : "text-[#847254]"}>
                       {
                         isDirect
-                        ? language === "en"
-                          ? "Direct"
-                          : "直达"
-                        : language === "en"
-                          ? "Search"
-                          : "搜索兜底"
+                        ? t(locale, "pixel.direct")
+                        : t(locale, "pixel.searchFallback")
                       }
                     </span>
                   </a>
@@ -298,7 +294,7 @@
                 disabled={total <= 1}
                 class="mc-btn-stone px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
               >
-                {language === "en" ? "◀ Prev" : "◀ 上一项"}
+                {t(locale, "pixel.prev")}
               </button>
               <span class="px-1.5 text-[12px] leading-[16px] text-[#5B381E]">
                 {index + 1} / {total}
@@ -309,7 +305,7 @@
                 disabled={total <= 1}
                 class="mc-btn-stone px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
               >
-                {language === "en" ? "Next ▶" : "下一项 ▶"}
+                {t(locale, "pixel.next")}
               </button>
             </div>
 
@@ -318,7 +314,7 @@
               onclick={onClose}
               class="mc-btn-stone px-3 py-1.5 text-[12px] leading-[16px] text-[#FFFF55]"
             >
-              {language === "en" ? "Done" : "完成"}
+              {t(locale, "pixel.done")}
             </button>
           </div>
         </div>
