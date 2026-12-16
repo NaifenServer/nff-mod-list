@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildSearchFallbacks, filterAndSortMods, sortMods } from "./catalog.js";
+import { buildSearchFallbacks, filterAndSortMods, sortMods } from "../../src/domain/catalog.js";
 import {
   extractServerTargetFromQuery,
   findQuerySections,
@@ -12,8 +12,8 @@ import {
   resolveSideAlias,
   resolveSortDirection,
   resolveSortField,
-} from "./query.js";
-import type { ModItem, ServerCatalog } from "./schema.js";
+} from "../../src/domain/query.js";
+import type { ModItem, ServerCatalog } from "../../src/domain/schema.js";
 
 function makeMod(overrides: Partial<ModItem> & { id: string; nameEn: string }): ModItem {
   const { id, nameEn, ...rest } = overrides;

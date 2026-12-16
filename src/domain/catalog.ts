@@ -1,25 +1,62 @@
+import {
+  DEFAULT_LOCALE,
+  t,
+  tp,
+  translateCategory,
+  translateSideRequirement,
+} from "../i18n/index.js";
 import { matchesModQuery, parseQueryPlan } from "./query.js";
 import {
-  CATEGORY_ZH,
+  CATEGORY_SLUG_TO_KEY,
   type CachedModRecord,
   type CommunityIndexEntry,
   type EntryKind,
+  type Locale,
   type ModItem,
   type ModOverride,
+  normalizeCategoryKey,
   type RawInventoryRequest,
   type SearchFallbacks,
   type ServerCatalog,
   type ServerConfigEntry,
   type ServerLoader,
   type ServerSource,
-  SIDE_META,
+  SIDE_ORDER,
   type SideTag,
   type SortDir,
   type SortField,
 } from "./schema.js";
 import { getSideTags, resolveSideRequirement } from "./side.js";
 
-const zhCollator = new Intl.Collator("zh-Hans-CN", { sensitivity: "base", numeric: true });
+const collators = new Map<Locale, Intl.Collator>();
+
+function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
+  let collator = collators.get(locale);
+  if (!collator) {
+    collator = new Intl.Collator(locale === "zh-CN" ? "zh-Hans-CN" : "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+    collators.set(locale, collator);
+  }
+  return collator;
+}
+
+export function getModDisplayNames(
+  mod: Pick<ModItem, "nameEn" | "nameZh">,
+  locale: Locale = DEFAULT_LOCALE,
+): { primary: string; secondary: string | null } {
+  if (locale === "zh-CN") {
+    return {
+      primary: mod.nameZh ?? mod.nameEn,
+      secondary: mod.nameZh && mod.nameZh !== mod.nameEn ? mod.nameEn : null,
+    };
+  }
+  return {
+    primary: mod.nameEn,
+    secondary: mod.nameZh && mod.nameZh !== mod.nameEn ? mod.nameZh : null,
+  };
+}
 
 /** Strip // and /* *\/ JSONC comments while preserving string literals such as https:// URLs. */
 export function stripJsoncComments(source: string): string {
@@ -144,19 +181,25 @@ export function parseBracketChinesePrefix(filename: string): string | null {
   return /[\u4e00-\u9fff]/.test(candidate) ? candidate : null;
 }
 
-export function sortMods(mods: readonly ModItem[], sortBy: SortField, sortDir: SortDir): ModItem[] {
+export function sortMods(
+  mods: readonly ModItem[],
+  sortBy: SortField,
+  sortDir: SortDir,
+  locale: Locale = DEFAULT_LOCALE,
+): ModItem[] {
+  const collator = getCollator(locale);
   const dir = sortDir === "asc" ? 1 : -1;
   return [...mods].sort((a, b) => {
     if (sortBy === "side") {
-      const diff = SIDE_META[a.side].order - SIDE_META[b.side].order;
+      const diff = SIDE_ORDER[a.side] - SIDE_ORDER[b.side];
       if (diff !== 0) return diff * dir;
     } else if (sortBy === "version") {
-      const diff = zhCollator.compare(a.version, b.version);
+      const diff = collator.compare(a.version, b.version);
       if (diff !== 0) return diff * dir;
     }
-    const aPrimary = a.nameZh ?? a.nameEn;
-    const bPrimary = b.nameZh ?? b.nameEn;
-    return zhCollator.compare(aPrimary, bPrimary) * dir;
+    const aPrimary = getModDisplayNames(a, locale).primary;
+    const bPrimary = getModDisplayNames(b, locale).primary;
+    return collator.compare(aPrimary, bPrimary) * dir;
   });
 }
 
@@ -168,9 +211,12 @@ export function filterAndSortMods(
     categoryFilters: readonly string[];
     sortBy: SortField;
     sortDir: SortDir;
+    locale?: Locale;
     server?: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">;
   },
 ): ModItem[] {
+  const locale = options.locale ?? DEFAULT_LOCALE;
+  const normalizedCategoryFilters = new Set(options.categoryFilters.map(normalizeCategoryKey));
   const plan = parseQueryPlan(options.query);
   const matched = mods.filter((mod) => {
     if (
@@ -180,17 +226,17 @@ export function filterAndSortMods(
       return false;
     }
     if (
-      options.categoryFilters.length > 0 &&
-      !mod.categories.some((c) => options.categoryFilters.includes(c))
+      normalizedCategoryFilters.size > 0 &&
+      !mod.categories.some((c) => normalizedCategoryFilters.has(normalizeCategoryKey(c)))
     ) {
       return false;
     }
     if (!plan.filter) return true;
-    return matchesModQuery(mod, plan.filter, { server: options.server });
+    return matchesModQuery(mod, plan.filter, { server: options.server, locale });
   });
 
-  if (plan.sort) return sortMods(matched, plan.sort.field, plan.sort.dir);
-  return sortMods(matched, options.sortBy, options.sortDir);
+  if (plan.sort) return sortMods(matched, plan.sort.field, plan.sort.dir, locale);
+  return sortMods(matched, options.sortBy, options.sortDir, locale);
 }
 
 export function computeSideCounts(mods: readonly ModItem[]): Record<SideTag, number> {
@@ -209,51 +255,88 @@ export function computeSideCounts(mods: readonly ModItem[]): Record<SideTag, num
 
 export function computeAvailableCategories(
   mods: readonly ModItem[],
-): Array<{ name: string; count: number }> {
+  locale: Locale = DEFAULT_LOCALE,
+): Array<{ id: string; label: string; count: number }> {
+  const collator = getCollator(locale);
   const map = new Map<string, number>();
   for (const mod of mods) {
+    const seen = new Set<string>();
     for (const cat of mod.categories) {
-      map.set(cat, (map.get(cat) ?? 0) + 1);
+      const id = normalizeCategoryKey(cat);
+      if (seen.has(id)) continue;
+      seen.add(id);
+      map.set(id, (map.get(id) ?? 0) + 1);
     }
   }
   return [...map.entries()]
-    .sort((a, b) => b[1] - a[1] || zhCollator.compare(a[0], b[0]))
-    .map(([name, count]) => ({ name, count }));
+    .map(([id, count]) => ({
+      id,
+      label: translateCategory(id, locale),
+      count,
+    }))
+    .sort((a, b) => b.count - a.count || collator.compare(a.label, b.label));
 }
 
-function formatModTitle(mod: ModItem): string {
-  return mod.nameZh ? `${mod.nameZh}(${mod.nameEn})` : mod.nameEn;
+function formatModTitle(mod: ModItem, locale: Locale): string {
+  if (locale === "zh-CN") {
+    return mod.nameZh ? `${mod.nameZh}(${mod.nameEn})` : mod.nameEn;
+  }
+  return mod.nameZh && mod.nameZh !== mod.nameEn ? `${mod.nameEn} (${mod.nameZh})` : mod.nameEn;
 }
 
-export function formatExportText(server: ServerCatalog, mods: readonly ModItem[]): string {
+export function formatExportText(
+  server: ServerCatalog,
+  mods: readonly ModItem[],
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   const hybrid = isHybridServer(server);
-  const unit = hybrid ? "项" : "个模组";
-  const header = `${server.name}[${server.loader} ${server.mcVersion}](共${mods.length}${unit})`;
+  const header = tp(
+    locale,
+    hybrid ? "export.textHeaderHybrid" : "export.textHeaderMods",
+    mods.length,
+    {
+      serverName: server.name,
+      loader: server.loader,
+      mcVersion: server.mcVersion,
+    },
+  );
   const lines = mods.map((m, idx) => {
-    const kindPrefix = hybrid ? `[${m.kind === "plugin" ? "插件" : "模组"}] ` : "";
-    return `${idx + 1}. ${kindPrefix}${formatModTitle(m)} — v${m.version} [${SIDE_META[m.side].label}]`;
+    const kindPrefix = hybrid
+      ? `[${t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `
+      : "";
+    return `${idx + 1}. ${kindPrefix}${formatModTitle(m, locale)} — v${m.version} [${translateSideRequirement(m.side, locale)}]`;
   });
   return `${header}\n${lines.join("\n")}\n`;
 }
 
-export function formatExportMarkdown(server: ServerCatalog, mods: readonly ModItem[]): string {
+export function formatExportMarkdown(
+  server: ServerCatalog,
+  mods: readonly ModItem[],
+  locale: Locale = DEFAULT_LOCALE,
+): string {
   const hybrid = isHybridServer(server);
+  const colVersion = t(locale, "export.mdColVersion");
+  const colSide = t(locale, "export.mdColSide");
+  const colLinks = t(locale, "export.mdColLinks");
   const header = hybrid
-    ? `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| 类型 | 名称 | 版本 | 端侧 | 外部链接 |\n| --- | --- | --- | --- | --- |`
-    : `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| 模组名称 | 版本 | 端侧 | 外部链接 |\n| --- | --- | --- | --- |`;
+    ? `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| ${t(locale, "export.mdColKind")} | ${t(locale, "export.mdColName")} | ${colVersion} | ${colSide} | ${colLinks} |\n| --- | --- | --- | --- | --- |`
+    : `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| ${t(locale, "export.mdColModName")} | ${colVersion} | ${colSide} | ${colLinks} |\n| --- | --- | --- | --- |`;
+  const mcmodLabel = t(locale, "platform.mcmod");
+  const localOnly = t(locale, "export.localOnly");
   const lines = mods.map((m) => {
     const links = [
       m.links.modrinth ? `[Modrinth](${m.links.modrinth})` : null,
       m.links.curseforge ? `[CurseForge](${m.links.curseforge})` : null,
-      m.links.mcmod ? `[MC百科](${m.links.mcmod})` : null,
+      m.links.mcmod ? `[${mcmodLabel}](${m.links.mcmod})` : null,
     ]
       .filter(Boolean)
       .join(" / ");
+    const sideLabel = translateSideRequirement(m.side, locale);
     if (hybrid) {
-      const kindLabel = m.kind === "plugin" ? "插件" : "模组";
-      return `| ${kindLabel} | ${formatModTitle(m)} | \`${m.version}\` | ${SIDE_META[m.side].label} | ${links || "仅本地"} |`;
+      const kindLabel = t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod");
+      return `| ${kindLabel} | ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${links || localOnly} |`;
     }
-    return `| ${formatModTitle(m)} | \`${m.version}\` | ${SIDE_META[m.side].label} | ${links || "仅本地"} |`;
+    return `| ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${links || localOnly} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;
 }
@@ -328,7 +411,7 @@ export function mergeServerCatalog(input: {
           : (cached?.curseforge?.categories ?? []);
       const categories = override?.categories
         ? override.categories
-        : [...new Set(rawCategories.map((c) => CATEGORY_ZH[c.toLowerCase()] ?? c))];
+        : [...new Set(rawCategories.map((c) => CATEGORY_SLUG_TO_KEY[c.toLowerCase()] ?? c))];
 
       const rawDescription =
         override?.description !== undefined

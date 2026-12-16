@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { buildSearchFallbacks } from "../../domain/catalog.js";
-import { matchesModQuery, parseSearchQuery } from "../../domain/query.js";
-import type { ModItem, ServerCatalog, UiLanguage } from "../../domain/schema.js";
+import { buildSearchFallbacks } from "../../../src/domain/catalog.js";
+import { matchesModQuery, parseSearchQuery } from "../../../src/domain/query.js";
+import type { Locale, ModItem, ServerCatalog } from "../../../src/domain/schema.js";
 import {
   applyTabCompletion,
   buildNextFilterQuery,
@@ -11,7 +11,7 @@ import {
   type PaletteOpHost,
   runPaletteOp,
   serializeKeyHints,
-} from "./commandPalette.js";
+} from "../../../src/ui/shared/commandPalette.js";
 
 function makeMod(overrides: Partial<ModItem> & { id: string; nameEn: string }): ModItem {
   const { id, nameEn, ...rest } = overrides;
@@ -81,19 +81,19 @@ const sampleServers: ServerCatalog[] = [
   },
 ];
 
-function makeContext(inputValue: string, language: UiLanguage = "en"): PaletteContextInput {
+function makeContext(inputValue: string, locale: Locale = "en"): PaletteContextInput {
   return {
     inputValue,
-    language,
+    locale,
     servers: sampleServers,
     activeServer: sampleServers[0],
     sideFilters: [],
     sideCounts: { server: 3, client: 1, unknown: 0 },
     categoryFilters: [],
     availableCategories: [
-      { name: "性能优化", count: 1 },
-      { name: "冒险", count: 1 },
-      { name: "管理", count: 1 },
+      { id: "optimization", label: "性能优化", count: 1 },
+      { id: "adventure", label: "冒险", count: 1 },
+      { id: "management", label: "管理", count: 1 },
     ],
     sortBy: "name",
     sortDir: "asc",
@@ -166,7 +166,7 @@ describe("buildPaletteModel root and colon hinting", () => {
       "Sorts:(Side:)",
     ]);
     const sortHints = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: enSorts.items.length,
       selectedItem: enSorts.items[0] ?? null,
       caretAtEnd: true,
@@ -226,8 +226,8 @@ describe("buildPaletteModel root and colon hinting", () => {
 });
 
 describe("section query builder", () => {
-  const at = (inputValue: string, caret = inputValue.length, language: UiLanguage = "en") => ({
-    ...makeContext(inputValue, language),
+  const at = (inputValue: string, caret = inputValue.length, locale: Locale = "en") => ({
+    ...makeContext(inputValue, locale),
     caret,
   });
 
@@ -418,7 +418,7 @@ describe("structured query evaluation and keybind footer hints", () => {
     expect(selected).not.toBeNull();
 
     const atEnd = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: model.items.length,
       selectedItem: selected,
       caretAtEnd: true,
@@ -426,7 +426,7 @@ describe("structured query evaluation and keybind footer hints", () => {
     expect(atEnd.find((h) => h.id === "autocomplete")?.keys).toEqual(["Tab", "→"]);
 
     const midCursor = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: model.items.length,
       selectedItem: selected,
       caretAtEnd: false,
@@ -436,7 +436,7 @@ describe("structured query evaluation and keybind footer hints", () => {
 
     const queryModel = buildPaletteModel(makeContext("端测:服务端", "zh-CN"));
     const applyHint = getPaletteKeyHints({
-      language: "zh-CN",
+      locale: "zh-CN",
       itemCount: queryModel.items.length,
       selectedItem: queryModel.items[0] ?? null,
       caretAtEnd: true,
@@ -454,7 +454,7 @@ describe("keybind hint set, order, and stability", () => {
     expect(facet).toBeDefined();
 
     const hints = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: model.items.length,
       selectedItem: facet ?? null,
       caretAtEnd: true,
@@ -477,7 +477,7 @@ describe("keybind hint set, order, and stability", () => {
 
   it("never adds Home/End hints, with localized copy", () => {
     const twoItems = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: 2,
       selectedItem: null,
       caretAtEnd: true,
@@ -485,7 +485,7 @@ describe("keybind hint set, order, and stability", () => {
     expect(twoItems.map((h) => h.id)).toEqual(["navigate", "close"]);
 
     const threeItems = getPaletteKeyHints({
-      language: "zh-CN",
+      locale: "zh-CN",
       itemCount: 3,
       selectedItem: null,
       caretAtEnd: true,
@@ -505,7 +505,7 @@ describe("keybind hint set, order, and stability", () => {
       [false, false],
     ] as const) {
       const hints = getPaletteKeyHints({
-        language: "en",
+        locale: "en",
         itemCount: model.items.length,
         selectedItem: selected,
         caretAtEnd,
@@ -519,13 +519,13 @@ describe("keybind hint set, order, and stability", () => {
     }
 
     const atEnd = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: model.items.length,
       selectedItem: selected,
       caretAtEnd: true,
     });
     const midCursor = getPaletteKeyHints({
-      language: "en",
+      locale: "en",
       itemCount: model.items.length,
       selectedItem: selected,
       caretAtEnd: false,
@@ -660,11 +660,11 @@ describe("sort direction commands", () => {
   });
 
   it("keeps root Side: as filter values and only shows directions inside Sorts", () => {
-    for (const [q, language, facetHeading] of [
+    for (const [q, locale, facetHeading] of [
       ["Side:", "en", "Side"],
       ["端侧:", "zh-CN", "端侧"],
     ] as const) {
-      const model = buildPaletteModel(makeContext(q, language));
+      const model = buildPaletteModel(makeContext(q, locale));
       expect(model.mode).toBe("filter-values");
       expect(model.activeFacet).toBe("side");
       expect(model.groups.map((g) => g.id)).toEqual(["filter-values"]);
@@ -802,9 +802,9 @@ describe("smart non-conflicting colon hints", () => {
   const atNff = (
     inputValue: string,
     caret = inputValue.length,
-    language: UiLanguage = "zh-CN",
+    locale: Locale = "zh-CN",
   ): PaletteContextInput => ({
-    ...makeContext(inputValue, language),
+    ...makeContext(inputValue, locale),
     servers: [nffServer, ...sampleServers],
     activeServer: nffServer,
     caret,
@@ -932,8 +932,8 @@ describe("smart non-conflicting colon hints", () => {
 });
 
 describe("query builder completeness, multi-clause sections, and edge cases", () => {
-  const at = (inputValue: string, caret = inputValue.length, language: UiLanguage = "en") => ({
-    ...makeContext(inputValue, language),
+  const at = (inputValue: string, caret = inputValue.length, locale: Locale = "en") => ({
+    ...makeContext(inputValue, locale),
     caret,
   });
 

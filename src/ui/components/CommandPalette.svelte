@@ -34,7 +34,7 @@
     runPaletteOp,
     serializeKeyHints,
   } from "../shared/commandPalette.js";
-  import { getCopy } from "../shared/i18n.js";
+  import { t } from "../../i18n/index.js";
   import { queryActiveSegmentIndexes, tokenizeQueryHighlight } from "../shared/queryHighlight.js";
 
   let {
@@ -58,14 +58,12 @@
   let stableHints = $state<PaletteKeyHint[]>([]);
   let lastHintsSig = "";
 
-  const t = $derived(getCopy(store.language));
-  const isEn = $derived(store.language === "en");
 
   const model = $derived(
     buildPaletteModel({
       inputValue: searchValue,
       caret: caretIndex,
-      language: store.language,
+      locale: store.locale,
       servers: store.servers,
       activeServer: store.activeServer,
       sideFilters: store.sideFilters,
@@ -124,7 +122,7 @@
   $effect(() => {
     if (!open) return;
     const nextHints = getPaletteKeyHints({
-      language: store.language,
+      locale: store.locale,
       itemCount: enabledItems.length,
       selectedItem,
       caretAtEnd,
@@ -334,13 +332,9 @@
     <Dialog.Content
       class="commandPaletteContent fixed left-1/2 top-[12vh] z-50 w-[min(660px,92vw)] -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"
     >
-      <Dialog.Title class="sr-only">{t.commandPalette}</Dialog.Title>
+      <Dialog.Title class="sr-only">{t(store.locale, "palette.title")}</Dialog.Title>
       <Dialog.Description class="sr-only">
-        {
-          isEn
-          ? "Run actions, sort or filter mods, build structured queries, or open mod links."
-          : "执行快捷操作、排序或筛选模组、构建组合查询或跳转模组外链。"
-        }
+        {t(store.locale, "palette.description")}
       </Dialog.Description>
 
       <div class="flex flex-col">
@@ -368,7 +362,7 @@
               bind:value={searchValue}
               rows={1}
               role="combobox"
-              aria-label={t.commandPalette}
+              aria-label={t(store.locale, "palette.title")}
               aria-expanded="true"
               aria-autocomplete="list"
               aria-controls="command-palette-listbox"
@@ -376,7 +370,7 @@
               autocomplete="off"
               autocorrect="off"
               spellcheck={false}
-              placeholder={isEn ? "Type : for hints" : "输入冒号获取提示"}
+              placeholder={t(store.locale, "palette.inputPlaceholder")}
               onkeydown={handleInputKeydown}
               oninput={() => {
                 syncCaretState();
@@ -403,14 +397,12 @@
           bind:this={listEl}
           id="command-palette-listbox"
           role="listbox"
-          aria-label={t.commandPalette}
+          aria-label={t(store.locale, "palette.title")}
           class="max-h-[400px] overflow-y-auto p-1.5"
         >
           {#if model.items.length === 0}
             <div class="commandPaletteEmpty py-10 text-center text-xs text-muted-foreground">
-              {
-                isEn ? "No matching commands, filters, or mods." : "没有匹配的命令、筛选条件或模组。"
-              }
+              {t(store.locale, "palette.empty")}
             </div>
           {:else}
             {#each model.groups as group, groupIdx (group.id)}
@@ -531,7 +523,7 @@
             {/each}
           </div>
           <span class="hidden sm:inline font-mono text-[10px] opacity-70">
-            {isEn ? "AND / OR / NOT" : "支持 AND / OR / NOT"}
+            {t(store.locale, "palette.booleanHint")}
           </span>
         </div>
       </div>

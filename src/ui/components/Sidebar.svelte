@@ -2,11 +2,11 @@
   import { Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
+  import { t, translateSideTag, translateTheme } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
   import { Separator } from "../shadcn/separator/index.js";
-  import { getCopy } from "../shared/i18n.js";
 
   let {
     store,
@@ -19,7 +19,6 @@
   } = $props();
 
   let mobileDrawerOpen = $state(false);
-  const t = $derived(getCopy(store.language));
   const isMac =
     typeof navigator !== "undefined" &&
     /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
@@ -32,7 +31,7 @@
       variant="outline"
       size="icon-sm"
       onclick={() => (mobileDrawerOpen = !mobileDrawerOpen)}
-      aria-label={t.toggleSidebar}
+      aria-label={t(store.locale, "sidebar.toggle")}
     >
       {#if mobileDrawerOpen}
         <X />
@@ -40,14 +39,14 @@
         <Menu />
       {/if}
     </Button>
-    <span class="text-sm font-semibold">{t.siteTitle}</span>
+    <span class="text-sm font-semibold">{t(store.locale, "app.title")}</span>
   </div>
   <Button
     variant="outline"
     size="icon-sm"
     onclick={onOpenSettings}
-    aria-label={t.settings}
-    data-tooltip={t.settings}
+    aria-label={t(store.locale, "settings.open")}
+    data-tooltip={t(store.locale, "settings.open")}
     data-tooltip-side="bottom"
   >
     <Settings />
@@ -63,12 +62,14 @@
 >
   <div class="space-y-5">
     <div class="hidden lg:flex items-center justify-between gap-2">
-      <h1 class="text-sm font-semibold tracking-tight">{t.siteTitle}</h1>
+      <h1 class="text-sm font-semibold tracking-tight">{t(store.locale, "app.title")}</h1>
     </div>
 
     <!-- Server List -->
     <section class="space-y-1.5">
-      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">{t.serverList}</h2>
+      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">
+        {t(store.locale, "sidebar.servers")}
+      </h2>
       <div class="space-y-1">
         {#each store.servers as srv (srv.id)}
           {@const active = store.activeServer?.id === srv.id}
@@ -156,14 +157,16 @@
     <!-- Side Requirement Multi-Select Checkboxes (Always 4 Rows) -->
     <section class="space-y-1.5">
       <div class="flex items-center justify-between px-1">
-        <h2 class="text-[11px] font-medium text-muted-foreground">{t.sideTitle}</h2>
+        <h2 class="text-[11px] font-medium text-muted-foreground">
+          {t(store.locale, "sidebar.side")}
+        </h2>
         {#if store.sideFilters.length > 0}
           <button
             type="button"
             onclick={() => store.clearSideFilters()}
             class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
           >
-            {t.clear}
+            {t(store.locale, "sidebar.clear")}
           </button>
         {/if}
       </div>
@@ -181,7 +184,7 @@
               checked={store.sideFilters.length === 0}
               onCheckedChange={() => store.clearSideFilters()}
             />
-            <span>{t.all}</span>
+            <span>{t(store.locale, "sidebar.all")}</span>
           </span>
           <span class="font-mono text-[11px] text-muted-foreground">
             {store.activeServer?.mods.length ?? 0}
@@ -202,7 +205,7 @@
           >
             <span class="flex items-center gap-2">
               <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
-              <span>{t.sideTagLabels[side]}</span>
+              <span>{translateSideTag(side, store.locale)}</span>
             </span>
             <span class="font-mono text-[11px] text-muted-foreground">{count}</span>
           </label>
@@ -216,7 +219,11 @@
       <section class="space-y-1.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-[11px] font-medium text-muted-foreground">
-            {store.isActiveHybrid ? t.categories : t.modCategories}
+            {
+              store.isActiveHybrid
+              ? t(store.locale, "sidebar.categories")
+              : t(store.locale, "sidebar.modCategories")
+            }
           </h2>
           {#if store.categoryFilters.length > 0}
             <button
@@ -224,16 +231,16 @@
               onclick={() => store.clearCategoryFilters()}
               class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              {t.clear}
+              {t(store.locale, "sidebar.clear")}
             </button>
           {/if}
         </div>
         <div class="flex flex-wrap gap-1.5">
-          {#each store.availableCategories as cat (cat.name)}
-            {@const active = store.categoryFilters.includes(cat.name)}
+          {#each store.availableCategories as cat (cat.id)}
+            {@const active = store.categoryFilters.includes(cat.id)}
             <button
               type="button"
-              onclick={() => store.toggleCategoryFilter(cat.name)}
+              onclick={() => store.toggleCategoryFilter(cat.id)}
               aria-pressed={active}
               class={[
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] transition-colors cursor-pointer",
@@ -242,7 +249,7 @@
                   : "bg-background text-muted-foreground hover:text-foreground",
               ].join(" ")}
             >
-              <span>{cat.name}</span>
+              <span>{cat.label}</span>
               <span class="font-mono text-[10px] opacity-70">{cat.count}</span>
             </button>
           {/each}
@@ -261,7 +268,7 @@
       >
         <span class="flex items-center gap-1.5">
           <Terminal class="size-3.5" />
-          <span>{t.commandPalette}</span>
+          <span>{t(store.locale, "palette.title")}</span>
         </span>
         <span class="flex shrink-0 items-center gap-1">
           <kbd
@@ -280,12 +287,12 @@
     >
       <span class="flex items-center gap-1.5">
         <Settings class="size-3.5" />
-        <span>{t.settings}</span>
+        <span>{t(store.locale, "settings.open")}</span>
       </span>
       <span
         class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
       >
-        {t.themeShort[store.theme]}
+        {translateTheme(store.theme, store.locale)}
       </span>
     </button>
   </div>

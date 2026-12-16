@@ -4,7 +4,7 @@ import {
   queryActiveSegmentIndexes,
   querySegmentIndexAt,
   tokenizeQueryHighlight,
-} from "./queryHighlight.js";
+} from "../../../src/ui/shared/queryHighlight.js";
 
 function nonPlainColors(segments: QuerySegment[]): Array<number | undefined> {
   return segments

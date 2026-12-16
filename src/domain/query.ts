@@ -1,11 +1,14 @@
+import { DEFAULT_LOCALE, translateCategory, translateSideTag } from "../i18n/index.js";
 import {
   type ActiveSortField,
-  CATEGORY_ZH,
+  CANONICAL_CATEGORY_KEYS,
   type CommandCategory,
   type FilterFacet,
+  type Locale,
   type ModItem,
+  normalizeCategoryKey,
   type ServerCatalog,
-  SIDE_TAG_LABELS,
+  SIDE_FACET_ORDER,
   type SideTag,
   type SortDir,
 } from "./schema.js";
@@ -564,7 +567,7 @@ export function parseSearchQuery(input: string): QueryNode | null {
   return parseQueryPlan(input).filter;
 }
 
-function matchesText(mod: ModItem, qRaw: string): boolean {
+function matchesText(mod: ModItem, qRaw: string, locale: Locale): boolean {
   const q = qRaw.trim().toLowerCase();
   if (!q) return true;
   return (
@@ -573,32 +576,46 @@ function matchesText(mod: ModItem, qRaw: string): boolean {
     mod.modId.toLowerCase().includes(q) ||
     mod.filename.toLowerCase().includes(q) ||
     (mod.description?.toLowerCase().includes(q) ?? false) ||
-    mod.categories.some((c) => c.toLowerCase().includes(q))
+    mod.categories.some(
+      (c) =>
+        c.toLowerCase().includes(q) ||
+        normalizeCategoryKey(c).toLowerCase().includes(q) ||
+        translateCategory(c, locale).toLowerCase().includes(q),
+    )
   );
 }
 
-function matchesSideValue(mod: ModItem, rawValue: string): boolean {
+function matchesSideValue(mod: ModItem, rawValue: string, locale: Locale): boolean {
   const alias = resolveSideAlias(rawValue);
   if (alias) {
     return getSideTags(mod.side).includes(alias);
   }
   const q = rawValue.trim().toLowerCase();
   if (!q) return true;
-  const tagMatched = getSideTags(mod.side).some((tag) =>
-    SIDE_TAG_LABELS[tag].toLowerCase().includes(q),
+  const tags = getSideTags(mod.side);
+  const tagMatched = SIDE_FACET_ORDER.some(
+    (tag) => tags.includes(tag) && translateSideTag(tag, locale).toLowerCase().includes(q),
   );
   return (
     tagMatched || mod.side.toLowerCase().includes(q) || mod.sideDetail.toLowerCase().includes(q)
   );
 }
 
-function matchesCategoryValue(mod: ModItem, rawValue: string): boolean {
+function matchesCategoryValue(mod: ModItem, rawValue: string, locale: Locale): boolean {
   const q = rawValue.trim().toLowerCase();
   if (!q) return true;
-  const mappedZh = CATEGORY_ZH[q]?.toLowerCase();
+  const normalized = normalizeCategoryKey(rawValue.trim());
+  const canonical = (CANONICAL_CATEGORY_KEYS as readonly string[]).includes(normalized)
+    ? normalized
+    : null;
   return mod.categories.some((cat) => {
-    const lower = cat.toLowerCase();
-    return lower.includes(q) || (mappedZh !== undefined && lower.includes(mappedZh));
+    const key = normalizeCategoryKey(cat);
+    return (
+      cat.toLowerCase().includes(q) ||
+      key.toLowerCase().includes(q) ||
+      (canonical !== null && key === canonical) ||
+      translateCategory(cat, locale).toLowerCase().includes(q)
+    );
   });
 }
 
@@ -610,8 +627,12 @@ function isWildcardValue(rawValue: string): boolean {
 export function matchesModQuery(
   mod: ModItem,
   node: QueryNode,
-  context?: { server?: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion"> },
+  context?: {
+    server?: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">;
+    locale?: Locale;
+  },
 ): boolean {
+  const locale = context?.locale ?? DEFAULT_LOCALE;
   switch (node.type) {
     case "and":
       return matchesModQuery(mod, node.left, context) && matchesModQuery(mod, node.right, context);
@@ -620,19 +641,19 @@ export function matchesModQuery(
     case "not":
       return !matchesModQuery(mod, node.operand, context);
     case "text":
-      return matchesText(mod, node.value);
+      return matchesText(mod, node.value, locale);
     case "field": {
       switch (node.field) {
         case "side":
-          return matchesSideValue(mod, node.value);
+          return matchesSideValue(mod, node.value, locale);
         case "category":
-          return matchesCategoryValue(mod, node.value);
+          return matchesCategoryValue(mod, node.value, locale);
         case "mod":
           if (mod.kind === "plugin") return false;
-          return isWildcardValue(node.value) ? true : matchesText(mod, node.value);
+          return isWildcardValue(node.value) ? true : matchesText(mod, node.value, locale);
         case "plugin":
           if (mod.kind !== "plugin") return false;
-          return isWildcardValue(node.value) ? true : matchesText(mod, node.value);
+          return isWildcardValue(node.value) ? true : matchesText(mod, node.value, locale);
         case "server": {
           const q = node.value.trim().toLowerCase();
           if (context?.server) {
@@ -642,7 +663,7 @@ export function matchesModQuery(
             if (matchesServer) return true;
           }
           if (resolveSideAlias(node.value) !== null) {
-            return matchesSideValue(mod, node.value);
+            return matchesSideValue(mod, node.value, locale);
           }
           return false;
         }
