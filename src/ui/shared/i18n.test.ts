@@ -14,7 +14,7 @@ describe("webpage i18n and layout registry", () => {
     expect(zh.commandCategories).toEqual({
       actions: "快捷操作",
       sorts: "排序",
-      filters: "过滤器",
+      filters: "过滤",
     });
     expect(en.commandCategories).toEqual({
       actions: "Actions",

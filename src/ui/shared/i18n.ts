@@ -121,7 +121,7 @@ const ZH_COPY: UiCopy = {
   commandCategories: {
     actions: "快捷操作",
     sorts: "排序",
-    filters: "过滤器",
+    filters: "过滤",
   },
   sortFieldLabels: {
     name: "名称",

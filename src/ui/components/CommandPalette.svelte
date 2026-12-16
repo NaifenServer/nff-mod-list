@@ -376,9 +376,7 @@
               autocomplete="off"
               autocorrect="off"
               spellcheck={false}
-              placeholder={isEn
-              ? "Type : or build Filters:(...) / Sorts:(...)"
-              : "输入 : 或构建 Filters:(...) / Sorts:(...)"}
+              placeholder={isEn ? "Type : for hints" : "输入冒号获取提示"}
               onkeydown={handleInputKeydown}
               oninput={() => {
                 syncCaretState();
@@ -533,7 +531,7 @@
             {/each}
           </div>
           <span class="hidden sm:inline font-mono text-[10px] opacity-70">
-            {isEn ? "AND / OR / NOT · :" : "支持 AND / OR / NOT · :"}
+            {isEn ? "AND / OR / NOT" : "支持 AND / OR / NOT"}
           </span>
         </div>
       </div>

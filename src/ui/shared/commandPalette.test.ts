@@ -135,7 +135,7 @@ describe("buildPaletteModel root and colon hinting", () => {
       ]);
 
       const zhModel = buildPaletteModel(makeContext(q, "zh-CN"));
-      expect(zhModel.groups.map((g) => g.heading)).toEqual(["快捷操作", "排序", "过滤器"]);
+      expect(zhModel.groups.map((g) => g.heading)).toEqual(["快捷操作", "排序", "过滤"]);
       const zhSorts = zhModel.groups[1]?.items ?? [];
       expect(zhSorts.map((i) => i.primaryText)).toEqual(["名称", "端侧"]);
       expect(zhSorts.map((i) => i.fillRule)).toEqual(["query", "query"]);
