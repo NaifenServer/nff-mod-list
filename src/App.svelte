@@ -9,6 +9,7 @@
   import ServerHeader from "./ui/components/ServerHeader.svelte";
   import SettingsModal from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
+  import DataTableLayout from "./ui/layouts/table/DataTableLayout.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
   import { preloadRemoteFonts } from "./ui/shared/fonts.js";
@@ -40,6 +41,8 @@
   <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
     {t(store.locale, "app.loadFailed", { error: store.loadError })}
   </div>
+{:else if store.layout === "table"}
+  <DataTableLayout {store} locale={store.locale} onOpenSettings={() => (settingsOpen = true)} />
 {:else}
   <div class="h-dvh overflow-hidden flex flex-col lg:flex-row">
     <Sidebar {store} onOpenSettings={() => (settingsOpen = true)} />
