@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PublishedCatalog } from "../../domain/schema.js";
-import { collectLatinFontSample, FONTS_READY_CLASS, preloadRemoteFonts } from "./fonts.js";
+import type { PublishedCatalog } from "../../../src/domain/schema.js";
+import {
+  collectLatinFontSample,
+  FONTS_READY_CLASS,
+  preloadRemoteFonts,
+} from "../../../src/ui/shared/fonts.js";
 
 function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
   return {

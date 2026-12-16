@@ -1,25 +1,23 @@
 <script lang="ts">
   import { isHybridServer } from "../../../domain/catalog.js";
-  import type { ServerCatalog, UiLanguage } from "../../../domain/schema.js";
-  import { getTableCopy } from "./copy.js";
+  import type { Locale, ServerCatalog } from "../../../domain/schema.js";
+  import { t } from "../../../i18n/index.js";
 
   let {
     servers,
     activeServerId,
-    language = "zh-CN",
+    locale,
     onSelect,
   }: {
     servers: readonly ServerCatalog[];
     activeServerId: string;
-    language?: UiLanguage;
+    locale: Locale;
     onSelect: (serverId: string) => void;
   } = $props();
-
-  const tc = $derived(getTableCopy(language));
 </script>
 
 <nav
-  aria-label={tc.sheetTabsAriaLabel}
+  aria-label={t(locale, "table.sheetTabsAriaLabel")}
   class="flex h-9 shrink-0 items-end overflow-x-auto border-t border-border bg-muted/60 px-2 pt-1"
 >
   <div class="flex items-end gap-0.5" role="tablist">

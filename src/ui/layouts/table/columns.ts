@@ -8,8 +8,29 @@ import {
   tableFeatures,
 } from "@tanstack/svelte-table";
 import type { ModItem } from "../../../domain/schema.js";
-import type { TableColumnId } from "./copy.js";
+import type { MessageKey } from "../../../i18n/index.js";
 import TableCellIcon from "./TableCellIcon.svelte";
+
+export type TableColumnId =
+  | "icon"
+  | "nameZh"
+  | "nameEn"
+  | "version"
+  | "side"
+  | "categories"
+  | "filename"
+  | "links";
+
+export const TABLE_COLUMN_LABEL_KEYS: Record<TableColumnId, MessageKey> = {
+  icon: "table.colIcon",
+  nameZh: "table.colNameZh",
+  nameEn: "table.colNameEn",
+  version: "table.colVersion",
+  side: "table.colSide",
+  categories: "table.colCategories",
+  filename: "table.colFilename",
+  links: "table.colLinks",
+};
 
 export interface ModColumnMeta {
   id: TableColumnId;
@@ -57,7 +78,6 @@ export function createLedgerColumns() {
   return helper.columns([
     helper.display({
       id: "icon",
-      header: "",
       enableSorting: false,
       enableHiding: true,
       cell: (ctx) =>
@@ -73,7 +93,6 @@ export function createLedgerColumns() {
     }),
     helper.accessor((row) => row.nameZh ?? row.nameEn, {
       id: "nameZh",
-      header: "中文名",
       enableHiding: false,
       enableSorting: false,
       meta: {
@@ -84,7 +103,6 @@ export function createLedgerColumns() {
     }),
     helper.accessor("nameEn", {
       id: "nameEn",
-      header: "English",
       sortFn: compareZhString,
       meta: {
         id: "nameEn",
@@ -94,7 +112,6 @@ export function createLedgerColumns() {
     }),
     helper.accessor("version", {
       id: "version",
-      header: "版本",
       sortFn: compareZhString,
       meta: {
         id: "version",
@@ -104,7 +121,6 @@ export function createLedgerColumns() {
     }),
     helper.accessor("side", {
       id: "side",
-      header: "端侧",
       enableSorting: false,
       meta: {
         id: "side",
@@ -115,7 +131,6 @@ export function createLedgerColumns() {
     }),
     helper.accessor((row) => row.categories.join(" / "), {
       id: "categories",
-      header: "分类",
       sortFn: compareCategories,
       meta: {
         id: "categories",
@@ -126,7 +141,6 @@ export function createLedgerColumns() {
     }),
     helper.accessor("filename", {
       id: "filename",
-      header: "文件名",
       sortFn: compareZhString,
       meta: {
         id: "filename",
@@ -136,7 +150,6 @@ export function createLedgerColumns() {
     }),
     helper.display({
       id: "links",
-      header: "链接",
       enableSorting: false,
       meta: {
         id: "links",

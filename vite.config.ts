@@ -9,6 +9,6 @@ export default defineConfig({
   plugins: [tailwindcss(), svelte()],
   test: {
     environment: "node",
-    include: ["src/**/*.test.ts"],
+    include: ["tests/**/*.test.ts"],
   },
 });

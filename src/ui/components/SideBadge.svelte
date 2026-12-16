@@ -1,21 +1,21 @@
 <script lang="ts">
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
-  import type { SideRequirement, SideTag, UiLanguage } from "../../domain/schema.js";
+  import type { Locale, SideRequirement, SideTag } from "../../domain/schema.js";
   import { getSideTags } from "../../domain/side.js";
+  import { t, translateSideDetail, translateSideTag } from "../../i18n/index.js";
   import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/badge/index.js";
-  import { getCopy } from "../shared/i18n.js";
 
   let {
     side,
     detail = "",
     activeSides = [],
-    language = "zh-CN",
+    locale,
     onToggleSide,
   }: {
     side: SideRequirement;
     detail?: string;
     activeSides?: readonly SideTag[];
-    language?: UiLanguage;
+    locale: Locale;
     onToggleSide?: (side: SideTag) => void;
   } = $props();
 
@@ -26,20 +26,23 @@
   };
 
   const tags = $derived(getSideTags(side));
-  const t = $derived(getCopy(language));
+  const resolvedDetail = $derived(translateSideDetail(detail, locale));
 </script>
 
 <span class="inline-flex items-center gap-1">
   {#each tags as tag (tag)}
-    {@const label = t.sideTagLabels[tag]}
+    {@const label = translateSideTag(tag, locale)}
     {#if onToggleSide}
       {@const active = activeSides.includes(tag)}
-      {@const baseTip = detail || label}
+      {@const baseTip = resolvedDetail || label}
       <button
         type="button"
         onclick={() => onToggleSide(tag)}
         aria-pressed={active}
-        data-tooltip={`${baseTip} (${active ? t.clickToClearFilter : t.clickToFilter})`}
+        data-tooltip={`${baseTip} (${t(
+          locale,
+          active ? "mod.clickToClearFilter" : "mod.clickToFilter",
+        )})`}
         data-tooltip-side="top"
         class={[
           badgeVariants({ variant: variantMap[tag] }),
@@ -59,7 +62,7 @@
     {:else}
       <Badge
         variant={variantMap[tag]}
-        data-tooltip={detail || label}
+        data-tooltip={resolvedDetail || label}
         data-tooltip-side="top"
       >
         {#if tag === "server"}

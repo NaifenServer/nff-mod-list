@@ -1,0 +1,188 @@
+{
+  "app": {
+    "title": "NFF Mod Directory",
+    "loading": "Loading mod directory...",
+    "loadFailed": "Failed to load: {error}",
+    "loadErrorFallback": "Failed to load catalog data"
+  },
+  "sidebar": {
+    "toggle": "Toggle sidebar",
+    "servers": "Servers",
+    "side": "Side",
+    "clear": "Clear",
+    "all": "All",
+    "categories": "Categories",
+    "modCategories": "Mod Categories"
+  },
+  "settings": {
+    "open": "Settings",
+    "title": "Webpage Settings",
+    "description": "Configure site-wide appearance, page layout, and interface language.",
+    "appearance": "Appearance",
+    "layout": "Layout",
+    "language": "Language",
+    "close": "Close"
+  },
+  "layout": {
+    "defaultLabel": "Default List",
+    "defaultDesc": "Sidebar filters with virtualized mod list",
+    "tableLabel": "Data Table",
+    "tableDesc": "Dense spreadsheet view with column toggles, header filters, and expandable rows"
+  },
+  "language": {
+    "en": "English",
+    "zhCN": "简体中文"
+  },
+  "header": {
+    "singleSummary_one": "{count} mod",
+    "singleSummary_other": "{count} mods",
+    "hybridSummary": "{total} total ({modsText} + {pluginsText})",
+    "modsCount_one": "{count} mod",
+    "modsCount_other": "{count} mods",
+    "pluginsCount_one": "{count} plugin",
+    "pluginsCount_other": "{count} plugins",
+    "lastSynced": "Last synced {time}",
+    "portLabel": "Port:",
+    "copyPortTooltip": "Copy port"
+  },
+  "toolbar": {
+    "searchPlaceholder": "Search mod Chinese/English name, description, or filename...",
+    "searchPlaceholderHybrid": "Search Chinese/English name, description, or filename...",
+    "modsJump": "Mods ({count})",
+    "pluginsJump": "Plugins ({count})",
+    "showingCount": "Showing {shown}/{total}",
+    "sortName": "Name",
+    "sortSide": "Side"
+  },
+  "table": {
+    "columnsButton": "Columns",
+    "showColumnsTitle": "Visible Columns",
+    "showAllColumns": "Show All",
+    "colIcon": "Icon",
+    "colNameZh": "Chinese Name",
+    "colNameEn": "English Name",
+    "colVersion": "Version",
+    "colSide": "Side",
+    "colCategories": "Categories",
+    "colFilename": "Filename",
+    "colLinks": "Links",
+    "iconHeaderShort": "Icon",
+    "filterColumn": "Filter {column}",
+    "filterSideTitle": "Filter Side",
+    "filterCategoryTitle": "Filter Category",
+    "filterCategoryPlaceholder": "Filter categories...",
+    "filterMultiHint": "Multi",
+    "noFilterMatches": "No matches",
+    "sortPrefix": "Sort:",
+    "modsLabel": "Mods",
+    "pluginsLabel": "Plugins",
+    "modsUnit": "mods",
+    "hybridUnit": "({mods} mods / {plugins} plugins)",
+    "shownPrefix": "Showing",
+    "noDescription": "No description available.",
+    "uncategorized": "Uncategorized",
+    "sideChip": "Side: {side}",
+    "categoryChip": "Cat: {category}",
+    "sideDetailLabel": "Side detail:",
+    "categoriesLabel": "Categories:",
+    "modIdLabel": "Mod ID:",
+    "loaderLabel": "Loader:",
+    "fullFilenameLabel": "Filename:",
+    "externalPagesLabel": "External Links",
+    "searchSuffix": " Search",
+    "collapseGroup": "Click to collapse",
+    "expandGroup": "Click to expand",
+    "sheetTabsAriaLabel": "Server sheets"
+  },
+  "list": {
+    "emptyMods": "No matching mods.",
+    "emptyHybrid": "No matching entries.",
+    "resetFilters": "Reset all filters",
+    "modsSection": "Mods · {loader}",
+    "pluginsSection": "Plugins · {loader}",
+    "serverOnlyNote": "Server only"
+  },
+  "mod": {
+    "missingZhBadge": "No zh-CN",
+    "clickToFilter": "Click to filter",
+    "clickToClearFilter": "Click to clear filter"
+  },
+  "platform": {
+    "mcmod": "MCMOD",
+    "homepageTooltip": "{platform} project page",
+    "searchTooltip": "Search on {platform}"
+  },
+  "export": {
+    "textButton": "Export Text",
+    "textTooltip": "Export as plain text",
+    "markdownButton": "Export Markdown",
+    "markdownTooltip": "Export as Markdown",
+    "textHeaderMods_one": "{serverName} [{loader} {mcVersion}] ({count} mod)",
+    "textHeaderMods_other": "{serverName} [{loader} {mcVersion}] ({count} mods)",
+    "textHeaderHybrid_one": "{serverName} [{loader} {mcVersion}] ({count} item)",
+    "textHeaderHybrid_other": "{serverName} [{loader} {mcVersion}] ({count} items)",
+    "kindMod": "Mod",
+    "kindPlugin": "Plugin",
+    "mdColKind": "Kind",
+    "mdColName": "Name",
+    "mdColModName": "Mod Name",
+    "mdColVersion": "Version",
+    "mdColSide": "Side",
+    "mdColLinks": "Links",
+    "localOnly": "Local only"
+  },
+  "toast": {
+    "portCopied": "Copied port: {port}",
+    "clipboardUnavailable": "Clipboard unavailable; check browser permissions",
+    "exported_one": "Exported {count} item: {filename}",
+    "exported_other": "Exported {count} items: {filename}",
+    "exportedMods_one": "Exported {count} mod: {filename}",
+    "exportedMods_other": "Exported {count} mods: {filename}"
+  },
+  "theme": {
+    "auto": "Follow system",
+    "light": "Light mode",
+    "dark": "Dark mode"
+  },
+  "side": {
+    "server": "Server",
+    "client": "Client",
+    "unknown": "Unknown"
+  },
+  "sideRequirement": {
+    "both_required": "Server / Client",
+    "server_only": "Server",
+    "client_optional": "Client",
+    "client_only": "Client",
+    "unknown": "Unknown"
+  },
+  "sideDetail": {
+    "manualOverride": "Manual override",
+    "jarMetadata": "Inferred from JAR metadata",
+    "pluginServerOnly": "Plugin: server-only",
+    "pluginLoaderServerOnly": "{loader} plugin: server-only",
+    "unverified": "Side unverified"
+  },
+  "category": {
+    "technology": "Technology",
+    "utility": "Utility",
+    "library": "Library",
+    "mobs": "Mobs",
+    "optimization": "Optimization",
+    "storage": "Storage",
+    "magic": "Magic",
+    "adventure": "Adventure",
+    "worldgen": "Worldgen",
+    "decoration": "Decoration",
+    "food": "Food",
+    "equipment": "Equipment",
+    "management": "Management",
+    "social": "Social",
+    "game-mechanics": "Game Mechanics",
+    "cursed": "Cursed",
+    "economy": "Economy",
+    "minigame": "Minigame",
+    "transportation": "Transportation",
+    "addons": "Addons"
+  }
+}

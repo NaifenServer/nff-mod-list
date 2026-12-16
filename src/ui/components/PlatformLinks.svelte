@@ -1,9 +1,10 @@
 <script lang="ts">
   import { Search } from "@lucide/svelte";
-  import type { ModItem } from "../../domain/schema.js";
+  import type { Locale, ModItem } from "../../domain/schema.js";
+  import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
 
-  let { mod }: { mod: ModItem } = $props();
+  let { mod, locale }: { mod: ModItem; locale: Locale } = $props();
 
   const items = $derived([
     {
@@ -26,7 +27,7 @@
     },
     {
       key: "mcmod" as const,
-      label: "MC百科",
+      label: t(locale, "platform.mcmod"),
       direct: mod.links.mcmod,
       fallback: mod.searchFallbacks.mcmod,
       accentClass: "hover:border-sky-500/50 hover:text-sky-600 dark:hover:text-sky-400",
@@ -39,7 +40,9 @@
   {#each items as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
-    {@const tip = isDirect ? `${item.label}模组主页` : `在${item.label}搜索`}
+    {@const tip = isDirect
+    ? t(locale, "platform.homepageTooltip", { platform: item.label })
+    : t(locale, "platform.searchTooltip", { platform: item.label })}
     <Button
       variant="outline"
       size="xs"

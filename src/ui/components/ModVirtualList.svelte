@@ -2,9 +2,9 @@
   import { RotateCcw } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { get } from "svelte/store";
-  import type { ModItem, SideTag, UiLanguage } from "../../domain/schema.js";
+  import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
+  import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
-  import { getCopy } from "../shared/i18n.js";
   import ModRow from "./ModRow.svelte";
 
   let {
@@ -12,7 +12,7 @@
     serverId,
     selectedSides = [],
     selectedCategories = [],
-    language = "zh-CN",
+    locale,
     onToggleSide,
     onToggleCategory,
     onResetFilters,
@@ -21,13 +21,11 @@
     serverId: string;
     selectedSides?: readonly SideTag[];
     selectedCategories?: readonly string[];
-    language?: UiLanguage;
+    locale: Locale;
     onToggleSide?: (side: SideTag) => void;
     onToggleCategory?: (category: string) => void;
     onResetFilters: () => void;
   } = $props();
-
-  const t = $derived(getCopy(language));
 
   let listElement = $state<HTMLDivElement | null>(null);
   let lastServerId = "";
@@ -81,10 +79,10 @@
 
 {#if mods.length === 0}
   <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
-    <p class="mb-2">{t.emptyMods}</p>
+    <p class="mb-2">{t(locale, "list.emptyMods")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw />
-      <span>{t.resetFilters}</span>
+      <span>{t(locale, "list.resetFilters")}</span>
     </Button>
   </div>
 {:else}
@@ -104,9 +102,9 @@
           >
             <ModRow
               {mod}
+              {locale}
               {selectedSides}
               {selectedCategories}
-              {language}
               {onToggleSide}
               {onToggleCategory}
             />

@@ -26,23 +26,24 @@
   } from "@tanstack/svelte-table";
   import { getServerLoaders } from "../../../domain/catalog.js";
   import {
+    type Locale,
     type ModItem,
     SIDE_FACET_ORDER,
     type SideTag,
   } from "../../../domain/schema.js";
+  import { t, translateCategory, translateSideTag } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import SideBadge from "../../components/SideBadge.svelte";
   import { Badge, badgeVariants } from "../../shadcn/badge/index.js";
   import { Button } from "../../shadcn/button/index.js";
   import { Input } from "../../shadcn/input/index.js";
-  import { getCopy } from "../../shared/i18n.js";
   import {
     createLedgerColumns,
     type LedgerFeatures,
     ledgerFeatures,
     type ModColumnMeta,
+    TABLE_COLUMN_LABEL_KEYS,
   } from "./columns.js";
-  import { getTableCopy } from "./copy.js";
   import TableCellLinks from "./TableCellLinks.svelte";
   import TableDetailRow from "./TableDetailRow.svelte";
   import TableHeaderFilterPopover, { type FilterOption } from "./TableHeaderFilterPopover.svelte";
@@ -51,15 +52,15 @@
 
   let {
     store,
+    locale,
     onOpenSettings,
   }: {
     store: CatalogStore;
+    locale: Locale;
     onOpenSettings: () => void;
   } = $props();
 
   const columns = createLedgerColumns();
-  const t = $derived(getCopy(store.language));
-  const tc = $derived(getTableCopy(store.language));
 
   const [localSorting, setLocalSorting] = createTableState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = createTableState<ColumnVisibilityState>({});
@@ -241,15 +242,15 @@
   const sideOptions = $derived<FilterOption[]>(
     SIDE_FACET_ORDER.map((tag) => ({
       value: tag,
-      label: t.sideTagLabels[tag],
+      label: translateSideTag(tag, locale),
       count: store.sideCounts[tag],
     })),
   );
 
   const categoryOptions = $derived<FilterOption[]>(
     store.availableCategories.map((cat) => ({
-      value: cat.name,
-      label: cat.name,
+      value: cat.id,
+      label: cat.label,
       count: cat.count,
     })),
   );
@@ -262,18 +263,25 @@
   );
 
   const loaders = $derived(store.activeServer ? getServerLoaders(store.activeServer) : []);
-  const modLoaderName = $derived(loaders.find((l) => l.kind === "mod")?.name ?? t.modsLabel);
-  const pluginLoaderName = $derived(loaders.find((l) => l.kind === "plugin")?.name ?? t.pluginsLabel);
+  const modLoaderName = $derived(
+    loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "table.modsLabel"),
+  );
+  const pluginLoaderName = $derived(
+    loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "table.pluginsLabel"),
+  );
 
   const activeSortLabel = $derived.by(() => {
     const activeLocal = localSorting();
     if (activeLocal.length > 0) {
       const col = allLeafColumns.find((c) => c.id === activeLocal[0].id);
       const meta = col?.columnDef.meta as ModColumnMeta | undefined;
-      const label = meta ? tc.columnLabels[meta.id] : activeLocal[0].id;
+      const label = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : activeLocal[0].id;
       return `${label} ${activeLocal[0].desc ? "↓" : "↑"}`;
     }
-    const base = store.sortBy === "side" ? t.sortSide : tc.columnLabels.nameZh;
+    const base =
+      store.sortBy === "side"
+        ? t(locale, "toolbar.sortSide")
+        : t(locale, TABLE_COLUMN_LABEL_KEYS.nameZh);
     return `${base} ${store.sortDir === "desc" ? "↓" : "↑"}`;
   });
 </script>
@@ -329,7 +337,7 @@
               </span>
               {#if !mod.nameZh}
                 <Badge variant="muted" class="h-4 px-1 text-[10px] font-normal">
-                  {tc.untranslatedTag}
+                  {t(locale, "mod.missingZhBadge")}
                 </Badge>
               {/if}
             </div>
@@ -354,7 +362,7 @@
               side={mod.side}
               detail={mod.sideDetail}
               activeSides={store.sideFilters}
-              language={store.language}
+              {locale}
               onToggleSide={(side) => store.toggleSideFilter(side)}
             />
           {:else if colId === "categories"}
@@ -368,21 +376,21 @@
                     type="button"
                     onclick={() => store.toggleCategoryFilter(cat)}
                     aria-pressed={active}
-                    data-tooltip={active ? t.clickToClearFilter : t.clickToFilter}
+                    data-tooltip={active ? t(locale, "mod.clickToClearFilter") : t(locale, "mod.clickToFilter")}
                     data-tooltip-side="top"
                     class={[
                       badgeVariants({ variant: active ? "default" : "secondary" }),
                       "max-w-[96px] truncate cursor-pointer font-normal transition-colors hover:border-ring",
                     ].join(" ")}
                   >
-                    <span class="truncate">{cat}</span>
+                    <span class="truncate">{translateCategory(cat, locale)}</span>
                   </button>
                 {/each}
                 {#if mod.categories.length > 2}
                   <Badge
                     variant="outline"
                     class="px-1 font-mono text-[10px] font-normal text-muted-foreground"
-                    data-tooltip={mod.categories.slice(2).join("、")}
+                    data-tooltip={mod.categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
                     data-tooltip-side="top"
                   >
                     +{mod.categories.length - 2}
@@ -399,7 +407,7 @@
               {mod.filename}
             </div>
           {:else if colId === "links"}
-            <TableCellLinks {mod} language={store.language} />
+            <TableCellLinks {mod} {locale} />
           {:else}
             <FlexRender {cell} />
           {/if}
@@ -412,7 +420,7 @@
         colspan={visibleColumnCount}
         selectedSides={store.sideFilters}
         selectedCategories={store.categoryFilters}
-        language={store.language}
+        {locale}
         onToggleSide={(side) => store.toggleSideFilter(side)}
         onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
       />
@@ -430,7 +438,7 @@
         >
           <Sheet class="size-3.5" />
         </span>
-        <span class="text-xs tracking-tight">{t.siteTitle}</span>
+        <span class="text-xs tracking-tight">{t(locale, "app.title")}</span>
       </div>
 
       {#if store.activeServer}
@@ -469,7 +477,9 @@
                 "h-6 cursor-pointer gap-1 px-2 text-[11px]",
               ].join(" ")}
             >
-              <span>{tc.sideChipPrefix} {t.sideTagLabels[sideTag]}</span>
+              <span>{
+                t(locale, "table.sideChip", { side: translateSideTag(sideTag, locale) })
+              }</span>
               <X class="size-3" />
             </button>
           {/each}
@@ -482,7 +492,7 @@
                 "h-6 cursor-pointer gap-1 px-2 text-[11px]",
               ].join(" ")}
             >
-              <span>{tc.categoryChipPrefix} {cat}</span>
+              <span>{t(locale, "table.categoryChip", { category: cat })}</span>
               <X class="size-3" />
             </button>
           {/each}
@@ -499,7 +509,7 @@
           class="h-7 px-2.5 text-xs"
         >
           <Columns3 class="size-3.5" />
-          <span>{tc.columnsButton}</span>
+          <span>{t(locale, "table.columnsButton")}</span>
           {#if hiddenColumnCount > 0}
             <span class="font-mono text-[11px]">
               {allLeafColumns.length - hiddenColumnCount}/{allLeafColumns.length}
@@ -514,14 +524,14 @@
             class="absolute right-0 top-[calc(100%+4px)] z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
           >
             <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[11px] text-muted-foreground">
-              <span>{tc.showColumnsTitle}</span>
+              <span>{t(locale, "table.showColumnsTitle")}</span>
               {#if hiddenColumnCount > 0}
                 <button
                   type="button"
                   onclick={() => setColumnVisibility({})}
                   class="cursor-pointer font-medium text-primary hover:underline"
                 >
-                  {tc.showAllColumns}
+                  {t(locale, "table.showAllColumns")}
                 </button>
               {/if}
             </div>
@@ -550,7 +560,7 @@
                         <Check class="size-2.5 stroke-[3]" />
                       {/if}
                     </span>
-                    <span>{meta ? tc.columnLabels[meta.id] : col.id}</span>
+                    <span>{meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : col.id}</span>
                   </span>
                 </button>
               {/each}
@@ -569,14 +579,14 @@
       />
       <Input
         bind:value={store.searchQuery}
-        placeholder={store.isActiveHybrid ? t.searchPlaceholderHybrid : t.searchPlaceholder}
+        placeholder={t(locale, store.isActiveHybrid ? "toolbar.searchPlaceholderHybrid" : "toolbar.searchPlaceholder")}
         class="h-7 border-0 bg-muted/40 pl-8 text-xs shadow-none focus-visible:bg-background"
       />
       {#if store.searchQuery}
         <button
           type="button"
           onclick={() => (store.searchQuery = "")}
-          aria-label={t.clear}
+          aria-label={t(locale, "sidebar.clear")}
           class="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
         >
           <X class="size-3.5" />
@@ -593,7 +603,7 @@
           class="h-7 border-sky-500/35 px-2 text-[11px] text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
         >
           <Boxes class="size-3" />
-          <span>{t.modsLabel} ({modRows.length})</span>
+          <span>{t(locale, "table.modsLabel")} ({modRows.length})</span>
         </Button>
         <Button
           variant="outline"
@@ -602,19 +612,21 @@
           class="h-7 border-violet-500/35 px-2 text-[11px] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
         >
           <Plug class="size-3" />
-          <span>{t.pluginsLabel} ({pluginRows.length})</span>
+          <span>{t(locale, "table.pluginsLabel")} ({pluginRows.length})</span>
         </Button>
       </div>
     {/if}
 
     <div class="flex shrink-0 items-center gap-2 border-l border-border pl-2.5 text-[11px] text-muted-foreground">
       <span class="hidden sm:inline">
-        {tc.sortPrefix} <strong class="font-medium text-foreground">{activeSortLabel}</strong>
+        {t(locale, "table.sortPrefix")} <strong class="font-medium text-foreground">{
+          activeSortLabel
+        }</strong>
       </span>
       {#if hasActiveFilters}
         <Button variant="outline" size="xs" onclick={handleResetAll} class="h-6 px-2 text-[11px]">
           <RotateCcw class="size-3" />
-          <span>{t.resetFilters}</span>
+          <span>{t(locale, "list.resetFilters")}</span>
         </Button>
       {/if}
     </div>
@@ -637,7 +649,7 @@
                 : filterKind === "categories"
                   ? store.categoryFilters.length
                   : 0}
-              {@const colLabel = meta ? tc.columnLabels[meta.id] : ""}
+              {@const colLabel = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : ""}
               <th
                 class={[
                   "h-8 border-r border-border/60 p-0 text-xs font-semibold text-foreground select-none last:border-r-0",
@@ -646,7 +658,7 @@
               >
                 {#if header.column.id === "icon"}
                   <div class="flex h-full items-center justify-center text-[11px] font-medium text-muted-foreground">
-                    {tc.iconHeaderShort}
+                    {t(locale, "table.iconHeaderShort")}
                   </div>
                 {:else}
                   <div class="flex h-full items-center justify-between">
@@ -680,8 +692,8 @@
                           e.stopPropagation();
                           openFilterPopover(filterKind, e.currentTarget);
                         }}
-                        aria-label={`${tc.filterColumnPrefix}${colLabel}`}
-                        data-tooltip={`${tc.filterColumnPrefix}${colLabel}`}
+                        aria-label={t(locale, "table.filterColumn", { column: colLabel })}
+                        data-tooltip={t(locale, "table.filterColumn", { column: colLabel })}
                         data-tooltip-side="bottom"
                         class={[
                           "mr-1 flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1.5 transition-colors",
@@ -711,10 +723,10 @@
           <tr>
             <td colspan={visibleColumnCount} class="py-20 text-center">
               <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
-                <p>{store.isActiveHybrid ? t.emptyHybrid : t.emptyMods}</p>
+                <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
                 <Button variant="outline" size="sm" onclick={handleResetAll}>
                   <RotateCcw class="size-3.5" />
-                  <span>{t.resetFilters}</span>
+                  <span>{t(locale, "list.resetFilters")}</span>
                 </Button>
               </div>
             </td>
@@ -738,7 +750,7 @@
                       <ChevronDown class="size-3.5 text-sky-600 dark:text-sky-400" />
                     {/if}
                     <Boxes class="size-3.5 text-sky-600 dark:text-sky-400" />
-                    <span>{t.modsLabel} · {modLoaderName}</span>
+                    <span>{t(locale, "table.modsLabel")} · {modLoaderName}</span>
                     <Badge
                       variant="outline"
                       class="border-sky-500/35 bg-background font-mono text-[11px] text-sky-700 dark:text-sky-300"
@@ -747,7 +759,9 @@
                     </Badge>
                   </span>
                   <span class="text-[11px] font-normal text-muted-foreground">
-                    {modsCollapsed ? tc.expandGroup : tc.collapseGroup}
+                    {
+                      modsCollapsed ? t(locale, "table.expandGroup") : t(locale, "table.collapseGroup")
+                    }
                   </span>
                 </button>
               </td>
@@ -775,7 +789,7 @@
                       <ChevronDown class="size-3.5 text-violet-600 dark:text-violet-400" />
                     {/if}
                     <Plug class="size-3.5 text-violet-600 dark:text-violet-400" />
-                    <span>{t.pluginsLabel} · {pluginLoaderName}</span>
+                    <span>{t(locale, "table.pluginsLabel")} · {pluginLoaderName}</span>
                     <Badge
                       variant="outline"
                       class="border-violet-500/35 bg-background font-mono text-[11px] text-violet-700 dark:text-violet-300"
@@ -784,7 +798,9 @@
                     </Badge>
                   </span>
                   <span class="text-[11px] font-normal text-violet-700 dark:text-violet-300">
-                    {t.serverOnlyNote} · {pluginsCollapsed ? tc.expandGroup : tc.collapseGroup}
+                    {t(locale, "list.serverOnlyNote")} · {
+                      pluginsCollapsed ? t(locale, "table.expandGroup") : t(locale, "table.collapseGroup")
+                    }
                   </span>
                 </button>
               </td>
@@ -804,7 +820,7 @@
   <TableSheetTabs
     servers={store.servers}
     activeServerId={store.activeServer?.id ?? ""}
-    language={store.language}
+    {locale}
     onSelect={(id) => store.selectServer(id)}
   />
 
@@ -814,7 +830,7 @@
     filteredCount={store.filteredMods.length}
     filteredModCount={store.filteredModItems.length}
     filteredPluginCount={store.filteredPluginItems.length}
-    language={store.language}
+    {locale}
     onCopyPort={() => void store.copyServerPort()}
     onExport={(fmt) => store.exportFiltered(fmt)}
     {onOpenSettings}
@@ -825,10 +841,10 @@
   {@const isSide = activeFilterPopover.kind === "side"}
   <TableHeaderFilterPopover
     anchorEl={activeFilterPopover.anchorEl}
-    title={isSide ? tc.filterSideTitle : tc.filterCategoryTitle}
+    title={t(locale, isSide ? "table.filterSideTitle" : "table.filterCategoryTitle")}
     options={isSide ? sideOptions : categoryOptions}
     selected={isSide ? store.sideFilters : store.categoryFilters}
-    language={store.language}
+    {locale}
     onToggle={(value) => {
       if (isSide) {
         store.toggleSideFilter(value as SideTag);

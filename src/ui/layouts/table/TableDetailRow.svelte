@@ -1,23 +1,17 @@
 <script lang="ts">
   import { ExternalLink, Search } from "@lucide/svelte";
-  import {
-    type ModItem,
-    SIDE_META,
-    type SideTag,
-    type UiLanguage,
-  } from "../../../domain/schema.js";
+  import { type Locale, type ModItem, type SideTag } from "../../../domain/schema.js";
+  import { t, translateCategory } from "../../../i18n/index.js";
   import SideBadge from "../../components/SideBadge.svelte";
   import { badgeVariants } from "../../shadcn/badge/index.js";
   import { Button } from "../../shadcn/button/index.js";
-  import { getCopy } from "../../shared/i18n.js";
-  import { getTableCopy } from "./copy.js";
 
   let {
     mod,
     colspan,
     selectedSides,
     selectedCategories,
-    language = "zh-CN",
+    locale,
     onToggleSide,
     onToggleCategory,
   }: {
@@ -25,13 +19,10 @@
     colspan: number;
     selectedSides: readonly SideTag[];
     selectedCategories: readonly string[];
-    language?: UiLanguage;
+    locale: Locale;
     onToggleSide: (side: SideTag) => void;
     onToggleCategory: (category: string) => void;
   } = $props();
-
-  const t = $derived(getCopy(language));
-  const tc = $derived(getTableCopy(language));
 
   const platformLinks = $derived([
     {
@@ -52,7 +43,7 @@
     },
     {
       key: "mcmod" as const,
-      label: language === "en" ? "MCMOD" : "MC百科",
+      label: t(locale, "platform.mcmod"),
       direct: mod.links.mcmod,
       fallback: mod.searchFallbacks.mcmod,
       accent:
@@ -67,12 +58,14 @@
       <div class="min-w-0 space-y-2">
         <div>
           <p class="leading-relaxed text-foreground">
-            {mod.description ?? tc.noDescription}
+            {mod.description ?? t(locale, "table.noDescription")}
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] text-muted-foreground">{tc.categoriesLabel}</span>
+          <span class="text-[11px] text-muted-foreground">{
+            t(locale, "table.categoriesLabel")
+          }</span>
           {#if mod.categories.length > 0}
             {#each mod.categories as cat (cat)}
               {@const active = selectedCategories.includes(cat)}
@@ -80,59 +73,62 @@
                 type="button"
                 onclick={() => onToggleCategory(cat)}
                 aria-pressed={active}
-                data-tooltip={active ? t.clickToClearFilter : t.clickToFilter}
+                data-tooltip={active ? t(locale, "mod.clickToClearFilter") : t(locale, "mod.clickToFilter")}
                 data-tooltip-side="top"
                 class={[
                   badgeVariants({ variant: active ? "default" : "outline" }),
                   "cursor-pointer transition-colors hover:border-ring",
                 ].join(" ")}
               >
-                {cat}
+                {translateCategory(cat, locale)}
               </button>
             {/each}
           {:else}
-            <span class="text-[11px] text-muted-foreground">{tc.uncategorized}</span>
+            <span class="text-[11px] text-muted-foreground">{
+              t(locale, "table.uncategorized")
+            }</span>
           {/if}
         </div>
       </div>
 
       <div class="min-w-0 space-y-1.5 border-l border-border pl-4">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[11px] text-muted-foreground">{tc.sideDetailLabel}</span>
+          <span class="text-[11px] text-muted-foreground">{
+            t(locale, "table.sideDetailLabel")
+          }</span>
           <SideBadge
             side={mod.side}
             detail={mod.sideDetail}
             activeSides={selectedSides}
-            {language}
+            {locale}
             {onToggleSide}
           />
-          {#if language === "zh-CN"}
-            <span class="text-[11px] text-foreground">{SIDE_META[mod.side].label}</span>
-          {/if}
         </div>
         <div class="font-mono font-mono-multiline text-[11px] text-muted-foreground">
           {mod.sideDetail}
         </div>
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-0.5 text-[11px]">
           <div class="min-w-0">
-            <span class="text-muted-foreground">{tc.modIdLabel}</span>
+            <span class="text-muted-foreground">{t(locale, "table.modIdLabel")}</span>
             <code class="font-mono text-foreground">{mod.modId}</code>
           </div>
           {#if mod.loader}
             <div>
-              <span class="text-muted-foreground">{tc.loaderLabel}</span>
+              <span class="text-muted-foreground">{t(locale, "table.loaderLabel")}</span>
               <span class="font-medium text-foreground">{mod.loader}</span>
             </div>
           {/if}
         </div>
         <div class="min-w-0 break-all text-[11px]">
-          <span class="text-muted-foreground">{tc.fullFilenameLabel}</span>
+          <span class="text-muted-foreground">{t(locale, "table.fullFilenameLabel")}</span>
           <code class="font-mono font-mono-multiline text-foreground">{mod.filename}</code>
         </div>
       </div>
 
       <div class="flex flex-col justify-between gap-2 border-l border-border pl-4">
-        <div class="text-[11px] font-medium text-muted-foreground">{tc.externalPagesLabel}</div>
+        <div class="text-[11px] font-medium text-muted-foreground">
+          {t(locale, "table.externalPagesLabel")}
+        </div>
         <div class="flex flex-col gap-1.5">
           {#each platformLinks as item (item.key)}
             {@const isDirect = Boolean(item.direct)}
@@ -150,7 +146,7 @@
                   : "border-dashed text-muted-foreground hover:text-foreground",
               ].join(" ")}
             >
-              <span>{item.label}{isDirect ? "" : tc.searchSuffix}</span>
+              <span>{item.label}{isDirect ? "" : t(locale, "table.searchSuffix")}</span>
               {#if isDirect}
                 <ExternalLink class="size-3 shrink-0" />
               {:else}
