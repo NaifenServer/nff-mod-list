@@ -20,6 +20,7 @@
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let settingsOpen = $state(false);
   let commandPaletteOpen = $state(false);
+  let searchInputRef = $state<HTMLInputElement | null>(null);
   const t = $derived(getCopy(store.language));
 
   function handleWindowKeydown(event: KeyboardEvent): void {
@@ -43,9 +44,15 @@
       !event.metaKey &&
       !event.altKey &&
       !isTypingTarget &&
-      !settingsOpen
+      !settingsOpen &&
+      !commandPaletteOpen
     ) {
       event.preventDefault();
+      if (store.activeServer) {
+        searchInputRef?.focus();
+        searchInputRef?.select();
+        return;
+      }
       commandPaletteOpen = true;
     }
   }
@@ -104,10 +111,16 @@
               class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
             />
             <Input
+              bind:ref={searchInputRef}
               bind:value={store.searchQuery}
               placeholder={store.isActiveHybrid ? t.searchPlaceholderHybrid : t.searchPlaceholder}
-              class="pl-8"
+              class="pl-8 pr-8"
             />
+            <kbd
+              class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+            >
+              /
+            </kbd>
           </div>
 
           <div class="flex flex-wrap items-center gap-1.5">

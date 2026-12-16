@@ -269,11 +269,6 @@
           >
             {isMac ? "⌘K" : "Ctrl K"}
           </kbd>
-          <kbd
-            class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-          >
-            /
-          </kbd>
         </span>
       </button>
     {/if}
