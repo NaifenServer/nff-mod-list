@@ -2,6 +2,7 @@
   import { ArrowUpDown, Boxes, Check, Plug, Search } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { getServerLoaders } from "./domain/catalog.js";
+  import { t } from "./i18n/index.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
@@ -11,7 +12,6 @@
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
   import { preloadRemoteFonts } from "./ui/shared/fonts.js";
-  import { getCopy } from "./ui/shared/i18n.js";
   import { installDelegatedTooltips } from "./ui/shared/tooltip.js";
 
   const store = createCatalogStore();
@@ -19,7 +19,6 @@
   let settingsOpen = $state(false);
   let headerCondensed = $state(false);
   let lastActiveServerId = "";
-  const t = $derived(getCopy(store.language));
 
   function handleListScroll(scrollTop: number, maxScroll: number): void {
     if (!headerCondensed && scrollTop > 36 && maxScroll >= 96) {
@@ -39,9 +38,9 @@
 
   onMount(() => {
     installDelegatedTooltips(document.body);
+    store.initLocale();
     const cleanupTheme = store.initTheme();
     store.initLayout();
-    store.initLanguage();
     void store.load().then(() => {
       if (store.catalog) {
         void preloadRemoteFonts(store.catalog);
@@ -53,11 +52,11 @@
 
 {#if store.loading}
   <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
-    {t.loadingCatalog}
+    {t(store.locale, "app.loading")}
   </div>
 {:else if store.loadError}
   <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
-    {t.loadErrorPrefix}{store.loadError}
+    {t(store.locale, "app.loadFailed", { error: store.loadError })}
   </div>
 {:else}
   <div class="h-dvh overflow-hidden flex flex-col lg:flex-row">
@@ -74,7 +73,7 @@
           server={srv}
           filteredCount={store.filteredMods.length}
           condensed={headerCondensed}
-          language={store.language}
+          locale={store.locale}
           onCopyPort={() => void store.copyServerPort()}
           onExport={(fmt) => store.exportFiltered(fmt)}
         />
@@ -87,7 +86,9 @@
             />
             <Input
               bind:value={store.searchQuery}
-              placeholder={store.isActiveHybrid ? t.searchPlaceholderHybrid : t.searchPlaceholder}
+              placeholder={store.isActiveHybrid
+              ? t(store.locale, "toolbar.searchPlaceholderHybrid")
+              : t(store.locale, "toolbar.searchPlaceholder")}
               class="pl-8"
             />
           </div>
@@ -101,7 +102,9 @@
                 class="border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
               >
                 <Boxes />
-                <span>{t.modsLabel} ({store.filteredModItems.length})</span>
+                <span>{
+                  t(store.locale, "toolbar.modsJump", { count: store.filteredModItems.length })
+                }</span>
               </Button>
               <Button
                 variant="outline"
@@ -110,11 +113,18 @@
                 class="border-violet-500/35 text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
               >
                 <Plug />
-                <span>{t.pluginsLabel} ({store.filteredPluginItems.length})</span>
+                <span>{
+                  t(store.locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })
+                }</span>
               </Button>
             {:else}
               <span class="text-xs text-muted-foreground">
-                {t.showingCount(store.filteredMods.length, srv.mods.length)}
+                {
+                  t(store.locale, "toolbar.showingCount", {
+                    shown: store.filteredMods.length,
+                    total: srv.mods.length,
+                  })
+                }
               </span>
             {/if}
 
@@ -124,7 +134,7 @@
               onclick={() => store.toggleSort("name")}
             >
               <ArrowUpDown />
-              <span>{t.sortName}</span>
+              <span>{t(store.locale, "toolbar.sortName")}</span>
             </Button>
             <Button
               variant={store.sortBy === "side" ? "secondary" : "outline"}
@@ -132,7 +142,7 @@
               onclick={() => store.toggleSort("side")}
             >
               <ArrowUpDown />
-              <span>{t.sortSide}</span>
+              <span>{t(store.locale, "toolbar.sortSide")}</span>
             </Button>
           </div>
         </div>
@@ -145,9 +155,9 @@
             {modLoader}
             {pluginLoader}
             serverId={srv.id}
+            locale={store.locale}
             selectedSides={store.sideFilters}
             selectedCategories={store.categoryFilters}
-            language={store.language}
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
@@ -157,9 +167,9 @@
           <ModVirtualList
             mods={store.filteredMods}
             serverId={srv.id}
+            locale={store.locale}
             selectedSides={store.sideFilters}
             selectedCategories={store.categoryFilters}
-            language={store.language}
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
