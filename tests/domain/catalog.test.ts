@@ -17,9 +17,13 @@ import {
   parseBracketChinesePrefix,
   resolveServerSources,
   stripJsoncComments,
-} from "./catalog.js";
-import { type ModItem, type ServerCatalog, ServerConfigEntrySchema } from "./schema.js";
-import { getSideTags, resolveSideRequirement } from "./side.js";
+} from "../../src/domain/catalog.js";
+import {
+  type ModItem,
+  type ServerCatalog,
+  ServerConfigEntrySchema,
+} from "../../src/domain/schema.js";
+import { getSideTags, resolveSideRequirement } from "../../src/domain/side.js";
 
 describe("stripJsoncComments", () => {
   it("strips line and block comments without corrupting URLs inside strings", () => {

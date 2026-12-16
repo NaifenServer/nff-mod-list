@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { MOD_CACHE_KEY } from "./enrichment.js";
-import worker, { type WorkerEnv } from "./index.js";
+import { MOD_CACHE_KEY } from "../../src/worker/enrichment.js";
+import worker, { type WorkerEnv } from "../../src/worker/index.js";
 
 class MemoryR2Bucket {
   private store = new Map<string, { body: string; contentType?: string; etag: string }>();

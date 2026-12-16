@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { resolveServerSources, stripJsoncComments } from "./catalog.js";
-import { OverridesConfigSchema, ServersConfigSchema } from "./schema.js";
+import { resolveServerSources, stripJsoncComments } from "../../src/domain/catalog.js";
+import { OverridesConfigSchema, ServersConfigSchema } from "../../src/domain/schema.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 
