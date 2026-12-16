@@ -137,7 +137,6 @@ export interface PaletteModelResult {
   groups: PaletteGroup[];
   items: PaletteItem[];
   matchedModsCount: number;
-  isEn: boolean;
 }
 
 export interface PaletteKeyHint {
@@ -1227,7 +1226,6 @@ function buildColonHintModel(
   isAtRoot: boolean,
 ): PaletteModelResult {
   const locale = ctx.locale;
-  const isEn = locale === "en";
   const sectionTerm = (category: keyof typeof SECTION_SEARCH_ALIASES): string =>
     matchesSearchTerms(filterTerm, [
       t(locale, SECTION_HEADING_KEYS[category]),
@@ -1290,12 +1288,11 @@ function buildColonHintModel(
   }
 
   const items = groups.flatMap((g) => g.items);
-  return { mode: "root", activeFacet: null, groups, items, matchedModsCount: 0, isEn };
+  return { mode: "root", activeFacet: null, groups, items, matchedModsCount: 0 };
 }
 
 function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): PaletteModelResult {
   const locale = ctx.locale;
-  const isEn = locale === "en";
   const filter = plan.filter;
   const targetServer =
     (filter ? extractServerTargetFromQuery(filter, ctx.servers) : null) ?? ctx.activeServer;
@@ -1364,14 +1361,12 @@ function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): Pale
     groups,
     items: groups.flatMap((group) => group.items),
     matchedModsCount: sorted.length,
-    isEn,
   };
 }
 
 function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResult {
   const ctx = withEffectiveServerContext(inputCtx);
   const locale = ctx.locale;
-  const isEn = locale === "en";
   const rawInput = ctx.inputValue;
   const trimmed = rawInput.trim();
   const caret = clampCaret(rawInput, ctx.caret);
@@ -1422,7 +1417,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
             : [],
         items: sorts,
         matchedModsCount: 0,
-        isEn,
       };
     }
     if (ctx.section === "filters" && isTrailingBooleanOp(beforeCaret)) {
@@ -1436,7 +1430,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
             : [],
         items: facets,
         matchedModsCount: 0,
-        isEn,
       };
     }
     if (!ctx.section && sections.length > 0 && isTrailingBooleanOp(beforeCaret)) {
@@ -1465,7 +1458,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
         groups,
         items: actions,
         matchedModsCount: 0,
-        isEn,
       };
     }
 
@@ -1475,7 +1467,7 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
         sorts.length > 0
           ? [{ id: "sorts", heading: t(locale, "palette.sorts"), items: sorts }]
           : [];
-      return { mode: "sorts", activeFacet: null, groups, items: sorts, matchedModsCount: 0, isEn };
+      return { mode: "sorts", activeFacet: null, groups, items: sorts, matchedModsCount: 0 };
     }
 
     if (catAlias === "filters") {
@@ -1490,7 +1482,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
         groups,
         items: facets,
         matchedModsCount: 0,
-        isEn,
       };
     }
 
@@ -1521,7 +1512,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
           groups: [{ id: "sort-apply", heading: t(locale, "palette.sorts"), items: [item] }],
           items: [item],
           matchedModsCount: 0,
-          isEn,
         };
       }
 
@@ -1556,7 +1546,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
           groups,
           items: groups.flatMap((g) => g.items),
           matchedModsCount: 0,
-          isEn,
         };
       }
 
@@ -1568,7 +1557,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
           groups: [{ id: "sort-directions", heading: t(locale, "palette.sortDirection"), items }],
           items,
           matchedModsCount: 0,
-          isEn,
         };
       }
     }
@@ -1584,7 +1572,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
             : [],
         items: sorts,
         matchedModsCount: 0,
-        isEn,
       };
     }
 
@@ -1604,7 +1591,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
           groups,
           items: valueItems,
           matchedModsCount: 0,
-          isEn,
         };
       }
     }
@@ -1660,7 +1646,6 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
     groups,
     items: groups.flatMap((g) => g.items),
     matchedModsCount: mods.length,
-    isEn,
   };
 }
 
