@@ -1,13 +1,17 @@
 <script lang="ts">
   import { Download, FileText } from "@lucide/svelte";
+  import type { Locale } from "../../domain/schema.js";
+  import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
 
   let {
     onExport,
     count,
+    locale,
   }: {
     onExport: (format: "markdown" | "text") => void;
     count: number;
+    locale: Locale;
   } = $props();
 </script>
 
@@ -17,11 +21,11 @@
     size="xs"
     disabled={count === 0}
     onclick={() => onExport("text")}
-    data-tooltip="导出TXT文本"
+    data-tooltip={t(locale, "export.textTooltip")}
     data-tooltip-side="bottom"
   >
     <Download />
-    <span>导出文本</span>
+    <span>{t(locale, "export.textButton")}</span>
   </Button>
 
   <Button
@@ -29,10 +33,10 @@
     size="xs"
     disabled={count === 0}
     onclick={() => onExport("markdown")}
-    data-tooltip="导出Markdown文档"
+    data-tooltip={t(locale, "export.markdownTooltip")}
     data-tooltip-side="bottom"
   >
     <FileText />
-    <span>导出Markdown</span>
+    <span>{t(locale, "export.markdownButton")}</span>
   </Button>
 </div>

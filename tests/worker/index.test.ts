@@ -418,7 +418,7 @@ describe("Cloudflare Worker routes", () => {
       }>;
     };
     expect(catalog.servers[0]?.mods).toHaveLength(500);
-    expect(catalog.servers[0]?.mods[0]?.categories).toEqual(["科技", "前置库"]);
+    expect(catalog.servers[0]?.mods[0]?.categories).toEqual(["technology", "library"]);
     expect(catalog.servers[0]?.mods[499]?.links.curseforge).toBe(
       "https://www.curseforge.com/minecraft/mc-mods/cf-mod-1499",
     );
@@ -532,7 +532,7 @@ describe("Cloudflare Worker routes", () => {
     };
     expect(catalog.servers[0]?.mods[0]).toMatchObject({
       nameEn: "Recovered Mod",
-      categories: ["实用工具"],
+      categories: ["utility"],
       links: { modrinth: "https://modrinth.com/mod/recovered-mod" },
     });
 

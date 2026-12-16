@@ -65,7 +65,7 @@ describe("resolveSideRequirement precedence (ADR-0002)", () => {
     expect(resolveSideRequirement({ jarSideHint: "server_only" }).side).toBe("server_only");
     expect(resolveSideRequirement({ kind: "plugin", loaderName: "Paper" })).toEqual({
       side: "server_only",
-      detail: "Paper 插件：仅服务端运行",
+      detail: "Paper plugin: server-only",
     });
     expect(resolveSideRequirement({}).side).toBe("unknown");
   });
@@ -186,14 +186,34 @@ describe("filterAndSortMods & export formatting", () => {
     });
     expect(multiSide).toHaveLength(4);
 
-    const multiCat = filterAndSortMods(sampleMods, {
+    const multiCatEn = filterAndSortMods(sampleMods, {
+      query: "",
+      sideFilters: [],
+      categoryFilters: ["utility", "optimization"],
+      sortBy: "name",
+      sortDir: "asc",
+    });
+    expect(multiCatEn.map((m) => m.modId)).toEqual(["jei", "lithium"]);
+
+    const multiCatZh = filterAndSortMods(sampleMods, {
       query: "",
       sideFilters: [],
       categoryFilters: ["实用工具", "性能优化"],
       sortBy: "name",
       sortDir: "asc",
+      locale: "zh-CN",
     });
-    expect(multiCat.map((m) => m.modId)).toEqual(["lithium", "jei"]);
+    expect(multiCatZh.map((m) => m.modId)).toEqual(["lithium", "jei"]);
+
+    const localizedCatSearchEn = filterAndSortMods(sampleMods, {
+      query: "optimization",
+      sideFilters: [],
+      categoryFilters: [],
+      sortBy: "name",
+      sortDir: "asc",
+      locale: "en",
+    });
+    expect(localizedCatSearchEn.map((m) => m.modId)).toEqual(["lithium"]);
   });
 
   it("extracts bracket Chinese filename prefixes", () => {
@@ -201,7 +221,7 @@ describe("filterAndSortMods & export formatting", () => {
     expect(parseBracketChinesePrefix("[1.21.1] jei.jar")).toBeNull();
   });
 
-  it("formats text and markdown exports cleanly without 双端", () => {
+  it("formats text and markdown exports in English by default and zh-CN when requested", () => {
     const server: ServerCatalog = {
       id: "s1",
       name: "测试服",
@@ -211,14 +231,22 @@ describe("filterAndSortMods & export formatting", () => {
       lastSyncedAt: "2026-12-10T00:00:00Z",
       mods: sampleMods,
     };
-    const txt = formatExportText(server, sampleMods);
-    expect(txt).toContain("1. JEI物品管理器(Just Enough Items)");
-    expect(txt).toContain("[服务端/客户端]");
-    expect(txt).not.toContain("双端");
-    const md = formatExportMarkdown(server, sampleMods);
-    expect(md).toContain("[Modrinth](https://modrinth.com/mod/jei)");
-    expect(md).toContain("| 服务端/客户端 |");
-    expect(md).not.toContain("双端");
+
+    const txtEn = formatExportText(server, sampleMods);
+    expect(txtEn).toContain("测试服 [NeoForge 1.21.1] (4 mods)");
+    expect(txtEn).toContain("1. Just Enough Items (JEI物品管理器) — v19.64.0 [Client]");
+    const mdEn = formatExportMarkdown(server, sampleMods);
+    expect(mdEn).toContain("| Mod Name | Version | Side | Links |");
+    expect(mdEn).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+
+    const txtZh = formatExportText(server, sampleMods, "zh-CN");
+    expect(txtZh).toContain("1. JEI物品管理器(Just Enough Items)");
+    expect(txtZh).toContain("[服务端/客户端]");
+    expect(txtZh).not.toContain("双端");
+    const mdZh = formatExportMarkdown(server, sampleMods, "zh-CN");
+    expect(mdZh).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+    expect(mdZh).toContain("| 服务端/客户端 |");
+    expect(mdZh).not.toContain("双端");
   });
 });
 
@@ -361,7 +389,7 @@ describe("mergeServerCatalog", () => {
     });
 
     const mod = merged.mods[0];
-    expect(mod?.categories).toEqual(["科技", "前置库"]);
+    expect(mod?.categories).toEqual(["technology", "library"]);
     expect(mod?.nameZh).toBe("自定义科技");
     expect(mod?.links).toEqual({
       modrinth: "https://modrinth.com/mod/custom-tech-mr",
@@ -482,13 +510,21 @@ describe("mergeServerCatalog", () => {
     expect(plugin?.links.modrinth).toBe("https://modrinth.com/plugin/essentialsx");
     expect(plugin?.searchFallbacks.modrinth).toBe("https://modrinth.com/plugins?q=EssentialsX");
 
-    const txt = formatExportText(merged, merged.mods);
-    expect(txt).toContain("(共2项)");
-    expect(txt).toContain("[模组]");
-    expect(txt).toContain("[插件]");
-    const md = formatExportMarkdown(merged, merged.mods);
-    expect(md).toContain("| 类型 | 名称 |");
-    expect(md).toContain("| 插件 |");
+    const txtEn = formatExportText(merged, merged.mods);
+    expect(txtEn).toContain("(2 items)");
+    expect(txtEn).toContain("[Mod]");
+    expect(txtEn).toContain("[Plugin]");
+    const mdEn = formatExportMarkdown(merged, merged.mods);
+    expect(mdEn).toContain("| Kind | Name |");
+    expect(mdEn).toContain("| Plugin |");
+
+    const txtZh = formatExportText(merged, merged.mods, "zh-CN");
+    expect(txtZh).toContain("(共2项)");
+    expect(txtZh).toContain("[模组]");
+    expect(txtZh).toContain("[插件]");
+    const mdZh = formatExportMarkdown(merged, merged.mods, "zh-CN");
+    expect(mdZh).toContain("| 类型 | 名称 |");
+    expect(mdZh).toContain("| 插件 |");
   });
 });
 

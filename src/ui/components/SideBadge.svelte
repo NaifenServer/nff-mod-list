@@ -1,15 +1,18 @@
 <script lang="ts">
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
-  import { SIDE_TAG_LABELS, type SideRequirement, type SideTag } from "../../domain/schema.js";
+  import type { Locale, SideRequirement, SideTag } from "../../domain/schema.js";
   import { getSideTags } from "../../domain/side.js";
+  import { translateSideDetail, translateSideTag } from "../../i18n/index.js";
   import { Badge, type BadgeVariant } from "../shadcn/badge/index.js";
 
   let {
     side,
     detail = "",
+    locale,
   }: {
     side: SideRequirement;
     detail?: string;
+    locale: Locale;
   } = $props();
 
   const variantMap: Record<SideTag, BadgeVariant> = {
@@ -19,13 +22,15 @@
   };
 
   const tags = $derived(getSideTags(side));
+  const resolvedDetail = $derived(translateSideDetail(detail, locale));
 </script>
 
 <span class="inline-flex items-center gap-1">
   {#each tags as tag (tag)}
+    {@const label = translateSideTag(tag, locale)}
     <Badge
       variant={variantMap[tag]}
-      data-tooltip={detail || SIDE_TAG_LABELS[tag]}
+      data-tooltip={resolvedDetail || label}
       data-tooltip-side="top"
     >
       {#if tag === "server"}
@@ -35,7 +40,7 @@
       {:else}
         <HelpCircle />
       {/if}
-      <span>{SIDE_TAG_LABELS[tag]}</span>
+      <span>{label}</span>
     </Badge>
   {/each}
 </span>

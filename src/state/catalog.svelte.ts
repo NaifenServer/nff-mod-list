@@ -7,6 +7,7 @@ import {
   isHybridServer,
 } from "../domain/catalog.js";
 import {
+  type Locale,
   type PublishedCatalog,
   PublishedCatalogSchema,
   type ServerCatalog,
@@ -15,6 +16,14 @@ import {
   type SortField,
   type ThemeMode,
 } from "../domain/schema.js";
+import {
+  DEFAULT_LOCALE,
+  formatSyncTime as formatLocalizedSyncTime,
+  LOCALE_STORAGE_KEY,
+  resolveInitialLocale,
+  t,
+  tp,
+} from "../i18n/index.js";
 
 const THEME_STORAGE_KEY = "nff-theme";
 
@@ -42,6 +51,7 @@ export function createCatalogStore() {
   let sortBy = $state<SortField>("name");
   let sortDir = $state<SortDir>("asc");
   let theme = $state<ThemeMode>("auto");
+  let locale = $state<Locale>(DEFAULT_LOCALE);
   let toastMessage = $state<string | null>(null);
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -93,6 +103,31 @@ export function createCatalogStore() {
     setTheme(next);
   }
 
+  function applyLocaleDocument(next: Locale): void {
+    if (typeof document === "undefined") return;
+    document.documentElement.lang = next;
+    document.title = t(next, "app.title");
+  }
+
+  function initLocale(): void {
+    if (typeof window === "undefined") return;
+    const initial = resolveInitialLocale({
+      stored: window.localStorage.getItem(LOCALE_STORAGE_KEY),
+      languages: navigator.languages,
+      language: navigator.language,
+    });
+    locale = initial;
+    applyLocaleDocument(initial);
+  }
+
+  function setLocale(next: Locale): void {
+    locale = next;
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    }
+    applyLocaleDocument(next);
+  }
+
   async function load(): Promise<void> {
     loading = true;
     loadError = null;
@@ -108,7 +143,7 @@ export function createCatalogStore() {
         activeServerId = parsed.servers[0].id;
       }
     } catch (err) {
-      loadError = err instanceof Error ? err.message : "加载数据失败";
+      loadError = err instanceof Error ? err.message : t(locale, "app.loadErrorFallback");
     } finally {
       loading = false;
     }
@@ -122,7 +157,9 @@ export function createCatalogStore() {
 
   const sideCounts = $derived(computeSideCounts(activeServer?.mods ?? []));
 
-  const availableCategories = $derived(computeAvailableCategories(activeServer?.mods ?? []));
+  const availableCategories = $derived(
+    computeAvailableCategories(activeServer?.mods ?? [], locale),
+  );
 
   const filteredMods = $derived(
     filterAndSortMods(activeServer?.mods ?? [], {
@@ -131,6 +168,7 @@ export function createCatalogStore() {
       categoryFilters,
       sortBy,
       sortDir,
+      locale,
     }),
   );
 
@@ -189,29 +227,34 @@ export function createCatalogStore() {
     const portText = String(activeServer.port);
     try {
       await navigator.clipboard.writeText(portText);
-      showToast(`已复制端口：${portText}`);
+      showToast(t(locale, "toast.portCopied", { port: portText }));
     } catch {
-      showToast("剪贴板不可用，请检查浏览器权限");
+      showToast(t(locale, "toast.clipboardUnavailable"));
     }
   }
 
   function exportFiltered(format: "markdown" | "text"): void {
     if (!activeServer) return;
     const rows = filteredMods;
+    const toastKey = isActiveHybrid ? "toast.exported" : "toast.exportedMods";
     if (format === "markdown") {
       const filename = `${activeServer.id}-mods.md`;
       triggerDownload(
         filename,
-        formatExportMarkdown(activeServer, rows),
+        formatExportMarkdown(activeServer, rows, locale),
         "text/markdown;charset=utf-8",
       );
-      showToast(`已导出${rows.length}个模组：${filename}`);
+      showToast(tp(locale, toastKey, rows.length, { filename }));
       return;
     }
 
     const filename = `${activeServer.id}-mods.txt`;
-    triggerDownload(filename, formatExportText(activeServer, rows), "text/plain;charset=utf-8");
-    showToast(`已导出${rows.length}个模组：${filename}`);
+    triggerDownload(
+      filename,
+      formatExportText(activeServer, rows, locale),
+      "text/plain;charset=utf-8",
+    );
+    showToast(tp(locale, toastKey, rows.length, { filename }));
   }
 
   return {
@@ -251,6 +294,9 @@ export function createCatalogStore() {
     get theme() {
       return theme;
     },
+    get locale() {
+      return locale;
+    },
     get toastMessage() {
       return toastMessage;
     },
@@ -273,6 +319,8 @@ export function createCatalogStore() {
       return filteredPluginItems;
     },
     initTheme,
+    initLocale,
+    setLocale,
     load,
     selectServer,
     clearSideFilters,
@@ -289,13 +337,6 @@ export function createCatalogStore() {
 
 export type CatalogStore = ReturnType<typeof createCatalogStore>;
 
-export function formatSyncTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString("zh-CN", {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+export function formatSyncTime(iso: string, locale: Locale = DEFAULT_LOCALE): string {
+  return formatLocalizedSyncTime(iso, locale);
 }

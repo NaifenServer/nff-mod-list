@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Menu, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
-  import { SIDE_FACET_ORDER, SIDE_TAG_LABELS } from "../../domain/schema.js";
+  import { SIDE_FACET_ORDER } from "../../domain/schema.js";
+  import { t, translateSideTag } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
@@ -20,7 +21,7 @@
       variant="outline"
       size="icon-sm"
       onclick={() => (mobileDrawerOpen = !mobileDrawerOpen)}
-      aria-label="切换侧边栏"
+      aria-label={t(store.locale, "sidebar.toggle")}
     >
       {#if mobileDrawerOpen}
         <X />
@@ -28,9 +29,9 @@
         <Menu />
       {/if}
     </Button>
-    <span class="text-sm font-semibold">奶粉服模组目录</span>
+    <span class="text-sm font-semibold">{t(store.locale, "app.title")}</span>
   </div>
-  <ThemeSwitch theme={store.theme} onCycle={() => store.cycleTheme()} />
+  <ThemeSwitch theme={store.theme} locale={store.locale} onCycle={() => store.cycleTheme()} />
 </div>
 
 <!-- Left Persistent Sidebar -->
@@ -42,13 +43,15 @@
 >
   <div class="space-y-5">
     <div class="hidden lg:flex items-center justify-between gap-2">
-      <h1 class="text-sm font-semibold tracking-tight">奶粉服模组目录</h1>
-      <ThemeSwitch theme={store.theme} onCycle={() => store.cycleTheme()} />
+      <h1 class="text-sm font-semibold tracking-tight">{t(store.locale, "app.title")}</h1>
+      <ThemeSwitch theme={store.theme} locale={store.locale} onCycle={() => store.cycleTheme()} />
     </div>
 
     <!-- Server List -->
     <section class="space-y-1.5">
-      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">服务器列表</h2>
+      <h2 class="px-1 text-[11px] font-medium text-muted-foreground">
+        {t(store.locale, "sidebar.servers")}
+      </h2>
       <div class="space-y-1">
         {#each store.servers as srv (srv.id)}
           {@const active = store.activeServer?.id === srv.id}
@@ -136,14 +139,16 @@
     <!-- Side Requirement Multi-Select Checkboxes (Always 4 Rows) -->
     <section class="space-y-1.5">
       <div class="flex items-center justify-between px-1">
-        <h2 class="text-[11px] font-medium text-muted-foreground">端侧</h2>
+        <h2 class="text-[11px] font-medium text-muted-foreground">
+          {t(store.locale, "sidebar.side")}
+        </h2>
         {#if store.sideFilters.length > 0}
           <button
             type="button"
             onclick={() => store.clearSideFilters()}
             class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
           >
-            清除
+            {t(store.locale, "sidebar.clear")}
           </button>
         {/if}
       </div>
@@ -161,7 +166,7 @@
               checked={store.sideFilters.length === 0}
               onCheckedChange={() => store.clearSideFilters()}
             />
-            <span>全部</span>
+            <span>{t(store.locale, "sidebar.all")}</span>
           </span>
           <span class="font-mono text-[11px] text-muted-foreground">
             {store.activeServer?.mods.length ?? 0}
@@ -182,7 +187,7 @@
           >
             <span class="flex items-center gap-2">
               <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
-              <span>{SIDE_TAG_LABELS[side]}</span>
+              <span>{translateSideTag(side, store.locale)}</span>
             </span>
             <span class="font-mono text-[11px] text-muted-foreground">{count}</span>
           </label>
@@ -196,7 +201,11 @@
       <section class="space-y-1.5">
         <div class="flex items-center justify-between px-1">
           <h2 class="text-[11px] font-medium text-muted-foreground">
-            {store.isActiveHybrid ? "分类" : "模组分类"}
+            {
+              store.isActiveHybrid
+              ? t(store.locale, "sidebar.categories")
+              : t(store.locale, "sidebar.modCategories")
+            }
           </h2>
           {#if store.categoryFilters.length > 0}
             <button
@@ -204,16 +213,16 @@
               onclick={() => store.clearCategoryFilters()}
               class="text-[11px] text-muted-foreground hover:text-foreground cursor-pointer"
             >
-              清除
+              {t(store.locale, "sidebar.clear")}
             </button>
           {/if}
         </div>
         <div class="flex flex-wrap gap-1.5">
-          {#each store.availableCategories as cat (cat.name)}
-            {@const active = store.categoryFilters.includes(cat.name)}
+          {#each store.availableCategories as cat (cat.id)}
+            {@const active = store.categoryFilters.includes(cat.id)}
             <button
               type="button"
-              onclick={() => store.toggleCategoryFilter(cat.name)}
+              onclick={() => store.toggleCategoryFilter(cat.id)}
               aria-pressed={active}
               class={[
                 "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[11px] transition-colors cursor-pointer",
@@ -222,7 +231,7 @@
                   : "bg-background text-muted-foreground hover:text-foreground",
               ].join(" ")}
             >
-              <span>{cat.name}</span>
+              <span>{cat.label}</span>
               <span class="font-mono text-[10px] opacity-70">{cat.count}</span>
             </button>
           {/each}

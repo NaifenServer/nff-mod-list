@@ -1,6 +1,6 @@
 # AGENTS.md - AI Agent Guidelines for nff-mod-list
 
-`nff-mod-list` is a bilingual (`zh-CN` primary, English secondary) Minecraft multi-server mod directory built with strict TypeScript and Zod v4 domain/Worker modules, a Svelte 5 runes UI shell, Tailwind CSS v4 with vendored shadcn-svelte primitives, and Cloudflare Workers Free + R2.
+`nff-mod-list` is a bilingual (`en` base with `zh-CN` localization) Minecraft multi-server mod directory built with strict TypeScript and Zod v4 domain/Worker modules, a Svelte 5 runes UI shell, Tailwind CSS v4 with vendored shadcn-svelte primitives, and Cloudflare Workers Free + R2.
 
 ---
 
@@ -40,12 +40,13 @@ Rules:
 ## 3. Subsystem Map
 
 - `src/domain`: Framework-free Zod v4 schemas (`schema.ts`), side resolution (`side.ts`), and catalog composition/filtering/export (`catalog.ts`).
+- `src/i18n`: Framework-free localization module (`index.ts`) and Crowdin-editable JSON locale catalogs (`locales/en.json`, `locales/zh-CN.json`).
 - `src/worker`: Cloudflare Worker router (`index.ts`) and chunked R2/upstream enrichment (`enrichment.ts`).
-- `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, and exports.
+- `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, locale, and exports.
 - `src/ui/components`: Feature Svelte components (`Sidebar`, `ServerHeader`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`, `ThemeSwitch`).
 - `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `input`, `separator`, `utils.ts`).
 - `src/ui/shared`: Imperative DOM helpers for floating layers, tooltips, and gated remote font loading (`floatingLayer.ts`, `tooltip.ts`, `fonts.ts`).
-- `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).
+- `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).
 - `data`: Git-tracked JSONC server registry (`servers.jsonc`) and human-authored mod overrides (`overrides.jsonc`).
 - `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`) and gitignored local catalog builder (`build-local-catalog.py`).
 - `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, and R2 publishing workflows.
@@ -59,7 +60,7 @@ Exact repository structure is discoverable through `glob`/`find`; do not maintai
 - **Framework-free core and Worker**: `src/domain` and `src/worker` stay framework-free and MUST never import `.svelte`, `svelte`, `svelte/*`, or `@lucide/svelte*` (enforced by Biome `noRestrictedImports` and `noImportCycles`).
 - **Runtime data contracts**: All payloads, R2 caches, and `data/*.jsonc` configs are validated with Zod v4 in `src/domain/schema.ts`. Keep `PublishedCatalog` `schemaVersion: 1` backward-compatible unless an ADR supersedes it.
 - **UI shell and styling**: `src/ui/shadcn` holds vendored shell primitives only; Tailwind CSS v4 tokens and CJK typography rules (`text-autospace`, `text-spacing-trim`) live in `src/style.css`.
-- **Domain language and copy**: Primary UI language is Simplified Chinese (`zh-CN` mod name primary, English secondary); use canonical terms from `GLOSSARY.md`.
+- **Domain language and copy**: English (`en`) is the codebase base language with Crowdin-friendly JSON locales (`src/i18n/locales/en.json` and `src/i18n/locales/zh-CN.json`), browser auto-detection with `en` fallback, and canonical English domain keys/defaults; use canonical terms from `GLOSSARY.md`.
 - **Workers Free & host exporter split**: Host scanning runs in the external `mc-mod-metadata-exporter.exe` binary and sends bounded batches to `POST /api/sync` (`docs/adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md`).
 - **Layered R2 cache & side precedence**: Overrides always win over auto-enrichment (`Mod Override > Modrinth > JAR manifest hints > 未知端侧`), and editing `data/*.jsonc` triggers zero-API catalog rebuilds (`docs/adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md`).
 - **Hybrid Server composition**: Multi-source entries in `data/servers.jsonc` merge multiple `raw/<inventoryId>.json` snapshots into one `ServerCatalog` with grouped Mod/Plugin display (`docs/adr/ADR-0003-hybrid-server-composition-and-grouped-display.md`, `docs/spec/SPEC-0003-hybrid-server-support.md`).

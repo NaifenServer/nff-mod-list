@@ -2,6 +2,7 @@
   import { ArrowUpDown, Boxes, Check, Plug, Search } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { getServerLoaders } from "./domain/catalog.js";
+  import { t } from "./i18n/index.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
@@ -17,6 +18,7 @@
 
   onMount(() => {
     installDelegatedTooltips(document.body);
+    store.initLocale();
     const cleanupTheme = store.initTheme();
     void store.load().then(() => {
       if (store.catalog) {
@@ -29,11 +31,11 @@
 
 {#if store.loading}
   <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
-    正在加载模组目录...
+    {t(store.locale, "app.loading")}
   </div>
 {:else if store.loadError}
   <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
-    加载失败：{store.loadError}
+    {t(store.locale, "app.loadFailed", { error: store.loadError })}
   </div>
 {:else}
   <div class="h-dvh overflow-hidden flex flex-col lg:flex-row">
@@ -49,6 +51,7 @@
         <ServerHeader
           server={srv}
           filteredCount={store.filteredMods.length}
+          locale={store.locale}
           onCopyPort={() => void store.copyServerPort()}
           onExport={(fmt) => store.exportFiltered(fmt)}
         />
@@ -62,8 +65,8 @@
             <Input
               bind:value={store.searchQuery}
               placeholder={store.isActiveHybrid
-              ? "搜索中文名、英文名、描述或文件名..."
-              : "搜索模组中文名、英文名、描述或文件名..."}
+              ? t(store.locale, "toolbar.searchPlaceholderHybrid")
+              : t(store.locale, "toolbar.searchPlaceholder")}
               class="pl-8"
             />
           </div>
@@ -77,7 +80,9 @@
                 class="border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
               >
                 <Boxes />
-                <span>模组 ({store.filteredModItems.length})</span>
+                <span>{
+                  t(store.locale, "toolbar.modsJump", { count: store.filteredModItems.length })
+                }</span>
               </Button>
               <Button
                 variant="outline"
@@ -86,11 +91,18 @@
                 class="border-violet-500/35 text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
               >
                 <Plug />
-                <span>插件 ({store.filteredPluginItems.length})</span>
+                <span>{
+                  t(store.locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })
+                }</span>
               </Button>
             {:else}
               <span class="text-xs text-muted-foreground">
-                显示{store.filteredMods.length}/{srv.mods.length}
+                {
+                  t(store.locale, "toolbar.showingCount", {
+                    shown: store.filteredMods.length,
+                    total: srv.mods.length,
+                  })
+                }
               </span>
             {/if}
 
@@ -100,7 +112,7 @@
               onclick={() => store.toggleSort("name")}
             >
               <ArrowUpDown />
-              <span>名称</span>
+              <span>{t(store.locale, "toolbar.sortName")}</span>
             </Button>
             <Button
               variant={store.sortBy === "side" ? "secondary" : "outline"}
@@ -108,7 +120,7 @@
               onclick={() => store.toggleSort("side")}
             >
               <ArrowUpDown />
-              <span>端侧</span>
+              <span>{t(store.locale, "toolbar.sortSide")}</span>
             </Button>
           </div>
         </div>
@@ -121,12 +133,14 @@
             {modLoader}
             {pluginLoader}
             serverId={srv.id}
+            locale={store.locale}
             onResetFilters={() => store.resetFilters()}
           />
         {:else}
           <ModVirtualList
             mods={store.filteredMods}
             serverId={srv.id}
+            locale={store.locale}
             onResetFilters={() => store.resetFilters()}
           />
         {/if}

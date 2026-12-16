@@ -39,7 +39,7 @@ export function classifyModrinthSide(
 
 /**
  * Precedence (ADR-0002, SPEC-0003):
- * Mod Override > Modrinth (client_side + server_side) > JAR manifest hint > plugin server_only / 未知端侧.
+ * Mod Override > Modrinth (client_side + server_side) > JAR manifest hint > plugin server_only / unknown.
  */
 export function resolveSideRequirement(input: {
   overrideSide?: SideRequirement;
@@ -50,7 +50,7 @@ export function resolveSideRequirement(input: {
   loaderName?: string;
 }): { side: SideRequirement; detail: string } {
   if (input.overrideSide) {
-    return { side: input.overrideSide, detail: "人工覆写" };
+    return { side: input.overrideSide, detail: "Manual override" };
   }
 
   const fromModrinth = classifyModrinthSide(input.modrinthClient, input.modrinthServer);
@@ -59,15 +59,15 @@ export function resolveSideRequirement(input: {
   }
 
   if (input.jarSideHint && input.jarSideHint !== "unknown") {
-    return { side: input.jarSideHint, detail: "JAR元数据推断" };
+    return { side: input.jarSideHint, detail: "Inferred from JAR metadata" };
   }
 
   if (input.kind === "plugin") {
     return {
       side: "server_only",
-      detail: input.loaderName ? `${input.loaderName} 插件：仅服务端运行` : "插件：仅服务端运行",
+      detail: input.loaderName ? `${input.loaderName} plugin: server-only` : "Plugin: server-only",
     };
   }
 
-  return { side: "unknown", detail: "待确认端侧" };
+  return { side: "unknown", detail: "Side unverified" };
 }

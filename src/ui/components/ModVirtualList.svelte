@@ -2,17 +2,20 @@
   import { RotateCcw } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { get } from "svelte/store";
-  import type { ModItem } from "../../domain/schema.js";
+  import type { Locale, ModItem } from "../../domain/schema.js";
+  import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
   import ModRow from "./ModRow.svelte";
 
   let {
     mods,
     serverId,
+    locale,
     onResetFilters,
   }: {
     mods: readonly ModItem[];
     serverId: string;
+    locale: Locale;
     onResetFilters: () => void;
   } = $props();
 
@@ -68,10 +71,10 @@
 
 {#if mods.length === 0}
   <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
-    <p class="mb-2">没有符合条件的模组。</p>
+    <p class="mb-2">{t(locale, "list.emptyMods")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw />
-      <span>重置全部筛选</span>
+      <span>{t(locale, "list.resetFilters")}</span>
     </Button>
   </div>
 {:else}
@@ -89,7 +92,7 @@
             style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);`}
             class={virtualRow.index > 0 ? "border-t" : ""}
           >
-            <ModRow {mod} />
+            <ModRow {mod} {locale} />
           </div>
         {/if}
       {/each}

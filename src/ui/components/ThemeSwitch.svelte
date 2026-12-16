@@ -1,23 +1,20 @@
 <script lang="ts">
   import { Monitor, Moon, Sun } from "@lucide/svelte";
-  import type { ThemeMode } from "../../domain/schema.js";
+  import type { Locale, ThemeMode } from "../../domain/schema.js";
+  import { translateTheme } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
 
   let {
     theme,
+    locale,
     onCycle,
   }: {
     theme: ThemeMode;
+    locale: Locale;
     onCycle: () => void;
   } = $props();
 
-  const labels: Record<ThemeMode, string> = {
-    auto: "跟随系统",
-    light: "浅色模式",
-    dark: "深色模式",
-  };
-
-  const tooltip = $derived(labels[theme]);
+  const tooltip = $derived(translateTheme(theme, locale));
 </script>
 
 <Button
