@@ -57,13 +57,13 @@
     <div class="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] gap-x-6 gap-y-2.5 border-l-2 border-l-primary px-4 py-3 text-xs">
       <div class="min-w-0 space-y-2">
         <div>
-          <p class="leading-relaxed text-foreground">
+          <p class="max-w-[70ch] leading-relaxed text-foreground">
             {mod.description ?? t(locale, "table.noDescription")}
           </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-1.5">
-          <span class="text-[11px] text-muted-foreground">{
+          <span class="text-[0.6875rem] text-muted-foreground">{
             t(locale, "table.categoriesLabel")
           }</span>
           {#if mod.categories.length > 0}
@@ -73,8 +73,6 @@
                 type="button"
                 onclick={() => onToggleCategory(cat)}
                 aria-pressed={active}
-                data-tooltip={active ? t(locale, "mod.clickToClearFilter") : t(locale, "mod.clickToFilter")}
-                data-tooltip-side="top"
                 class={[
                   badgeVariants({ variant: active ? "default" : "outline" }),
                   "cursor-pointer transition-colors hover:border-ring",
@@ -84,7 +82,7 @@
               </button>
             {/each}
           {:else}
-            <span class="text-[11px] text-muted-foreground">{
+            <span class="text-[0.6875rem] text-muted-foreground">{
               t(locale, "table.uncategorized")
             }</span>
           {/if}
@@ -93,7 +91,7 @@
 
       <div class="min-w-0 space-y-1.5 border-l border-border pl-4">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[11px] text-muted-foreground">{
+          <span class="text-[0.6875rem] text-muted-foreground">{
             t(locale, "table.sideDetailLabel")
           }</span>
           <SideBadge
@@ -104,10 +102,10 @@
             {onToggleSide}
           />
         </div>
-        <div class="font-mono font-mono-multiline text-[11px] text-muted-foreground">
+        <div class="font-mono font-mono-multiline text-[0.6875rem] text-muted-foreground">
           {mod.sideDetail}
         </div>
-        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-0.5 text-[11px]">
+        <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-0.5 text-[0.6875rem]">
           <div class="min-w-0">
             <span class="text-muted-foreground">{t(locale, "table.modIdLabel")}</span>
             <code class="font-mono text-foreground">{mod.modId}</code>
@@ -119,14 +117,14 @@
             </div>
           {/if}
         </div>
-        <div class="min-w-0 break-all text-[11px]">
+        <div class="min-w-0 break-all text-[0.6875rem]">
           <span class="text-muted-foreground">{t(locale, "table.fullFilenameLabel")}</span>
           <code class="font-mono font-mono-multiline text-foreground">{mod.filename}</code>
         </div>
       </div>
 
       <div class="flex flex-col justify-between gap-2 border-l border-border pl-4">
-        <div class="text-[11px] font-medium text-muted-foreground">
+        <div class="text-[0.6875rem] font-medium text-muted-foreground">
           {t(locale, "table.externalPagesLabel")}
         </div>
         <div class="flex flex-col gap-1.5">
@@ -140,7 +138,7 @@
               target="_blank"
               rel="noopener noreferrer"
               class={[
-                "h-7 justify-between gap-2 px-2.5 text-[11px] font-medium whitespace-nowrap",
+                "min-h-7 justify-between gap-2 px-2.5 text-[0.6875rem] font-medium whitespace-nowrap",
                 isDirect
                   ? item.accent
                   : "border-dashed text-muted-foreground hover:text-foreground",
@@ -148,9 +146,9 @@
             >
               <span>{item.label}{isDirect ? "" : t(locale, "table.searchSuffix")}</span>
               {#if isDirect}
-                <ExternalLink class="size-3 shrink-0" />
+                <ExternalLink class="size-3 shrink-0" aria-hidden="true" />
               {:else}
-                <Search class="size-3 shrink-0 opacity-75" />
+                <Search class="size-3 shrink-0 opacity-75" aria-hidden="true" />
               {/if}
             </Button>
           {/each}

@@ -143,7 +143,14 @@ export function translateSideRequirement(
   return MESSAGES[locale].sideRequirement[side];
 }
 
-export function translateTheme(theme: ThemeMode, locale: Locale = DEFAULT_LOCALE): string {
+export function translateTheme(
+  theme: ThemeMode,
+  locale: Locale = DEFAULT_LOCALE,
+  systemPrefersDark?: boolean,
+): string {
+  if (theme === "auto" && systemPrefersDark !== undefined) {
+    return t(locale, systemPrefersDark ? "theme.autoDark" : "theme.autoLight");
+  }
   return MESSAGES[locale].theme[theme];
 }
 

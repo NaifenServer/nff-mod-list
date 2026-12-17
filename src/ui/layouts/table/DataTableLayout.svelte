@@ -317,26 +317,27 @@
                 onclick={() => toggleRowExpand(row.id)}
                 aria-expanded={expanded}
                 aria-label={mod.nameZh ?? mod.nameEn}
-                class="inline-flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 {#if expanded}
-                  <ChevronDown class="size-3.5 text-primary" />
+                  <ChevronDown class="size-3.5 text-primary" aria-hidden="true" />
                 {:else}
-                  <ChevronRight class="size-3.5" />
+                  <ChevronRight class="size-3.5" aria-hidden="true" />
                 {/if}
               </button>
               <span
                 class={[
-                  "truncate text-[12.5px]",
+                  "truncate text-[0.78125rem]",
                   mod.nameZh ? "font-medium text-foreground" : "font-normal text-muted-foreground",
                 ].join(" ")}
                 data-tooltip={mod.nameZh ?? mod.nameEn}
+                data-tooltip-overflow=""
                 data-tooltip-side="top"
               >
                 {mod.nameZh ?? mod.nameEn}
               </span>
               {#if !mod.nameZh}
-                <Badge variant="muted" class="h-4 px-1 text-[10px] font-normal">
+                <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                   {t(locale, "mod.missingZhBadge")}
                 </Badge>
               {/if}
@@ -345,14 +346,16 @@
             <div
               class="truncate text-xs text-muted-foreground"
               data-tooltip={mod.nameEn}
+              data-tooltip-overflow=""
               data-tooltip-side="top"
             >
               {mod.nameEn}
             </div>
           {:else if colId === "version"}
             <div
-              class="truncate font-mono text-[11.5px] text-foreground"
+              class="truncate font-mono text-[0.71875rem] text-foreground"
               data-tooltip={mod.version}
+              data-tooltip-overflow=""
               data-tooltip-side="top"
             >
               {mod.version}
@@ -367,7 +370,7 @@
             />
           {:else if colId === "categories"}
             {#if mod.categories.length === 0}
-              <span class="text-[11px] text-muted-foreground">—</span>
+              <span class="text-[0.6875rem] text-muted-foreground">—</span>
             {:else}
               <div class="flex min-w-0 items-center gap-1">
                 {#each mod.categories.slice(0, 2) as cat (cat)}
@@ -376,8 +379,6 @@
                     type="button"
                     onclick={() => store.toggleCategoryFilter(cat)}
                     aria-pressed={active}
-                    data-tooltip={active ? t(locale, "mod.clickToClearFilter") : t(locale, "mod.clickToFilter")}
-                    data-tooltip-side="top"
                     class={[
                       badgeVariants({ variant: active ? "default" : "secondary" }),
                       "max-w-[96px] truncate cursor-pointer font-normal transition-colors hover:border-ring",
@@ -389,7 +390,7 @@
                 {#if mod.categories.length > 2}
                   <Badge
                     variant="outline"
-                    class="px-1 font-mono text-[10px] font-normal text-muted-foreground"
+                    class="px-1 font-mono text-[0.625rem] font-normal text-muted-foreground"
                     data-tooltip={mod.categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
                     data-tooltip-side="top"
                   >
@@ -400,8 +401,9 @@
             {/if}
           {:else if colId === "filename"}
             <div
-              class="truncate font-mono text-[11px] text-muted-foreground"
+              class="truncate font-mono text-[0.6875rem] text-muted-foreground"
               data-tooltip={mod.filename}
+              data-tooltip-overflow=""
               data-tooltip-side="top"
             >
               {mod.filename}
@@ -430,13 +432,13 @@
 
 <div class="data-table-root flex h-dvh flex-col overflow-hidden bg-background text-foreground">
   <!-- Top Workbook Header -->
-  <header class="flex h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3">
+  <header class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1">
     <div class="flex min-w-0 items-center gap-2.5">
       <div class="flex shrink-0 items-center gap-1.5 font-semibold text-foreground">
         <span
           class="flex size-5 items-center justify-center rounded-sm bg-primary text-primary-foreground"
         >
-          <Sheet class="size-3.5" />
+          <Sheet class="size-3.5" aria-hidden="true" />
         </span>
         <span class="text-xs tracking-tight">{t(locale, "app.title")}</span>
       </div>
@@ -474,13 +476,13 @@
               onclick={() => store.toggleSideFilter(sideTag)}
               class={[
                 badgeVariants({ variant: "default" }),
-                "h-6 cursor-pointer gap-1 px-2 text-[11px]",
+                "min-h-6 cursor-pointer gap-1 px-2 text-[0.6875rem]",
               ].join(" ")}
             >
               <span>{
                 t(locale, "table.sideChip", { side: translateSideTag(sideTag, locale) })
               }</span>
-              <X class="size-3" />
+              <X class="size-3" aria-hidden="true" />
             </button>
           {/each}
           {#each store.categoryFilters as cat (cat)}
@@ -489,11 +491,11 @@
               onclick={() => store.toggleCategoryFilter(cat)}
               class={[
                 badgeVariants({ variant: "secondary" }),
-                "h-6 cursor-pointer gap-1 px-2 text-[11px]",
+                "min-h-6 cursor-pointer gap-1 px-2 text-[0.6875rem]",
               ].join(" ")}
             >
               <span>{t(locale, "table.categoryChip", { category: cat })}</span>
-              <X class="size-3" />
+              <X class="size-3" aria-hidden="true" />
             </button>
           {/each}
         </div>
@@ -506,12 +508,12 @@
           size="xs"
           onclick={() => (columnsMenuOpen = !columnsMenuOpen)}
           aria-expanded={columnsMenuOpen}
-          class="h-7 px-2.5 text-xs"
+          class="min-h-7 px-2.5 text-xs"
         >
-          <Columns3 class="size-3.5" />
+          <Columns3 class="size-3.5" aria-hidden="true" />
           <span>{t(locale, "table.columnsButton")}</span>
           {#if hiddenColumnCount > 0}
-            <span class="font-mono text-[11px]">
+            <span class="font-mono text-[0.6875rem]">
               {allLeafColumns.length - hiddenColumnCount}/{allLeafColumns.length}
             </span>
           {/if}
@@ -523,7 +525,7 @@
             role="menu"
             class="absolute right-0 top-[calc(100%+4px)] z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
           >
-            <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[11px] text-muted-foreground">
+            <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[0.6875rem] text-muted-foreground">
               <span>{t(locale, "table.showColumnsTitle")}</span>
               {#if hiddenColumnCount > 0}
                 <button
@@ -544,7 +546,7 @@
                   type="button"
                   disabled={!canHide}
                   onclick={() => col.toggleVisibility()}
-                  class="flex w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                  class="flex min-h-7 w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <span class="flex items-center gap-2">
                     <span
@@ -572,27 +574,30 @@
   </header>
 
   <!-- Formula / Filter Toolbar Strip -->
-  <div class="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3">
-    <div class="relative flex min-w-0 flex-1 items-center">
+  <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
+    <search class="relative flex min-w-0 flex-1 items-center">
       <Search
         class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+        aria-hidden="true"
       />
       <Input
+        type="search"
         bind:value={store.searchQuery}
+        aria-label={t(locale, store.isActiveHybrid ? "toolbar.searchLabelHybrid" : "toolbar.searchLabel")}
         placeholder={t(locale, store.isActiveHybrid ? "toolbar.searchPlaceholderHybrid" : "toolbar.searchPlaceholder")}
-        class="h-7 border-0 bg-muted/40 pl-8 text-xs shadow-none focus-visible:bg-background"
+        class="min-h-7 border-0 bg-muted/40 pl-8 pr-8 text-xs shadow-none focus-visible:bg-background"
       />
       {#if store.searchQuery}
         <button
           type="button"
           onclick={() => (store.searchQuery = "")}
-          aria-label={t(locale, "sidebar.clear")}
-          class="absolute right-2 top-1/2 -translate-y-1/2 cursor-pointer text-muted-foreground hover:text-foreground"
+          aria-label={t(locale, "toolbar.clearSearch")}
+          class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground cursor-pointer"
         >
-          <X class="size-3.5" />
+          <X class="size-3.5" aria-hidden="true" />
         </button>
       {/if}
-    </div>
+    </search>
 
     {#if store.isActiveHybrid}
       <div class="hidden items-center gap-1.5 border-l border-border pl-2 sm:flex">
@@ -600,32 +605,37 @@
           variant="outline"
           size="xs"
           onclick={() => jumpToGroup("mod")}
-          class="h-7 border-sky-500/35 px-2 text-[11px] text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+          class="min-h-7 border-sky-500/35 px-2 text-[0.6875rem] text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
         >
-          <Boxes class="size-3" />
+          <Boxes class="size-3" aria-hidden="true" />
           <span>{t(locale, "table.modsLabel")} ({modRows.length})</span>
         </Button>
         <Button
           variant="outline"
           size="xs"
           onclick={() => jumpToGroup("plugin")}
-          class="h-7 border-violet-500/35 px-2 text-[11px] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
+          class="min-h-7 border-violet-500/35 px-2 text-[0.6875rem] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
         >
-          <Plug class="size-3" />
+          <Plug class="size-3" aria-hidden="true" />
           <span>{t(locale, "table.pluginsLabel")} ({pluginRows.length})</span>
         </Button>
       </div>
     {/if}
 
-    <div class="flex shrink-0 items-center gap-2 border-l border-border pl-2.5 text-[11px] text-muted-foreground">
+    <div class="flex shrink-0 items-center gap-2 border-l border-border pl-2.5 text-[0.6875rem] text-muted-foreground">
       <span class="hidden sm:inline">
         {t(locale, "table.sortPrefix")} <strong class="font-medium text-foreground">{
           activeSortLabel
         }</strong>
       </span>
       {#if hasActiveFilters}
-        <Button variant="outline" size="xs" onclick={handleResetAll} class="h-6 px-2 text-[11px]">
-          <RotateCcw class="size-3" />
+        <Button
+          variant="outline"
+          size="xs"
+          onclick={handleResetAll}
+          class="min-h-6 px-2 text-[0.6875rem]"
+        >
+          <RotateCcw class="size-3" aria-hidden="true" />
           <span>{t(locale, "list.resetFilters")}</span>
         </Button>
       {/if}
@@ -633,7 +643,14 @@
   </div>
 
   <!-- Main Spreadsheet Grid -->
-  <div bind:this={gridScrollEl} class="min-h-0 flex-1 overflow-auto bg-background">
+  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+  <div
+    bind:this={gridScrollEl}
+    role="region"
+    aria-label={store.activeServer?.name ?? t(locale, "app.title")}
+    tabindex="0"
+    class="min-h-0 flex-1 overflow-auto bg-background"
+  >
     <table class="w-full min-w-[780px] table-fixed border-collapse text-left">
       <thead class="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
         {#each headerGroups as headerGroup (headerGroup.id)}
@@ -651,36 +668,40 @@
                   : 0}
               {@const colLabel = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : ""}
               <th
+                scope="col"
                 class={[
-                  "h-8 border-r border-border/60 p-0 text-xs font-semibold text-foreground select-none last:border-r-0",
+                  "min-h-8 border-r border-border/60 p-0 text-xs font-semibold text-foreground select-none last:border-r-0",
                   meta?.widthClass ?? "",
                 ].join(" ")}
               >
                 {#if header.column.id === "icon"}
-                  <div class="flex h-full items-center justify-center text-[11px] font-medium text-muted-foreground">
+                  <div class="flex min-h-8 items-center justify-center text-[0.6875rem] font-medium text-muted-foreground">
                     {t(locale, "table.iconHeaderShort")}
                   </div>
                 {:else}
-                  <div class="flex h-full items-center justify-between">
+                  <div class="flex min-h-8 items-center justify-between">
                     {#if isSortable}
                       <button
                         type="button"
                         onclick={() => handleHeaderSort(header.column)}
-                        class="flex h-full min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 px-2.5 text-left transition-colors hover:bg-accent/70"
+                        class="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 px-2.5 text-left transition-colors hover:bg-accent/70"
                       >
                         <span class="truncate">{colLabel}</span>
                         <span class="shrink-0">
                           {#if sortDir === "asc"}
-                            <ArrowUp class="size-3.5 text-primary" />
+                            <ArrowUp class="size-3.5 text-primary" aria-hidden="true" />
                           {:else if sortDir === "desc"}
-                            <ArrowDown class="size-3.5 text-primary" />
+                            <ArrowDown class="size-3.5 text-primary" aria-hidden="true" />
                           {:else}
-                            <ArrowUpDown class="size-3 text-muted-foreground/70" />
+                            <ArrowUpDown
+                              class="size-3 text-muted-foreground/70"
+                              aria-hidden="true"
+                            />
                           {/if}
                         </span>
                       </button>
                     {:else}
-                      <div class="flex h-full min-w-0 flex-1 items-center px-2.5">
+                      <div class="flex min-h-8 min-w-0 flex-1 items-center px-2.5">
                         <span class="truncate">{colLabel}</span>
                       </div>
                     {/if}
@@ -696,15 +717,15 @@
                         data-tooltip={t(locale, "table.filterColumn", { column: colLabel })}
                         data-tooltip-side="bottom"
                         class={[
-                          "mr-1 flex h-6 shrink-0 cursor-pointer items-center gap-0.5 rounded-sm px-1.5 transition-colors",
+                          "mr-1 flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center gap-0.5 rounded-sm px-1.5 transition-colors",
                           activeFilterCount > 0 || activeFilterPopover?.kind === filterKind
                             ? "bg-primary/15 text-primary"
                             : "text-muted-foreground hover:bg-accent hover:text-foreground",
                         ].join(" ")}
                       >
-                        <Filter class="size-3" />
+                        <Filter class="size-3" aria-hidden="true" />
                         {#if activeFilterCount > 0}
-                          <span class="font-mono text-[10px] font-semibold">
+                          <span class="font-mono text-[0.625rem] font-semibold">
                             {activeFilterCount}
                           </span>
                         {/if}
@@ -725,7 +746,7 @@
               <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
                 <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
                 <Button variant="outline" size="sm" onclick={handleResetAll}>
-                  <RotateCcw class="size-3.5" />
+                  <RotateCcw class="size-3.5" aria-hidden="true" />
                   <span>{t(locale, "list.resetFilters")}</span>
                 </Button>
               </div>
@@ -740,25 +761,32 @@
               <td colspan={visibleColumnCount} class="p-0">
                 <button
                   type="button"
+                  aria-expanded={!modsCollapsed}
                   onclick={() => (modsCollapsed = !modsCollapsed)}
-                  class="flex h-8 w-full cursor-pointer items-center justify-between px-3 text-left text-xs font-semibold text-foreground hover:bg-sky-500/15"
+                  class="flex min-h-8 w-full cursor-pointer items-center justify-between px-3 py-1 text-left text-xs font-semibold text-foreground hover:bg-sky-500/15"
                 >
                   <span class="flex items-center gap-2">
                     {#if modsCollapsed}
-                      <ChevronRight class="size-3.5 text-sky-600 dark:text-sky-400" />
+                      <ChevronRight
+                        class="size-3.5 text-sky-600 dark:text-sky-400"
+                        aria-hidden="true"
+                      />
                     {:else}
-                      <ChevronDown class="size-3.5 text-sky-600 dark:text-sky-400" />
+                      <ChevronDown
+                        class="size-3.5 text-sky-600 dark:text-sky-400"
+                        aria-hidden="true"
+                      />
                     {/if}
-                    <Boxes class="size-3.5 text-sky-600 dark:text-sky-400" />
+                    <Boxes class="size-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
                     <span>{t(locale, "table.modsLabel")} · {modLoaderName}</span>
                     <Badge
                       variant="outline"
-                      class="border-sky-500/35 bg-background font-mono text-[11px] text-sky-700 dark:text-sky-300"
+                      class="border-sky-500/35 bg-background font-mono text-[0.6875rem] text-sky-700 dark:text-sky-300"
                     >
                       {modRows.length}
                     </Badge>
                   </span>
-                  <span class="text-[11px] font-normal text-muted-foreground">
+                  <span class="text-[0.6875rem] font-normal text-muted-foreground">
                     {
                       modsCollapsed ? t(locale, "table.expandGroup") : t(locale, "table.collapseGroup")
                     }
@@ -779,25 +807,35 @@
               <td colspan={visibleColumnCount} class="p-0">
                 <button
                   type="button"
+                  aria-expanded={!pluginsCollapsed}
                   onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
-                  class="flex h-8 w-full cursor-pointer items-center justify-between px-3 text-left text-xs font-semibold text-foreground hover:bg-violet-500/15"
+                  class="flex min-h-8 w-full cursor-pointer items-center justify-between px-3 py-1 text-left text-xs font-semibold text-foreground hover:bg-violet-500/15"
                 >
                   <span class="flex items-center gap-2">
                     {#if pluginsCollapsed}
-                      <ChevronRight class="size-3.5 text-violet-600 dark:text-violet-400" />
+                      <ChevronRight
+                        class="size-3.5 text-violet-600 dark:text-violet-400"
+                        aria-hidden="true"
+                      />
                     {:else}
-                      <ChevronDown class="size-3.5 text-violet-600 dark:text-violet-400" />
+                      <ChevronDown
+                        class="size-3.5 text-violet-600 dark:text-violet-400"
+                        aria-hidden="true"
+                      />
                     {/if}
-                    <Plug class="size-3.5 text-violet-600 dark:text-violet-400" />
+                    <Plug
+                      class="size-3.5 text-violet-600 dark:text-violet-400"
+                      aria-hidden="true"
+                    />
                     <span>{t(locale, "table.pluginsLabel")} · {pluginLoaderName}</span>
                     <Badge
                       variant="outline"
-                      class="border-violet-500/35 bg-background font-mono text-[11px] text-violet-700 dark:text-violet-300"
+                      class="border-violet-500/35 bg-background font-mono text-[0.6875rem] text-violet-700 dark:text-violet-300"
                     >
                       {pluginRows.length}
                     </Badge>
                   </span>
-                  <span class="text-[11px] font-normal text-violet-700 dark:text-violet-300">
+                  <span class="text-[0.6875rem] font-normal text-violet-700 dark:text-violet-300">
                     {t(locale, "list.serverOnlyNote")} · {
                       pluginsCollapsed ? t(locale, "table.expandGroup") : t(locale, "table.collapseGroup")
                     }
@@ -831,7 +869,7 @@
     filteredModCount={store.filteredModItems.length}
     filteredPluginCount={store.filteredPluginItems.length}
     {locale}
-    onCopyPort={() => void store.copyServerPort()}
+    onCopyPort={() => store.copyServerPort()}
     onExport={(fmt) => store.exportFiltered(fmt)}
     {onOpenSettings}
   />
