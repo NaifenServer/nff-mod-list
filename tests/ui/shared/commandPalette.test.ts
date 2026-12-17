@@ -701,13 +701,9 @@ describe("sort direction commands", () => {
       copyServerPort: vi.fn(),
       exportFiltered: vi.fn(),
       cycleTheme: vi.fn(),
-      toggleSideFilter: vi.fn(),
-      toggleCategoryFilter: vi.fn(),
-      selectServer: vi.fn(),
       applyQuery: vi.fn(),
       openSettings: vi.fn(),
       openExternal: vi.fn(),
-      setSort: vi.fn(),
     };
     if (nameSort) {
       expect(runPaletteOp(nameSort.execute, host)).toEqual({
@@ -716,7 +712,7 @@ describe("sort direction commands", () => {
         caret: 12,
       });
     }
-    expect(host.setSort).not.toHaveBeenCalled();
+    expect(host.applyQuery).not.toHaveBeenCalled();
 
     const directions = buildPaletteModel(makeContext("Name:", "en"));
     expect(directions.mode).toBe("sorts");
@@ -736,38 +732,42 @@ describe("sort direction commands", () => {
     }
   });
 
-  it("runs set-sort through the shared op host", () => {
+  it("runs fill, apply-query, action, and open-mod through the shared op host", () => {
     const host: PaletteOpHost = {
       resetFilters: vi.fn(),
       copyServerPort: vi.fn(),
       exportFiltered: vi.fn(),
       cycleTheme: vi.fn(),
-      toggleSideFilter: vi.fn(),
-      toggleCategoryFilter: vi.fn(),
-      selectServer: vi.fn(),
       applyQuery: vi.fn(),
       openSettings: vi.fn(),
       openExternal: vi.fn(),
-      setSort: vi.fn(),
     };
-    const outcome = runPaletteOp({ type: "set-sort", field: "name", dir: "desc" }, host);
-    expect(outcome).toEqual({ type: "done", close: true });
-    expect(host.setSort).toHaveBeenCalledWith("name", "desc");
+    expect(runPaletteOp({ type: "fill", nextInput: "Sorts:(Name:ASC)", caret: 16 }, host)).toEqual({
+      type: "fill",
+      nextInput: "Sorts:(Name:ASC)",
+      caret: 16,
+    });
 
     const applyOutcome = runPaletteOp(
       {
         type: "apply-query",
         query: "Filters:(Server:NCraft) AND Sorts:(Name:ASC)",
-        serverId: "ncraft",
       },
       host,
     );
     expect(applyOutcome).toEqual({ type: "done", close: true });
-    expect(host.applyQuery).toHaveBeenCalledWith(
-      "Filters:(Server:NCraft) AND Sorts:(Name:ASC)",
-      "ncraft",
-    );
-    expect(host.selectServer).not.toHaveBeenCalled();
+    expect(host.applyQuery).toHaveBeenCalledWith("Filters:(Server:NCraft) AND Sorts:(Name:ASC)");
+
+    const actionOutcome = runPaletteOp({ type: "action", action: "cycle-theme" }, host);
+    expect(actionOutcome).toEqual({ type: "done", close: true });
+    expect(host.cycleTheme).toHaveBeenCalledTimes(1);
+
+    const mod = sampleMods[0];
+    if (mod) {
+      const modOutcome = runPaletteOp({ type: "open-mod", mod }, host);
+      expect(modOutcome).toEqual({ type: "done", close: true });
+      expect(host.openExternal).toHaveBeenCalledWith(mod.searchFallbacks.modrinth);
+    }
   });
 });
 
@@ -1115,5 +1115,62 @@ describe("query builder completeness, multi-clause sections, and edge cases", ()
     expect(multiFacet.mode).toBe("filter-values");
     expect(multiFacet.items.some((i) => i.id === "mod:twilight")).toBe(true);
     expect(multiFacet.items.some((i) => i.id === "mod:lithium")).toBe(true);
+  });
+
+  it("isolates Filters:(...) from sorts mode for Side:a, Side:d, and Sorts:", () => {
+    for (const q of ["Filters:(Side:a)", "Filters:(Side:d)"]) {
+      const model = buildPaletteModel(at(q, q.length - 1));
+      expect(model.mode).toBe("filter-values");
+      expect(model.activeFacet).toBe("side");
+      expect(model.groups.map((g) => g.id)).not.toContain("sort-directions");
+      expect(model.items.some((i) => i.primaryText === "ASC" || i.primaryText === "DSC")).toBe(
+        false,
+      );
+    }
+
+    const sortsInFilters = buildPaletteModel(at("Filters:(Sorts:)", "Filters:(Sorts:)".length - 1));
+    expect(sortsInFilters.mode).not.toBe("sorts");
+    expect(sortsInFilters.groups.map((g) => g.id)).not.toContain("sorts");
+  });
+
+  it("deduplicates shared mods across multiple target servers to avoid duplicate item IDs", () => {
+    const sharedServers: ServerCatalog[] = [
+      { ...sampleServers[0], id: "a", name: "A" },
+      { ...sampleServers[1], id: "b", name: "B" },
+    ];
+    const query = "Filters:(Server:A OR Server:B AND Mod:)";
+    const model = buildPaletteModel({
+      ...makeContext(query, "en"),
+      servers: sharedServers,
+      activeServer: sharedServers[0],
+      caret: query.length - 1,
+    });
+    expect(model.mode).toBe("filter-values");
+    const ids = model.items.map((item) => item.id);
+    expect(ids).toContain("mod:lithium");
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("does not scope facet suggestions to an excluded server in NOT Server:...", () => {
+    const query = "Filters:(NOT Server:NCraft AND Mod:)";
+    const model = buildPaletteModel(at(query, query.length - 1));
+    expect(model.mode).toBe("filter-values");
+    expect(model.items.some((i) => i.id === "mod:twilight")).toBe(true);
+  });
+
+  it("preserves active categoryFilters when previewing a query targeting another server", () => {
+    const previewAdventure = buildPaletteModel({
+      ...makeContext("Filters:(Server:NCraft)", "en"),
+      categoryFilters: ["adventure"],
+    });
+    expect(previewAdventure.mode).toBe("query");
+    expect(previewAdventure.matchedModsCount).toBe(0);
+
+    const previewOptimization = buildPaletteModel({
+      ...makeContext("Filters:(Server:NCraft)", "en"),
+      categoryFilters: ["optimization"],
+    });
+    expect(previewOptimization.mode).toBe("query");
+    expect(previewOptimization.matchedModsCount).toBe(1);
   });
 });

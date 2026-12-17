@@ -359,12 +359,7 @@ export function createCatalogStore() {
     }
   }
 
-  function setSort(field: SortField, dir: SortDir): void {
-    sortBy = field;
-    sortDir = dir;
-  }
-
-  function applyQuery(query: string, _serverId?: string): void {
+  function applyQuery(query: string): void {
     const trimmed = query.trim();
     if (!trimmed) {
       paletteQuery = "";
@@ -374,7 +369,6 @@ export function createCatalogStore() {
     }
     paletteQuery = trimmed;
     filterViewSearch = "";
-    categoryFilters = [];
     activeView = "filter";
     const plan = parseQueryPlan(trimmed);
     if (plan.sort) {
@@ -577,7 +571,6 @@ export function createCatalogStore() {
     clearCategoryFilters,
     toggleCategoryFilter,
     toggleSort,
-    setSort,
     resetFilters,
     setTheme,
     cycleTheme,

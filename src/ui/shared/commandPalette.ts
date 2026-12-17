@@ -7,7 +7,10 @@ import {
   sortCrossServerEntries,
 } from "../../domain/catalog.js";
 import {
+  COMMAND_CATEGORY_ALIAS_LIST,
   extractServerTargetsFromQuery,
+  FIELD_ALIAS_LIST,
+  findFirstColonIndex,
   findQuerySections,
   hasStructuredPredicates,
   parseQueryPlan,
@@ -21,9 +24,11 @@ import {
   resolveSideAlias,
   resolveSortDirection,
   resolveSortField,
+  SORT_DIRECTION_ALIAS_LIST,
 } from "../../domain/query.js";
 import {
   type ActiveSortField,
+  type CommandCategory,
   FILTER_FACET_ORDER,
   type FilterFacet,
   type Locale,
@@ -63,17 +68,20 @@ export type PaletteFillRule = "none" | "facet-colon" | "facet-value" | "primary"
 export type PaletteExecuteOp =
   | { type: "fill"; nextInput: string; caret?: number }
   | { type: "action"; action: PaletteActionId }
-  | { type: "set-sort"; field: ActiveSortField; dir: SortDir }
-  | { type: "toggle-side"; side: SideTag }
-  | { type: "toggle-category"; category: string }
-  | { type: "select-server"; serverId: string }
-  | { type: "apply-query"; query: string; serverId?: string }
+  | { type: "apply-query"; query: string }
   | { type: "open-mod"; mod: ModItem };
+
+export type PaletteQueryTarget =
+  | { kind: "filter-facet"; facet: FilterFacet }
+  | { kind: "filter-value"; facet: FilterFacet; value: string }
+  | { kind: "sort-field"; field: ActiveSortField }
+  | { kind: "sort-direction"; field: ActiveSortField; dir: SortDir };
 
 export interface PaletteItem {
   id: string;
   groupId: string;
   kind: PaletteItemKind;
+  queryTarget?: PaletteQueryTarget;
   /** Rendered with `text-foreground`; also the target for Tab / ArrowRight fill. */
   primaryText: string;
   /** Optional muted secondary label (`text-muted-foreground`); never filled by Tab / ArrowRight. */
@@ -450,14 +458,6 @@ function editQuerySections(
   };
 }
 
-function findFirstColonIndex(value: string): number {
-  const ascii = value.indexOf(":");
-  const full = value.indexOf("：");
-  if (ascii === -1) return full;
-  if (full === -1) return ascii;
-  return Math.min(ascii, full);
-}
-
 function formatQueryValue(value: string): string {
   return /\s/.test(value) ? `"${value}"` : value;
 }
@@ -547,13 +547,6 @@ export function buildNextFilterQuery(
   );
   return `${parts.join(" AND ")} `;
 }
-
-/** Section names a root filter term may match to reveal a whole group. */
-const SECTION_SEARCH_ALIASES = {
-  actions: ["action", "actions", "快捷操作"],
-  sorts: ["sort", "sorts", "排序"],
-  filters: ["filter", "filters", "过滤器"],
-} as const;
 
 function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): PaletteItem[] {
   const locale = ctx.locale;
@@ -702,6 +695,7 @@ function buildSortItems(
       id: `sort:${field}`,
       groupId: "sorts",
       kind: "sort" as const,
+      queryTarget: { kind: "sort-field", field },
       primaryText: label,
       secondaryText: secondary,
       active,
@@ -710,16 +704,6 @@ function buildSortItems(
     };
   });
 }
-
-const SORT_FIELD_ALIASES: Record<ActiveSortField, readonly string[]> = {
-  name: ["name", "名称"],
-  side: ["side", "端侧", "端测"],
-};
-
-const SORT_DIRECTION_ALIASES: Record<SortDir, readonly string[]> = {
-  asc: ["asc", "升序", "升"],
-  desc: ["desc", "dsc", "降序", "降"],
-};
 
 interface SortCommandToken {
   key: string;
@@ -736,21 +720,15 @@ function parseSortCommandToken(input: string): SortCommandToken | null {
   if (colonIdx === -1) return null;
   const key = input.slice(0, colonIdx).trim();
   const term = input.slice(colonIdx + 1).trim();
-  const keyLower = key.toLowerCase();
-  const field = SORT_FIELD_ORDER.find((candidate) =>
-    SORT_FIELD_ALIASES[candidate].some((alias) => alias.toLowerCase() === keyLower),
-  );
+  const field = resolveSortField(key);
   if (!field) return null;
   const termLower = term.toLowerCase();
   const dirMatches = (["asc", "desc"] as const).filter((dir) =>
-    SORT_DIRECTION_ALIASES[dir].some((alias) =>
+    SORT_DIRECTION_ALIAS_LIST[dir].some((alias) =>
       termLower ? alias.toLowerCase().startsWith(termLower) : true,
     ),
   );
-  const exactDir =
-    (["asc", "desc"] as const).find((dir) =>
-      SORT_DIRECTION_ALIASES[dir].some((alias) => alias.toLowerCase() === termLower),
-    ) ?? null;
+  const exactDir = resolveSortDirection(term);
   return { key, term, field, exactDir, dirMatches };
 }
 
@@ -766,13 +744,14 @@ function buildSortDirectionItems(
       id: `sort-dir:${field}:${dir}`,
       groupId: "sort-directions",
       kind: "sort",
+      queryTarget: { kind: "sort-direction", field, dir },
       primaryText: dirLabel,
       secondaryText: `${key}:${dirLabel}`,
       active: ctx.sortBy === field && ctx.sortDir === dir,
       iconKey: "sort",
       fillRule: "primary",
       fillValue: `${key}:${dirLabel}`,
-      execute: { type: "set-sort", field, dir },
+      execute: { type: "fill", nextInput: `${key}:${dirLabel}` },
     };
   });
 }
@@ -782,16 +761,8 @@ function buildFilterFacetItems(
   prefixBefore: string,
   filterTerm: string,
 ): PaletteItem[] {
-  const facetKeywords: Record<FilterFacet, string[]> = {
-    server: ["server", "服务器", "服"],
-    side: ["side", "端侧", "端测", "端"],
-    category: ["category", "分类", "类"],
-    mod: ["mod", "模组"],
-    plugin: ["plugin", "插件"],
-  };
-
   return FILTER_FACET_ORDER.filter((facet) =>
-    matchesSearchTerms(filterTerm, [facetLabel(ctx.locale, facet), ...facetKeywords[facet]]),
+    matchesSearchTerms(filterTerm, [facetLabel(ctx.locale, facet), ...FIELD_ALIAS_LIST[facet]]),
   ).map((facet) => {
     const label = facetLabel(ctx.locale, facet);
     let badgeText: string | undefined;
@@ -808,6 +779,7 @@ function buildFilterFacetItems(
       id: `facet:${facet}`,
       groupId: "filters",
       kind: "filter-facet" as const,
+      queryTarget: { kind: "filter-facet", facet },
       primaryText: label,
       badgeText,
       iconKey: facet,
@@ -824,7 +796,6 @@ function buildFilterValueItems(
   valueTerm: string,
 ): PaletteItem[] {
   const locale = ctx.locale;
-  const hasPriorClauses = prefixBefore.trim().length > 0;
   const keyPrefix = rawKey.trim() || facetLabel(locale, facet);
   const makeNextQuery = (val: string): string => buildNextFilterQuery(prefixBefore, keyPrefix, val);
 
@@ -837,6 +808,7 @@ function buildFilterValueItems(
           id: `value:server:${srv.id}`,
           groupId: "filter-values",
           kind: "filter-value" as const,
+          queryTarget: { kind: "filter-value" as const, facet: "server" as const, value: srv.name },
           primaryText: srv.name,
           secondaryText: `${srv.loader} / MC ${srv.mcVersion}`,
           badgeText: String(srv.mods.length),
@@ -844,9 +816,7 @@ function buildFilterValueItems(
           iconKey: "server" as const,
           fillRule: "facet-value" as const,
           fillValue: srv.name,
-          execute: hasPriorClauses
-            ? { type: "fill" as const, nextInput: nextQuery }
-            : { type: "select-server" as const, serverId: srv.id },
+          execute: { type: "fill" as const, nextInput: nextQuery },
         };
       });
   }
@@ -861,15 +831,14 @@ function buildFilterValueItems(
         id: `value:side:${side}`,
         groupId: "filter-values",
         kind: "filter-value" as const,
+        queryTarget: { kind: "filter-value" as const, facet: "side" as const, value: label },
         primaryText: label,
         badgeText: String(ctx.sideCounts[side]),
         active: ctx.sideFilters.includes(side),
         iconKey: "side" as const,
         fillRule: "facet-value" as const,
         fillValue: label,
-        execute: hasPriorClauses
-          ? { type: "fill" as const, nextInput: nextQuery }
-          : { type: "toggle-side" as const, side },
+        execute: { type: "fill" as const, nextInput: nextQuery },
       };
     });
   }
@@ -883,15 +852,18 @@ function buildFilterValueItems(
           id: `value:category:${cat.label}`,
           groupId: "filter-values",
           kind: "filter-value" as const,
+          queryTarget: {
+            kind: "filter-value" as const,
+            facet: "category" as const,
+            value: cat.label,
+          },
           primaryText: cat.label,
           badgeText: String(cat.count),
           active: ctx.categoryFilters.includes(cat.id),
           iconKey: "category" as const,
           fillRule: "facet-value" as const,
           fillValue: cat.label,
-          execute: hasPriorClauses
-            ? { type: "fill" as const, nextInput: nextQuery }
-            : { type: "toggle-category" as const, category: cat.id },
+          execute: { type: "fill" as const, nextInput: nextQuery },
         };
       });
   }
@@ -910,6 +882,7 @@ function buildFilterValueItems(
       id: `value:${facet}:all`,
       groupId: "filter-values",
       kind: "filter-value",
+      queryTarget: { kind: "filter-value", facet, value: "*" },
       primaryText: allLabel,
       secondaryText: `${keyPrefix}:*`,
       badgeText: String(mods.length),
@@ -938,6 +911,7 @@ function buildFilterValueItems(
     items.push({
       ...item,
       kind: "filter-value",
+      queryTarget: { kind: "filter-value", facet, value: item.primaryText },
       fillRule: "facet-value",
       fillValue: item.primaryText,
       execute: { type: "fill", nextInput: nextQuery },
@@ -1048,7 +1022,16 @@ function withEffectiveServerContext(ctx: PaletteContextInput): PaletteContextInp
       sideCounts: computeSideCounts(target.mods),
     };
   }
-  const pooledMods = targets.flatMap((srv) => srv.mods);
+  const seenModIds = new Set<string>();
+  const pooledMods: ModItem[] = [];
+  for (const srv of targets) {
+    for (const mod of srv.mods) {
+      if (!seenModIds.has(mod.id)) {
+        seenModIds.add(mod.id);
+        pooledMods.push(mod);
+      }
+    }
+  }
   return {
     ...ctx,
     activeServer: {
@@ -1242,10 +1225,10 @@ function buildColonHintModel(
   isAtRoot: boolean,
 ): PaletteModelResult {
   const locale = ctx.locale;
-  const sectionTerm = (category: keyof typeof SECTION_SEARCH_ALIASES): string =>
+  const sectionTerm = (category: CommandCategory): string =>
     matchesSearchTerms(filterTerm, [
       t(locale, SECTION_HEADING_KEYS[category]),
-      ...SECTION_SEARCH_ALIASES[category],
+      ...COMMAND_CATEGORY_ALIAS_LIST[category],
     ])
       ? ""
       : filterTerm;
@@ -1309,19 +1292,13 @@ function buildColonHintModel(
 
 function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): PaletteModelResult {
   const locale = ctx.locale;
-  const filter = plan.filter;
   const query = ctx.inputValue.trim();
-  const targetedServers = filter ? extractServerTargetsFromQuery(filter, ctx.servers) : [];
-  const targetsOtherServers =
-    targetedServers.length > 0 &&
-    !(targetedServers.length === 1 && targetedServers[0]?.id === ctx.activeServer?.id);
-  const categoryFilters = targetsOtherServers ? [] : ctx.categoryFilters;
 
   const pool = evaluateCrossServerQuery(ctx.servers, query, locale);
   const matched = filterCrossServerEntries(pool, {
     viewSearch: "",
     sideFilters: ctx.sideFilters,
-    categoryFilters,
+    categoryFilters: ctx.categoryFilters,
     locale,
   });
   const sorted = plan.sort
@@ -1491,7 +1468,7 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
       };
     }
 
-    if (catAlias === "sorts") {
+    if (catAlias === "sorts" && ctx.section !== "filters") {
       const sorts = buildSortItems(ctx, prefixBefore, segVal);
       const groups: PaletteGroup[] =
         sorts.length > 0
@@ -1500,7 +1477,7 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
       return { mode: "sorts", activeFacet: null, groups, items: sorts, matchedModsCount: 0 };
     }
 
-    if (catAlias === "filters") {
+    if (catAlias === "filters" && ctx.section !== "sorts") {
       const facets = buildFilterFacetItems(ctx, prefixBefore, segVal);
       const groups: PaletteGroup[] =
         facets.length > 0
@@ -1517,8 +1494,10 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
 
     // 5b. Sort commands: `Name:ASC`, `名称:升序`, `端侧:DSC`
     const sortToken =
-      parseSortCommandToken(segment) ??
-      (!segment && !ctx.section ? parseSortCommandToken(beforeCaret.trim()) : null);
+      ctx.section === "filters"
+        ? null
+        : (parseSortCommandToken(segment) ??
+          (!segment && !ctx.section ? parseSortCommandToken(beforeCaret.trim()) : null));
     if (sortToken) {
       const { key, term, field, exactDir, dirMatches } = sortToken;
       const fieldLabel = sortFieldLabel(locale, field);
@@ -1529,12 +1508,13 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
           id: `sort-apply:${field}:${exactDir}`,
           groupId: "sort-apply",
           kind: "sort",
+          queryTarget: { kind: "sort-direction", field, dir: exactDir },
           primaryText: t(locale, "palette.sortBy", { field: fieldLabel, dir: dirLabel }),
           secondaryText: segment,
           active: ctx.sortBy === field && ctx.sortDir === exactDir,
           iconKey: "sort",
           fillRule: "none",
-          execute: { type: "set-sort", field, dir: exactDir },
+          execute: { type: "fill", nextInput: `${fieldLabel}:${dirLabel}` },
         };
         return {
           mode: "sorts",
@@ -1803,68 +1783,81 @@ interface QueryRetargetContext {
 function retargetQueryItem(item: PaletteItem, retarget: QueryRetargetContext): PaletteItem {
   const { cleanedInput, adjustedCaret, ctx, baseFilters, baseSorts, currentSort } = retarget;
   const { locale } = ctx;
+  const target = item.queryTarget;
+  if (!target) return item;
 
-  if (item.kind === "filter-facet") {
-    const facet = item.id.slice("facet:".length) as FilterFacet;
-    const content = appendFilterQueryClause(baseFilters, facetLabel(locale, facet), "");
-    const edit = editQuerySections(cleanedInput, adjustedCaret, "filters", content, "replace");
-    return {
-      ...item,
-      fillRule: "query",
-      fillValue: edit.nextInput,
-      fillCaret: edit.caret,
-      execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
-    };
+  switch (target.kind) {
+    case "filter-facet": {
+      const content = appendFilterQueryClause(baseFilters, facetLabel(locale, target.facet), "");
+      const edit = editQuerySections(cleanedInput, adjustedCaret, "filters", content, "replace");
+      return {
+        ...item,
+        fillRule: "query",
+        fillValue: edit.nextInput,
+        fillCaret: edit.caret,
+        execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
+      };
+    }
+    case "filter-value": {
+      const content = appendFilterQueryClause(
+        baseFilters,
+        facetLabel(locale, target.facet),
+        target.value,
+      );
+      const edit = editQuerySections(cleanedInput, adjustedCaret, "filters", content, "replace");
+      return {
+        ...item,
+        kind: "filter-value",
+        fillRule: "query",
+        fillValue: edit.nextInput,
+        fillCaret: edit.caret,
+        execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
+      };
+    }
+    case "sort-field": {
+      const fieldLabel = sortFieldLabel(locale, target.field);
+      const edit = editQuerySections(
+        cleanedInput,
+        adjustedCaret,
+        "sorts",
+        appendFilterClause(baseSorts, `${fieldLabel}:`),
+        "replace",
+      );
+      const fieldActive = currentSort
+        ? currentSort.field === target.field
+        : ctx.sortBy === target.field;
+      return {
+        ...item,
+        active: fieldActive,
+        fillRule: "query",
+        fillValue: edit.nextInput,
+        fillCaret: edit.caret,
+        execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
+      };
+    }
+    case "sort-direction": {
+      const fieldLabel = sortFieldLabel(locale, target.field);
+      const content = `${fieldLabel}:${sortDirectionLabel(locale, target.dir)}`;
+      const edit = editQuerySections(
+        cleanedInput,
+        adjustedCaret,
+        "sorts",
+        appendFilterClause(baseSorts, content),
+        "replace",
+      );
+      const active = currentSort
+        ? currentSort.field === target.field && currentSort.dir === target.dir
+        : ctx.sortBy === target.field && ctx.sortDir === target.dir;
+      return {
+        ...item,
+        active,
+        fillRule: "query",
+        fillValue: edit.nextInput,
+        fillCaret: edit.caret,
+        execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
+      };
+    }
   }
-
-  const facet =
-    item.kind === "filter-value" || item.groupId === "filter-values"
-      ? (item.iconKey as FilterFacet)
-      : null;
-  if (facet) {
-    const value = item.fillValue ?? item.primaryText;
-    const content = appendFilterQueryClause(baseFilters, facetLabel(locale, facet), value);
-    const edit = editQuerySections(cleanedInput, adjustedCaret, "filters", content, "replace");
-    return {
-      ...item,
-      kind: "filter-value",
-      fillRule: "query",
-      fillValue: edit.nextInput,
-      fillCaret: edit.caret,
-      execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
-    };
-  }
-
-  if (item.kind === "sort") {
-    const direction = /^sort-(?:dir|apply):([^:]+):([^:]+)$/.exec(item.id);
-    const fieldMatch = /^sort:([^:]+)$/.exec(item.id);
-    const field = (direction?.[1] ?? fieldMatch?.[1] ?? "name") as ActiveSortField;
-    const dir = direction?.[2] as SortDir | undefined;
-    const fieldLabel = sortFieldLabel(locale, field);
-    const content = dir ? `${fieldLabel}:${sortDirectionLabel(locale, dir)}` : `${fieldLabel}:`;
-    const edit = editQuerySections(
-      cleanedInput,
-      adjustedCaret,
-      "sorts",
-      appendFilterClause(baseSorts, content),
-      "replace",
-    );
-    const fieldActive = currentSort ? currentSort.field === field : ctx.sortBy === field;
-    return {
-      ...item,
-      active: dir
-        ? currentSort
-          ? currentSort.field === field && currentSort.dir === dir
-          : ctx.sortBy === field && ctx.sortDir === dir
-        : fieldActive,
-      fillRule: "query",
-      fillValue: edit.nextInput,
-      fillCaret: edit.caret,
-      execute: { type: "fill", nextInput: edit.nextInput, caret: edit.caret },
-    };
-  }
-
-  return item;
 }
 
 export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelResult {
@@ -1984,11 +1977,7 @@ export interface PaletteOpHost {
   copyServerPort: () => Promise<void> | void;
   exportFiltered: (format: "text" | "markdown") => void;
   cycleTheme: () => void;
-  setSort: (field: ActiveSortField, dir: SortDir) => void;
-  toggleSideFilter: (side: SideTag) => void;
-  toggleCategoryFilter: (category: string) => void;
-  selectServer: (serverId: string) => void;
-  applyQuery: (query: string, serverId?: string) => void;
+  applyQuery: (query: string) => void;
   openSettings: () => void;
   openExternal: (url: string) => void;
 }
@@ -2023,20 +2012,8 @@ export function runPaletteOp(op: PaletteExecuteOp, host: PaletteOpHost): Palette
           break;
       }
       return { type: "done", close: true };
-    case "set-sort":
-      host.setSort(op.field, op.dir);
-      return { type: "done", close: true };
-    case "toggle-side":
-      host.toggleSideFilter(op.side);
-      return { type: "done", close: true };
-    case "toggle-category":
-      host.toggleCategoryFilter(op.category);
-      return { type: "done", close: true };
-    case "select-server":
-      host.selectServer(op.serverId);
-      return { type: "done", close: true };
     case "apply-query":
-      host.applyQuery(op.query, op.serverId);
+      host.applyQuery(op.query);
       return { type: "done", close: true };
     case "open-mod":
       host.openExternal(getBestModLink(op.mod).url);

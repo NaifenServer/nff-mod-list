@@ -2,6 +2,7 @@
   import { Terminal, X } from "@lucide/svelte";
   import type { Locale } from "../../domain/schema.js";
   import { t } from "../../i18n/index.js";
+  import { isMacPlatform } from "../shared/platform.js";
   import { tokenizeQueryHighlight } from "../shared/queryHighlight.js";
 
   let {
@@ -17,9 +18,7 @@
   } = $props();
 
   const segments = $derived(tokenizeQueryHighlight(query));
-  const isMac =
-    typeof navigator !== "undefined" &&
-    /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+  const isMac = isMacPlatform();
 </script>
 
 <div class="flex min-w-0 items-center gap-1.5 rounded-lg border bg-muted/40 px-3 py-1.5 transition-colors hover:border-ring/50">

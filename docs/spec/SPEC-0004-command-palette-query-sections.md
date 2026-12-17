@@ -10,7 +10,8 @@ The command palette is the interactive query builder for search, filter, and sor
 
 ## 2. Query Grammar
 
-- `Filters:(<query>)` contains a filter expression using the existing field aliases, boolean operators, quotes, and parentheses.
+- `Filters:(<query>)` contains a filter expression using the existing field aliases, quotes, parentheses, and boolean operators (`AND`/`&&`, `OR`/`||`, and `NOT`, all case-insensitive; `-term` also negates).
+- `Server:` matches server names or IDs (`Server:<name>`) and falls back to side aliases (`Server:<side>`) when the value resolves to a side tag.
 - `Sorts:(<sort-spec>)` contains one or more `Field:Direction` clauses, separated by `AND` or `&&`.
 - Recognized sort fields are `Name`/`名称` and `Side`/`端侧`/`端测`; recognized directions are `ASC`/`升序`/`升` and `DSC`/`DESC`/`降序`/`降`.
 - Section keywords accept `Filters`/`Filter`/`过滤器`/`筛选` and `Sorts`/`Sort`/`排序`, with ASCII or full-width colons and optional spaces before `(`.
@@ -27,7 +28,8 @@ The command palette is the interactive query builder for search, filter, and sor
 - The query input wraps and grows with its content so the full expression stays visible instead of scrolling horizontally.
 - ArrowUp/ArrowDown move the caret between query lines first; at the first or last query line they move the result selection instead.
 - A completed query previews matching mods across all matching servers and includes an Apply Query row. Executing Apply Query sets `store.paletteQuery` (never `store.searchQuery` or `store.filterViewSearch`), opens the cross-server Filter View, and closes the palette.
-- Preview results apply the active side and category filters; without a `Sorts` section they follow the toolbar sort.
+- Preview results apply the active side and category filters (`sideFilters`, `categoryFilters`), which remain preserved across both preview and the Filter View; without a `Sorts` section they follow the toolbar sort.
+- Filter View renders matched results inside collapsible per-server cards, supports cross-server TXT/Markdown export, and stays accessible from a Sidebar Filter View row displaying `matched/total` counts with zero-match dimming when `total > 0` and `matched === 0`.
 - Choosing a server value fills its filter clause; targeting one or more servers scopes facet suggestions (`Side`, `Category`, `Mod`, `Plugin`) to those servers, and applying the query opens the Filter View grouped by matched server without transferring the query string into any list search bar.
 - A bare `Side:`/`端侧:` token shows filter values only; inside `Sorts:(...)` it shows sort directions only.
 - Smart `:` / `：` command hints trigger at token boundaries (including immediately after `)` or a closed quote) and after completed clauses inside or outside sections whenever they do not conflict with an open quote, key-value separator, or a matching candidate value.

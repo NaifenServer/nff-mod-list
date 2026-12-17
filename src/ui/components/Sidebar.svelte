@@ -7,6 +7,7 @@
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
   import { Separator } from "../shadcn/separator/index.js";
+  import { isMacPlatform } from "../shared/platform.js";
 
   let {
     store,
@@ -19,9 +20,7 @@
   } = $props();
 
   let mobileDrawerOpen = $state(false);
-  const isMac =
-    typeof navigator !== "undefined" &&
-    /mac|iphone|ipad|ipod/i.test(navigator.platform || navigator.userAgent);
+  const isMac = isMacPlatform();
 </script>
 
 <svelte:window

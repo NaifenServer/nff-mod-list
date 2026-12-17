@@ -74,6 +74,35 @@ describe("tokenizeQueryHighlight", () => {
     ]);
   });
 
+  it("marks &&, ||, and lowercase boolean operators while keeping Mod:not, a&&b, and Actions: plain", () => {
+    expect(tokenizeQueryHighlight("a && b || c and d or not e")).toEqual([
+      { kind: "plain", text: "a " },
+      { kind: "operator", text: "&&", colorIndex: 2 },
+      { kind: "plain", text: " b " },
+      { kind: "operator", text: "||", colorIndex: 3 },
+      { kind: "plain", text: " c " },
+      { kind: "operator", text: "and", colorIndex: 2 },
+      { kind: "plain", text: " d " },
+      { kind: "operator", text: "or", colorIndex: 3 },
+      { kind: "plain", text: " " },
+      { kind: "operator", text: "not", colorIndex: 2 },
+      { kind: "plain", text: " e" },
+    ]);
+
+    expect(tokenizeQueryHighlight("Mod:not")).toEqual([
+      { kind: "specifier", text: "Mod:", colorIndex: 1 },
+      { kind: "plain", text: "not" },
+    ]);
+    expect(tokenizeQueryHighlight("a&&b")).toEqual([{ kind: "plain", text: "a&&b" }]);
+    expect(tokenizeQueryHighlight("order")).toEqual([{ kind: "plain", text: "order" }]);
+    expect(tokenizeQueryHighlight("Actions:reset")).toEqual([
+      { kind: "plain", text: "Actions:reset" },
+    ]);
+    expect(tokenizeQueryHighlight("快捷操作:重置")).toEqual([
+      { kind: "plain", text: "快捷操作:重置" },
+    ]);
+  });
+
   it("leaves unknown keys and quoted operators as plain text", () => {
     expect(tokenizeQueryHighlight('设计:文案 分类:"AND 冒险"')).toEqual([
       { kind: "plain", text: "设计:文案 " },

@@ -208,11 +208,7 @@
     copyServerPort: () => void store.copyServerPort(),
     exportFiltered: (format) => store.exportFiltered(format),
     cycleTheme: () => store.cycleTheme(),
-    setSort: (field, dir) => store.setSort(field, dir),
-    toggleSideFilter: (side) => store.toggleSideFilter(side),
-    toggleCategoryFilter: (category) => store.toggleCategoryFilter(category),
-    selectServer: (serverId) => store.selectServer(serverId),
-    applyQuery: (query, serverId) => store.applyQuery(query, serverId),
+    applyQuery: (query) => store.applyQuery(query),
     openSettings: () => onOpenSettings(),
     openExternal: (url) => window.open(url, "_blank", "noopener,noreferrer"),
   };
@@ -342,6 +338,7 @@
         <!-- Input Bar (no Esc pill inside input bar) -->
         <div class="group flex items-center gap-2.5 border-b px-3.5 py-2.5">
           <Search
+            aria-hidden="true"
             class="commandPaletteSearchIcon size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
           />
           <div class="relative min-w-0 flex-1">
@@ -437,43 +434,43 @@
                     >
                       <span class="flex min-w-0 items-center gap-2">
                         {#if item.iconKey === "sorts"}
-                          <SlidersHorizontal class="size-3.5 shrink-0" />
+                          <SlidersHorizontal class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "filters"}
-                          <FolderTree class="size-3.5 shrink-0" />
+                          <FolderTree class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "reset"}
-                          <RotateCcw class="size-3.5 shrink-0" />
+                          <RotateCcw class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "copy"}
-                          <Copy class="size-3.5 shrink-0" />
+                          <Copy class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "export-txt"}
-                          <Download class="size-3.5 shrink-0" />
+                          <Download class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "export-md"}
-                          <FileText class="size-3.5 shrink-0" />
+                          <FileText class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "settings"}
-                          <Settings class="size-3.5 shrink-0" />
+                          <Settings class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "theme"}
                           {#if store.theme === "light"}
-                            <Sun class="size-3.5 shrink-0" />
+                            <Sun class="size-3.5 shrink-0" aria-hidden="true" />
                           {:else if store.theme === "dark"}
-                            <Moon class="size-3.5 shrink-0" />
+                            <Moon class="size-3.5 shrink-0" aria-hidden="true" />
                           {:else}
-                            <Monitor class="size-3.5 shrink-0" />
+                            <Monitor class="size-3.5 shrink-0" aria-hidden="true" />
                           {/if}
                         {:else if item.iconKey === "sort"}
-                          <ArrowUpDown class="size-3.5 shrink-0" />
+                          <ArrowUpDown class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "server"}
-                          <Server class="size-3.5 shrink-0" />
+                          <Server class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "side"}
-                          <Filter class="size-3.5 shrink-0" />
+                          <Filter class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "category"}
-                          <Tag class="size-3.5 shrink-0" />
+                          <Tag class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "mod"}
-                          <Boxes class="size-3.5 shrink-0" />
+                          <Boxes class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "plugin"}
-                          <Plug class="size-3.5 shrink-0" />
+                          <Plug class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else if item.iconKey === "query"}
-                          <Check class="size-3.5 shrink-0" />
+                          <Check class="size-3.5 shrink-0" aria-hidden="true" />
                         {:else}
-                          <Search class="size-3.5 shrink-0" />
+                          <Search class="size-3.5 shrink-0" aria-hidden="true" />
                         {/if}
 
                         <span class="truncate font-medium text-foreground">
@@ -517,7 +514,7 @@
               <span class="commandPaletteHint inline-flex items-center gap-1">
                 {#each hint.keys as k (k)}
                   <kbd
-                    class="rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-foreground shadow-2xs"
+                    class="rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
                   >
                     {k}
                   </kbd>

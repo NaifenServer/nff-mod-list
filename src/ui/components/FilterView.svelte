@@ -1,8 +1,5 @@
 <script lang="ts">
   import {
-    ArrowDown,
-    ArrowUp,
-    ArrowUpDown,
     ArrowUpRight,
     Boxes,
     ChevronDown,
@@ -20,7 +17,6 @@
     groupEntriesByServer,
     isHybridServer,
   } from "../../domain/catalog.js";
-  import { SORT_FIELD_ORDER } from "../../domain/schema.js";
   import { t } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
@@ -28,6 +24,7 @@
   import ExportMenu from "./ExportMenu.svelte";
   import FilterQueryBar from "./FilterQueryBar.svelte";
   import ModRow from "./ModRow.svelte";
+  import SortControls from "./SortControls.svelte";
 
   let {
     store,
@@ -76,11 +73,6 @@
     }
     collapsedServers = updated;
   }
-  const sortDirectionTip = $derived(
-    store.sortDir === "asc"
-      ? t(store.locale, "toolbar.sortAscHint")
-      : t(store.locale, "toolbar.sortDescHint"),
-  );
 </script>
 
 <!-- Top Bar: Active Command Palette Query + Separate In-View Search & Controls -->
@@ -135,27 +127,12 @@
     </search>
 
     <div class="flex flex-wrap items-center gap-1.5">
-      {#each SORT_FIELD_ORDER as field (field)}
-        <Button
-          variant={store.sortBy === field ? "secondary" : "outline"}
-          size="sm"
-          aria-pressed={store.sortBy === field}
-          onclick={() => store.toggleSort(field)}
-          data-tooltip={store.sortBy === field ? sortDirectionTip : undefined}
-          data-tooltip-side={store.sortBy === field ? "bottom" : undefined}
-        >
-          {#if store.sortBy === field}
-            {#if store.sortDir === "asc"}
-              <ArrowUp aria-hidden="true" />
-            {:else}
-              <ArrowDown aria-hidden="true" />
-            {/if}
-          {:else}
-            <ArrowUpDown aria-hidden="true" />
-          {/if}
-          <span>{t(store.locale, field === "name" ? "toolbar.sortName" : "toolbar.sortSide")}</span>
-        </Button>
-      {/each}
+      <SortControls
+        sortBy={store.sortBy}
+        sortDir={store.sortDir}
+        locale={store.locale}
+        onToggleSort={(field) => store.toggleSort(field)}
+      />
 
       {#if groups.length > 0}
         <Button variant="outline" size="sm" onclick={toggleAllCollapsed}>

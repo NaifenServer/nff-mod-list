@@ -1,9 +1,6 @@
 <script lang="ts">
   import {
     AlertCircle,
-    ArrowDown,
-    ArrowUp,
-    ArrowUpDown,
     Boxes,
     Check,
     Plug,
@@ -13,7 +10,6 @@
   } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { getServerLoaders } from "./domain/catalog.js";
-  import { SORT_FIELD_ORDER } from "./domain/schema.js";
   import { t } from "./i18n/index.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
   import CommandPalette from "./ui/components/CommandPalette.svelte";
@@ -23,6 +19,7 @@
   import ServerHeader from "./ui/components/ServerHeader.svelte";
   import SettingsModal from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
+  import SortControls from "./ui/components/SortControls.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
   import { preloadRemoteFonts } from "./ui/shared/fonts.js";
@@ -144,9 +141,6 @@
         {@const loaders = getServerLoaders(srv)}
         {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
         {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin"}
-        {@const sortDirectionTip = store.sortDir === "asc"
-        ? t(store.locale, "toolbar.sortAscHint")
-        : t(store.locale, "toolbar.sortDescHint")}
 
         <ServerHeader
           server={srv}
@@ -236,29 +230,12 @@
               </Button>
             {/if}
 
-            {#each SORT_FIELD_ORDER as field (field)}
-              <Button
-                variant={store.sortBy === field ? "secondary" : "outline"}
-                size="sm"
-                aria-pressed={store.sortBy === field}
-                onclick={() => store.toggleSort(field)}
-                data-tooltip={store.sortBy === field ? sortDirectionTip : undefined}
-                data-tooltip-side={store.sortBy === field ? "bottom" : undefined}
-              >
-                {#if store.sortBy === field}
-                  {#if store.sortDir === "asc"}
-                    <ArrowUp aria-hidden="true" />
-                  {:else}
-                    <ArrowDown aria-hidden="true" />
-                  {/if}
-                {:else}
-                  <ArrowUpDown aria-hidden="true" />
-                {/if}
-                <span>{
-                  t(store.locale, field === "name" ? "toolbar.sortName" : "toolbar.sortSide")
-                }</span>
-              </Button>
-            {/each}
+            <SortControls
+              sortBy={store.sortBy}
+              sortDir={store.sortDir}
+              locale={store.locale}
+              onToggleSort={(field) => store.toggleSort(field)}
+            />
           </div>
         </div>
 

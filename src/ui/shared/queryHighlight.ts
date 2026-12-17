@@ -1,6 +1,6 @@
 import {
-  resolveCommandCategoryAlias,
   resolveQueryField,
+  resolveQuerySectionKind,
   resolveSortField,
 } from "../../domain/query.js";
 
@@ -99,13 +99,13 @@ const BASE_COLOR: Record<Exclude<QuerySegmentKind, "plain">, ColorIndex> = {
 };
 
 const KEY_PATTERN = /^([^\s()[\]"':：]+)([:：])/;
-const OPERATOR_PATTERN = /^(AND|OR|NOT)\b/;
+const OPERATOR_PATTERN = /^(?:AND|OR|NOT|&&|\|\|)(?=$|[\s()])/i;
 const KEY_BOUNDARY = /[\s()]/;
 
 function classifyKey(key: string): Exclude<QuerySegmentKind, "plain"> | null {
   if (resolveQueryField(key) !== null) return "specifier";
   if (resolveSortField(key) !== null) return "specifier";
-  return resolveCommandCategoryAlias(key) !== null ? "section" : null;
+  return resolveQuerySectionKind(key) !== null ? "section" : null;
 }
 
 /**
@@ -154,7 +154,7 @@ export function tokenizeQueryHighlight(input: string): QuerySegment[] {
         }
       }
     }
-    if (index === 0 || !/[A-Za-z0-9_]/.test(input[index - 1])) {
+    if (index === 0 || KEY_BOUNDARY.test(input[index - 1])) {
       const operatorMatch = OPERATOR_PATTERN.exec(input.slice(index));
       if (operatorMatch) {
         push("operator", operatorMatch[0]);

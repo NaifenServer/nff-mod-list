@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildSearchFallbacks, filterAndSortMods, sortMods } from "../../src/domain/catalog.js";
 import {
-  extractServerTargetFromQuery,
   extractServerTargetsFromQuery,
   findQuerySections,
   hasStructuredPredicates,
@@ -196,13 +195,38 @@ describe("structured search query parsing and matching", () => {
     const serverAst = parseSearchQuery('Server:"ISG 1.3" AND Category:冒险');
     expect(serverAst).not.toBeNull();
     if (serverAst) {
-      expect(extractServerTargetFromQuery(serverAst, sampleServers)?.id).toBe("isg");
+      expect(extractServerTargetsFromQuery(serverAst, sampleServers).map((s) => s.id)).toEqual([
+        "isg",
+      ]);
     }
 
     const sideAliasAst = parseSearchQuery("Server：服务端");
     expect(sideAliasAst).not.toBeNull();
     if (sideAliasAst) {
-      expect(extractServerTargetFromQuery(sideAliasAst, sampleServers)).toBeNull();
+      expect(extractServerTargetsFromQuery(sideAliasAst, sampleServers)).toEqual([]);
+    }
+  });
+
+  it("excludes negated Server clauses and preserves union targets in extractServerTargetsFromQuery", () => {
+    const negatedOnly = parseSearchQuery('NOT Server:"ISG 1.3"');
+    expect(negatedOnly).not.toBeNull();
+    if (negatedOnly) {
+      expect(extractServerTargetsFromQuery(negatedOnly, sampleServers)).toEqual([]);
+    }
+
+    const mixed = parseSearchQuery('Server:"ISG 1.3" AND NOT Server:NCraft');
+    expect(mixed).not.toBeNull();
+    if (mixed) {
+      expect(extractServerTargetsFromQuery(mixed, sampleServers).map((s) => s.id)).toEqual(["isg"]);
+    }
+
+    const union = parseSearchQuery('Server:"ISG 1.3" OR Server:NCraft');
+    expect(union).not.toBeNull();
+    if (union) {
+      expect(extractServerTargetsFromQuery(union, sampleServers).map((s) => s.id)).toEqual([
+        "isg",
+        "ncraft",
+      ]);
     }
   });
 
@@ -436,7 +460,6 @@ describe("query-driven sorting", () => {
         "isg",
         "ncraft",
       ]);
-      expect(extractServerTargetFromQuery(multi, sampleServers)?.id).toBe("isg");
     }
 
     const single = parseSearchQuery("Filters:(Server:ncraft)");
@@ -451,7 +474,6 @@ describe("query-driven sorting", () => {
     expect(none).not.toBeNull();
     if (none) {
       expect(extractServerTargetsFromQuery(none, sampleServers)).toEqual([]);
-      expect(extractServerTargetFromQuery(none, sampleServers)).toBeNull();
     }
   });
 });

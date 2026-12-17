@@ -2,7 +2,9 @@ import { DEFAULT_LOCALE, translateCategory, translateSideTag } from "../i18n/ind
 import {
   type ActiveSortField,
   CANONICAL_CATEGORY_KEYS,
+  COMMAND_CATEGORY_ORDER,
   type CommandCategory,
+  FILTER_FACET_ORDER,
   type FilterFacet,
   type Locale,
   type ModItem,
@@ -130,6 +132,35 @@ const SORT_DIRECTION_ALIASES: Record<string, SortDir> = {
   降: "desc",
 };
 
+function groupAliases<K extends string>(
+  table: Record<string, K>,
+  keys: readonly K[],
+): Record<K, readonly string[]> {
+  const grouped = {} as Record<K, string[]>;
+  for (const key of keys) {
+    grouped[key] = [];
+  }
+  for (const [alias, target] of Object.entries(table)) {
+    grouped[target].push(alias);
+  }
+  return grouped;
+}
+
+export const FIELD_ALIAS_LIST: Record<QueryField, readonly string[]> = groupAliases(
+  FIELD_ALIASES,
+  FILTER_FACET_ORDER,
+);
+
+export const COMMAND_CATEGORY_ALIAS_LIST: Record<CommandCategory, readonly string[]> = groupAliases(
+  COMMAND_CATEGORY_ALIASES,
+  COMMAND_CATEGORY_ORDER,
+);
+
+export const SORT_DIRECTION_ALIAS_LIST: Record<SortDir, readonly string[]> = groupAliases(
+  SORT_DIRECTION_ALIASES,
+  ["asc", "desc"],
+);
+
 export function resolveQueryField(rawKey: string): QueryField | null {
   return FIELD_ALIASES[rawKey.trim().toLowerCase()] ?? null;
 }
@@ -150,6 +181,11 @@ export function resolveCommandCategoryAlias(rawKey: string): CommandCategory | n
   return COMMAND_CATEGORY_ALIASES[rawKey.trim().toLowerCase()] ?? null;
 }
 
+export function resolveQuerySectionKind(rawKey: string): QuerySectionKind | null {
+  const category = resolveCommandCategoryAlias(rawKey);
+  return category === "filters" || category === "sorts" ? category : null;
+}
+
 function unquote(value: string): string {
   const trimmed = value.trim();
   if (
@@ -162,15 +198,17 @@ function unquote(value: string): string {
   return trimmed;
 }
 
-function splitColon(raw: string): { key: string; value: string } | null {
+export function findFirstColonIndex(raw: string): number {
   const asciiIdx = raw.indexOf(":");
   const fullWidthIdx = raw.indexOf("：");
-  let idx = -1;
   if (asciiIdx !== -1 && fullWidthIdx !== -1) {
-    idx = Math.min(asciiIdx, fullWidthIdx);
-  } else {
-    idx = Math.max(asciiIdx, fullWidthIdx);
+    return Math.min(asciiIdx, fullWidthIdx);
   }
+  return Math.max(asciiIdx, fullWidthIdx);
+}
+
+function splitColon(raw: string): { key: string; value: string } | null {
+  const idx = findFirstColonIndex(raw);
   if (idx <= 0) return null;
   return {
     key: raw.slice(0, idx),
@@ -420,14 +458,14 @@ function matchSectionHeader(
   let cursor = index;
   while (cursor < input.length && !/[\s:：()"']/.test(input[cursor])) cursor += 1;
   if (cursor === index) return null;
-  const category = resolveCommandCategoryAlias(input.slice(index, cursor));
-  if (category !== "filters" && category !== "sorts") return null;
+  const kind = resolveQuerySectionKind(input.slice(index, cursor));
+  if (!kind) return null;
   while (cursor < input.length && /\s/.test(input[cursor])) cursor += 1;
   if (input[cursor] !== ":" && input[cursor] !== "：") return null;
   cursor += 1;
   while (cursor < input.length && /\s/.test(input[cursor])) cursor += 1;
   if (input[cursor] !== "(") return null;
-  return { kind: category, contentStart: cursor + 1 };
+  return { kind, contentStart: cursor + 1 };
 }
 
 export function findQuerySections(input: string): QuerySection[] {
@@ -702,20 +740,11 @@ export function extractServerTargetsFromQuery(
     if (cur.type === "and" || cur.type === "or") {
       visit(cur.left);
       visit(cur.right);
-    } else if (cur.type === "not") {
-      visit(cur.operand);
     }
   }
 
   visit(node);
   return servers.filter((srv) => matchedIds.has(srv.id));
-}
-
-export function extractServerTargetFromQuery(
-  node: QueryNode,
-  servers: readonly ServerCatalog[],
-): ServerCatalog | null {
-  return extractServerTargetsFromQuery(node, servers)[0] ?? null;
 }
 
 export function hasStructuredPredicates(node: QueryNode | null): boolean {

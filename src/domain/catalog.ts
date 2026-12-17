@@ -181,6 +181,26 @@ export function parseBracketChinesePrefix(filename: string): string | null {
   return /[\u4e00-\u9fff]/.test(candidate) ? candidate : null;
 }
 
+function compareMods(
+  a: ModItem,
+  b: ModItem,
+  sortBy: SortField,
+  dir: 1 | -1,
+  collator: Intl.Collator,
+  locale: Locale,
+): number {
+  if (sortBy === "side") {
+    const diff = SIDE_ORDER[a.side] - SIDE_ORDER[b.side];
+    if (diff !== 0) return diff * dir;
+  } else if (sortBy === "version") {
+    const diff = collator.compare(a.version, b.version);
+    if (diff !== 0) return diff * dir;
+  }
+  const aPrimary = getModDisplayNames(a, locale).primary;
+  const bPrimary = getModDisplayNames(b, locale).primary;
+  return collator.compare(aPrimary, bPrimary) * dir;
+}
+
 export function sortMods(
   mods: readonly ModItem[],
   sortBy: SortField,
@@ -189,18 +209,7 @@ export function sortMods(
 ): ModItem[] {
   const collator = getCollator(locale);
   const dir = sortDir === "asc" ? 1 : -1;
-  return [...mods].sort((a, b) => {
-    if (sortBy === "side") {
-      const diff = SIDE_ORDER[a.side] - SIDE_ORDER[b.side];
-      if (diff !== 0) return diff * dir;
-    } else if (sortBy === "version") {
-      const diff = collator.compare(a.version, b.version);
-      if (diff !== 0) return diff * dir;
-    }
-    const aPrimary = getModDisplayNames(a, locale).primary;
-    const bPrimary = getModDisplayNames(b, locale).primary;
-    return collator.compare(aPrimary, bPrimary) * dir;
-  });
+  return [...mods].sort((a, b) => compareMods(a, b, sortBy, dir, collator, locale));
 }
 
 export function filterAndSortMods(
@@ -619,17 +628,8 @@ export function sortCrossServerEntries(
   const dir = sortDir === "asc" ? 1 : -1;
 
   return [...entries].sort((a, b) => {
-    if (sortBy === "side") {
-      const diff = SIDE_ORDER[a.mod.side] - SIDE_ORDER[b.mod.side];
-      if (diff !== 0) return diff * dir;
-    } else if (sortBy === "version") {
-      const diff = collator.compare(a.mod.version, b.mod.version);
-      if (diff !== 0) return diff * dir;
-    }
-    const aName = getModDisplayNames(a.mod, locale).primary;
-    const bName = getModDisplayNames(b.mod, locale).primary;
-    const nameDiff = collator.compare(aName, bName);
-    if (nameDiff !== 0) return nameDiff * dir;
+    const modDiff = compareMods(a.mod, b.mod, sortBy, dir, collator, locale);
+    if (modDiff !== 0) return modDiff;
     return collator.compare(a.server.name, b.server.name) * dir;
   });
 }
