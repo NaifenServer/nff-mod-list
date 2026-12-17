@@ -4,6 +4,7 @@
     ArrowDown,
     ArrowUp,
     ArrowUpDown,
+    Check,
     ChevronDown,
     ChevronRight,
     Copy,
@@ -14,6 +15,7 @@
     Settings2,
     X,
   } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
   import { getServerLoaders } from "../../../domain/catalog.js";
   import type { Locale, ModItem } from "../../../domain/schema.js";
   import {
@@ -78,6 +80,8 @@
   let scrollContainer = $state<HTMLDivElement | null>(null);
   let modSectionEl = $state<HTMLElement | null>(null);
   let pluginSectionEl = $state<HTMLElement | null>(null);
+  let portCopied = $state(false);
+  let portCopyTimer: ReturnType<typeof setTimeout> | undefined;
 
   let lastServerId = "";
 
@@ -90,9 +94,28 @@
       selectedModId = null;
       modsCollapsed = false;
       pluginsCollapsed = false;
+      portCopied = false;
+      if (portCopyTimer) {
+        clearTimeout(portCopyTimer);
+        portCopyTimer = undefined;
+      }
       scrollContainer?.scrollTo({ top: 0 });
     }
   });
+
+  onDestroy(() => {
+    if (portCopyTimer) clearTimeout(portCopyTimer);
+  });
+
+  async function handleCopyPort(): Promise<void> {
+    if (!(await store.copyServerPort())) return;
+    portCopied = true;
+    if (portCopyTimer) clearTimeout(portCopyTimer);
+    portCopyTimer = setTimeout(() => {
+      portCopied = false;
+      portCopyTimer = undefined;
+    }, 2000);
+  }
 
   const activeBookIndex = $derived.by(() => {
     if (!selectedModId) return -1;
@@ -131,12 +154,15 @@
   }
 
   function jumpToSection(target: "mod" | "plugin"): void {
+    const behavior: ScrollBehavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
     if (target === "mod") {
       modsCollapsed = false;
-      modSectionEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      modSectionEl?.scrollIntoView({ behavior, block: "start" });
     } else {
       pluginsCollapsed = false;
-      pluginSectionEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      pluginSectionEl?.scrollIntoView({ behavior, block: "start" });
     }
   }
 </script>
@@ -179,7 +205,7 @@
 
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] leading-[16px] text-[#4E4E4E]">
                 <span>{summaryText}</span>
-                <span>{syncedText}</span>
+                <time datetime={srv.lastSyncedAt}>{syncedText}</time>
               </div>
             </div>
 
@@ -188,12 +214,19 @@
               {#if srv.port != null}
                 <button
                   type="button"
-                  onclick={() => void store.copyServerPort()}
+                  onclick={() => void handleCopyPort()}
+                  aria-label={t(locale, "header.copyPortAria", { port: srv.port })}
+                  data-tooltip={portCopied
+                  ? t(locale, "header.portCopiedTooltip")
+                  : t(locale, "header.copyPortTooltip")}
                   class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white"
-                  title={t(locale, "header.copyPortTooltip")}
                 >
                   <span>{t(locale, "header.portLabel")} {srv.port}</span>
-                  <Copy class="size-3.5 text-[#FFFF55]" />
+                  {#if portCopied}
+                    <Check class="size-3.5 text-[#55FF55]" aria-hidden="true" />
+                  {:else}
+                    <Copy class="size-3.5 text-[#FFFF55]" aria-hidden="true" />
+                  {/if}
                 </button>
               {/if}
 
@@ -203,7 +236,7 @@
                 onclick={() => store.exportFiltered("text")}
                 class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
               >
-                <Download class="size-3.5" />
+                <Download class="size-3.5" aria-hidden="true" />
                 <span>{t(locale, "export.textButton")}</span>
               </button>
 
@@ -213,7 +246,7 @@
                 onclick={() => store.exportFiltered("markdown")}
                 class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white disabled:opacity-45"
               >
-                <FileText class="size-3.5" />
+                <FileText class="size-3.5" aria-hidden="true" />
                 <span>{t(locale, "export.markdownButton")}</span>
               </button>
 
@@ -221,9 +254,8 @@
                 type="button"
                 onclick={onOpenSettings}
                 class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-[#FFFF55]"
-                title={t(locale, "settings.title")}
               >
-                <Settings2 class="size-3.5" />
+                <Settings2 class="size-3.5" aria-hidden="true" />
                 <span>{t(locale, "settings.open")}</span>
               </button>
             </div>
@@ -300,33 +332,36 @@
 
           <section class="mc-gui-panel relative z-10 flex min-h-0 flex-1 flex-col p-3.5">
             <div class="mb-3 flex shrink-0 flex-wrap items-center justify-between gap-2.5">
-              <div class="flex min-w-[260px] flex-1 items-center gap-2">
+              <search class="flex min-w-[260px] flex-1 items-center gap-2">
                 <span class="shrink-0 text-[12px] leading-[16px] text-[#3F3F3F]">
                   {t(locale, "pixel.search")}
                 </span>
                 <div class="mc-search-box relative flex flex-1 items-center">
-                  <Search class="ml-2 size-3.5 shrink-0 text-[#AAAAAA]" />
+                  <Search class="ml-2 size-3.5 shrink-0 text-[#AAAAAA]" aria-hidden="true" />
                   <input
-                    type="text"
+                    type="search"
                     bind:value={store.searchQuery}
                     placeholder={store.isActiveHybrid
                     ? t(locale, "toolbar.searchPlaceholderHybrid")
                     : t(locale, "toolbar.searchPlaceholder")}
-                    aria-label={t(locale, "toolbar.searchPlaceholder")}
+                    aria-label={t(
+                      locale,
+                      store.isActiveHybrid ? "toolbar.searchLabelHybrid" : "toolbar.searchLabel",
+                    )}
                     class="w-full bg-transparent px-2 py-1.5 text-[12px] leading-[16px] text-white placeholder-[#777777] focus:outline-none"
                   />
                   {#if store.searchQuery.length > 0}
                     <button
                       type="button"
                       onclick={() => (store.searchQuery = "")}
-                      aria-label={t(locale, "sidebar.clear")}
-                      class="mr-1.5 cursor-pointer p-0.5 text-[#AAAAAA] hover:text-white"
+                      aria-label={t(locale, "toolbar.clearSearch")}
+                      class="mr-1.5 flex min-h-6 min-w-6 cursor-pointer items-center justify-center p-0.5 text-[#AAAAAA] hover:text-white"
                     >
-                      <X class="size-3.5" />
+                      <X class="size-3.5" aria-hidden="true" />
                     </button>
                   {/if}
                 </div>
-              </div>
+              </search>
 
               <div class="flex flex-wrap items-center gap-1.5">
                 {#if store.isActiveHybrid}
@@ -367,12 +402,12 @@
                 >
                   {#if store.sortBy === "name"}
                     {#if store.sortDir === "asc"}
-                      <ArrowUp class="size-3.5" />
+                      <ArrowUp class="size-3.5" aria-hidden="true" />
                     {:else}
-                      <ArrowDown class="size-3.5" />
+                      <ArrowDown class="size-3.5" aria-hidden="true" />
                     {/if}
                   {:else}
-                    <ArrowUpDown class="size-3.5" />
+                    <ArrowUpDown class="size-3.5" aria-hidden="true" />
                   {/if}
                   <span>{t(locale, "toolbar.sortName")}</span>
                 </button>
@@ -387,12 +422,12 @@
                 >
                   {#if store.sortBy === "side"}
                     {#if store.sortDir === "asc"}
-                      <ArrowUp class="size-3.5" />
+                      <ArrowUp class="size-3.5" aria-hidden="true" />
                     {:else}
-                      <ArrowDown class="size-3.5" />
+                      <ArrowDown class="size-3.5" aria-hidden="true" />
                     {/if}
                   {:else}
-                    <ArrowUpDown class="size-3.5" />
+                    <ArrowUpDown class="size-3.5" aria-hidden="true" />
                   {/if}
                   <span>{t(locale, "toolbar.sortSide")}</span>
                 </button>
@@ -416,27 +451,23 @@
               </div>
             </div>
 
-            <div class="mb-2.5 flex shrink-0 flex-wrap items-center justify-between gap-2 bg-[#100010] px-2.5 py-1 text-[12px] leading-[16px]">
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span class="text-[#888888]">
-                  {t(locale, "pixel.rarityLegend")}
-                </span>
-                {#each (["both_required", "server_only", "client_optional", "client_only", "unknown"] as const) as sideKey (sideKey)}
-                  {@const meta = SIDE_RARITY_META[sideKey]}
-                  <span class="inline-flex items-center gap-1.5">
-                    <span
-                      class="inline-block h-[8px] w-[8px] border border-black"
-                      style={`background:${meta.pipBg};`}
-                    ></span>
-                    <span style={`color:${meta.color};`}>
-                      {translateSideRequirement(sideKey, locale)}
-                    </span>
-                  </span>
-                {/each}
-              </div>
-              <span class="text-[#AAAAAA]">
-                {t(locale, "pixel.hoverHint")}
+            <div class="mb-2.5 flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 bg-[#100010] px-2.5 py-1 text-[12px] leading-[16px]">
+              <span class="text-[#888888]">
+                {t(locale, "pixel.rarityLegend")}
               </span>
+              {#each (["both_required", "server_only", "client_optional", "client_only", "unknown"] as const) as sideKey (sideKey)}
+                {@const meta = SIDE_RARITY_META[sideKey]}
+                <span class="inline-flex items-center gap-1.5">
+                  <span
+                    class="inline-block h-[8px] w-[8px] border border-black"
+                    style={`background:${meta.pipBg};`}
+                    aria-hidden="true"
+                  ></span>
+                  <span style={`color:${meta.color};`}>
+                    {translateSideRequirement(sideKey, locale)}
+                  </span>
+                </span>
+              {/each}
             </div>
 
             <div
@@ -460,7 +491,7 @@
                     onclick={() => store.resetFilters()}
                     class="mc-btn-stone flex items-center gap-1.5 px-4 py-2 text-[12px] leading-[16px] text-[#FFFF55]"
                   >
-                    <RotateCcw class="size-3.5" />
+                    <RotateCcw class="size-3.5" aria-hidden="true" />
                     <span>{t(locale, "list.resetFilters")}</span>
                   </button>
                 </div>
@@ -470,15 +501,16 @@
                     <button
                       type="button"
                       onclick={() => (modsCollapsed = !modsCollapsed)}
+                      aria-expanded={!modsCollapsed}
                       class="flex w-full cursor-pointer items-center justify-between border-2 border-[#373737] bg-[#A8A8A8] px-3 py-1.5 text-left hover:bg-[#B4B4B4]"
                     >
                       <span
                         class="flex items-center gap-2 text-[12px] leading-[16px] text-[#262626]"
                       >
                         {#if modsCollapsed}
-                          <ChevronRight class="size-4" />
+                          <ChevronRight class="size-4" aria-hidden="true" />
                         {:else}
-                          <ChevronDown class="size-4" />
+                          <ChevronDown class="size-4" aria-hidden="true" />
                         {/if}
                         <span>{t(locale, "table.modsLabel")}</span>
                         <span
@@ -516,15 +548,16 @@
                     <button
                       type="button"
                       onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
+                      aria-expanded={!pluginsCollapsed}
                       class="mc-chest-header mb-2 flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left"
                     >
                       <span
                         class="flex items-center gap-2 text-[12px] leading-[16px] text-white mc-text-shadow"
                       >
                         {#if pluginsCollapsed}
-                          <ChevronRight class="size-4" />
+                          <ChevronRight class="size-4" aria-hidden="true" />
                         {:else}
-                          <ChevronDown class="size-4" />
+                          <ChevronDown class="size-4" aria-hidden="true" />
                         {/if}
                         <span
                           class="inline-block h-[12px] w-[10px] border border-black bg-[#E8BA46]"
@@ -785,6 +818,15 @@
 
 .mc-search-box:focus-within {
   border-color: #ffff55;
+}
+
+.mc-search-box:has(:focus-visible) {
+  outline: 2px solid #ffff55;
+  outline-offset: 2px;
+}
+
+.mc-search-box input::-webkit-search-cancel-button {
+  display: none;
 }
 
 .mc-chest-box {

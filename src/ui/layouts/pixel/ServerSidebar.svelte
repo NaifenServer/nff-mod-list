@@ -40,7 +40,7 @@
       </span>
     </div>
 
-    <div class="mc-well-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto border-2 border-[#373737] bg-[#0D0A08] p-1.5">
+    <ul class="mc-well-scroll min-h-0 flex-1 space-y-1.5 overflow-y-auto border-2 border-[#373737] bg-[#0D0A08] p-1.5">
       {#each store.servers as srv (srv.id)}
         {@const active = store.activeServer?.id === srv.id}
         {@const hybrid = isHybridServer(srv)}
@@ -49,96 +49,99 @@
         {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
         {@const total = Math.max(1, srv.mods.length)}
         {@const sprite = getServerPixelSprite(srv.id, hybrid)}
-        <button
-          type="button"
-          onclick={() => store.selectServer(srv.id)}
-          class={[
-            "mc-srv-row w-full cursor-pointer p-2 text-left transition-none",
-            active ? "mc-srv-active" : "mc-srv-idle",
-          ].join(" ")}
-        >
-          <div class="flex items-start gap-2.5">
-            <div class="flex h-[36px] w-[36px] shrink-0 items-center justify-center border-2 border-[#373737] bg-[#1A1613]">
-              <svg
-                viewBox="0 0 16 16"
-                width="28"
-                height="28"
-                shape-rendering="crispEdges"
-                aria-hidden="true"
-              >
-                {#each sprite as r, i (`${r.x}:${r.y}:${i}`)}
-                  <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
-                {/each}
-              </svg>
-            </div>
-
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center justify-between gap-2">
-                <span
-                  class={[
-                    "mc-text-shadow truncate text-[12px] leading-[16px]",
-                    active ? "text-[#FFFF55]" : "text-white",
-                  ].join(" ")}
+        <li>
+          <button
+            type="button"
+            onclick={() => store.selectServer(srv.id)}
+            aria-current={active ? "true" : undefined}
+            class={[
+              "mc-srv-row w-full cursor-pointer p-2 text-left transition-none",
+              active ? "mc-srv-active" : "mc-srv-idle",
+            ].join(" ")}
+          >
+            <div class="flex items-start gap-2.5">
+              <div class="flex h-[36px] w-[36px] shrink-0 items-center justify-center border-2 border-[#373737] bg-[#1A1613]">
+                <svg
+                  viewBox="0 0 16 16"
+                  width="28"
+                  height="28"
+                  shape-rendering="crispEdges"
+                  aria-hidden="true"
                 >
-                  {srv.name}
-                </span>
-
-                <span class="flex shrink-0 items-end gap-[2px]" aria-hidden="true">
-                  <span class="h-[4px] w-[2px] bg-[#55FF55]"></span>
-                  <span class="h-[6px] w-[2px] bg-[#55FF55]"></span>
-                  <span class="h-[8px] w-[2px] bg-[#55FF55]"></span>
-                  <span class="h-[10px] w-[2px] bg-[#55FF55]"></span>
-                  <span class="h-[12px] w-[2px] bg-[#55FF55]"></span>
-                </span>
-              </div>
-
-              <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] leading-[16px]">
-                {#if hybrid}
-                  {#each loaders as loader, idx (`${loader.kind}:${loader.name}`)}
-                    {#if idx > 0}
-                      <span class="text-[#777777]">+</span>
-                    {/if}
-                    <span class={loader.kind === "plugin" ? "text-[#DF9EFF]" : "text-[#55FFFF]"}>
-                      {loader.name}
-                    </span>
+                  {#each sprite as r, i (`${r.x}:${r.y}:${i}`)}
+                    <rect x={r.x} y={r.y} width={r.w} height="1" fill={r.fill} />
                   {/each}
-                {:else}
-                  <span class="text-[#9EF7FF]">{srv.loader}</span>
-                {/if}
-                <span class="bg-[#252525] px-1 text-[#CCCCCC]">{srv.mcVersion}</span>
+                </svg>
               </div>
 
-              <div class="mt-1 flex items-center justify-between gap-2 text-[12px] leading-[16px] text-[#AAAAAA]">
-                {#if hybrid}
-                  <span>
-                    {tp(locale, "header.modsCount", modCount)} /
-                    {tp(locale, "header.pluginsCount", pluginCount)}
+              <div class="min-w-0 flex-1">
+                <div class="flex items-center justify-between gap-2">
+                  <span
+                    class={[
+                      "mc-text-shadow truncate text-[12px] leading-[16px]",
+                      active ? "text-[#FFFF55]" : "text-white",
+                    ].join(" ")}
+                  >
+                    {srv.name}
                   </span>
-                {:else}
-                  <span>{srv.mods.length}</span>
-                {/if}
-                <span class="text-[#FFFFFF]">{srv.mods.length}</span>
-              </div>
 
-              {#if hybrid}
-                <div class="mt-1.5 flex h-[4px] w-full bg-[#242424]">
-                  <div
-                    class="h-full bg-[#35CBD9]"
-                    style={`width:${Math.round((modCount / total) * 100)}%`}
-                  >
-                  </div>
-                  <div
-                    class="h-full bg-[#A95AE0]"
-                    style={`width:${Math.round((pluginCount / total) * 100)}%`}
-                  >
-                  </div>
+                  <span class="flex shrink-0 items-end gap-[2px]" aria-hidden="true">
+                    <span class="h-[4px] w-[2px] bg-[#55FF55]"></span>
+                    <span class="h-[6px] w-[2px] bg-[#55FF55]"></span>
+                    <span class="h-[8px] w-[2px] bg-[#55FF55]"></span>
+                    <span class="h-[10px] w-[2px] bg-[#55FF55]"></span>
+                    <span class="h-[12px] w-[2px] bg-[#55FF55]"></span>
+                  </span>
                 </div>
-              {/if}
+
+                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-[12px] leading-[16px]">
+                  {#if hybrid}
+                    {#each loaders as loader, idx (`${loader.kind}:${loader.name}`)}
+                      {#if idx > 0}
+                        <span class="text-[#777777]">+</span>
+                      {/if}
+                      <span class={loader.kind === "plugin" ? "text-[#DF9EFF]" : "text-[#55FFFF]"}>
+                        {loader.name}
+                      </span>
+                    {/each}
+                  {:else}
+                    <span class="text-[#9EF7FF]">{srv.loader}</span>
+                  {/if}
+                  <span class="bg-[#252525] px-1 text-[#CCCCCC]">{srv.mcVersion}</span>
+                </div>
+
+                <div class="mt-1 flex items-center justify-between gap-2 text-[12px] leading-[16px] text-[#AAAAAA]">
+                  {#if hybrid}
+                    <span>
+                      {tp(locale, "header.modsCount", modCount)} /
+                      {tp(locale, "header.pluginsCount", pluginCount)}
+                    </span>
+                  {:else}
+                    <span>{srv.mods.length}</span>
+                  {/if}
+                  <span class="text-[#FFFFFF]">{srv.mods.length}</span>
+                </div>
+
+                {#if hybrid}
+                  <div class="mt-1.5 flex h-[4px] w-full bg-[#242424]">
+                    <div
+                      class="h-full bg-[#35CBD9]"
+                      style={`width:${Math.round((modCount / total) * 100)}%`}
+                    >
+                    </div>
+                    <div
+                      class="h-full bg-[#A95AE0]"
+                      style={`width:${Math.round((pluginCount / total) * 100)}%`}
+                    >
+                    </div>
+                  </div>
+                {/if}
+              </div>
             </div>
-          </div>
-        </button>
+          </button>
+        </li>
       {/each}
-    </div>
+    </ul>
   </section>
 
   <section class="mc-gui-panel shrink-0 p-3">

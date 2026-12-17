@@ -23,7 +23,7 @@
 {#if mod.iconUrl && !broken}
   <img
     src={mod.iconUrl}
-    alt={mod.nameZh ?? mod.nameEn}
+    alt=""
     width={size}
     height={size}
     loading="lazy"

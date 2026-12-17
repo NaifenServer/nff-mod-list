@@ -21,13 +21,26 @@
 
   let tooltipEl = $state<HTMLDivElement | null>(null);
   let pos = $state<{ x: number; y: number }>({ x: -9999, y: -9999 });
+  let dismissed = $state(false);
+
+  $effect(() => {
+    void mod?.id;
+    void anchorEl;
+    dismissed = false;
+  });
 
   $effect(() => {
     const target = anchorEl;
     const floating = tooltipEl;
     const currentMod = mod;
-    if (!target || !floating || !currentMod || !target.isConnected) {
+    if (!target || !floating || !currentMod || dismissed || !target.isConnected) {
       return;
+    }
+
+    try {
+      (floating as HTMLElement & { showPopover?: () => void }).showPopover?.();
+    } catch {
+      // Ignore if top-layer state is already active or unsupported
     }
 
     let cancelled = false;
@@ -53,16 +66,32 @@
 
     return () => {
       cancelled = true;
+      try {
+        (floating as HTMLElement & { hidePopover?: () => void }).hidePopover?.();
+      } catch {
+        // Ignore if already detached
+      }
     };
   });
 </script>
 
-{#if mod && anchorEl}
+<svelte:window
+  onkeydown={(event) => {
+    if (event.key === "Escape" && mod) {
+      dismissed = true;
+    }
+  }}
+/>
+
+{#if mod && anchorEl && !dismissed}
   {@const rarity = SIDE_RARITY_META[mod.side]}
+  {@const sideLabel = translateSideRequirement(mod.side, locale)}
+  {@const sideDetail = translateSideDetail(mod.sideDetail, locale)}
   <div
     bind:this={tooltipEl}
+    popover="hint"
     role="tooltip"
-    class="mc-tooltip pointer-events-none fixed z-45 w-[320px] max-w-[calc(100vw-24px)] select-none"
+    class="mc-tooltip pointer-events-none w-[320px] max-w-[calc(100vw-24px)] select-none"
     style={`left:${pos.x}px;top:${pos.y}px;`}
   >
     <div class="mc-tooltip-inner">
@@ -101,9 +130,11 @@
         {/if}
         <div class="flex flex-wrap items-baseline gap-x-1.5">
           <span style={`color:${rarity.color};`}>
-            {translateSideRequirement(mod.side, locale)}
+            {sideLabel}
           </span>
-          <span class="text-[#9E9EB8]">({translateSideDetail(mod.sideDetail, locale)})</span>
+          {#if sideDetail && sideDetail !== sideLabel}
+            <span class="text-[#9E9EB8]">({sideDetail})</span>
+          {/if}
         </div>
         <div class="text-[#789BFF]">v{mod.version}</div>
         <div class="truncate text-[#787886]">{mod.filename}</div>
@@ -118,6 +149,10 @@
 
 <style>
 .mc-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
   background: rgba(16, 0, 16, 0.94);
   padding: 2px;
   box-shadow:
