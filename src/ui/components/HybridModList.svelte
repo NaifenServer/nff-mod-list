@@ -45,7 +45,10 @@
     if (target === "mod") modsCollapsed = false;
     if (target === "plugin") pluginsCollapsed = false;
     if (el && scrollContainer) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      const reducedMotion =
+        typeof window !== "undefined" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
     }
   }
 
@@ -63,7 +66,7 @@
   <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
     <p class="mb-2">{t(locale, "list.emptyHybrid")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
-      <RotateCcw />
+      <RotateCcw aria-hidden="true" />
       <span>{t(locale, "list.resetFilters")}</span>
     </Button>
   </div>
@@ -77,23 +80,24 @@
         <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-card/95 px-4 py-2.5 backdrop-blur">
           <button
             type="button"
+            aria-expanded={!modsCollapsed}
             onclick={() => (modsCollapsed = !modsCollapsed)}
             class="flex items-center gap-2 text-left cursor-pointer"
           >
             {#if modsCollapsed}
-              <ChevronRight class="size-4 text-muted-foreground" />
+              <ChevronRight class="size-4 text-muted-foreground" aria-hidden="true" />
             {:else}
-              <ChevronDown class="size-4 text-muted-foreground" />
+              <ChevronDown class="size-4 text-muted-foreground" aria-hidden="true" />
             {/if}
             <span
               class="inline-flex size-5 items-center justify-center rounded bg-sky-500/15 text-sky-700 dark:text-sky-300"
             >
-              <Boxes class="size-3.5" />
+              <Boxes class="size-3.5" aria-hidden="true" />
             </span>
             <span class="text-xs font-semibold">
               {t(locale, "list.modsSection", { loader: modLoader })}
             </span>
-            <Badge variant="secondary" class="font-mono text-[10px]">
+            <Badge variant="secondary" class="font-mono text-[0.625rem]">
               {mods.length}
             </Badge>
           </button>
@@ -121,30 +125,34 @@
         <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 backdrop-blur">
           <button
             type="button"
+            aria-expanded={!pluginsCollapsed}
             onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
             class="flex items-center gap-2 text-left cursor-pointer"
           >
             {#if pluginsCollapsed}
-              <ChevronRight class="size-4 text-violet-600 dark:text-violet-300" />
+              <ChevronRight
+                class="size-4 text-violet-600 dark:text-violet-300"
+                aria-hidden="true"
+              />
             {:else}
-              <ChevronDown class="size-4 text-violet-600 dark:text-violet-300" />
+              <ChevronDown class="size-4 text-violet-600 dark:text-violet-300" aria-hidden="true" />
             {/if}
             <span
               class="inline-flex size-5 items-center justify-center rounded bg-violet-500/20 text-violet-700 dark:text-violet-300"
             >
-              <Plug class="size-3.5" />
+              <Plug class="size-3.5" aria-hidden="true" />
             </span>
             <span class="text-xs font-semibold text-violet-950 dark:text-violet-100">
               {t(locale, "list.pluginsSection", { loader: pluginLoader })}
             </span>
             <Badge
               variant="outline"
-              class="border-violet-500/35 bg-violet-500/10 font-mono text-[10px] text-violet-700 dark:text-violet-300"
+              class="border-violet-500/35 bg-violet-500/10 font-mono text-[0.625rem] text-violet-700 dark:text-violet-300"
             >
               {plugins.length}
             </Badge>
           </button>
-          <span class="text-[11px] text-violet-700/90 dark:text-violet-300/90">
+          <span class="text-[0.6875rem] text-violet-700/90 dark:text-violet-300/90">
             {t(locale, "list.serverOnlyNote")}
           </span>
         </div>

@@ -28,18 +28,18 @@
   <Dialog.Portal>
     <Dialog.Overlay class="fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]" />
     <Dialog.Content
-      class="fixed left-1/2 top-1/2 z-50 w-[min(480px,92vw)] -translate-x-1/2 -translate-y-1/2 rounded-xl border bg-background text-foreground shadow-lg focus:outline-none"
+      class="fixed left-1/2 top-1/2 z-50 max-h-[85dvh] w-[min(480px,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl border bg-background text-foreground shadow-lg focus:outline-none"
     >
-      <div class="flex items-start justify-between gap-4 border-b px-5 py-4">
-        <div class="flex items-start gap-2.5">
-          <div class="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-foreground">
-            <Settings class="size-4" />
+      <div class="flex items-center justify-between gap-4 border-b px-5 py-4">
+        <div class="flex items-center gap-2.5">
+          <div class="flex size-8 shrink-0 items-center justify-center rounded-md border bg-muted text-foreground">
+            <Settings class="size-4" aria-hidden="true" />
           </div>
           <div>
             <Dialog.Title class="text-sm font-semibold leading-snug">
               {t(store.locale, "settings.title")}
             </Dialog.Title>
-            <Dialog.Description class="mt-0.5 text-xs text-muted-foreground">
+            <Dialog.Description class="sr-only">
               {t(store.locale, "settings.description")}
             </Dialog.Description>
           </div>
@@ -52,7 +52,7 @@
               size="icon-sm"
               aria-label={t(store.locale, "settings.close")}
             >
-              <X />
+              <X aria-hidden="true" />
             </Button>
           {/snippet}
         </Dialog.Close>
@@ -62,10 +62,10 @@
         <!-- Appearance Theme -->
         <section class="space-y-2">
           <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <Sun class="size-3.5 text-muted-foreground" />
+            <Sun class="size-3.5 text-muted-foreground" aria-hidden="true" />
             <span>{t(store.locale, "settings.appearance")}</span>
           </h3>
-          <div class="grid grid-cols-3 gap-2">
+          <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
             {#each themeOptions as mode (mode)}
               {@const active = store.theme === mode}
               <button
@@ -73,20 +73,20 @@
                 onclick={() => store.setTheme(mode)}
                 aria-pressed={active}
                 class={[
-                  "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-h-8 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-accent text-accent-foreground shadow-xs"
                     : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",
                 ].join(" ")}
               >
                 {#if mode === "light"}
-                  <Sun class="size-3.5" />
+                  <Sun class="size-3.5 shrink-0" aria-hidden="true" />
                 {:else if mode === "dark"}
-                  <Moon class="size-3.5" />
+                  <Moon class="size-3.5 shrink-0" aria-hidden="true" />
                 {:else}
-                  <Monitor class="size-3.5" />
+                  <Monitor class="size-3.5 shrink-0" aria-hidden="true" />
                 {/if}
-                <span>{translateTheme(mode, store.locale)}</span>
+                <span>{translateTheme(mode, store.locale, store.systemPrefersDark)}</span>
               </button>
             {/each}
           </div>
@@ -97,7 +97,7 @@
         <!-- Page Layout -->
         <section class="space-y-2">
           <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <LayoutGrid class="size-3.5 text-muted-foreground" />
+            <LayoutGrid class="size-3.5 text-muted-foreground" aria-hidden="true" />
             <span>{t(store.locale, "settings.layout")}</span>
           </h3>
           <div class="space-y-2">
@@ -108,7 +108,7 @@
                 onclick={() => store.setLayout(opt.id)}
                 aria-pressed={active}
                 class={[
-                  "flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-h-8 w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-accent text-accent-foreground shadow-xs"
                     : "border-border bg-card text-foreground hover:bg-muted/60",
@@ -118,12 +118,12 @@
                   <div class="text-xs font-medium">
                     {t(store.locale, opt.labelKey)}
                   </div>
-                  <div class="mt-0.5 text-[11px] text-muted-foreground">
+                  <div class="mt-0.5 text-[0.6875rem] text-muted-foreground">
                     {t(store.locale, opt.descKey)}
                   </div>
                 </div>
                 {#if active}
-                  <Check class="size-4 shrink-0 text-primary" />
+                  <Check class="size-4 shrink-0 text-primary" aria-hidden="true" />
                 {/if}
               </button>
             {/each}
@@ -135,7 +135,7 @@
         <!-- Interface Language -->
         <section class="space-y-2">
           <h3 class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-            <Languages class="size-3.5 text-muted-foreground" />
+            <Languages class="size-3.5 text-muted-foreground" aria-hidden="true" />
             <span>{t(store.locale, "settings.language")}</span>
           </h3>
           <div class="grid grid-cols-2 gap-2">
@@ -146,7 +146,7 @@
                 onclick={() => store.setLocale(lang)}
                 aria-pressed={active}
                 class={[
-                  "flex items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "flex min-h-8 items-center justify-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "border-primary bg-accent text-accent-foreground shadow-xs"
                     : "border-border bg-card text-muted-foreground hover:bg-muted/60 hover:text-foreground",

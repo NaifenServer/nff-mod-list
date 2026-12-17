@@ -559,8 +559,8 @@ function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): Pa
   const locale = ctx.locale;
   const resetLabel = t(locale, "list.resetFilters");
   const copyPortLabel = t(locale, "header.copyPortTooltip");
-  const exportTextLabel = t(locale, "export.textTooltip");
-  const exportMarkdownLabel = t(locale, "export.markdownTooltip");
+  const exportTextLabel = t(locale, "export.textButton");
+  const exportMarkdownLabel = t(locale, "export.markdownButton");
   const settingsLabel = t(locale, "settings.open");
   const themeLabel = translateTheme(ctx.theme, locale);
   const cycleThemeLabel = t(locale, "palette.cycleTheme");

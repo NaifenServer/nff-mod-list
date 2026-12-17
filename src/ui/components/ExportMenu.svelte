@@ -21,10 +21,8 @@
     size="xs"
     disabled={count === 0}
     onclick={() => onExport("text")}
-    data-tooltip={t(locale, "export.textTooltip")}
-    data-tooltip-side="bottom"
   >
-    <Download />
+    <Download aria-hidden="true" />
     <span>{t(locale, "export.textButton")}</span>
   </Button>
 
@@ -33,10 +31,8 @@
     size="xs"
     disabled={count === 0}
     onclick={() => onExport("markdown")}
-    data-tooltip={t(locale, "export.markdownTooltip")}
-    data-tooltip-side="bottom"
   >
-    <FileText />
+    <FileText aria-hidden="true" />
     <span>{t(locale, "export.markdownButton")}</span>
   </Button>
 </div>

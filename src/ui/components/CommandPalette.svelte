@@ -205,7 +205,7 @@
 
   const opHost: PaletteOpHost = {
     resetFilters: () => store.resetFilters(),
-    copyServerPort: () => store.copyServerPort(),
+    copyServerPort: () => void store.copyServerPort(),
     exportFiltered: (format) => store.exportFiltered(format),
     cycleTheme: () => store.cycleTheme(),
     setSort: (field, dir) => store.setSort(field, dir),
@@ -331,7 +331,7 @@
       class="commandPaletteOverlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]"
     />
     <Dialog.Content
-      class="commandPaletteContent fixed left-1/2 top-[12vh] z-50 w-[min(660px,92vw)] -translate-x-1/2 overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"
+      class="commandPaletteContent fixed left-1/2 top-[12vh] z-50 w-[min(660px,92vw)] -translate-x-1/2 overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"
     >
       <Dialog.Title class="sr-only">{t(store.locale, "palette.title")}</Dialog.Title>
       <Dialog.Description class="sr-only">
@@ -386,7 +386,7 @@
           </div>
           {#if model.mode === "query" || model.matchedModsCount > 0}
             <span
-              class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[10.5px] text-muted-foreground"
+              class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground"
             >
               {model.matchedModsCount}
             </span>
@@ -399,7 +399,7 @@
           id="command-palette-listbox"
           role="listbox"
           aria-label={t(store.locale, "palette.title")}
-          class="max-h-[400px] overflow-y-auto p-1.5"
+          class="max-h-[400px] overflow-y-auto overscroll-contain p-1.5"
         >
           {#if model.items.length === 0}
             <div class="commandPaletteEmpty py-10 text-center text-xs text-muted-foreground">
@@ -413,7 +413,7 @@
               <div role="group" aria-labelledby={`cmd-group-${group.id}`}>
                 <div
                   id={`cmd-group-${group.id}`}
-                  class="px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground"
+                  class="px-2.5 py-1.5 text-[0.6875rem] font-medium text-muted-foreground"
                 >
                   {group.heading}
                 </div>
@@ -480,7 +480,7 @@
                           {item.primaryText}
                         </span>
                         {#if item.secondaryText}
-                          <span class="truncate text-[11px] text-muted-foreground">
+                          <span class="truncate text-[0.6875rem] text-muted-foreground">
                             {item.secondaryText}
                           </span>
                         {/if}
@@ -488,15 +488,18 @@
 
                       <span class="flex shrink-0 items-center gap-1.5">
                         {#if item.badgeText}
-                          <span class="font-mono text-[11px]">{item.badgeText}</span>
+                          <span class="font-mono text-[0.6875rem]">{item.badgeText}</span>
                         {/if}
                         {#if item.active}
-                          <Check class="size-3.5 text-primary" />
+                          <Check class="size-3.5 text-primary" aria-hidden="true" />
                         {/if}
                         {#if item.kind === "filter-facet"}
-                          <ChevronRight class="commandPaletteChevron size-3.5 opacity-70" />
+                          <ChevronRight
+                            class="commandPaletteChevron size-3.5 opacity-70"
+                            aria-hidden="true"
+                          />
                         {:else if item.kind === "mod"}
-                          <ExternalLink class="size-3 opacity-75" />
+                          <ExternalLink class="size-3 opacity-75" aria-hidden="true" />
                         {/if}
                       </span>
                     </button>
@@ -508,13 +511,13 @@
         </div>
 
         <!-- Dynamic Keyboard Controls Footer -->
-        <div class="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/35 px-3.5 py-2 text-[11px] text-muted-foreground">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/35 px-3.5 py-2 text-[0.6875rem] text-muted-foreground">
           <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
             {#each stableHints as hint (hint.id)}
               <span class="commandPaletteHint inline-flex items-center gap-1">
                 {#each hint.keys as k (k)}
                   <kbd
-                    class="rounded border bg-background px-1.5 py-0.5 font-mono text-[10px] text-foreground shadow-2xs"
+                    class="rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-foreground shadow-2xs"
                   >
                     {k}
                   </kbd>
@@ -523,7 +526,7 @@
               </span>
             {/each}
           </div>
-          <span class="hidden sm:inline font-mono text-[10px] opacity-70">
+          <span class="hidden sm:inline font-mono text-[0.625rem] opacity-70">
             {t(store.locale, "palette.booleanHint")}
           </span>
         </div>

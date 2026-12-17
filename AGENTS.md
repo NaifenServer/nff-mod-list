@@ -45,7 +45,7 @@ Rules:
 - `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, locale, and exports.
 - `src/ui/components`: Feature Svelte components (`Sidebar`, `CommandPalette`, `FilterView`, `FilterQueryBar`, `SettingsModal`, `ServerHeader`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`).
 - `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `input`, `separator`, `utils.ts`).
-- `src/ui/shared`: Imperative DOM helpers for floating layers, tooltips, and gated remote font loading (`floatingLayer.ts`, `tooltip.ts`, `fonts.ts`).
+- `src/ui/shared`: Imperative DOM helpers for native Popover tooltips/toggletips and gated remote font loading (`tooltip.ts`, `fonts.ts`).
 - `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).
 - `data`: Git-tracked JSONC server registry (`servers.jsonc`) and human-authored mod overrides (`overrides.jsonc`).
 - `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`) and gitignored local catalog builder (`build-local-catalog.py`).

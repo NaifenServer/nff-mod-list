@@ -26,13 +26,15 @@
   <button
     type="button"
     onclick={onEdit}
-    title={query.trim().length > 0 ? query : undefined}
-    class="flex min-w-0 flex-1 items-center gap-2 rounded text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    aria-label={t(locale, "filterView.editQuery")}
+    class="touch-target flex min-w-0 flex-1 items-center gap-2 rounded text-left cursor-pointer"
   >
-    <Terminal class="size-3.5 shrink-0 text-muted-foreground" />
+    <Terminal class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
     {#if query.trim().length > 0}
       <span
-        title={query}
+        data-tooltip={query}
+        data-tooltip-overflow=""
+        data-tooltip-side="bottom"
         class="min-w-0 flex-1 truncate py-0.5 font-mono font-mono-multiline text-xs text-foreground"
       >
         {#each segments as segment, index (index)}<span
@@ -47,7 +49,8 @@
       </span>
     {/if}
     <kbd
-      class="hidden sm:inline-flex shrink-0 items-center rounded border bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+      aria-hidden="true"
+      class="hidden sm:inline-flex [@media(pointer:coarse)]:hidden shrink-0 items-center rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
     >
       {isMac ? "⌘K" : "Ctrl K"}
     </kbd>
@@ -60,9 +63,9 @@
       aria-label={t(locale, "filterView.clear")}
       data-tooltip={t(locale, "filterView.clear")}
       data-tooltip-side="bottom"
-      class="inline-flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
     >
-      <X class="size-3.5" />
+      <X class="size-3.5" aria-hidden="true" />
     </button>
   {/if}
 </div>

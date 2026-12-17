@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Copy } from "@lucide/svelte";
+  import { Check, Copy } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import type { Locale, ServerCatalog } from "../../domain/schema.js";
   import { t, tp } from "../../i18n/index.js";
@@ -17,9 +18,43 @@
     server: ServerCatalog;
     filteredCount: number;
     locale: Locale;
-    onCopyPort: () => void;
+    onCopyPort: () => Promise<boolean>;
     onExport: (format: "markdown" | "text") => void;
   } = $props();
+
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastServerId = "";
+
+  function clearCopyTimer(): void {
+    if (copyTimer) {
+      clearTimeout(copyTimer);
+      copyTimer = undefined;
+    }
+  }
+
+  async function handleCopyPort(): Promise<void> {
+    const ok = await onCopyPort();
+    if (!ok) return;
+    clearCopyTimer();
+    copied = true;
+    copyTimer = setTimeout(() => {
+      copied = false;
+      copyTimer = undefined;
+    }, 2000);
+  }
+
+  $effect(() => {
+    if (server.id !== lastServerId) {
+      lastServerId = server.id;
+      clearCopyTimer();
+      copied = false;
+    }
+  });
+
+  onDestroy(() => {
+    clearCopyTimer();
+  });
 
   const hybrid = $derived(isHybridServer(server));
   const loaders = $derived(getServerLoaders(server));
@@ -52,7 +87,7 @@
         <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
       </div>
       <p class="mt-1 text-xs text-muted-foreground">
-        {summaryText} · {syncedText}
+        {summaryText} · <time datetime={server.lastSyncedAt}>{syncedText}</time>
       </p>
     </div>
 
@@ -62,13 +97,18 @@
           <span class="text-muted-foreground">{t(locale, "header.portLabel")}</span>
           <button
             type="button"
-            onclick={onCopyPort}
-            data-tooltip={t(locale, "header.copyPortTooltip")}
+            onclick={() => void handleCopyPort()}
+            aria-label={t(locale, "header.copyPortAria", { port: server.port })}
+            data-tooltip={copied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
             data-tooltip-side="bottom"
-            class="inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium text-foreground hover:bg-muted cursor-pointer"
+            class="touch-target-compact inline-flex min-h-6 min-w-6 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-muted cursor-pointer"
           >
             <span class="font-mono">{server.port}</span>
-            <Copy class="size-3 text-muted-foreground" />
+            {#if copied}
+              <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            {:else}
+              <Copy class="size-3 text-muted-foreground" aria-hidden="true" />
+            {/if}
           </button>
         </div>
       {/if}

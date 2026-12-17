@@ -1,5 +1,16 @@
 <script lang="ts">
-  import { ArrowUpDown, Boxes, Check, Plug, Search } from "@lucide/svelte";
+  import {
+    AlertCircle,
+    ArrowDown,
+    ArrowUp,
+    ArrowUpDown,
+    Boxes,
+    Check,
+    Plug,
+    RotateCcw,
+    Search,
+    X,
+  } from "@lucide/svelte";
   import { onMount } from "svelte";
   import { getServerLoaders } from "./domain/catalog.js";
   import { SORT_FIELD_ORDER } from "./domain/schema.js";
@@ -23,6 +34,7 @@
   let settingsOpen = $state(false);
   let commandPaletteOpen = $state(false);
   let searchInputRef = $state<HTMLInputElement | null>(null);
+  let toastEl = $state<HTMLDivElement | null>(null);
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
@@ -62,8 +74,29 @@
     }
   }
 
+  $effect(() => {
+    store.syncDocumentTitle(store.locale, store.activeServer);
+  });
+
+  $effect(() => {
+    const message = store.toastMessage;
+    const el = toastEl as
+      | (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void })
+      | null;
+    if (!el) return;
+    try {
+      if (message) {
+        el.showPopover?.();
+      } else {
+        el.hidePopover?.();
+      }
+    } catch {
+      // Ignore when popover is already in target state or pre-polyfill.
+    }
+  });
+
   onMount(() => {
-    installDelegatedTooltips(document.body);
+    const cleanupTooltips = installDelegatedTooltips(document.body);
     store.initLocale();
     const cleanupTheme = store.initTheme();
     store.initLayout();
@@ -72,7 +105,10 @@
         void preloadRemoteFonts(store.catalog);
       }
     });
-    return cleanupTheme;
+    return () => {
+      cleanupTooltips();
+      cleanupTheme();
+    };
   });
 </script>
 
@@ -108,35 +144,55 @@
         {@const loaders = getServerLoaders(srv)}
         {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
         {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin"}
+        {@const sortDirectionTip = store.sortDir === "asc"
+        ? t(store.locale, "toolbar.sortAscHint")
+        : t(store.locale, "toolbar.sortDescHint")}
 
         <ServerHeader
           server={srv}
           filteredCount={store.filteredMods.length}
           locale={store.locale}
-          onCopyPort={() => void store.copyServerPort()}
+          onCopyPort={() => store.copyServerPort()}
           onExport={(fmt) => store.exportFiltered(fmt)}
         />
 
         <!-- Search + Quick-Jump + Sort Toolbar -->
         <div class="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
-          <div class="relative flex-1 min-w-[220px]">
+          <search class="relative flex-1 min-w-[220px]">
             <Search
               class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
             />
             <Input
               bind:ref={searchInputRef}
+              type="search"
               bind:value={store.searchQuery}
+              aria-label={store.isActiveHybrid
+              ? t(store.locale, "toolbar.searchLabelHybrid")
+              : t(store.locale, "toolbar.searchLabel")}
               placeholder={store.isActiveHybrid
               ? t(store.locale, "toolbar.searchPlaceholderHybrid")
               : t(store.locale, "toolbar.searchPlaceholder")}
               class="pl-8 pr-8"
             />
-            <kbd
-              class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
-            >
-              /
-            </kbd>
-          </div>
+            {#if store.searchQuery}
+              <button
+                type="button"
+                onclick={() => (store.searchQuery = "")}
+                aria-label={t(store.locale, "toolbar.clearSearch")}
+                class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+              >
+                <X class="size-3.5" aria-hidden="true" />
+              </button>
+            {:else}
+              <kbd
+                aria-hidden="true"
+                class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+              >
+                /
+              </kbd>
+            {/if}
+          </search>
 
           <div class="flex flex-wrap items-center gap-1.5">
             {#if store.isActiveHybrid}
@@ -146,7 +202,7 @@
                 onclick={() => hybridListRef?.jumpToSection("mod")}
                 class="border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
               >
-                <Boxes />
+                <Boxes aria-hidden="true" />
                 <span>{
                   t(store.locale, "toolbar.modsJump", { count: store.filteredModItems.length })
                 }</span>
@@ -157,12 +213,12 @@
                 onclick={() => hybridListRef?.jumpToSection("plugin")}
                 class="border-violet-500/35 text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
               >
-                <Plug />
+                <Plug aria-hidden="true" />
                 <span>{
                   t(store.locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })
                 }</span>
               </Button>
-            {:else}
+            {:else if store.hasActiveFilters}
               <span class="text-xs text-muted-foreground">
                 {
                   t(store.locale, "toolbar.showingCount", {
@@ -173,13 +229,31 @@
               </span>
             {/if}
 
+            {#if store.hasActiveFilters}
+              <Button variant="ghost" size="sm" onclick={() => store.resetFilters()}>
+                <RotateCcw aria-hidden="true" />
+                <span>{t(store.locale, "toolbar.reset")}</span>
+              </Button>
+            {/if}
+
             {#each SORT_FIELD_ORDER as field (field)}
               <Button
                 variant={store.sortBy === field ? "secondary" : "outline"}
                 size="sm"
+                aria-pressed={store.sortBy === field}
                 onclick={() => store.toggleSort(field)}
+                data-tooltip={store.sortBy === field ? sortDirectionTip : undefined}
+                data-tooltip-side={store.sortBy === field ? "bottom" : undefined}
               >
-                <ArrowUpDown />
+                {#if store.sortBy === field}
+                  {#if store.sortDir === "asc"}
+                    <ArrowUp aria-hidden="true" />
+                  {:else}
+                    <ArrowDown aria-hidden="true" />
+                  {/if}
+                {:else}
+                  <ArrowUpDown aria-hidden="true" />
+                {/if}
                 <span>{
                   t(store.locale, field === "name" ? "toolbar.sortName" : "toolbar.sortSide")
                 }</span>
@@ -227,12 +301,35 @@
   onOpenSettings={() => (settingsOpen = true)}
 />
 
-{#if store.toastMessage}
-  <div
-    class="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-foreground shadow-md"
-    role="status"
-  >
-    <Check class="size-3.5 text-emerald-500" />
+<div
+  bind:this={toastEl}
+  popover="manual"
+  role="status"
+  aria-live="polite"
+  aria-atomic="true"
+  onpointerenter={() => store.pauseToast()}
+  onpointerleave={() => store.resumeToast()}
+  onfocusin={() => store.pauseToast()}
+  onfocusout={() => store.resumeToast()}
+  class={[
+    "app-toast items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-foreground shadow-md",
+    store.toastMessage ? "" : "pointer-events-none",
+  ].join(" ")}
+>
+  {#if store.toastMessage}
+    {#if store.toastTone === "error"}
+      <AlertCircle class="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+    {:else}
+      <Check class="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+    {/if}
     <span>{store.toastMessage}</span>
-  </div>
-{/if}
+    <button
+      type="button"
+      onclick={() => store.dismissToast()}
+      aria-label={t(store.locale, "toast.dismiss")}
+      class="touch-target-compact -mr-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+    >
+      <X class="size-3.5" aria-hidden="true" />
+    </button>
+  {/if}
+</div>
