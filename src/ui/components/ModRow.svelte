@@ -39,9 +39,9 @@
         {#if names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>
         {:else if locale === "zh-CN" && !mod.nameZh}
-          <Badge variant="muted" class="text-[10px]">{t(locale, "mod.missingZhBadge")}</Badge>
+          <Badge variant="muted" class="text-[0.625rem]">{t(locale, "mod.missingZhBadge")}</Badge>
         {/if}
-        <span class="font-mono text-[11px] text-muted-foreground">v{mod.version}</span>
+        <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
         {#if !hideSideBadge}
           <SideBadge
             side={mod.side}
@@ -54,7 +54,7 @@
       </div>
 
       {#if mod.description}
-        <p class="line-clamp-2 text-xs text-muted-foreground">{mod.description}</p>
+        <p class="line-clamp-2 max-w-[70ch] text-xs text-muted-foreground">{mod.description}</p>
       {/if}
 
       <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
@@ -65,30 +65,27 @@
               type="button"
               onclick={() => onToggleCategory(cat)}
               aria-pressed={active}
-              data-tooltip={`${translateCategory(cat, locale)} (${t(
-                locale,
-                active ? "mod.clickToClearFilter" : "mod.clickToFilter",
-              )})`}
-              data-tooltip-side="top"
               class={[
                 badgeVariants({ variant: active ? "default" : "secondary" }),
-                "text-[10px] cursor-pointer hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                "text-[0.625rem] cursor-pointer hover:opacity-85",
               ].join(" ")}
             >
               {translateCategory(cat, locale)}
             </button>
           {:else}
-            <Badge variant="secondary" class="text-[10px]">{translateCategory(cat, locale)}</Badge>
+            <Badge variant="secondary" class="text-[0.625rem]">{
+              translateCategory(cat, locale)
+            }</Badge>
           {/if}
         {/each}
-        <span class="font-mono font-mono-multiline text-[10px] text-muted-foreground/80">
+        <code class="font-mono font-mono-multiline text-[0.625rem] text-muted-foreground/80">
           {mod.filename}
-        </span>
+        </code>
       </div>
     </div>
   </div>
 
-  <div class="shrink-0 sm:pl-3 sm:opacity-0 sm:translate-x-1 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none sm:group-hover:opacity-100 sm:group-hover:translate-x-0 sm:group-focus-within:opacity-100 sm:group-focus-within:translate-x-0">
+  <div class="shrink-0 sm:pl-3 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:translate-x-1 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-hover:translate-x-0 [@media(hover:hover)]:sm:group-focus-within:opacity-100 [@media(hover:hover)]:sm:group-focus-within:translate-x-0">
     <PlatformLinks {mod} {locale} />
   </div>
 </article>

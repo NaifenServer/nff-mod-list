@@ -72,6 +72,11 @@ describe("i18n locale catalogs", () => {
         expect(translateTheme(theme, locale)).toBeTruthy();
       }
     }
+
+    expect(translateTheme("auto", "en", true)).toBe("Follow system (Dark)");
+    expect(translateTheme("auto", "en", false)).toBe("Follow system (Light)");
+    expect(translateTheme("auto", "zh-CN", true)).toBe("跟随系统（深色）");
+    expect(translateTheme("auto", "zh-CN", false)).toBe("跟随系统（浅色）");
   });
 });
 

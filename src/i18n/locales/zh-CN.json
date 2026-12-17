@@ -12,7 +12,11 @@
     "clear": "清除",
     "all": "全部",
     "categories": "分类",
-    "modCategories": "模组分类"
+    "modCategories": "模组分类",
+    "sideHelpLabel": "端侧说明",
+    "sideHelpServer": "服务端运行；仅服务端模组无需客户端安装。",
+    "sideHelpClient": "客户端运行或可选；同时标注服务端与客户端表示双端必装。",
+    "sideHelpUnknown": "端侧需求尚未确认。"
   },
   "settings": {
     "open": "网页设置",
@@ -41,16 +45,24 @@
     "pluginsCount_other": "{count} 插件",
     "lastSynced": "最近同步{time}",
     "portLabel": "端口:",
-    "copyPortTooltip": "复制端口"
+    "copyPortTooltip": "复制端口",
+    "copyPortAria": "复制端口{port}",
+    "portCopiedTooltip": "已复制"
   },
   "toolbar": {
-    "searchPlaceholder": "搜索模组中文名、英文名、描述或文件名...",
-    "searchPlaceholderHybrid": "搜索中文名、英文名、描述或文件名...",
+    "searchLabel": "搜索模组",
+    "searchLabelHybrid": "搜索模组或插件",
+    "searchPlaceholder": "搜索模组...",
+    "searchPlaceholderHybrid": "搜索模组或插件...",
+    "clearSearch": "清除搜索",
     "modsJump": "模组 ({count})",
     "pluginsJump": "插件 ({count})",
     "showingCount": "显示{shown}/{total}",
+    "reset": "重置",
     "sortName": "名称",
-    "sortSide": "端侧"
+    "sortSide": "端侧",
+    "sortAscHint": "当前正序，点击改为倒序",
+    "sortDescHint": "当前倒序，点击改为正序"
   },
   "list": {
     "emptyMods": "没有符合条件的模组。",
@@ -61,20 +73,15 @@
     "serverOnlyNote": "仅服务端"
   },
   "mod": {
-    "missingZhBadge": "缺中文名",
-    "clickToFilter": "点击筛选",
-    "clickToClearFilter": "点击取消筛选"
+    "missingZhBadge": "缺中文名"
   },
   "platform": {
     "mcmod": "MC百科",
-    "homepageTooltip": "{platform}模组主页",
     "searchTooltip": "在{platform}搜索"
   },
   "export": {
     "textButton": "导出文本",
-    "textTooltip": "导出TXT文本",
     "markdownButton": "导出Markdown",
-    "markdownTooltip": "导出Markdown文档",
     "textHeaderMods_one": "{serverName}[{loader} {mcVersion}](共{count}个模组)",
     "textHeaderMods_other": "{serverName}[{loader} {mcVersion}](共{count}个模组)",
     "textHeaderHybrid_one": "{serverName}[{loader} {mcVersion}](共{count}项)",
@@ -95,10 +102,13 @@
     "exported_one": "已导出{count}项：{filename}",
     "exported_other": "已导出{count}项：{filename}",
     "exportedMods_one": "已导出{count}个模组：{filename}",
-    "exportedMods_other": "已导出{count}个模组：{filename}"
+    "exportedMods_other": "已导出{count}个模组：{filename}",
+    "dismiss": "关闭通知"
   },
   "theme": {
     "auto": "跟随系统",
+    "autoLight": "跟随系统（浅色）",
+    "autoDark": "跟随系统（深色）",
     "light": "浅色模式",
     "dark": "深色模式"
   },
