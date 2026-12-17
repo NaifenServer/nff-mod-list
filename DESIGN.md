@@ -83,3 +83,14 @@ This document is the single source of truth for visual tokens, interaction patte
 
 - Alternative full-page layouts register in `src/ui/layouts/registry.ts` and switch in `SettingsModal`.
 - PR #17 ships `default` (**Default List**). Subsequent PRs adding layouts or new global surfaces must document their layout-specific visual tokens, interactions, and exceptions as subsections here.
+
+---
+
+## 9. Command Palette & Cross-Server Filter View
+
+See [SPEC-0004](docs/spec/SPEC-0004-command-palette-query-sections.md) for full query grammar and section completion semantics.
+
+- **Triggers & keyboard shortcuts**: Opens via global `⌘K` / `Ctrl K` or the Sidebar trigger button placed above Settings; `/` focuses in-view search inside `FilterView`. All `<kbd>` shortcut badges hide under `@media (pointer: coarse)`.
+- **Palette modal (`CommandPalette.svelte`)**: Uses `overscroll-contain`, `rem`-based type sizes, a `75ms` non-spatial row highlight (`.commandPaletteRow`), and opt-in panel/empty/hint entrance animations gated under `@media (prefers-reduced-motion: no-preference)` (`140ms`/`160ms` open, `100ms` close).
+- **Inline query token highlighting**: Mirrors paint-only properties (`.queryToken`, `.queryToken0`–`.queryToken3`, `.queryTokenActive`) using `color-mix(in oklab, ...)` (`30%` resting fill, `55%` active/caret fill) so mirror glyphs keep exact input advance without shifting caret alignment.
+- **`FilterQueryBar` & `FilterView`**: `FilterQueryBar.svelte` uses overflow-only tooltips (`data-tooltip-overflow=""`) and a `min-h-6 min-w-6` clear button; `FilterView.svelte` wraps search in `<search>` with conditional clear/`<kbd>` swap, reuses locked `Ascending`/`Descending` sort tooltips on the active sort button, and groups results into collapsible per-server sections (`aria-expanded`).
