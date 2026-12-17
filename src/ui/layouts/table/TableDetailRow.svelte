@@ -1,7 +1,12 @@
 <script lang="ts">
   import { ExternalLink, Search } from "@lucide/svelte";
   import { type Locale, type ModItem, type SideTag } from "../../../domain/schema.js";
-  import { t, translateCategory } from "../../../i18n/index.js";
+  import {
+    t,
+    translateCategory,
+    translateSideDetail,
+    translateSideRequirement,
+  } from "../../../i18n/index.js";
   import SideBadge from "../../components/SideBadge.svelte";
   import { badgeVariants } from "../../shadcn/badge/index.js";
   import { Button } from "../../shadcn/button/index.js";
@@ -23,6 +28,9 @@
     onToggleSide: (side: SideTag) => void;
     onToggleCategory: (category: string) => void;
   } = $props();
+
+  const sideLabel = $derived(translateSideRequirement(mod.side, locale));
+  const sideDetail = $derived(translateSideDetail(mod.sideDetail, locale));
 
   const platformLinks = $derived([
     {
@@ -96,15 +104,16 @@
           }</span>
           <SideBadge
             side={mod.side}
-            detail={mod.sideDetail}
             activeSides={selectedSides}
             {locale}
             {onToggleSide}
           />
         </div>
-        <div class="font-mono font-mono-multiline text-[0.6875rem] text-muted-foreground">
-          {mod.sideDetail}
-        </div>
+        {#if sideDetail && sideDetail !== sideLabel}
+          <div class="font-mono font-mono-multiline text-[0.6875rem] text-muted-foreground">
+            {sideDetail}
+          </div>
+        {/if}
         <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 pt-0.5 text-[0.6875rem]">
           <div class="min-w-0">
             <span class="text-muted-foreground">{t(locale, "table.modIdLabel")}</span>

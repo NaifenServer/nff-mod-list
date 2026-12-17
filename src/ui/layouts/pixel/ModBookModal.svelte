@@ -138,6 +138,8 @@
 >
   {#if mod}
     {@const rarity = SIDE_RARITY_META[mod.side]}
+    {@const sideLabel = translateSideRequirement(mod.side, locale)}
+    {@const sideDetail = translateSideDetail(mod.sideDetail, locale)}
     <button
       type="button"
       onclick={onClose}
@@ -189,12 +191,14 @@
             <div class="flex items-center justify-between gap-2 text-[12px] leading-[18px]">
               <span class="text-[#AAAAAA]">{t(locale, "pixel.sideLabel")}</span>
               <span style={`color:${rarity.color};`}>
-                {translateSideRequirement(mod.side, locale)}
+                {sideLabel}
               </span>
             </div>
-            <div class="break-words text-[12px] leading-[18px] text-[#D8D8D8]">
-              {translateSideDetail(mod.sideDetail, locale)}
-            </div>
+            {#if sideDetail && sideDetail !== sideLabel}
+              <div class="break-words text-[12px] leading-[18px] text-[#D8D8D8]">
+                {sideDetail}
+              </div>
+            {/if}
           </div>
 
           <div class="space-y-2 border-t-2 border-dashed border-[#C7B084] pt-3 text-[12px] leading-[18px] text-[#3F2E1E]">
