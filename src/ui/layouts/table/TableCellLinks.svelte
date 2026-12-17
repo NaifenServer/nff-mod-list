@@ -47,7 +47,7 @@
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
     {@const tip = isDirect
-    ? item.label
+    ? t(locale, "platform.openTooltip", { platform: item.label })
     : t(locale, "platform.searchTooltip", { platform: item.label })}
     <a
       {href}

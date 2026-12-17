@@ -54,7 +54,6 @@ export function createCatalogStore() {
   let sortBy = $state<SortField>("name");
   let sortDir = $state<SortDir>("asc");
   let theme = $state<ThemeMode>("auto");
-  let systemPrefersDark = $state(false);
   let layout = $state<PageLayout>("default");
   let locale = $state<Locale>(DEFAULT_LOCALE);
   let toastMessage = $state<string | null>(null);
@@ -112,7 +111,6 @@ export function createCatalogStore() {
   function applyResolvedTheme(mode: ThemeMode): void {
     if (typeof document === "undefined" || typeof window === "undefined") return;
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    systemPrefersDark = prefersDark;
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
     document.documentElement.classList.toggle("dark", isDark);
     const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
@@ -129,7 +127,6 @@ export function createCatalogStore() {
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const onMediaChange = () => {
-      systemPrefersDark = media.matches;
       if (theme === "auto") {
         applyResolvedTheme("auto");
       }
@@ -390,9 +387,6 @@ export function createCatalogStore() {
     },
     get theme() {
       return theme;
-    },
-    get systemPrefersDark() {
-      return systemPrefersDark;
     },
     get layout() {
       return layout;

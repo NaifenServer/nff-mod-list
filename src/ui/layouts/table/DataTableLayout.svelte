@@ -363,7 +363,6 @@
           {:else if colId === "side"}
             <SideBadge
               side={mod.side}
-              detail={mod.sideDetail}
               activeSides={store.sideFilters}
               {locale}
               onToggleSide={(side) => store.toggleSideFilter(side)}
