@@ -2,7 +2,7 @@
   import { CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
-  import { t, translateSideTag, translateTheme } from "../../i18n/index.js";
+  import { t, translateSideTag } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
@@ -389,17 +389,10 @@
     <button
       type="button"
       onclick={onOpenSettings}
-      class="touch-target flex w-full items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
+      class="touch-target flex w-full items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
     >
-      <span class="flex items-center gap-1.5">
-        <Settings class="size-3.5" aria-hidden="true" />
-        <span>{t(store.locale, "settings.open")}</span>
-      </span>
-      <span
-        class="truncate rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
-      >
-        {translateTheme(store.theme, store.locale, store.systemPrefersDark)}
-      </span>
+      <Settings class="size-3.5" aria-hidden="true" />
+      <span>{t(store.locale, "settings.open")}</span>
     </button>
   </div>
 </aside>

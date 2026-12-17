@@ -16,7 +16,7 @@
     "sideHelpLabel": "About side labels",
     "sideHelpServer": "Runs on the server. Server-only mods need no client install.",
     "sideHelpClient": "Client-side or optional. Server + Client means required on both.",
-    "sideHelpUnknown": "Side requirement has not been verified yet."
+    "sideHelpUnknown": "Side requirement is unknown."
   },
   "settings": {
     "open": "Settings",
@@ -61,8 +61,8 @@
     "reset": "Reset",
     "sortName": "Name",
     "sortSide": "Side",
-    "sortAscHint": "Ascending — click to sort descending",
-    "sortDescHint": "Descending — click to sort ascending"
+    "sortAscHint": "Ascending",
+    "sortDescHint": "Descending"
   },
   "list": {
     "emptyMods": "No matching mods.",
@@ -128,6 +128,7 @@
   },
   "platform": {
     "mcmod": "MCMOD",
+    "openTooltip": "Open on {platform}",
     "searchTooltip": "Search on {platform}"
   },
   "export": {
@@ -158,8 +159,6 @@
   },
   "theme": {
     "auto": "Follow system",
-    "autoLight": "Follow system (Light)",
-    "autoDark": "Follow system (Dark)",
     "light": "Light mode",
     "dark": "Dark mode"
   },
@@ -179,8 +178,7 @@
     "manualOverride": "Manual override",
     "jarMetadata": "Inferred from JAR metadata",
     "pluginServerOnly": "Plugin: server-only",
-    "pluginLoaderServerOnly": "{loader} plugin: server-only",
-    "unverified": "Side unverified"
+    "pluginLoaderServerOnly": "{loader} plugin: server-only"
   },
   "category": {
     "technology": "Technology",

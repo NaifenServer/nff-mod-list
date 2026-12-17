@@ -69,5 +69,5 @@ export function resolveSideRequirement(input: {
     };
   }
 
-  return { side: "unknown", detail: "Side unverified" };
+  return { side: "unknown", detail: "Unknown" };
 }

@@ -16,7 +16,7 @@
     "sideHelpLabel": "端侧说明",
     "sideHelpServer": "服务端运行；仅服务端模组无需客户端安装。",
     "sideHelpClient": "客户端运行或可选；同时标注服务端与客户端表示双端必装。",
-    "sideHelpUnknown": "端侧需求尚未确认。"
+    "sideHelpUnknown": "端侧需求未知。"
   },
   "settings": {
     "open": "网页设置",
@@ -61,8 +61,8 @@
     "reset": "重置",
     "sortName": "名称",
     "sortSide": "端侧",
-    "sortAscHint": "当前正序，点击改为倒序",
-    "sortDescHint": "当前倒序，点击改为正序"
+    "sortAscHint": "正序",
+    "sortDescHint": "倒序"
   },
   "list": {
     "emptyMods": "没有符合条件的模组。",
@@ -128,6 +128,7 @@
   },
   "platform": {
     "mcmod": "MC百科",
+    "openTooltip": "在{platform}查看",
     "searchTooltip": "在{platform}搜索"
   },
   "export": {
@@ -158,8 +159,6 @@
   },
   "theme": {
     "auto": "跟随系统",
-    "autoLight": "跟随系统（浅色）",
-    "autoDark": "跟随系统（深色）",
     "light": "浅色模式",
     "dark": "深色模式"
   },
@@ -179,8 +178,7 @@
     "manualOverride": "人工覆写",
     "jarMetadata": "JAR元数据推断",
     "pluginServerOnly": "插件：仅服务端运行",
-    "pluginLoaderServerOnly": "{loader} 插件：仅服务端运行",
-    "unverified": "待确认端侧"
+    "pluginLoaderServerOnly": "{loader} 插件：仅服务端运行"
   },
   "category": {
     "technology": "科技",
