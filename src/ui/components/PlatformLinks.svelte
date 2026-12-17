@@ -40,19 +40,18 @@
   {#each items as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
-    {@const tip = isDirect
-    ? t(locale, "platform.homepageTooltip", { platform: item.label })
-    : t(locale, "platform.searchTooltip", { platform: item.label })}
+    {@const searchTip = t(locale, "platform.searchTooltip", { platform: item.label })}
     <Button
       variant="outline"
       size="xs"
       {href}
       target="_blank"
       rel="noopener noreferrer"
-      data-tooltip={tip}
-      data-tooltip-side="top"
+      aria-label={isDirect ? undefined : searchTip}
+      data-tooltip={isDirect ? undefined : searchTip}
+      data-tooltip-side={isDirect ? undefined : "top"}
       class={[
-        "h-6.5 px-2 text-[11px] font-medium",
+        "min-h-6.5 px-2 text-[0.6875rem] font-medium",
         isDirect
           ? item.accentClass
           : "border-dashed text-muted-foreground/80 opacity-75 hover:opacity-100",

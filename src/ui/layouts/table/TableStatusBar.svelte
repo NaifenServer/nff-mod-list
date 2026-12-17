@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { Copy, Download, FileText, Settings2 } from "@lucide/svelte";
+  import { Check, Copy, Download, FileText, Settings2 } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
   import { isHybridServer } from "../../../domain/catalog.js";
   import type { Locale, ServerCatalog } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
@@ -21,15 +22,50 @@
     filteredModCount: number;
     filteredPluginCount: number;
     locale: Locale;
-    onCopyPort: () => void;
+    onCopyPort: () => Promise<boolean>;
     onExport: (format: "text" | "markdown") => void;
     onOpenSettings: () => void;
   } = $props();
 
+  let copied = $state(false);
+  let copyTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastServerId = "";
+
+  function clearCopyTimer(): void {
+    if (copyTimer) {
+      clearTimeout(copyTimer);
+      copyTimer = undefined;
+    }
+  }
+
+  async function handleCopyPort(): Promise<void> {
+    const ok = await onCopyPort();
+    if (!ok) return;
+    clearCopyTimer();
+    copied = true;
+    copyTimer = setTimeout(() => {
+      copied = false;
+      copyTimer = undefined;
+    }, 2000);
+  }
+
+  $effect(() => {
+    const id = server?.id ?? "";
+    if (id !== lastServerId) {
+      lastServerId = id;
+      clearCopyTimer();
+      copied = false;
+    }
+  });
+
+  onDestroy(() => {
+    clearCopyTimer();
+  });
+
   const hybrid = $derived(server ? isHybridServer(server) : false);
 </script>
 
-<footer class="flex h-9 shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/60 px-3 text-[11px] text-muted-foreground">
+<footer class="flex min-h-9 shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground">
   <div class="flex min-w-0 items-center">
     {#if server}
       <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap">
@@ -49,9 +85,9 @@
       </div>
 
       <div class="hidden items-center gap-1.5 border-l border-border px-3 whitespace-nowrap sm:flex">
-        <span>{
-          t(locale, "header.lastSynced", { time: formatSyncTime(server.lastSyncedAt, locale) })
-        }</span>
+        <time datetime={server.lastSyncedAt}>
+          {t(locale, "header.lastSynced", { time: formatSyncTime(server.lastSyncedAt, locale) })}
+        </time>
       </div>
 
       {#if server.port != null}
@@ -60,13 +96,18 @@
           <Button
             variant="outline"
             size="xs"
-            onclick={onCopyPort}
-            data-tooltip={t(locale, "header.copyPortTooltip")}
+            onclick={() => void handleCopyPort()}
+            aria-label={t(locale, "header.copyPortAria", { port: server.port })}
+            data-tooltip={copied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
             data-tooltip-side="top"
-            class="h-6 px-1.5 font-mono text-[11px]"
+            class="min-h-6 px-1.5 font-mono text-[0.6875rem]"
           >
             <span>{server.port}</span>
-            <Copy class="size-2.5 text-muted-foreground" />
+            {#if copied}
+              <Check class="size-2.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            {:else}
+              <Copy class="size-2.5 text-muted-foreground" aria-hidden="true" />
+            {/if}
           </Button>
         </div>
       {/if}
@@ -79,11 +120,10 @@
       size="xs"
       disabled={!server || filteredCount === 0}
       onclick={() => onExport("text")}
-      data-tooltip={t(locale, "export.textTooltip")}
-      data-tooltip-side="top"
-      class="h-6 px-2 text-[11px]"
+      aria-label={t(locale, "export.textButton")}
+      class="min-h-6 px-2 text-[0.6875rem]"
     >
-      <Download class="size-3" />
+      <Download class="size-3" aria-hidden="true" />
       <span class="hidden sm:inline">{t(locale, "export.textButton")}</span>
     </Button>
 
@@ -92,11 +132,10 @@
       size="xs"
       disabled={!server || filteredCount === 0}
       onclick={() => onExport("markdown")}
-      data-tooltip={t(locale, "export.markdownTooltip")}
-      data-tooltip-side="top"
-      class="h-6 px-2 text-[11px]"
+      aria-label={t(locale, "export.markdownButton")}
+      class="min-h-6 px-2 text-[0.6875rem]"
     >
-      <FileText class="size-3" />
+      <FileText class="size-3" aria-hidden="true" />
       <span class="hidden sm:inline">{t(locale, "export.markdownButton")}</span>
     </Button>
 
@@ -105,11 +144,9 @@
         variant="outline"
         size="xs"
         onclick={onOpenSettings}
-        data-tooltip={t(locale, "settings.title")}
-        data-tooltip-side="top"
-        class="h-6 px-2 text-[11px]"
+        class="min-h-6 px-2 text-[0.6875rem]"
       >
-        <Settings2 class="size-3" />
+        <Settings2 class="size-3" aria-hidden="true" />
         <span>{t(locale, "settings.open")}</span>
       </Button>
     </div>

@@ -20,14 +20,17 @@
 {#if iconUrl && !broken}
   <img
     src={iconUrl}
-    alt={name}
+    alt=""
+    width="24"
+    height="24"
+    decoding="async"
     loading="lazy"
     onerror={() => (broken = true)}
     class="mx-auto block size-6 rounded-sm border border-border bg-muted object-cover"
   />
 {:else}
   <span
-    class="mx-auto flex size-6 items-center justify-center rounded-sm border border-border bg-muted font-mono text-[11px] font-medium text-muted-foreground"
+    class="mx-auto flex size-6 items-center justify-center rounded-sm border border-border bg-muted font-mono text-[0.6875rem] font-medium text-muted-foreground"
     aria-hidden="true"
   >
     {initial}

@@ -22,7 +22,10 @@
 {#if iconUrl && !broken}
   <img
     src={iconUrl}
-    alt={name}
+    alt=""
+    width="40"
+    height="40"
+    decoding="async"
     loading="lazy"
     onerror={() => (broken = true)}
     class="size-10 shrink-0 rounded-md border bg-muted object-cover"

@@ -54,49 +54,112 @@ export function createCatalogStore() {
   let sortBy = $state<SortField>("name");
   let sortDir = $state<SortDir>("asc");
   let theme = $state<ThemeMode>("auto");
+  let systemPrefersDark = $state(false);
   let layout = $state<PageLayout>("default");
   let locale = $state<Locale>(DEFAULT_LOCALE);
   let toastMessage = $state<string | null>(null);
+  let toastTone = $state<"success" | "error">("success");
 
   let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
-  function showToast(message: string): void {
-    toastMessage = message;
-    if (toastTimer) clearTimeout(toastTimer);
+  function clearToastTimer(): void {
+    if (toastTimer) {
+      clearTimeout(toastTimer);
+      toastTimer = undefined;
+    }
+  }
+
+  function scheduleToastDismiss(): void {
+    clearToastTimer();
+    if (!toastMessage) return;
     toastTimer = setTimeout(() => {
       toastMessage = null;
-    }, 2200);
+      toastTimer = undefined;
+    }, 2400);
+  }
+
+  function showToast(message: string, tone: "success" | "error" = "success"): void {
+    toastMessage = message;
+    toastTone = tone;
+    scheduleToastDismiss();
+  }
+
+  function dismissToast(): void {
+    clearToastTimer();
+    toastMessage = null;
+  }
+
+  function pauseToast(): void {
+    clearToastTimer();
+  }
+
+  function resumeToast(): void {
+    if (toastMessage) {
+      scheduleToastDismiss();
+    }
+  }
+
+  function readStoredTheme(): ThemeMode {
+    if (typeof window === "undefined") return "auto";
+    try {
+      const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+      return saved === "light" || saved === "dark" ? saved : "auto";
+    } catch {
+      return "auto";
+    }
   }
 
   function applyResolvedTheme(mode: ThemeMode): void {
     if (typeof document === "undefined" || typeof window === "undefined") return;
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    systemPrefersDark = prefersDark;
     const isDark = mode === "dark" || (mode === "auto" && prefersDark);
     document.documentElement.classList.toggle("dark", isDark);
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (meta) {
+      meta.content = mode === "auto" ? "light dark" : mode;
+    }
   }
 
   function initTheme(): () => void {
     if (typeof window === "undefined") return () => {};
-    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
-    const initial: ThemeMode =
-      saved === "light" || saved === "dark" || saved === "auto" ? saved : "auto";
+    const initial = readStoredTheme();
     theme = initial;
     applyResolvedTheme(initial);
 
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
+    const onMediaChange = () => {
+      systemPrefersDark = media.matches;
       if (theme === "auto") {
         applyResolvedTheme("auto");
       }
     };
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY) return;
+      const next = readStoredTheme();
+      theme = next;
+      applyResolvedTheme(next);
+    };
+    media.addEventListener("change", onMediaChange);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      media.removeEventListener("change", onMediaChange);
+      window.removeEventListener("storage", onStorage);
+    };
   }
 
   function setTheme(next: ThemeMode): void {
     theme = next;
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      try {
+        if (next === "auto") {
+          window.localStorage.removeItem(THEME_STORAGE_KEY);
+        } else {
+          window.localStorage.setItem(THEME_STORAGE_KEY, next);
+        }
+      } catch {
+        // Ignore storage errors when site data is blocked.
+      }
     }
     applyResolvedTheme(next);
   }
@@ -122,10 +185,19 @@ export function createCatalogStore() {
     }
   }
 
+  function syncDocumentTitle(
+    nextLocale: Locale = locale,
+    server: ServerCatalog | null = activeServer,
+  ): void {
+    if (typeof document === "undefined") return;
+    const appTitle = t(nextLocale, "app.title");
+    document.title = server ? `${server.name} | ${appTitle}` : appTitle;
+  }
+
   function applyLocaleDocument(next: Locale): void {
     if (typeof document === "undefined") return;
     document.documentElement.lang = next;
-    document.title = t(next, "app.title");
+    syncDocumentTitle(next, activeServer);
   }
 
   function initLocale(): void {
@@ -197,6 +269,10 @@ export function createCatalogStore() {
 
   const filteredPluginItems = $derived(filteredMods.filter((m) => m.kind === "plugin"));
 
+  const hasActiveFilters = $derived(
+    searchQuery.trim().length > 0 || sideFilters.length > 0 || categoryFilters.length > 0,
+  );
+
   function selectServer(serverId: string): void {
     activeServerId = serverId;
     categoryFilters = [];
@@ -241,14 +317,16 @@ export function createCatalogStore() {
     categoryFilters = [];
   }
 
-  async function copyServerPort(): Promise<void> {
-    if (activeServer?.port == null) return;
+  async function copyServerPort(): Promise<boolean> {
+    if (activeServer?.port == null) return false;
     const portText = String(activeServer.port);
     try {
       await navigator.clipboard.writeText(portText);
       showToast(t(locale, "toast.portCopied", { port: portText }));
+      return true;
     } catch {
-      showToast(t(locale, "toast.clipboardUnavailable"));
+      showToast(t(locale, "toast.clipboardUnavailable"), "error");
+      return false;
     }
   }
 
@@ -313,6 +391,9 @@ export function createCatalogStore() {
     get theme() {
       return theme;
     },
+    get systemPrefersDark() {
+      return systemPrefersDark;
+    },
     get layout() {
       return layout;
     },
@@ -322,6 +403,9 @@ export function createCatalogStore() {
     get toastMessage() {
       return toastMessage;
     },
+    get toastTone() {
+      return toastTone;
+    },
     get sideCounts() {
       return sideCounts;
     },
@@ -330,6 +414,9 @@ export function createCatalogStore() {
     },
     get filteredMods() {
       return filteredMods;
+    },
+    get hasActiveFilters() {
+      return hasActiveFilters;
     },
     get isActiveHybrid() {
       return isActiveHybrid;
@@ -344,6 +431,7 @@ export function createCatalogStore() {
     initLayout,
     initLocale,
     setLocale,
+    syncDocumentTitle,
     load,
     selectServer,
     clearSideFilters,
@@ -357,6 +445,9 @@ export function createCatalogStore() {
     setLayout,
     copyServerPort,
     exportFiltered,
+    dismissToast,
+    pauseToast,
+    resumeToast,
   };
 }
 

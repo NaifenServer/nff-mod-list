@@ -44,8 +44,16 @@
 
   $effect(() => {
     const anchor = anchorEl;
-    const pop = popoverEl;
+    const pop = popoverEl as
+      | (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void })
+      | null;
     if (!anchor || !pop) return;
+
+    try {
+      pop.showPopover?.();
+    } catch {
+      // Ignore if already open or before polyfill loads.
+    }
 
     const update = async () => {
       const result = await computePosition(anchor, pop, {
@@ -76,6 +84,11 @@
     window.addEventListener("resize", onResize);
 
     return () => {
+      try {
+        pop.hidePopover?.();
+      } catch {
+        // Ignore if already closed.
+      }
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("resize", onResize);
@@ -85,10 +98,11 @@
 
 <div
   bind:this={popoverEl}
+  popover="manual"
   role="dialog"
   aria-label={title}
   style={`left:${pos.x}px;top:${pos.y}px;`}
-  class="fixed z-50 w-56 rounded-md border border-border bg-popover text-xs text-popover-foreground shadow-md"
+  class="fixed inset-auto m-0 z-50 w-56 rounded-md border border-border bg-popover text-xs text-popover-foreground shadow-md"
 >
   <div class="flex items-center justify-between border-b border-border bg-muted/60 px-2.5 py-1.5">
     <span class="font-medium text-foreground">{title}</span>
@@ -96,28 +110,32 @@
       <button
         type="button"
         onclick={onClear}
-        class="cursor-pointer text-[11px] font-medium text-primary hover:underline"
+        class="cursor-pointer text-[0.6875rem] font-medium text-primary hover:underline"
       >
         {t(locale, "sidebar.clear")} ({selected.length})
       </button>
     {:else}
-      <span class="text-[11px] text-muted-foreground">{t(locale, "table.filterMultiHint")}</span>
+      <span class="text-[0.6875rem] text-muted-foreground">{
+        t(locale, "table.filterMultiHint")
+      }</span>
     {/if}
   </div>
 
   {#if showSearch}
     <div class="border-b border-border p-1.5">
       <Input
+        type="search"
         bind:value={catSearch}
+        aria-label={t(locale, "table.filterCategoryPlaceholder")}
         placeholder={t(locale, "table.filterCategoryPlaceholder")}
-        class="h-7 px-2 text-xs"
+        class="min-h-7 px-2 text-xs"
       />
     </div>
   {/if}
 
   <div class="max-h-60 overflow-y-auto p-1">
     {#if visibleOptions.length === 0}
-      <div class="px-2 py-3 text-center text-[11px] text-muted-foreground">
+      <div class="px-2 py-3 text-center text-[0.6875rem] text-muted-foreground">
         {t(locale, "table.noFilterMatches")}
       </div>
     {:else}
@@ -127,7 +145,7 @@
           type="button"
           onclick={() => onToggle(opt.value)}
           class={[
-            "flex w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
+            "flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
             checked ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
           ].join(" ")}
         >
@@ -142,12 +160,12 @@
               ].join(" ")}
             >
               {#if checked}
-                <Check class="size-2.5 stroke-[3]" />
+                <Check class="size-2.5 stroke-[3]" aria-hidden="true" />
               {/if}
             </span>
             <span class="truncate">{opt.label}</span>
           </span>
-          <span class="shrink-0 font-mono text-[11px] text-muted-foreground">{opt.count}</span>
+          <span class="shrink-0 font-mono text-[0.6875rem] text-muted-foreground">{opt.count}</span>
         </button>
       {/each}
     {/if}

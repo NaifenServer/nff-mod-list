@@ -12,7 +12,11 @@
     "clear": "Clear",
     "all": "All",
     "categories": "Categories",
-    "modCategories": "Mod Categories"
+    "modCategories": "Mod Categories",
+    "sideHelpLabel": "About side labels",
+    "sideHelpServer": "Runs on the server. Server-only mods need no client install.",
+    "sideHelpClient": "Client-side or optional. Server + Client means required on both.",
+    "sideHelpUnknown": "Side requirement has not been verified yet."
   },
   "settings": {
     "open": "Settings",
@@ -45,16 +49,24 @@
     "pluginsCount_other": "{count} plugins",
     "lastSynced": "Last synced {time}",
     "portLabel": "Port:",
-    "copyPortTooltip": "Copy port"
+    "copyPortTooltip": "Copy port",
+    "copyPortAria": "Copy port {port}",
+    "portCopiedTooltip": "Copied"
   },
   "toolbar": {
-    "searchPlaceholder": "Search mod Chinese/English name, description, or filename...",
-    "searchPlaceholderHybrid": "Search Chinese/English name, description, or filename...",
+    "searchLabel": "Search mods",
+    "searchLabelHybrid": "Search mods and plugins",
+    "searchPlaceholder": "Search mods...",
+    "searchPlaceholderHybrid": "Search mods and plugins...",
+    "clearSearch": "Clear search",
     "modsJump": "Mods ({count})",
     "pluginsJump": "Plugins ({count})",
     "showingCount": "Showing {shown}/{total}",
+    "reset": "Reset",
     "sortName": "Name",
-    "sortSide": "Side"
+    "sortSide": "Side",
+    "sortAscHint": "Ascending — click to sort descending",
+    "sortDescHint": "Descending — click to sort ascending"
   },
   "table": {
     "columnsButton": "Columns",
@@ -105,13 +117,10 @@
     "serverOnlyNote": "Server only"
   },
   "mod": {
-    "missingZhBadge": "No zh-CN",
-    "clickToFilter": "Click to filter",
-    "clickToClearFilter": "Click to clear filter"
+    "missingZhBadge": "No zh-CN"
   },
   "platform": {
     "mcmod": "MCMOD",
-    "homepageTooltip": "{platform} project page",
     "searchTooltip": "Search on {platform}"
   },
   "pixel": {
@@ -152,9 +161,7 @@
   },
   "export": {
     "textButton": "Export Text",
-    "textTooltip": "Export as plain text",
     "markdownButton": "Export Markdown",
-    "markdownTooltip": "Export as Markdown",
     "textHeaderMods_one": "{serverName} [{loader} {mcVersion}] ({count} mod)",
     "textHeaderMods_other": "{serverName} [{loader} {mcVersion}] ({count} mods)",
     "textHeaderHybrid_one": "{serverName} [{loader} {mcVersion}] ({count} item)",
@@ -175,10 +182,13 @@
     "exported_one": "Exported {count} item: {filename}",
     "exported_other": "Exported {count} items: {filename}",
     "exportedMods_one": "Exported {count} mod: {filename}",
-    "exportedMods_other": "Exported {count} mods: {filename}"
+    "exportedMods_other": "Exported {count} mods: {filename}",
+    "dismiss": "Dismiss notification"
   },
   "theme": {
     "auto": "Follow system",
+    "autoLight": "Follow system (Light)",
+    "autoDark": "Follow system (Dark)",
     "light": "Light mode",
     "dark": "Dark mode"
   },

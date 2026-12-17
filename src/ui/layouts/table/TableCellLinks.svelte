@@ -46,19 +46,18 @@
   {#each items as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
-    {@const tip = t(
-      locale,
-      isDirect ? "platform.homepageTooltip" : "platform.searchTooltip",
-      { platform: item.label },
-    )}
+    {@const tip = isDirect
+    ? item.label
+    : t(locale, "platform.searchTooltip", { platform: item.label })}
     <a
       {href}
       target="_blank"
       rel="noopener noreferrer"
+      aria-label={tip}
       data-tooltip={tip}
       data-tooltip-side="top"
       class={[
-        "inline-flex h-[22px] items-center gap-0.5 rounded-sm border px-1.5 text-[11px] font-medium whitespace-nowrap transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+        "inline-flex min-h-6 items-center gap-0.5 rounded-sm border px-1.5 text-[0.6875rem] font-medium whitespace-nowrap transition-colors",
         isDirect
           ? item.activeClass
           : "border-dashed border-border bg-transparent text-muted-foreground opacity-80 hover:border-ring hover:text-foreground hover:opacity-100",
@@ -66,7 +65,7 @@
     >
       <span>{item.short}</span>
       {#if !isDirect}
-        <Search class="size-2.5 shrink-0 opacity-75" />
+        <Search class="size-2.5 shrink-0 opacity-75" aria-hidden="true" />
       {/if}
     </a>
   {/each}
