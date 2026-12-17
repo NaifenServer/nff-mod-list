@@ -83,3 +83,10 @@ This document is the single source of truth for visual tokens, interaction patte
 
 - Alternative full-page layouts register in `src/ui/layouts/registry.ts` and switch in `SettingsModal`.
 - PR #17 ships `default` (**Default List**). Subsequent PRs adding layouts or new global surfaces must document their layout-specific visual tokens, interactions, and exceptions as subsections here.
+
+### `table` — Data Table (`src/ui/layouts/table/`)
+
+- **Chrome**: Bottom `TableSheetTabs` server selector paired with top `TableStatusBar` (summary count, `<time datetime>` sync timestamp, copy-port `Copy` -> `Check` feedback, export, column visibility menu, settings button) and a sticky-header scrollable region (`role="region"`, `aria-label`, `tabindex="0"`, `scope="col"`).
+- **Columns & cells**: TanStack Table 8 columns (`icon`, `nameZh`, `nameEn`, `version`, `side`, `categories`, `filename`, `links`) in `columns.ts`; `TableCellIcon` uses `alt=""`; truncated cells use `data-tooltip-overflow=""`; `SideBadge` and category pills remain clickable filter controls with no hover tooltips; compact `TableCellLinks` (`MR` / `CF` / `MC`) use symmetric `"Open on {platform}"` / `"Search on {platform}"` (`"在{platform}查看"` / `"在{platform}搜索"`) tooltips.
+- **Expandable detail row (`TableDetailRow`)**: Toggle button exposes `aria-expanded` and renders full description (`max-w-[70ch]`), localized `translateSideDetail` only when distinct from `translateSideRequirement`, `modId`, full `filename`, and external links.
+- **Column filter popovers (`TableHeaderFilterPopover`)**: Use Top Layer `popover="manual"` with `Escape` and outside-click dismissal.
