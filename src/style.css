@@ -313,3 +313,170 @@
     min-inline-size: 2.25rem;
   }
 }
+
+/* Command palette hover + non-spatial transitions. */
+.commandPaletteRow {
+  transition-property: color, background-color, border-color;
+  transition-duration: 75ms;
+  transition-timing-function: ease-out;
+}
+
+.commandPaletteSearchIcon {
+  transition: color 150ms ease-out;
+}
+
+/*
+ * Motion is opt-in: reduced-motion users get static styles. The panel keeps its
+ * -translate-x-1/2 centering on the `translate` property, so these transform
+ * animations compose with it and the panel stays horizontally centered.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .commandPaletteOverlay[data-state="open"] {
+    animation: commandPaletteOverlayFade 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .commandPaletteOverlay[data-state="closed"] {
+    animation: commandPaletteOverlayFadeOut 100ms ease-in forwards;
+  }
+
+  .commandPaletteContent[data-state="open"] {
+    animation: commandPaletteContentIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .commandPaletteContent[data-state="closed"] {
+    animation: commandPaletteContentOut 100ms ease-in forwards;
+  }
+
+  .commandPaletteEmpty {
+    animation: commandPaletteEmptyIn 140ms cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
+  }
+
+  .commandPaletteHint {
+    animation: commandPaletteHintIn 100ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .commandPaletteChevron {
+    transition:
+      transform 110ms ease-out,
+      opacity 110ms ease-out;
+  }
+
+  .commandPaletteRow[data-selected] .commandPaletteChevron {
+    transform: translateX(2px);
+  }
+}
+
+/*
+ * Inline query-token decoration painted by the palette input mirror. Only paint properties here:
+ * padding/border/margin/letter-spacing would change glyph advance and desync text from the input.
+ * The mirror text stays transparent; an opaque tint sits behind the input foreground glyphs. The
+ * inset border reuses that exact tint, so it cannot draw a separate darker outline. The token at the
+ * caret swaps to a brighter tint.
+ */
+.queryToken {
+  --query-token-fill: color-mix(in oklab, var(--query-token-color) 30%, var(--popover));
+  border-radius: 3px;
+  background-color: var(--query-token-fill);
+  box-shadow: inset 0 0 0 1px var(--query-token-fill);
+  transition:
+    background-color 80ms ease,
+    box-shadow 80ms ease;
+}
+
+.queryTokenActive {
+  --query-token-fill: color-mix(in oklab, var(--query-token-color) 55%, var(--popover));
+}
+
+.queryToken0 {
+  --query-token-color: oklch(0.55 0.18 255);
+}
+
+.queryToken1 {
+  --query-token-color: oklch(0.58 0.16 150);
+}
+
+.queryToken2 {
+  --query-token-color: oklch(0.64 0.16 70);
+}
+
+.queryToken3 {
+  --query-token-color: oklch(0.56 0.2 305);
+}
+
+.dark .queryToken0 {
+  --query-token-color: oklch(0.75 0.14 255);
+}
+
+.dark .queryToken1 {
+  --query-token-color: oklch(0.78 0.14 150);
+}
+
+.dark .queryToken2 {
+  --query-token-color: oklch(0.82 0.14 75);
+}
+
+.dark .queryToken3 {
+  --query-token-color: oklch(0.78 0.16 305);
+}
+
+@keyframes commandPaletteOverlayFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes commandPaletteOverlayFadeOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes commandPaletteContentIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes commandPaletteContentOut {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.99);
+  }
+}
+
+@keyframes commandPaletteEmptyIn {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes commandPaletteHintIn {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

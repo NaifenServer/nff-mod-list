@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleHelp, Menu, Settings, X } from "@lucide/svelte";
+  import { CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
   import { t, translateSideTag } from "../../i18n/index.js";
@@ -7,16 +7,20 @@
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
   import { Separator } from "../shadcn/separator/index.js";
+  import { isMacPlatform } from "../shared/platform.js";
 
   let {
     store,
     onOpenSettings,
+    onOpenCommandPalette,
   }: {
     store: CatalogStore;
     onOpenSettings: () => void;
+    onOpenCommandPalette?: () => void;
   } = $props();
 
   let mobileDrawerOpen = $state(false);
+  const isMac = isMacPlatform();
 </script>
 
 <svelte:window
@@ -79,8 +83,54 @@
         {t(store.locale, "sidebar.servers")}
       </h2>
       <ul class="space-y-1">
+        {#if store.paletteQuery.trim().length > 0 || store.activeView === "filter"}
+          {@const filterActive = store.activeView === "filter"}
+          <li>
+            <div
+              class={[
+                "flex items-center gap-1 rounded-lg border px-2 py-1.5 transition-colors",
+                filterActive
+                  ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
+                  : "border-dashed bg-muted/40 hover:bg-muted/70",
+              ].join(" ")}
+            >
+              <button
+                type="button"
+                aria-current={filterActive ? "true" : undefined}
+                onclick={() => {
+                  store.openFilterView();
+                  mobileDrawerOpen = false;
+                }}
+                class="touch-target flex min-w-0 flex-1 items-center justify-between gap-2 px-1 py-0.5 text-left cursor-pointer"
+              >
+                <span class="flex min-w-0 items-center gap-1.5">
+                  <Filter class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                  <span class="truncate text-xs font-medium">
+                    {t(store.locale, "filterView.title")}
+                  </span>
+                </span>
+                <span class="font-mono text-[0.6875rem] text-muted-foreground">
+                  {store.filterViewResults.length}
+                </span>
+              </button>
+              <button
+                type="button"
+                onclick={() => store.exitFilterView(true)}
+                aria-label={t(store.locale, "filterView.clear")}
+                data-tooltip={t(store.locale, "filterView.clear")}
+                data-tooltip-side="right"
+                class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-background/80 hover:text-foreground cursor-pointer"
+              >
+                <X class="size-3" aria-hidden="true" />
+              </button>
+            </div>
+          </li>
+        {/if}
+
         {#each store.servers as srv (srv.id)}
-          {@const active = store.activeServer?.id === srv.id}
+          {@const active = store.activeView === "server" && store.activeServer?.id === srv.id}
+          {@const inFilterView = store.activeView === "filter"}
+          {@const filterMatchCount = store.filterViewServerMatchCounts[srv.id] ?? 0}
           {@const hybrid = isHybridServer(srv)}
           {@const loaders = getServerLoaders(srv)}
           {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
@@ -98,13 +148,15 @@
                 "touch-target group w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
                 active
                   ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
-                  : "border-transparent hover:bg-muted/60",
+                  : inFilterView && filterMatchCount === 0
+                    ? "border-transparent opacity-50 hover:opacity-100 hover:bg-muted/60"
+                    : "border-transparent hover:bg-muted/60",
               ].join(" ")}
             >
               <div class="flex items-center justify-between gap-2">
                 <span class="truncate text-xs font-medium">{srv.name}</span>
                 <span class="font-mono text-[0.6875rem] text-muted-foreground">
-                  {srv.mods.length}
+                  {inFilterView ? `${filterMatchCount}/${srv.mods.length}` : srv.mods.length}
                 </span>
               </div>
               <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.6875rem] text-muted-foreground">
@@ -235,7 +287,11 @@
             <span>{t(store.locale, "sidebar.all")}</span>
           </span>
           <span class="font-mono text-[0.6875rem] text-muted-foreground">
-            {store.activeServer?.mods.length ?? 0}
+            {
+              store.activeView === "filter"
+              ? store.filterViewPool.length
+              : (store.activeServer?.mods.length ?? 0)
+            }
           </span>
         </label>
 
@@ -268,7 +324,7 @@
         <div class="flex items-center justify-between px-1">
           <h2 class="text-[0.6875rem] font-medium text-muted-foreground">
             {
-              store.isActiveHybrid
+              store.activeView === "filter" || store.isActiveHybrid
               ? t(store.locale, "sidebar.categories")
               : t(store.locale, "sidebar.modCategories")
             }
@@ -306,8 +362,29 @@
     {/if}
   </div>
 
-  <!-- Webpage Settings Trigger (Prototype B footer button style, neutral shadcn tokens) -->
-  <div class="shrink-0 border-t pt-3">
+  <!-- Webpage Footer Triggers -->
+  <div class="shrink-0 space-y-1.5 border-t pt-3">
+    {#if onOpenCommandPalette}
+      <button
+        type="button"
+        onclick={onOpenCommandPalette}
+        class="touch-target flex w-full items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
+      >
+        <span class="flex items-center gap-1.5">
+          <Terminal class="size-3.5" aria-hidden="true" />
+          <span>{t(store.locale, "palette.title")}</span>
+        </span>
+        <span class="flex shrink-0 items-center gap-1 [@media(pointer:coarse)]:hidden">
+          <kbd
+            aria-hidden="true"
+            class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+          >
+            {isMac ? "⌘K" : "Ctrl K"}
+          </kbd>
+        </span>
+      </button>
+    {/if}
+
     <button
       type="button"
       onclick={onOpenSettings}
