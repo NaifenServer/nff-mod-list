@@ -28,7 +28,7 @@
   const names = $derived(getModDisplayNames(mod, locale));
 </script>
 
-<article class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+<article class="group flex flex-col gap-3 p-4 transition-colors duration-150 hover:bg-muted/40 focus-within:bg-muted/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between">
   <div class="flex items-start gap-3 min-w-0">
     <ModIcon iconUrl={mod.iconUrl} name={names.primary} />
     <div class="min-w-0 space-y-1">
@@ -84,7 +84,7 @@
     </div>
   </div>
 
-  <div class="shrink-0 sm:pl-3">
+  <div class="shrink-0 sm:pl-3 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:translate-x-1 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-hover:translate-x-0 [@media(hover:hover)]:sm:group-focus-within:opacity-100 [@media(hover:hover)]:sm:group-focus-within:translate-x-0">
     <PlatformLinks {mod} {locale} />
   </div>
 </article>

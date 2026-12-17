@@ -11,12 +11,14 @@
   let {
     server,
     filteredCount,
+    condensed = false,
     locale,
     onCopyPort,
     onExport,
   }: {
     server: ServerCatalog;
     filteredCount: number;
+    condensed?: boolean;
     locale: Locale;
     onCopyPort: () => Promise<boolean>;
     onExport: (format: "markdown" | "text") => void;
@@ -76,19 +78,41 @@
   );
 </script>
 
-<div class="shrink-0 rounded-xl border bg-card p-4 shadow-xs">
+<div
+  class={[
+    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+    condensed ? "py-2.5" : "py-4",
+  ].join(" ")}
+>
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div>
       <div class="flex flex-wrap items-center gap-2">
-        <h2 class="text-lg font-semibold tracking-tight">{server.name}</h2>
+        <h2
+          class={[
+            "font-semibold tracking-tight",
+            condensed ? "text-base" : "text-lg",
+          ].join(" ")}
+        >
+          {server.name}
+        </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary">{loader.name}</Badge>
         {/each}
         <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
+        {#if condensed}
+          <span class="text-xs text-muted-foreground tabular-nums">{summaryText}</span>
+        {/if}
       </div>
-      <p class="mt-1 text-xs text-muted-foreground">
-        {summaryText} · <time datetime={server.lastSyncedAt}>{syncedText}</time>
-      </p>
+      <div
+        class={[
+          "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
+          condensed ? "mt-0 grid-rows-[0fr] opacity-0" : "mt-1 grid-rows-[1fr] opacity-100",
+        ].join(" ")}
+      >
+        <p class="overflow-hidden text-xs text-muted-foreground">
+          {summaryText} · <time datetime={server.lastSyncedAt}>{syncedText}</time>
+        </p>
+      </div>
     </div>
 
     <div class="flex flex-wrap items-center gap-2">

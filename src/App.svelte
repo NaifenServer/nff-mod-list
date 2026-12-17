@@ -28,7 +28,25 @@
   const store = createCatalogStore();
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let settingsOpen = $state(false);
+  let headerCondensed = $state(false);
+  let lastActiveServerId = "";
   let toastEl = $state<HTMLDivElement | null>(null);
+
+  function handleListScroll(scrollTop: number, maxScroll: number): void {
+    if (!headerCondensed && scrollTop > 36 && maxScroll >= 96) {
+      headerCondensed = true;
+    } else if (headerCondensed && (scrollTop < 12 || maxScroll < 64)) {
+      headerCondensed = false;
+    }
+  }
+
+  $effect(() => {
+    const id = store.activeServer?.id ?? "";
+    if (id !== lastActiveServerId) {
+      lastActiveServerId = id;
+      headerCondensed = false;
+    }
+  });
 
   $effect(() => {
     store.syncDocumentTitle(store.locale, store.activeServer);
@@ -93,6 +111,7 @@
         <ServerHeader
           server={srv}
           filteredCount={store.filteredMods.length}
+          condensed={headerCondensed}
           locale={store.locale}
           onCopyPort={() => store.copyServerPort()}
           onExport={(fmt) => store.exportFiltered(fmt)}
@@ -225,6 +244,7 @@
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
+            onScrollChange={handleListScroll}
           />
         {:else}
           <ModVirtualList
@@ -236,6 +256,7 @@
             onToggleSide={(side) => store.toggleSideFilter(side)}
             onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
             onResetFilters={() => store.resetFilters()}
+            onScrollChange={handleListScroll}
           />
         {/if}
       {/if}

@@ -16,6 +16,7 @@
     onToggleSide,
     onToggleCategory,
     onResetFilters,
+    onScrollChange,
   }: {
     mods: readonly ModItem[];
     serverId: string;
@@ -25,6 +26,7 @@
     onToggleSide?: (side: SideTag) => void;
     onToggleCategory?: (category: string) => void;
     onResetFilters: () => void;
+    onScrollChange?: (scrollTop: number, maxScroll: number) => void;
   } = $props();
 
   let listElement = $state<HTMLDivElement | null>(null);
@@ -73,8 +75,14 @@
     if (serverId !== lastServerId) {
       lastServerId = serverId;
       listElement?.scrollTo({ top: 0 });
+      onScrollChange?.(0, 0);
     }
   });
+
+  function handleScroll(event: Event): void {
+    const el = event.currentTarget as HTMLDivElement;
+    onScrollChange?.(el.scrollTop, Math.max(0, el.scrollHeight - el.clientHeight));
+  }
 </script>
 
 {#if mods.length === 0}
@@ -88,6 +96,7 @@
 {:else}
   <div
     bind:this={listElement}
+    onscroll={handleScroll}
     class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >
     <div class="relative w-full" style={`height:${$virtualizer.getTotalSize()}px;`}>
