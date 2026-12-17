@@ -45,7 +45,6 @@
         {#if !hideSideBadge}
           <SideBadge
             side={mod.side}
-            detail={mod.sideDetail}
             activeSides={selectedSides}
             {locale}
             {onToggleSide}

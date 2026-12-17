@@ -86,7 +86,7 @@
                 {:else}
                   <Monitor class="size-3.5 shrink-0" aria-hidden="true" />
                 {/if}
-                <span>{translateTheme(mode, store.locale, store.systemPrefersDark)}</span>
+                <span>{translateTheme(mode, store.locale)}</span>
               </button>
             {/each}
           </div>

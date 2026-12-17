@@ -40,16 +40,18 @@
   {#each items as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
-    {@const searchTip = t(locale, "platform.searchTooltip", { platform: item.label })}
+    {@const tip = isDirect
+    ? t(locale, "platform.openTooltip", { platform: item.label })
+    : t(locale, "platform.searchTooltip", { platform: item.label })}
     <Button
       variant="outline"
       size="xs"
       {href}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={isDirect ? undefined : searchTip}
-      data-tooltip={isDirect ? undefined : searchTip}
-      data-tooltip-side={isDirect ? undefined : "top"}
+      aria-label={tip}
+      data-tooltip={tip}
+      data-tooltip-side="top"
       class={[
         "min-h-6.5 px-2 text-[0.6875rem] font-medium",
         isDirect
@@ -67,12 +69,13 @@
         </svg>
       {:else}
         <span
+          aria-hidden="true"
           class={["size-2 rounded-full shrink-0", isDirect ? item.dotClass : "bg-muted-foreground/50"].join(" ")}
         ></span>
       {/if}
       <span>{item.label}</span>
       {#if !isDirect}
-        <Search class="size-2.5 opacity-70" />
+        <Search class="size-2.5 opacity-70" aria-hidden="true" />
       {/if}
     </Button>
   {/each}

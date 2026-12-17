@@ -2,18 +2,16 @@
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
   import type { Locale, SideRequirement, SideTag } from "../../domain/schema.js";
   import { getSideTags } from "../../domain/side.js";
-  import { translateSideDetail, translateSideTag } from "../../i18n/index.js";
+  import { translateSideTag } from "../../i18n/index.js";
   import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/badge/index.js";
 
   let {
     side,
-    detail = "",
     activeSides = [],
     locale,
     onToggleSide,
   }: {
     side: SideRequirement;
-    detail?: string;
     activeSides?: readonly SideTag[];
     locale: Locale;
     onToggleSide?: (side: SideTag) => void;
@@ -26,21 +24,9 @@
   };
 
   const tags = $derived(getSideTags(side));
-  const resolvedDetail = $derived(translateSideDetail(detail, locale));
-  const firstLabel = $derived(tags[0] ? translateSideTag(tags[0], locale) : "");
-  const tooltipText = $derived(
-    resolvedDetail && resolvedDetail !== firstLabel ? resolvedDetail : undefined,
-  );
 </script>
 
-<span
-  class={[
-    "inline-flex items-center gap-1",
-    !onToggleSide && tooltipText ? "cursor-help" : "",
-  ].join(" ")}
-  data-tooltip={!onToggleSide ? tooltipText : undefined}
-  data-tooltip-side={!onToggleSide && tooltipText ? "top" : undefined}
->
+<span class="inline-flex items-center gap-1">
   {#each tags as tag (tag)}
     {@const label = translateSideTag(tag, locale)}
     {#if onToggleSide}
@@ -49,8 +35,6 @@
         type="button"
         onclick={() => onToggleSide(tag)}
         aria-pressed={active}
-        data-tooltip={tooltipText}
-        data-tooltip-side={tooltipText ? "top" : undefined}
         class={[
           badgeVariants({ variant: variantMap[tag] }),
           "cursor-pointer hover:brightness-95 dark:hover:brightness-110",
