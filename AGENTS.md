@@ -89,6 +89,12 @@ All package management, build, lint, and test commands MUST use `pnpm` (Node 26 
 - UI checks use `pnpm dev` (Vite dev server) with local gitignored `public/catalog.json`.
 - Worker route, R2 cache, or enrichment changes (`/catalog.json`, `/api/*`, `/health`) require Vitest worker tests (`tests/worker/index.test.ts`) and/or `wrangler dev`.
 
+### Crowdin translation sync
+
+- `crowdin.yml` maps `src/i18n/locales/en.json` (source) to `src/i18n/locales/%locale%.json` (translations); `.github/workflows/crowdin.yml` uploads sources and opens/updates a PR from `l10n_main` into `main` on source/config pushes, daily at 03:00 UTC, and on manual dispatch.
+- Required repository Actions secrets: `CROWDIN_PROJECT_ID` and `CROWDIN_PERSONAL_TOKEN`; the workflow needs no personal GitHub token beyond the built-in `GITHUB_TOKEN`.
+- PR title, body, `i18n` label, base branch, and assignee are defined in `.github/workflows/crowdin.yml`.
+
 ### Cloudflare deployment & publishing safety
 
 - Production Worker deployment is controlled by Cloudflare Git-connected Workers Builds; never run `wrangler deploy` from a local shell.

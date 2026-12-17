@@ -1,0 +1,60 @@
+name: Crowdin Translations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/i18n/locales/en.json"
+      - "crowdin.yml"
+      - ".github/workflows/crowdin.yml"
+  schedule:
+    - cron: "0 3 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: crowdin-main
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Sync with Crowdin
+        uses: crowdin/github-action@v3
+        with:
+          upload_sources: true
+          upload_translations: false
+          download_translations: true
+          commit_message: "chore(i18n): update Crowdin translations"
+          localization_branch_name: l10n_main
+          create_pull_request: true
+          pull_request_base_branch_name: main
+          pull_request_title: "chore(i18n): update translations from Crowdin"
+          pull_request_body: |
+            ## Description
+
+            Automated Crowdin translation sync from `main`.
+
+            - Uploads source strings from `src/i18n/locales/en.json`
+            - Downloads translations from Crowdin into `src/i18n/locales/`
+
+            ## Review notes
+
+            - Verify translation wording and tone match the surrounding UI.
+            - Keep placeholders (`{count}`, `{name}`, ICU plurals) intact.
+            - Run `pnpm verify` before merging.
+
+            This PR is maintained by Crowdin; subsequent syncs update the `l10n_main` branch.
+          pull_request_labels: i18n
+          pull_request_assignees: MaxHasBeenUsed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CROWDIN_PROJECT_ID: ${{ secrets.CROWDIN_PROJECT_ID }}
+          CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
