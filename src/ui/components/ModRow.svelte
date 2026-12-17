@@ -1,8 +1,8 @@
 <script lang="ts">
   import { getModDisplayNames } from "../../domain/catalog.js";
-  import type { Locale, ModItem } from "../../domain/schema.js";
+  import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
   import { t, translateCategory } from "../../i18n/index.js";
-  import { Badge } from "../shadcn/badge/index.js";
+  import { Badge, badgeVariants } from "../shadcn/badge/index.js";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
@@ -11,10 +11,18 @@
     mod,
     locale,
     hideSideBadge = false,
+    selectedSides = [],
+    selectedCategories = [],
+    onToggleSide,
+    onToggleCategory,
   }: {
     mod: ModItem;
     locale: Locale;
     hideSideBadge?: boolean;
+    selectedSides?: readonly SideTag[];
+    selectedCategories?: readonly string[];
+    onToggleSide?: (side: SideTag) => void;
+    onToggleCategory?: (category: string) => void;
   } = $props();
 
   const names = $derived(getModDisplayNames(mod, locale));
@@ -31,25 +39,47 @@
         {#if names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>
         {:else if locale === "zh-CN" && !mod.nameZh}
-          <Badge variant="muted" class="text-[10px]">{t(locale, "mod.missingZhBadge")}</Badge>
+          <Badge variant="muted" class="text-[0.625rem]">{t(locale, "mod.missingZhBadge")}</Badge>
         {/if}
-        <span class="font-mono text-[11px] text-muted-foreground">v{mod.version}</span>
+        <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
         {#if !hideSideBadge}
-          <SideBadge side={mod.side} detail={mod.sideDetail} {locale} />
+          <SideBadge
+            side={mod.side}
+            activeSides={selectedSides}
+            {locale}
+            {onToggleSide}
+          />
         {/if}
       </div>
 
       {#if mod.description}
-        <p class="line-clamp-2 text-xs text-muted-foreground">{mod.description}</p>
+        <p class="line-clamp-2 max-w-[70ch] text-xs text-muted-foreground">{mod.description}</p>
       {/if}
 
       <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
         {#each mod.categories as cat (cat)}
-          <Badge variant="secondary" class="text-[10px]">{translateCategory(cat, locale)}</Badge>
+          {@const active = selectedCategories.includes(cat)}
+          {#if onToggleCategory}
+            <button
+              type="button"
+              onclick={() => onToggleCategory(cat)}
+              aria-pressed={active}
+              class={[
+                badgeVariants({ variant: active ? "default" : "secondary" }),
+                "text-[0.625rem] cursor-pointer hover:opacity-85",
+              ].join(" ")}
+            >
+              {translateCategory(cat, locale)}
+            </button>
+          {:else}
+            <Badge variant="secondary" class="text-[0.625rem]">{
+              translateCategory(cat, locale)
+            }</Badge>
+          {/if}
         {/each}
-        <span class="font-mono font-mono-multiline text-[10px] text-muted-foreground/80">
+        <code class="font-mono font-mono-multiline text-[0.625rem] text-muted-foreground/80">
           {mod.filename}
-        </span>
+        </code>
       </div>
     </div>
   </div>

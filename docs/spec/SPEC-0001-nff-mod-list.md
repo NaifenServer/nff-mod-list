@@ -6,7 +6,7 @@
 
 ## 1. Overview & Scope
 
-`nff-mod-list` is a personal/friends read-only Minecraft multi-server mod directory. Everyone can inspect every installed mod across every hosted server without authentication. Primary UI language is Simplified Chinese (`zh-CN`), showing `zh-CN` mod names first and English names second.
+`nff-mod-list` is a personal/friends read-only Minecraft multi-server mod directory. Everyone can inspect every installed mod across every hosted server without authentication. English (`en`) is the base UI language, with Crowdin-friendly JSON locale catalogs in `src/i18n/locales/` (`en.json`, `zh-CN.json`): the interface auto-detects the browser locale (`en` fallback) and shows `zh-CN` mod names first when available.
 
 ### 1.1 In Scope (v1)
 
@@ -14,7 +14,7 @@
 - Cloudflare Workers Free + R2 sync, enrichment caching, and read-only catalog delivery.
 - Git-tracked human-editable server metadata (`data/servers.jsonc`) and mod overrides (`data/overrides.jsonc`).
 - Pre-compiled sharded Community Index in R2 (`index/zh-mcmod/*.json`) for zero-scraping `zh-CN` names and `mcmod.cn` links.
-- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and 3-state icon-only cycling theme toggle (`auto` default).
+- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and a settings modal centralizing theme (`auto` default), page layout, and interface language.
 
 ### 1.2 Out of Scope / Deferred
 
@@ -241,21 +241,22 @@ export const PublishedCatalogSchema = z.object({
 
 ### 6.1 Stack & Code Standards (Aligned with `quant-chart`)
 
-- **Runtime & UI:** Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`, keyed `{#each}`), TypeScript strict mode, Tailwind CSS v4, vendored shadcn-svelte primitives (`bits-ui` `Checkbox`, `Button`, `Badge`, `Input`, `Separator`, `@lucide/svelte`) in `src/ui/shadcn/`, `@tanstack/svelte-virtual` for the scrollable mod list, and `quant-chart`-style `@floating-ui/dom` delegated tooltips (`src/ui/shared/tooltip.ts`).
-- **Theme:** Standard shadcn-svelte neutral/zinc light + dark palette (NO `quant-chart` dark-only override). Single icon-only cycling button (`auto -> light -> dark`), defaulting to system auto-detect (`prefers-color-scheme`) and saved to `localStorage`, with floating tooltip (`跟随系统` / `浅色模式` / `深色模式`) and zero text labels inside the button.
+- **Runtime & UI:** Svelte 5 runes (`$state`, `$derived`, `$effect`, `$props`, keyed `{#each}`), TypeScript strict mode, Tailwind CSS v4, vendored shadcn-svelte primitives (`bits-ui` `Checkbox`, `Button`, `Badge`, `Input`, `Separator`, `@lucide/svelte`) in `src/ui/shadcn/`, `@tanstack/svelte-virtual` for the scrollable mod list, and native Top Layer `popover="hint"` / `interestfor` tooltips and toggletips with `@floating-ui/dom` positioning and conditional `@oddbird/popover-polyfill` / `interestfor` fallbacks (`src/ui/shared/tooltip.ts`).
+- **Theme & Webpage Settings:** Standard shadcn-svelte neutral/zinc light + dark palette (NO `quant-chart` dark-only override). A shadcn-styled Settings modal (`SettingsModal.svelte`, triggered from the sidebar footer on desktop or header button on mobile) centralizes site-wide appearance (`auto` / `light` / `dark`), page layout (`PAGE_LAYOUTS`), and UI language (`zh-CN` / `en`, browser auto-detected on first visit), persisted in `localStorage` and `<meta name="color-scheme">`. Every UI string resolves from `src/i18n/locales/` through `t` / `tp` / `translate*` in `src/i18n/index.ts`; `en.json` is the `MessageKey` source of truth and both catalogs carry identical keys and `{placeholders}`.
 - **Typography & spacing:** Universal CSS rules (`:root, *, *::before, *::after`) apply `text-autospace: normal; text-spacing-trim: space-all;` across every element and floating tooltip; avoid inserting manual ASCII spaces between Chinese and English characters in raw strings.
 - **Tooling:** `pnpm`, Vite + `@cloudflare/vite-plugin`, Biome + `svelte-check`, Vitest, Playwright.
-- **Rules:** Zero `window.alert`/`confirm`/`prompt`; zero internal infrastructure labels (`R2 缓存`, `只读清单`) in user-facing copy; floating delegated `[data-tooltip]` hints (`<Platform>模组主页` / `在<Platform>搜索`).
+- **Rules:** Zero `window.alert`/`confirm`/`prompt`; zero internal infrastructure labels (`R2 缓存`, `只读清单`) in user-facing copy; floating delegated `[data-tooltip]` hints only for non-obvious context (`在<Platform>搜索`, side resolution provenance, active sort direction).
 
 ### 6.2 Locked Variant B Layout & Interactions
 
 Implemented in [App.svelte](../../src/App.svelte), [Sidebar.svelte](../../src/ui/components/Sidebar.svelte), and [ModVirtualList.svelte](../../src/ui/components/ModVirtualList.svelte) inside a fixed-viewport shell (`h-dvh overflow-hidden` so only the mod list and sidebar scroll, never the whole page):
 
 1. **Left Persistent Sidebar (`w-68` desktop, collapsible drawer on mobile):**
-   - Header: `奶粉服模组目录` + icon-only cycling theme button.
+   - Header: `奶粉服模组目录` (or `NFF Mod Directory` in English mode).
    - Server list: shows `name`, `loader`, `mcVersion`, and mod count per server.
    - `端侧` multi-select checkboxes: always renders all 4 rows (`全部`, `服务端`, `客户端`, `未知端侧`) using rounded-square shadcn `Checkbox`; 0-count rows stay visible, dimmed (`opacity-45`), with `0`.
    - `模组分类` multi-select pills: localized Chinese category pills with separated monospace counts.
+   - Footer: neutral `网页设置` / `Settings` button opening `SettingsModal.svelte`.
 2. **Server Header Card:**
    - Server `name`, `loader` badge, `MC <version>` badge, total mod count, relative/formatted sync timestamp.
    - Port widget: displays `端口:` as plain label and `<port>` (e.g., `25565`) as a clickable copy button; clicking copies **only the port number** (`25565`) and shows an inline toast.
@@ -263,7 +264,7 @@ Implemented in [App.svelte](../../src/App.svelte), [Sidebar.svelte](../../src/ui
 3. **Search, Sort & Rich Mod List:**
    - Search matches `nameZh`, `nameEn`, `modId`, `filename`, `description`, and `categories`.
    - Sort toggles by `名称` (`zh-Hans-CN` collator) and `端侧`.
-   - Each row renders: `40px` icon (with monogram fallback), `nameZh` primary heading (or `nameEn` + `缺中文名` muted badge), `nameEn` secondary label, monospace `v<version>`, locked `SideBadge`, 1–2 line description, category badges, original `.jar` filename, and 3 labeled quick-jump buttons (`Modrinth`, `CurseForge`, `MC百科`) styled solid on cached direct links and dashed-muted on search fallbacks.
+   - Each row renders: `40px` icon (with monogram fallback), `nameZh` primary heading (or `nameEn` + `缺中文名` muted badge), `nameEn` secondary label, monospace `v<version>`, clickable `SideBadge` filter buttons, 1–2 line description, clickable category filter badges, original `.jar` filename, and 3 labeled quick-jump buttons (`Modrinth`, `CurseForge`, `MC百科`) styled solid on cached direct links and dashed-muted on search fallbacks.
 
 ---
 

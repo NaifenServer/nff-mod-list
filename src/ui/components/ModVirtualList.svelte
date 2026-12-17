@@ -2,7 +2,7 @@
   import { RotateCcw } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { get } from "svelte/store";
-  import type { Locale, ModItem } from "../../domain/schema.js";
+  import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
   import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
   import ModRow from "./ModRow.svelte";
@@ -10,12 +10,20 @@
   let {
     mods,
     serverId,
+    selectedSides = [],
+    selectedCategories = [],
     locale,
+    onToggleSide,
+    onToggleCategory,
     onResetFilters,
   }: {
     mods: readonly ModItem[];
     serverId: string;
+    selectedSides?: readonly SideTag[];
+    selectedCategories?: readonly string[];
     locale: Locale;
+    onToggleSide?: (side: SideTag) => void;
+    onToggleCategory?: (category: string) => void;
     onResetFilters: () => void;
   } = $props();
 
@@ -73,7 +81,7 @@
   <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
     <p class="mb-2">{t(locale, "list.emptyMods")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
-      <RotateCcw />
+      <RotateCcw aria-hidden="true" />
       <span>{t(locale, "list.resetFilters")}</span>
     </Button>
   </div>
@@ -92,7 +100,14 @@
             style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);`}
             class={virtualRow.index > 0 ? "border-t" : ""}
           >
-            <ModRow {mod} {locale} />
+            <ModRow
+              {mod}
+              {locale}
+              {selectedSides}
+              {selectedCategories}
+              {onToggleSide}
+              {onToggleCategory}
+            />
           </div>
         {/if}
       {/each}

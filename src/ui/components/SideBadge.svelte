@@ -2,17 +2,19 @@
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
   import type { Locale, SideRequirement, SideTag } from "../../domain/schema.js";
   import { getSideTags } from "../../domain/side.js";
-  import { translateSideDetail, translateSideTag } from "../../i18n/index.js";
-  import { Badge, type BadgeVariant } from "../shadcn/badge/index.js";
+  import { translateSideTag } from "../../i18n/index.js";
+  import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/badge/index.js";
 
   let {
     side,
-    detail = "",
+    activeSides = [],
     locale,
+    onToggleSide,
   }: {
     side: SideRequirement;
-    detail?: string;
+    activeSides?: readonly SideTag[];
     locale: Locale;
+    onToggleSide?: (side: SideTag) => void;
   } = $props();
 
   const variantMap: Record<SideTag, BadgeVariant> = {
@@ -22,25 +24,43 @@
   };
 
   const tags = $derived(getSideTags(side));
-  const resolvedDetail = $derived(translateSideDetail(detail, locale));
 </script>
 
 <span class="inline-flex items-center gap-1">
   {#each tags as tag (tag)}
     {@const label = translateSideTag(tag, locale)}
-    <Badge
-      variant={variantMap[tag]}
-      data-tooltip={resolvedDetail || label}
-      data-tooltip-side="top"
-    >
-      {#if tag === "server"}
-        <Server />
-      {:else if tag === "client"}
-        <Monitor />
-      {:else}
-        <HelpCircle />
-      {/if}
-      <span>{label}</span>
-    </Badge>
+    {#if onToggleSide}
+      {@const active = activeSides.includes(tag)}
+      <button
+        type="button"
+        onclick={() => onToggleSide(tag)}
+        aria-pressed={active}
+        class={[
+          badgeVariants({ variant: variantMap[tag] }),
+          "cursor-pointer hover:brightness-95 dark:hover:brightness-110",
+          active ? "ring-1 ring-current/60 font-semibold" : "",
+        ].join(" ")}
+      >
+        {#if tag === "server"}
+          <Server aria-hidden="true" />
+        {:else if tag === "client"}
+          <Monitor aria-hidden="true" />
+        {:else}
+          <HelpCircle aria-hidden="true" />
+        {/if}
+        <span>{label}</span>
+      </button>
+    {:else}
+      <Badge variant={variantMap[tag]}>
+        {#if tag === "server"}
+          <Server aria-hidden="true" />
+        {:else if tag === "client"}
+          <Monitor aria-hidden="true" />
+        {:else}
+          <HelpCircle aria-hidden="true" />
+        {/if}
+        <span>{label}</span>
+      </Badge>
+    {/if}
   {/each}
 </span>

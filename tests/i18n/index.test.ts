@@ -72,6 +72,9 @@ describe("i18n locale catalogs", () => {
         expect(translateTheme(theme, locale)).toBeTruthy();
       }
     }
+
+    expect(translateTheme("auto", "en")).toBe("Follow system");
+    expect(translateTheme("auto", "zh-CN")).toBe("跟随系统");
   });
 });
 
@@ -123,7 +126,10 @@ describe("locale detection and formatting", () => {
     expect(translateSideDetail("人工覆写", "en")).toBe("Manual override");
     expect(translateSideDetail("Inferred from JAR metadata", "zh-CN")).toBe("JAR元数据推断");
     expect(translateSideDetail("JAR元数据推断", "en")).toBe("Inferred from JAR metadata");
-    expect(translateSideDetail("Side unverified", "zh-CN")).toBe("待确认端侧");
+    expect(translateSideDetail("Side unverified", "en")).toBe("Unknown");
+    expect(translateSideDetail("Side unverified", "zh-CN")).toBe("未知端侧");
+    expect(translateSideDetail("待确认端侧", "en")).toBe("Unknown");
+    expect(translateSideDetail("Unknown", "zh-CN")).toBe("未知端侧");
     expect(translateSideDetail("Paper plugin: server-only", "zh-CN")).toBe(
       "Paper 插件：仅服务端运行",
     );

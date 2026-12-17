@@ -115,6 +115,9 @@ importers:
       '@lucide/svelte':
         specifier: ^1.63.0
         version: 1.89.0(svelte@5.60.2)
+      '@oddbird/popover-polyfill':
+        specifier: ^0.7.3
+        version: 0.7.3
       '@tanstack/svelte-virtual':
         specifier: ^3.13.58
         version: 3.13.58(svelte@5.60.2)
@@ -124,6 +127,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      interestfor:
+        specifier: ^1.0.14
+        version: 1.0.14
       svelte:
         specifier: ^5.57.3
         version: 5.60.2
@@ -405,6 +411,9 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2 || 2.0.0-beta.3
+
+  '@oddbird/popover-polyfill@0.7.3':
+    resolution: {integrity: sha512-uOY7RLqS1M12u+EzZHQ8vPSh3NjwDlb4qwJ1WDzQ0inZ14+47Vv0NNs+1Lh4PtX1nLiiCbfJyIxPRHsgBTvhvg==}
 
   '@oxc-parser/binding-android-arm-eabi@0.161.0':
     resolution: {integrity: sha512-7rZxHs0ZndC5wp8OAooueAJp+qMjycAvhGerKMg8Kc3y2x7pdvqJ6m9YxIwZ/cao0/w9R5/HL63zRMWrL7+PYQ==}
@@ -1002,6 +1011,9 @@ packages:
   inline-style-parser@0.2.7:
     resolution: {integrity: sha512-Nb2ctOyNR8DqQoR0OwRG95uNWIC0C1lCgf5Naz5H6Ji72KZ8OcFZLz2P5sNgwlyoJ8Yif11oMuYs5pBQa86csA==}
 
+  interestfor@1.0.14:
+    resolution: {integrity: sha512-EVSz6IH9dmbicI+wt51ve5Sylq3aKAFF2ex8c1uM+2J6jf4L4PqWNNcCDu2IogZy1makQWZx/f6kY455JpmxTQ==}
+
   is-reference@3.0.3:
     resolution: {integrity: sha512-ixkJoqQvAP88E6wLydLGGqCJsrFUnqoH6HnaczB8XmDH1oaWU+xxdptvikTgaEhtZ53Ky6YXiBuUI2WXLMCwjw==}
 
@@ -1591,6 +1603,8 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
+  '@oddbird/popover-polyfill@0.7.3': {}
+
   '@oxc-parser/binding-android-arm-eabi@0.161.0':
     optional: true
 
@@ -1992,6 +2006,8 @@ snapshots:
   graceful-fs@4.2.12: {}
 
   inline-style-parser@0.2.7: {}
+
+  interestfor@1.0.14: {}
 
   is-reference@3.0.3:
     dependencies:

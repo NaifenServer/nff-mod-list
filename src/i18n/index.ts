@@ -161,8 +161,13 @@ export function translateSideDetail(detail: string, locale: Locale = DEFAULT_LOC
   if (detail === "Inferred from JAR metadata" || detail === "JAR元数据推断") {
     return t(locale, "sideDetail.jarMetadata");
   }
-  if (detail === "Side unverified" || detail === "待确认端侧") {
-    return t(locale, "sideDetail.unverified");
+  if (
+    detail === "Side unverified" ||
+    detail === "待确认端侧" ||
+    detail === "Unknown" ||
+    detail === "未知端侧"
+  ) {
+    return t(locale, "side.unknown");
   }
   if (detail === "Plugin: server-only" || detail === "插件：仅服务端运行") {
     return t(locale, "sideDetail.pluginServerOnly");

@@ -225,6 +225,13 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export type SortField = "name" | "side" | "version";
 export type SortDir = "asc" | "desc";
 export type ThemeMode = "light" | "dark" | "auto";
+export const PAGE_LAYOUT_IDS = ["default"] as const;
+export type PageLayout = (typeof PAGE_LAYOUT_IDS)[number];
+
+export function isPageLayout(value: string): value is PageLayout {
+  return (PAGE_LAYOUT_IDS as readonly string[]).includes(value);
+}
+
 export type SideTag = "server" | "client" | "unknown";
 
 export const SIDE_ORDER: Record<SideRequirement, number> = {

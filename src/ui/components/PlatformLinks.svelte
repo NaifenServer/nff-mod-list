@@ -41,7 +41,7 @@
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
     {@const tip = isDirect
-    ? t(locale, "platform.homepageTooltip", { platform: item.label })
+    ? t(locale, "platform.openTooltip", { platform: item.label })
     : t(locale, "platform.searchTooltip", { platform: item.label })}
     <Button
       variant="outline"
@@ -49,10 +49,11 @@
       {href}
       target="_blank"
       rel="noopener noreferrer"
+      aria-label={tip}
       data-tooltip={tip}
       data-tooltip-side="top"
       class={[
-        "h-6.5 px-2 text-[11px] font-medium",
+        "min-h-6.5 px-2 text-[0.6875rem] font-medium",
         isDirect
           ? item.accentClass
           : "border-dashed text-muted-foreground/80 opacity-75 hover:opacity-100",
@@ -68,12 +69,13 @@
         </svg>
       {:else}
         <span
+          aria-hidden="true"
           class={["size-2 rounded-full shrink-0", isDirect ? item.dotClass : "bg-muted-foreground/50"].join(" ")}
         ></span>
       {/if}
       <span>{item.label}</span>
       {#if !isDirect}
-        <Search class="size-2.5 opacity-70" />
+        <Search class="size-2.5 opacity-70" aria-hidden="true" />
       {/if}
     </Button>
   {/each}

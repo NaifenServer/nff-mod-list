@@ -1,33 +1,70 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
-import type { ActionReturn } from "svelte/action";
-import { getFloatingLayer } from "./floatingLayer.js";
+
+export type TooltipSide = "top" | "bottom" | "left" | "right";
 
 export interface TooltipOptions {
   text: string;
-  hotkey?: string;
-  side?: "top" | "bottom" | "left" | "right";
+  side?: TooltipSide;
 }
 
-let tooltipElement: HTMLElement | null = null;
-let showTimer: number | null = null;
-let lastHiddenTime = 0;
-let currentTarget: HTMLElement | null = null;
-let currentOptions: TooltipOptions | null = null;
-let isVisible = false;
-let globalCleanup: (() => void) | null = null;
+const TOOLTIP_ID = "app-tooltip";
+const WARM_WINDOW_MS = 300;
+const SHOW_DELAY_MS = 400;
+const HIDE_GRACE_MS = 120;
 
-const installedRoots = new WeakSet<HTMLElement>();
+let polyfillsRequested = false;
 
-function getTooltipElement(): HTMLElement {
-  if (tooltipElement) {
-    return tooltipElement;
+function ensurePolyfills(): void {
+  if (polyfillsRequested || typeof HTMLElement === "undefined") return;
+  polyfillsRequested = true;
+
+  if (!Object.hasOwn(HTMLElement.prototype, "popover")) {
+    void import("@oddbird/popover-polyfill");
   }
-  const el = document.createElement("div");
-  el.className = "tooltip";
-  el.setAttribute("role", "tooltip");
-  el.style.position = "fixed";
-  tooltipElement = el;
-  return el;
+  if (
+    typeof HTMLButtonElement !== "undefined" &&
+    !("interestForElement" in HTMLButtonElement.prototype)
+  ) {
+    void import("interestfor");
+  }
+}
+
+function normalizeWhitespace(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Returns true only when tooltip text provides supplemental detail distinct from
+ * the trigger's accessible name so screen readers do not announce duplicates.
+ */
+export function shouldAttachDescribedBy(triggerName: string | null, tooltipText: string): boolean {
+  const cleanTip = normalizeWhitespace(tooltipText);
+  if (!cleanTip) return false;
+  if (triggerName == null) return true;
+  const cleanName = normalizeWhitespace(triggerName);
+  if (!cleanName) return true;
+  return cleanName !== cleanTip;
+}
+
+function getAccessibleName(el: HTMLElement): string {
+  const labelledBy = el.getAttribute("aria-labelledby");
+  if (labelledBy) {
+    const parts = labelledBy
+      .split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent ?? "")
+      .join(" ");
+    const clean = normalizeWhitespace(parts);
+    if (clean) return clean;
+  }
+  const ariaLabel = el.getAttribute("aria-label");
+  if (ariaLabel) {
+    const clean = normalizeWhitespace(ariaLabel);
+    if (clean) return clean;
+  }
+  const text = normalizeWhitespace(el.textContent ?? "");
+  if (text) return text;
+  const title = el.getAttribute("title");
+  return title ? normalizeWhitespace(title) : "";
 }
 
 function isHoverNone(): boolean {
@@ -46,210 +83,245 @@ function matchesFocusVisible(el: HTMLElement): boolean {
   }
 }
 
-async function updatePosition(
-  target: HTMLElement,
-  side: "top" | "bottom" | "left" | "right" = "bottom",
-): Promise<void> {
-  const el = tooltipElement;
-  if (!el || !target.isConnected) return;
+function showPopoverSafe(el: HTMLElement): void {
+  try {
+    (el as HTMLElement & { showPopover?: () => void }).showPopover?.();
+  } catch {
+    // Ignore when already open or before polyfill finishes upgrading.
+  }
+}
 
-  const result = await computePosition(target, el, {
+function hidePopoverSafe(el: HTMLElement): void {
+  try {
+    (el as HTMLElement & { hidePopover?: () => void }).hidePopover?.();
+  } catch {
+    // Ignore when already closed or before polyfill finishes upgrading.
+  }
+}
+
+async function positionElement(
+  target: HTMLElement,
+  floating: HTMLElement,
+  side: TooltipSide = "bottom",
+  isActive: () => boolean = () => true,
+): Promise<void> {
+  if (!target.isConnected || !floating.isConnected) return;
+  const result = await computePosition(target, floating, {
     placement: side,
     strategy: "fixed",
     middleware: [offset(6), flip(), shift({ padding: 8 })],
   });
-
-  if (tooltipElement && currentTarget === target && isVisible) {
-    tooltipElement.style.left = `${result.x}px`;
-    tooltipElement.style.top = `${result.y}px`;
+  if (isActive() && floating.isConnected) {
+    floating.style.left = `${result.x}px`;
+    floating.style.top = `${result.y}px`;
   }
 }
 
-function renderContent(options: TooltipOptions): void {
-  const el = getTooltipElement();
-  el.replaceChildren();
-  el.appendChild(document.createTextNode(options.text));
-}
+const installedRoots = new WeakSet<HTMLElement>();
 
-function attachGlobalListeners(): void {
-  detachGlobalListeners();
-
-  const onPointerDown = () => hideTooltip();
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key === "Escape") hideTooltip();
-  };
-  const onScroll = () => hideTooltip();
-  const onResize = () => {
-    if (currentTarget && currentOptions && isVisible) {
-      void updatePosition(currentTarget, currentOptions.side ?? "bottom");
-    }
-  };
-
-  window.addEventListener("pointerdown", onPointerDown, true);
-  window.addEventListener("keydown", onKeyDown, true);
-  window.addEventListener("scroll", onScroll, true);
-  window.addEventListener("resize", onResize);
-
-  globalCleanup = () => {
-    window.removeEventListener("pointerdown", onPointerDown, true);
-    window.removeEventListener("keydown", onKeyDown, true);
-    window.removeEventListener("scroll", onScroll, true);
-    window.removeEventListener("resize", onResize);
-  };
-}
-
-function detachGlobalListeners(): void {
-  if (globalCleanup) {
-    globalCleanup();
-    globalCleanup = null;
+export function installDelegatedTooltips(root: HTMLElement): () => void {
+  if (installedRoots.has(root)) {
+    return () => {};
   }
-}
-
-function showTooltipNow(target: HTMLElement, options: TooltipOptions): void {
-  if (isHoverNone()) return;
-  if (!target.isConnected) return;
-
-  renderContent(options);
-
-  const el = getTooltipElement();
-  const layer = getFloatingLayer();
-  if (el.parentElement !== layer) {
-    layer.appendChild(el);
-  }
-
-  isVisible = true;
-  currentTarget = target;
-  currentOptions = options;
-
-  void updatePosition(target, options.side ?? "bottom");
-  attachGlobalListeners();
-}
-
-function scheduleShow(target: HTMLElement, options: TooltipOptions): void {
-  if (isHoverNone()) return;
-
-  if (currentTarget === target && isVisible) return;
-
-  if (showTimer !== null) {
-    window.clearTimeout(showTimer);
-    showTimer = null;
-  }
-
-  if (isVisible && currentTarget !== target) {
-    hideTooltip();
-  }
-
-  const now = Date.now();
-  const isWarm = now - lastHiddenTime < 300;
-  const delay = isWarm ? 0 : 400;
-
-  if (delay === 0) {
-    showTooltipNow(target, options);
-  } else {
-    showTimer = window.setTimeout(() => {
-      showTimer = null;
-      showTooltipNow(target, options);
-    }, delay);
-  }
-}
-
-export function hideTooltip(): void {
-  if (showTimer !== null) {
-    window.clearTimeout(showTimer);
-    showTimer = null;
-  }
-
-  if (isVisible) {
-    lastHiddenTime = Date.now();
-    isVisible = false;
-  }
-
-  currentTarget = null;
-  currentOptions = null;
-
-  if (tooltipElement?.parentElement) {
-    tooltipElement.remove();
-  }
-
-  detachGlobalListeners();
-}
-
-export function tooltip(node: HTMLElement, options: TooltipOptions): ActionReturn<TooltipOptions> {
-  let currentOpts = options;
-
-  const onPointerEnter = () => {
-    scheduleShow(node, currentOpts);
-  };
-  const onPointerLeave = () => {
-    if (currentTarget === node || showTimer !== null) {
-      hideTooltip();
-    }
-  };
-  const onFocusIn = () => {
-    if (matchesFocusVisible(node)) {
-      scheduleShow(node, currentOpts);
-    }
-  };
-  const onFocusOut = () => {
-    if (currentTarget === node || showTimer !== null) {
-      hideTooltip();
-    }
-  };
-  const onPointerDown = () => {
-    hideTooltip();
-  };
-
-  node.addEventListener("pointerenter", onPointerEnter);
-  node.addEventListener("pointerleave", onPointerLeave);
-  node.addEventListener("focusin", onFocusIn);
-  node.addEventListener("focusout", onFocusOut);
-  node.addEventListener("pointerdown", onPointerDown);
-
-  return {
-    update(nextOptions) {
-      currentOpts = nextOptions;
-      if (currentTarget === node && isVisible) {
-        currentOptions = nextOptions;
-        renderContent(nextOptions);
-        void updatePosition(node, nextOptions.side ?? "bottom");
-      }
-    },
-    destroy() {
-      node.removeEventListener("pointerenter", onPointerEnter);
-      node.removeEventListener("pointerleave", onPointerLeave);
-      node.removeEventListener("focusin", onFocusIn);
-      node.removeEventListener("focusout", onFocusOut);
-      node.removeEventListener("pointerdown", onPointerDown);
-      if (currentTarget === node) {
-        hideTooltip();
-      }
-    },
-  };
-}
-
-export function installDelegatedTooltips(root: HTMLElement): void {
-  if (installedRoots.has(root)) return;
   installedRoots.add(root);
+  ensurePolyfills();
 
-  const getTargetAndOptions = (
-    el: HTMLElement | null,
-  ): { target: HTMLElement; options: TooltipOptions } | null => {
-    const target = el?.closest<HTMLElement>("[data-tooltip]");
-    if (!target || !root.contains(target)) return null;
+  const doc = root.ownerDocument;
+  const win = doc.defaultView ?? window;
+
+  let tooltipEl: HTMLElement | null = null;
+  let showTimer: number | null = null;
+  let hideTimer: number | null = null;
+  let lastHiddenTime = 0;
+  let currentTarget: HTMLElement | null = null;
+  let currentOptions: TooltipOptions | null = null;
+  let describedTarget: HTMLElement | null = null;
+  let isVisible = false;
+  let targetObserver: MutationObserver | null = null;
+
+  const ensureTooltipElement = (): HTMLElement => {
+    if (tooltipEl?.isConnected) return tooltipEl;
+    const existing = doc.getElementById(TOOLTIP_ID);
+    if (existing) {
+      tooltipEl = existing;
+      return existing;
+    }
+    const el = doc.createElement("div");
+    el.id = TOOLTIP_ID;
+    el.className = "tooltip";
+    el.setAttribute("role", "tooltip");
+    // Use setAttribute before @oddbird/popover-polyfill loads (guidance IDL caveat).
+    el.setAttribute("popover", "hint");
+    el.addEventListener("pointerenter", cancelHideTimer);
+    el.addEventListener("pointerleave", onTooltipPointerLeave);
+    doc.body.appendChild(el);
+    tooltipEl = el;
+    return el;
+  };
+
+  const clearShowTimer = () => {
+    if (showTimer !== null) {
+      win.clearTimeout(showTimer);
+      showTimer = null;
+    }
+  };
+
+  const cancelHideTimer = () => {
+    if (hideTimer !== null) {
+      win.clearTimeout(hideTimer);
+      hideTimer = null;
+    }
+  };
+
+  const clearDescribedBy = () => {
+    if (describedTarget) {
+      if (describedTarget.getAttribute("aria-describedby") === TOOLTIP_ID) {
+        describedTarget.removeAttribute("aria-describedby");
+      }
+      describedTarget = null;
+    }
+  };
+
+  const disconnectObserver = () => {
+    if (targetObserver) {
+      targetObserver.disconnect();
+      targetObserver = null;
+    }
+  };
+
+  const readTargetOptions = (target: HTMLElement): TooltipOptions | null => {
     const text = target.getAttribute("data-tooltip");
     if (!text) return null;
-    const hotkey = target.getAttribute("data-hotkey") || undefined;
     const sideAttr = target.getAttribute("data-tooltip-side");
-    const side =
+    const side: TooltipSide | undefined =
       sideAttr === "top" || sideAttr === "bottom" || sideAttr === "left" || sideAttr === "right"
         ? sideAttr
         : undefined;
-    return { target, options: { text, hotkey, side } };
+    return { text, side };
+  };
+
+  const hideNow = () => {
+    clearShowTimer();
+    cancelHideTimer();
+    disconnectObserver();
+    clearDescribedBy();
+
+    if (isVisible) {
+      lastHiddenTime = Date.now();
+      isVisible = false;
+    }
+
+    currentTarget = null;
+    currentOptions = null;
+
+    if (tooltipEl) {
+      hidePopoverSafe(tooltipEl);
+    }
+  };
+
+  const scheduleHide = () => {
+    clearShowTimer();
+    cancelHideTimer();
+    hideTimer = win.setTimeout(() => {
+      hideTimer = null;
+      hideNow();
+    }, HIDE_GRACE_MS);
+  };
+
+  function onTooltipPointerLeave(event: PointerEvent) {
+    const next = event.relatedTarget as HTMLElement | null;
+    if (currentTarget && next && currentTarget.contains(next)) {
+      return;
+    }
+    scheduleHide();
+  }
+
+  const updateTooltipContentAndPosition = (target: HTMLElement, options: TooltipOptions) => {
+    const el = ensureTooltipElement();
+    el.textContent = options.text;
+    clearDescribedBy();
+    if (!target.hasAttribute("aria-describedby")) {
+      const triggerName = getAccessibleName(target);
+      if (shouldAttachDescribedBy(triggerName, options.text)) {
+        target.setAttribute("aria-describedby", TOOLTIP_ID);
+        describedTarget = target;
+      }
+    }
+    void positionElement(
+      target,
+      el,
+      options.side ?? "bottom",
+      () => currentTarget === target && isVisible,
+    );
+  };
+
+  const showNow = (target: HTMLElement, options: TooltipOptions) => {
+    if (!target.isConnected) return;
+    cancelHideTimer();
+    const el = ensureTooltipElement();
+
+    currentTarget = target;
+    currentOptions = options;
+    isVisible = true;
+
+    updateTooltipContentAndPosition(target, options);
+    showPopoverSafe(el);
+
+    disconnectObserver();
+    targetObserver = new MutationObserver(() => {
+      if (!currentTarget?.isConnected) {
+        hideNow();
+        return;
+      }
+      const nextOpts = readTargetOptions(currentTarget);
+      if (!nextOpts) {
+        hideNow();
+        return;
+      }
+      currentOptions = nextOpts;
+      updateTooltipContentAndPosition(currentTarget, nextOpts);
+    });
+    targetObserver.observe(target, {
+      attributes: true,
+      attributeFilter: ["data-tooltip", "data-tooltip-side"],
+    });
+  };
+
+  const scheduleShow = (target: HTMLElement, options: TooltipOptions, immediate = false) => {
+    cancelHideTimer();
+    if (currentTarget === target && isVisible) return;
+
+    clearShowTimer();
+    if (isVisible && currentTarget !== target) {
+      hideNow();
+    }
+
+    const delay = immediate || Date.now() - lastHiddenTime < WARM_WINDOW_MS ? 0 : SHOW_DELAY_MS;
+    if (delay === 0) {
+      showNow(target, options);
+    } else {
+      showTimer = win.setTimeout(() => {
+        showTimer = null;
+        showNow(target, options);
+      }, delay);
+    }
+  };
+
+  const getTargetInfo = (el: HTMLElement | null) => {
+    const target = el?.closest<HTMLElement>("[data-tooltip]");
+    if (!target || !root.contains(target)) return null;
+    if (target.hasAttribute("data-tooltip-overflow") && target.scrollWidth <= target.clientWidth) {
+      return null;
+    }
+    const options = readTargetOptions(target);
+    if (!options) return null;
+    return { target, options };
   };
 
   const onPointerOver = (event: Event) => {
+    if (isHoverNone()) return;
     const mouseEvent = event as MouseEvent;
-    const info = getTargetAndOptions(mouseEvent.target as HTMLElement | null);
+    const info = getTargetInfo(mouseEvent.target as HTMLElement | null);
     if (!info) return;
 
     const related = (mouseEvent.relatedTarget as HTMLElement | null)?.closest<HTMLElement>(
@@ -267,30 +339,112 @@ export function installDelegatedTooltips(root: HTMLElement): void {
     );
     if (!target || !root.contains(target)) return;
 
-    const related = (mouseEvent.relatedTarget as HTMLElement | null)?.closest<HTMLElement>(
-      "[data-tooltip]",
-    );
-    if (related === target) return;
+    const related = mouseEvent.relatedTarget as HTMLElement | null;
+    if (related) {
+      if (related.closest("[data-tooltip]") === target) return;
+      if (tooltipEl && (related === tooltipEl || tooltipEl.contains(related))) return;
+    }
 
     if (currentTarget === target || showTimer !== null) {
-      hideTooltip();
+      scheduleHide();
     }
   };
 
   const onFocusIn = (event: FocusEvent) => {
-    const info = getTargetAndOptions(event.target as HTMLElement | null);
-    if (!info) return;
-    if (!matchesFocusVisible(info.target)) return;
-
-    scheduleShow(info.target, info.options);
+    const info = getTargetInfo(event.target as HTMLElement | null);
+    if (!info || !matchesFocusVisible(info.target)) return;
+    scheduleShow(info.target, info.options, true);
   };
 
   const onFocusOut = (event: FocusEvent) => {
     const target = (event.target as HTMLElement | null)?.closest<HTMLElement>("[data-tooltip]");
     if (!target || !root.contains(target)) return;
-
     if (currentTarget === target || showTimer !== null) {
-      hideTooltip();
+      hideNow();
+    }
+  };
+
+  const onGlobalPointerDown = (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    if (tooltipEl && target && (target === tooltipEl || tooltipEl.contains(target))) return;
+    if (currentTarget && target && currentTarget.contains(target)) return;
+    hideNow();
+  };
+
+  const onGlobalKeyDown = (event: KeyboardEvent) => {
+    if (event.key === "Escape") {
+      hideNow();
+    }
+  };
+
+  const onGlobalScroll = (event: Event) => {
+    const target = event.target as HTMLElement | null;
+    if (tooltipEl && target && tooltipEl.contains(target)) return;
+    hideNow();
+  };
+
+  const onGlobalResize = () => {
+    if (currentTarget && currentOptions && isVisible && tooltipEl) {
+      void positionElement(
+        currentTarget,
+        tooltipEl,
+        currentOptions.side ?? "bottom",
+        () => currentTarget !== null && isVisible,
+      );
+    }
+  };
+
+  // Safari `popover="hint"` fallback for declarative toggletips (switches hint -> auto on open).
+  let needsHintFallback = false;
+  if (Object.hasOwn(HTMLElement.prototype, "popover")) {
+    const probe = doc.createElement("div");
+    probe.setAttribute("popover", "hint");
+    needsHintFallback = (probe as HTMLElement & { popover?: string }).popover !== "hint";
+  }
+
+  const onDocumentBeforeToggle = (event: Event) => {
+    if (!needsHintFallback) return;
+    const toggleEvent = event as Event & { newState?: string };
+    const target = event.target as (HTMLElement & { popover?: string }) | null;
+    if (toggleEvent.newState !== "open" || !target?.id) return;
+    if (target.getAttribute("popover") !== "hint") return;
+    const escapedId = CSS.escape(target.id);
+    if (doc.querySelector(`[popovertarget="${escapedId}"]`)) {
+      target.popover = "auto";
+    }
+  };
+
+  const onDocumentToggle = (event: Event) => {
+    const toggleEvent = event as Event & { newState?: string };
+    const target = event.target as HTMLElement | null;
+    if (!target?.id) return;
+    const escapedId = CSS.escape(target.id);
+    const isOpen = toggleEvent.newState === "open";
+
+    const triggers = doc.querySelectorAll<HTMLElement>(
+      `[popovertarget="${escapedId}"], [interestfor="${escapedId}"]`,
+    );
+    let primaryTrigger: HTMLElement | null = null;
+    triggers.forEach((trigger) => {
+      if (!primaryTrigger) primaryTrigger = trigger;
+      if (trigger.hasAttribute("popovertarget")) {
+        trigger.setAttribute("aria-expanded", String(isOpen));
+      }
+    });
+
+    if (
+      isOpen &&
+      primaryTrigger &&
+      target.classList.contains("toggletip") &&
+      !win.CSS?.supports?.("position-area", "block-end")
+    ) {
+      void positionElement(primaryTrigger, target, "bottom", () => {
+        try {
+          return target.matches(":popover-open");
+        } catch {
+          return target.classList.contains(":popover-open");
+        }
+      });
     }
   };
 
@@ -298,4 +452,30 @@ export function installDelegatedTooltips(root: HTMLElement): void {
   root.addEventListener("pointerout", onPointerOut);
   root.addEventListener("focusin", onFocusIn);
   root.addEventListener("focusout", onFocusOut);
+
+  win.addEventListener("pointerdown", onGlobalPointerDown, true);
+  win.addEventListener("keydown", onGlobalKeyDown, true);
+  win.addEventListener("scroll", onGlobalScroll, true);
+  win.addEventListener("resize", onGlobalResize);
+  doc.addEventListener("beforetoggle", onDocumentBeforeToggle, true);
+  doc.addEventListener("toggle", onDocumentToggle, true);
+
+  return () => {
+    hideNow();
+    root.removeEventListener("pointerover", onPointerOver);
+    root.removeEventListener("pointerout", onPointerOut);
+    root.removeEventListener("focusin", onFocusIn);
+    root.removeEventListener("focusout", onFocusOut);
+    win.removeEventListener("pointerdown", onGlobalPointerDown, true);
+    win.removeEventListener("keydown", onGlobalKeyDown, true);
+    win.removeEventListener("scroll", onGlobalScroll, true);
+    win.removeEventListener("resize", onGlobalResize);
+    doc.removeEventListener("beforetoggle", onDocumentBeforeToggle, true);
+    doc.removeEventListener("toggle", onDocumentToggle, true);
+    tooltipEl?.removeEventListener("pointerenter", cancelHideTimer);
+    tooltipEl?.removeEventListener("pointerleave", onTooltipPointerLeave);
+    tooltipEl?.remove();
+    tooltipEl = null;
+    installedRoots.delete(root);
+  };
 }
