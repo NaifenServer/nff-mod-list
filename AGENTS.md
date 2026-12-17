@@ -23,6 +23,7 @@ Each document has one job. Read the owner; reference it instead of copying it.
 | --- | --- | --- |
 | `AGENTS.md` (this file) | Universal agent rules, documentation map, subsystem map, core invariants, build/test/deploy commands | Always; any command, path, boundary, or workflow change |
 | `GLOSSARY.md` | Canonical domain terminology (`Server`, `Hybrid Server`, `Host`, `Mod`, `Plugin`, `Raw Inventory`, `Enrichment`, `Published Catalog`, `Mod Override`, `Community Index`) | Naming anything domain-facing or UI-visible |
+| `DESIGN.md` | Locked UI/UX design system: tokens, dark mode, typography, layout shell, tooltip/toggletip/toast policy, copy discipline, touch/motion/a11y baseline | Changing any visual style, tooltip, copy convention, motion, or layout |
 | `docs/adr/ADR-NNNN-*.md` | Decision history: context, alternatives, consequences. Immutable once accepted; supersede rather than rewrite | Learning why a design is the way it is, or changing an accepted decision |
 | `docs/spec/SPEC-NNNN-*.md` | Product requirements, R2 key layout, and schema/UI contracts | Scoping or verifying a feature |
 | `docs/research/*.md` | External API behavior and Windows host exporter research | Checking Modrinth, CurseForge, MCIM, or JAR constraints |
