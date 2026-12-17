@@ -84,7 +84,7 @@
     </div>
   </div>
 
-  <div class="shrink-0 sm:pl-3 [@media(hover:hover)]:sm:opacity-0 [@media(hover:hover)]:sm:translate-x-1 transition-[opacity,transform] duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-hover:translate-x-0 [@media(hover:hover)]:sm:group-focus-within:opacity-100 [@media(hover:hover)]:sm:group-focus-within:translate-x-0">
+  <div class="shrink-0 sm:pl-3 [@media(hover:hover)]:sm:opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-focus-within:opacity-100">
     <PlatformLinks {mod} {locale} />
   </div>
 </article>
