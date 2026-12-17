@@ -18,4 +18,9 @@ export const PAGE_LAYOUTS: readonly LayoutOption[] = [
     labelKey: "layout.tableLabel",
     descKey: "layout.tableDesc",
   },
+  {
+    id: "pixel",
+    labelKey: "layout.pixelLabel",
+    descKey: "layout.pixelDesc",
+  },
 ];

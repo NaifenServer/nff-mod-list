@@ -225,7 +225,7 @@ export type Locale = (typeof SUPPORTED_LOCALES)[number];
 export type SortField = "name" | "side" | "version";
 export type SortDir = "asc" | "desc";
 export type ThemeMode = "light" | "dark" | "auto";
-export const PAGE_LAYOUT_IDS = ["default", "table"] as const;
+export const PAGE_LAYOUT_IDS = ["default", "table", "pixel"] as const;
 export type PageLayout = (typeof PAGE_LAYOUT_IDS)[number];
 
 export function isPageLayout(value: string): value is PageLayout {
