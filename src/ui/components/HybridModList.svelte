@@ -86,13 +86,13 @@
   >
     {#if mods.length > 0}
       <section bind:this={modSectionEl}>
-        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 backdrop-blur">
-          <button
-            type="button"
-            aria-expanded={!modsCollapsed}
-            onclick={() => (modsCollapsed = !modsCollapsed)}
-            class="flex items-center gap-2 text-left cursor-pointer"
-          >
+        <button
+          type="button"
+          aria-expanded={!modsCollapsed}
+          onclick={() => (modsCollapsed = !modsCollapsed)}
+          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
+        >
+          <span class="flex items-center gap-2">
             {#if modsCollapsed}
               <ChevronRight
                 class="size-4 text-sky-600 dark:text-sky-300"
@@ -115,8 +115,8 @@
             >
               {mods.length}
             </Badge>
-          </button>
-        </div>
+          </span>
+        </button>
 
         {#if !modsCollapsed}
           {#each mods as mod, idx (mod.id)}
@@ -137,13 +137,13 @@
 
     {#if plugins.length > 0}
       <section bind:this={pluginSectionEl} class={mods.length > 0 ? "border-t" : ""}>
-        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 backdrop-blur">
-          <button
-            type="button"
-            aria-expanded={!pluginsCollapsed}
-            onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
-            class="flex items-center gap-2 text-left cursor-pointer"
-          >
+        <button
+          type="button"
+          aria-expanded={!pluginsCollapsed}
+          onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
+          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
+        >
+          <span class="flex items-center gap-2">
             {#if pluginsCollapsed}
               <ChevronRight
                 class="size-4 text-violet-600 dark:text-violet-300"
@@ -166,11 +166,11 @@
             >
               {plugins.length}
             </Badge>
-          </button>
+          </span>
           <span class="text-[0.6875rem] text-violet-700/90 dark:text-violet-300/90">
             {t(locale, "list.serverOnlyNote")}
           </span>
-        </div>
+        </button>
 
         {#if !pluginsCollapsed}
           {#each plugins as mod, idx (mod.id)}

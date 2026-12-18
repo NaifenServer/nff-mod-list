@@ -174,7 +174,7 @@ Whenever a Hybrid Server's runtime kinds require color differentiation:
 ### 5.5 Grouped Collapsible List Canvas
 
 - Pure single-loader (non-hybrid) servers MUST NOT render any section separator header (no `<chevron> <icon> 模组 · <Loader> <count>` bar); they continue rendering the flat virtualized `ModVirtualList` directly.
-- Hybrid Servers render inside one continuous scroll container (`rounded-xl border bg-card`) split into two collapsible sticky sections (`sticky top-0 z-10 backdrop-blur`):
+- Hybrid Servers render inside one continuous scroll container (`rounded-xl border bg-card`) split into two collapsible sticky sections (`sticky top-0 z-10 backdrop-blur`). Each section header is a single full-width button so clicking anywhere across the header row collapses or expands that section.
   1. **Mod Section (`模组 · <ModLoader>`):**
      - Subtle blue header surface (`bg-sky-500/[0.08]`, `border-sky-500/20`) with glass blur, matching the Plugin section except for color.
      - Left: collapse/expand chevron, blue icon badge (`Boxes`), `模组 · <ModLoader>`, monospace filtered count badge.
