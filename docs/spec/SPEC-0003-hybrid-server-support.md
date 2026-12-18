@@ -176,6 +176,7 @@ Whenever a Hybrid Server's runtime kinds require color differentiation:
 - Pure single-loader (non-hybrid) servers MUST NOT render any section separator header (no `<chevron> <icon> 模组 · <Loader> <count>` bar); they continue rendering the flat virtualized `ModVirtualList` directly.
 - Hybrid Servers render inside one continuous scroll container (`rounded-xl border bg-card`) split into two collapsible sticky sections (`sticky top-0 z-10 backdrop-blur`):
   1. **Mod Section (`模组 · <ModLoader>`):**
+     - Subtle blue header surface (`bg-sky-500/[0.08]`, `border-sky-500/20`) with glass blur, matching the Plugin section except for color.
      - Left: collapse/expand chevron, blue icon badge (`Boxes`), `模组 · <ModLoader>`, monospace filtered count badge.
      - Right: **empty** (no extra client/server breakdown counts).
      - Rows: standard `ModRow` including `SideBadge`.

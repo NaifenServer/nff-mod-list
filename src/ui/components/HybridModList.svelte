@@ -86,7 +86,7 @@
   >
     {#if mods.length > 0}
       <section bind:this={modSectionEl}>
-        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b bg-card/95 px-4 py-2.5 backdrop-blur">
+        <div class="sticky top-0 z-10 flex flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 backdrop-blur">
           <button
             type="button"
             aria-expanded={!modsCollapsed}
@@ -94,19 +94,25 @@
             class="flex items-center gap-2 text-left cursor-pointer"
           >
             {#if modsCollapsed}
-              <ChevronRight class="size-4 text-muted-foreground" aria-hidden="true" />
+              <ChevronRight
+                class="size-4 text-sky-600 dark:text-sky-300"
+                aria-hidden="true"
+              />
             {:else}
-              <ChevronDown class="size-4 text-muted-foreground" aria-hidden="true" />
+              <ChevronDown class="size-4 text-sky-600 dark:text-sky-300" aria-hidden="true" />
             {/if}
             <span
-              class="inline-flex size-5 items-center justify-center rounded bg-sky-500/15 text-sky-700 dark:text-sky-300"
+              class="inline-flex size-5 items-center justify-center rounded bg-sky-500/20 text-sky-700 dark:text-sky-300"
             >
               <Boxes class="size-3.5" aria-hidden="true" />
             </span>
-            <span class="text-xs font-semibold">
+            <span class="text-xs font-semibold text-sky-950 dark:text-sky-100">
               {t(locale, "list.modsSection", { loader: modLoader })}
             </span>
-            <Badge variant="secondary" class="font-mono text-[0.625rem]">
+            <Badge
+              variant="outline"
+              class="border-sky-500/35 bg-sky-500/10 font-mono text-[0.625rem] text-sky-700 dark:text-sky-300"
+            >
               {mods.length}
             </Badge>
           </button>

@@ -174,7 +174,7 @@ spacing:
 Hierarchy relies on tonal surface layering and crisp `1px` `--border` strokes rather than heavy drop shadows.
 
 - **Tonal & bordered containment**: The base canvas (`--background`) separates from container surfaces (`--card` in `ServerHeader`, `HybridModList`, `ModVirtualList`, `FilterView`, and `SettingsModal` options) using a `1px` `--border` and `shadow-xs`, while the `Sidebar` uses `bg-card/60` with a right/bottom divider.
-- **Sticky section headers**: Hybrid Server group headers stick at `top-0 z-10` with translucent fills (`bg-card/95` for Mods, `bg-violet-500/[0.08]` for Plugins) and `backdrop-blur`.
+- **Sticky section headers**: Hybrid Server group headers stick at `top-0 z-10` with matching translucent glass fills (`bg-sky-500/[0.08]` for Mods, `bg-violet-500/[0.08]` for Plugins) and `backdrop-blur`.
 - **Modals & Top Layer overlays**: `CommandPalette` and `SettingsModal` render at `z-50` with `shadow-lg` over a `bg-black/50 backdrop-blur-[1px]` scrim; `SettingsModal` Preview mode docks non-modally at `bottom-0 z-50` (`h-[34dvh]`) while framing the live app viewport (`h-[calc(66dvh-12px)]`) above over `--muted`; Top Layer `[popover].tooltip` and `[popover].toggletip` use `--popover` with `1px` `--border` and `0 4px 14px rgb(0 0 0 / 0.14)`, and `[popover="manual"].app-toast` anchors at bottom-right `env(safe-area-inset-*)` with `shadow-md`.
 
 ## Shapes
