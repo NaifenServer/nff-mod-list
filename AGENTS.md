@@ -43,10 +43,10 @@ Rules:
 - `src/domain`: Framework-free Zod v4 schemas (`schema.ts`), side resolution (`side.ts`), structured query parsing/evaluation (`query.ts`), and catalog composition/filtering/export (`catalog.ts`).
 - `src/i18n`: Framework-free localization module (`index.ts`) and Crowdin-editable JSON locale catalogs (`locales/en.json`, `locales/zh-CN.json`).
 - `src/worker`: Cloudflare Worker router (`index.ts`) and chunked R2/upstream enrichment (`enrichment.ts`).
-- `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, locale, and exports.
-- `src/ui/components`: Feature Svelte components (`Sidebar`, `CommandPalette`, `FilterView`, `FilterQueryBar`, `SettingsModal`, `ServerHeader`, `SortControls`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`).
-- `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `input`, `separator`, `utils.ts`).
-- `src/ui/shared`: Command palette model/builder (`commandPalette.ts`), query syntax highlighting (`queryHighlight.ts`), platform shortcut detection (`platform.ts`), native Popover tooltips/toggletips (`tooltip.ts`), and gated remote font loading (`fonts.ts`).
+- `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, locale, persisted user preferences, and exports.
+- `src/ui/components`: Feature Svelte components (`Sidebar`, `CommandPalette`, `FilterView`, `FilterQueryBar`, `SettingsModal`, `ThemePreviewGraphic`, `LayoutPreviewGraphic`, `ServerHeader`, `SortControls`, `HybridModList`, `ModVirtualList`, `ModRow`, `SideBadge`, `PlatformLinks`, `ExportMenu`, `ModIcon`).
+- `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `dialog`, `input`, `select`, `separator`, `switch`, `utils.ts`).
+- `src/ui/shared`: Command palette model/builder (`commandPalette.ts`), query syntax highlighting (`queryHighlight.ts`), platform shortcut detection (`platform.ts`), native Popover tooltips/toggletips (`tooltip.ts`), mod display preferences context (`modDisplayPrefs.ts`), and gated remote font loading (`fonts.ts`).
 - `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).
 - `data`: Git-tracked JSONC server registry (`servers.jsonc`) and human-authored mod overrides (`overrides.jsonc`).
 - `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`) and gitignored local catalog builder (`build-local-catalog.py`).

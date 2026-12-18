@@ -4,7 +4,15 @@
   import { t } from "../../i18n/index.js";
   import { Button } from "../shadcn/button/index.js";
 
-  let { mod, locale }: { mod: ModItem; locale: Locale } = $props();
+  let {
+    mod,
+    locale,
+    showSearchFallbacks = true,
+  }: {
+    mod: ModItem;
+    locale: Locale;
+    showSearchFallbacks?: boolean;
+  } = $props();
 
   const items = $derived([
     {
@@ -34,10 +42,13 @@
       dotClass: "bg-sky-500",
     },
   ]);
+  const visibleItems = $derived(
+    items.filter((item) => Boolean(item.direct) || showSearchFallbacks),
+  );
 </script>
 
 <div class="flex items-center gap-1">
-  {#each items as item (item.key)}
+  {#each visibleItems as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
     {@const tip = isDirect

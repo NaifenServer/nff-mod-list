@@ -480,3 +480,131 @@
     transform: translateY(0);
   }
 }
+
+/* Settings Modal <-> Preview Dock Stage Frame + Smooth Sheet motion */
+.previewSplitHint .previewSplitBottom {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 180ms ease-out;
+}
+
+.previewSplitHint .previewSplitTop {
+  transition:
+    transform 240ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 180ms ease-out;
+}
+
+.previewSplitHint:hover .previewSplitBottom,
+.previewSplitHint:focus-visible .previewSplitBottom {
+  transform: translateY(1.5px);
+}
+
+.previewSplitHint:hover .previewSplitTop,
+.previewSplitHint:focus-visible .previewSplitTop {
+  transform: translateY(-1px);
+  opacity: 0.9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .settingsModalOut {
+    animation: settingsModalOutAnim 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+  }
+
+  :root:not([data-motion="reduce"]) .settingsModalIn {
+    animation: settingsModalInAnim 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  :root:not([data-motion="reduce"]) .settingsDockIn {
+    animation: settingsDockInAnim 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  :root:not([data-motion="reduce"]) .settingsDockOut {
+    animation: settingsDockOutAnim 180ms ease-in forwards;
+  }
+
+  :root:not([data-motion="reduce"]) .settingsDockColIn {
+    animation: settingsDockColInAnim 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+
+:root[data-motion="standard"] .settingsModalOut {
+  animation: settingsModalOutAnim 170ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+:root[data-motion="standard"] .settingsModalIn {
+  animation: settingsModalInAnim 280ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+:root[data-motion="standard"] .settingsDockIn {
+  animation: settingsDockInAnim 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+:root[data-motion="standard"] .settingsDockOut {
+  animation: settingsDockOutAnim 180ms ease-in forwards;
+}
+
+:root[data-motion="standard"] .settingsDockColIn {
+  animation: settingsDockColInAnim 300ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+:root[data-motion="reduce"] *,
+:root[data-motion="reduce"] *::before,
+:root[data-motion="reduce"] *::after {
+  animation-duration: 0ms;
+  transition-duration: 0ms;
+}
+
+@keyframes settingsModalOutAnim {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(42px) scale(0.95);
+  }
+}
+
+@keyframes settingsModalInAnim {
+  from {
+    opacity: 0;
+    transform: translateY(26px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes settingsDockInAnim {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes settingsDockOutAnim {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes settingsDockColInAnim {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

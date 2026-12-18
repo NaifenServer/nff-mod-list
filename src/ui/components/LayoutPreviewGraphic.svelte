@@ -1,0 +1,142 @@
+<script lang="ts">
+  export type LayoutPreviewId = "default" | "table" | "pixel";
+
+  let {
+    layoutId,
+    size = "compact",
+  }: {
+    layoutId: LayoutPreviewId;
+    size?: "compact" | "wide";
+  } = $props();
+
+  const pixelSlots = [
+    "bg-emerald-500/80",
+    "bg-sky-500/80",
+    "bg-amber-500/80",
+    "bg-violet-500/80",
+    "bg-rose-500/80",
+    "bg-cyan-500/80",
+    "bg-lime-500/80",
+    null,
+    "bg-orange-500/80",
+    "bg-indigo-500/80",
+    "bg-teal-500/80",
+    null,
+    null,
+    null,
+    null,
+  ] as const;
+</script>
+
+<div
+  aria-hidden="true"
+  class={[
+    "relative w-full overflow-hidden rounded-md border border-border select-none",
+    size === "wide" ? "h-24" : "h-20",
+  ].join(" ")}
+>
+  {#if layoutId === "default"}
+    <div class="flex h-full w-full bg-background">
+      <div class="flex w-[28%] shrink-0 flex-col justify-between border-r border-border bg-muted/45 p-2">
+        <div class="space-y-1">
+          <div class="h-2 w-full rounded-[3px] bg-primary/85"></div>
+          <div class="h-1.5 w-4/5 rounded-[3px] bg-muted-foreground/25"></div>
+          <div class="h-1.5 w-3/4 rounded-[3px] bg-muted-foreground/20"></div>
+        </div>
+        <div class="space-y-1">
+          <div class="flex items-center gap-1">
+            <span class="size-1.5 rounded-[2px] bg-primary/70"></span>
+            <span class="h-1 w-3/4 rounded-full bg-muted-foreground/30"></span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="size-1.5 rounded-[2px] bg-muted-foreground/35"></span>
+            <span class="h-1 w-2/3 rounded-full bg-muted-foreground/25"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-1 flex-col gap-1.5 p-2">
+        {#each [0, 1, 2] as rowIdx (rowIdx)}
+          <div class="flex items-center justify-between gap-2 rounded-[4px] border border-border/80 bg-card px-1.5 py-1">
+            <div class="flex min-w-0 flex-1 items-center gap-1.5">
+              <div class="size-3 shrink-0 rounded-[3px] bg-muted-foreground/20"></div>
+              <div class="flex-1 space-y-0.5">
+                <div class="h-1.5 w-2/3 rounded-full bg-foreground/75"></div>
+                <div class="h-1 w-4/5 rounded-full bg-muted-foreground/35"></div>
+              </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+              <span
+                class={[
+                  "h-1.5 w-3 rounded-full",
+                  rowIdx === 1 ? "bg-amber-500/75" : "bg-emerald-500/75",
+                ].join(" ")}
+              ></span>
+              <span class="size-1.5 rounded-full bg-muted-foreground/35"></span>
+            </div>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {:else if layoutId === "table"}
+    <div class="flex h-full w-full flex-col justify-between bg-background">
+      <div class="flex-1 overflow-hidden">
+        <div class="grid grid-cols-12 items-center gap-1 border-b border-border bg-muted/60 px-2 py-1.5">
+          <div class="col-span-5 h-1.5 w-3/4 rounded-full bg-foreground/55"></div>
+          <div class="col-span-2 h-1.5 w-4/5 rounded-full bg-muted-foreground/45"></div>
+          <div class="col-span-3 h-1.5 w-3/4 rounded-full bg-muted-foreground/45"></div>
+          <div class="col-span-2 h-1.5 w-full rounded-full bg-muted-foreground/35"></div>
+        </div>
+        {#each [0, 1, 2] as rIdx (rIdx)}
+          <div class="grid grid-cols-12 items-center gap-1 border-b border-border/60 px-2 py-1.5">
+            <div class="col-span-5 flex items-center gap-1">
+              <span class="size-2 shrink-0 rounded-[2px] bg-muted-foreground/25"></span>
+              <span class="h-1.5 w-4/5 rounded-full bg-foreground/75"></span>
+            </div>
+            <div class="col-span-2 h-1.5 w-3/4 rounded-full bg-muted-foreground/40"></div>
+            <div class="col-span-3">
+              <span
+                class={[
+                  "block h-1.5 w-4 rounded-full",
+                  rIdx === 1 ? "bg-amber-500/75" : "bg-emerald-500/75",
+                ].join(" ")}
+              ></span>
+            </div>
+            <div class="col-span-2 flex justify-end gap-0.5">
+              <span class="size-1.5 rounded-full bg-emerald-500/60"></span>
+              <span class="size-1.5 rounded-full bg-orange-500/60"></span>
+              <span class="size-1.5 rounded-full bg-sky-500/60"></span>
+            </div>
+          </div>
+        {/each}
+      </div>
+
+      <div class="flex items-center gap-1 border-t border-border bg-muted/45 px-2 py-1">
+        <span class="h-2.5 w-8 rounded-[3px] border border-border bg-background"></span>
+        <span class="h-2.5 w-7 rounded-[3px] bg-muted-foreground/20"></span>
+        <span class="h-2.5 w-7 rounded-[3px] bg-muted-foreground/20"></span>
+      </div>
+    </div>
+  {:else}
+    <div class="flex h-full w-full flex-col justify-between bg-[#c6c6c6] p-1.5 dark:bg-[#333336]">
+      <div class="flex items-center gap-1 px-0.5">
+        <span
+          class="h-2.5 w-6 rounded-t-[2px] border-t-2 border-l-2 border-white/80 bg-[#d8d8d8] dark:border-zinc-500 dark:bg-zinc-600"
+        ></span>
+        <span class="h-2 w-5 rounded-t-[2px] bg-[#9e9e9e] dark:bg-zinc-800"></span>
+        <span class="h-2 w-5 rounded-t-[2px] bg-[#9e9e9e] dark:bg-zinc-800"></span>
+        <span class="h-2 w-5 rounded-t-[2px] bg-[#9e9e9e] dark:bg-zinc-800"></span>
+      </div>
+
+      <div class="grid flex-1 grid-cols-5 gap-1 rounded-[2px] border-t-2 border-l-2 border-[#555555] border-r-2 border-b-2 border-r-white/70 border-b-white/70 bg-[#8b8b8b]/35 p-1 dark:border-t-zinc-950 dark:border-l-zinc-950 dark:border-r-zinc-600 dark:border-b-zinc-600 dark:bg-zinc-900/50">
+        {#each pixelSlots as colorClass, idx (idx)}
+          <div class="flex items-center justify-center border-t border-l border-[#373737] border-r border-b border-r-white/65 border-b-white/65 bg-[#8b8b8b] dark:border-t-zinc-950 dark:border-l-zinc-950 dark:border-r-zinc-600 dark:border-b-zinc-600 dark:bg-zinc-800">
+            {#if colorClass}
+              <span class={`size-2.5 rounded-[1px] ${colorClass}`}></span>
+            {/if}
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+</div>

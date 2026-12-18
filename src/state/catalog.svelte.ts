@@ -14,16 +14,20 @@ import {
 } from "../domain/catalog.js";
 import { parseQueryPlan } from "../domain/query.js";
 import {
+  DEFAULT_USER_PREFERENCES,
   isPageLayout,
   type Locale,
+  type MotionMode,
   type PageLayout,
   type PublishedCatalog,
   PublishedCatalogSchema,
+  parseStoredUserPreferences,
   type ServerCatalog,
   type SideTag,
   type SortDir,
   type SortField,
   type ThemeMode,
+  type UserPreferences,
 } from "../domain/schema.js";
 import {
   DEFAULT_LOCALE,
@@ -36,6 +40,7 @@ import {
 
 const THEME_STORAGE_KEY = "nff-theme";
 const LAYOUT_STORAGE_KEY = "nff-layout";
+const PREFS_STORAGE_KEY = "nff-prefs";
 
 function triggerDownload(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
@@ -66,6 +71,7 @@ export function createCatalogStore() {
   let theme = $state<ThemeMode>("auto");
   let layout = $state<PageLayout>("default");
   let locale = $state<Locale>(DEFAULT_LOCALE);
+  let prefs = $state<UserPreferences>({ ...DEFAULT_USER_PREFERENCES });
   let toastMessage = $state<string | null>(null);
   let toastTone = $state<"success" | "error">("success");
 
@@ -189,6 +195,54 @@ export function createCatalogStore() {
     layout = next;
     if (typeof window !== "undefined") {
       window.localStorage.setItem(LAYOUT_STORAGE_KEY, next);
+    }
+  }
+
+  function applyMotionPreference(mode: MotionMode): void {
+    if (typeof document === "undefined") return;
+    if (mode === "system") {
+      document.documentElement.removeAttribute("data-motion");
+    } else {
+      document.documentElement.setAttribute("data-motion", mode);
+    }
+  }
+
+  function initPreferences(): void {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem(PREFS_STORAGE_KEY);
+      prefs = parseStoredUserPreferences(saved);
+    } catch {
+      prefs = { ...DEFAULT_USER_PREFERENCES };
+    }
+    applyMotionPreference(prefs.motionMode);
+  }
+
+  function updatePreferences(patch: Partial<UserPreferences>): void {
+    const next: UserPreferences = { ...prefs, ...patch };
+    prefs = next;
+    applyMotionPreference(next.motionMode);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage errors when site data is blocked.
+      }
+    }
+  }
+
+  function resetPreferences(): void {
+    setTheme("auto");
+    setLayout("default");
+    prefs = { ...DEFAULT_USER_PREFERENCES };
+    applyMotionPreference("system");
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.removeItem(PREFS_STORAGE_KEY);
+        window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
+      } catch {
+        // Ignore storage errors when site data is blocked.
+      }
     }
   }
 
@@ -532,6 +586,9 @@ export function createCatalogStore() {
     get locale() {
       return locale;
     },
+    get prefs() {
+      return prefs;
+    },
     get toastMessage() {
       return toastMessage;
     },
@@ -562,6 +619,9 @@ export function createCatalogStore() {
     initTheme,
     initLayout,
     initLocale,
+    initPreferences,
+    updatePreferences,
+    resetPreferences,
     setLocale,
     syncDocumentTitle,
     load,

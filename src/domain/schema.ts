@@ -241,6 +241,49 @@ export function isPageLayout(value: string): value is PageLayout {
   return (PAGE_LAYOUT_IDS as readonly string[]).includes(value);
 }
 
+export const DescriptionLinesSchema = z.enum(["2-lines", "1-line", "hidden"]);
+export type DescriptionLines = z.infer<typeof DescriptionLinesSchema>;
+
+export const ListDensitySchema = z.enum(["comfortable", "compact"]);
+export type ListDensity = z.infer<typeof ListDensitySchema>;
+
+export const PlatformLinksVisibilitySchema = z.enum(["hover", "always", "hidden"]);
+export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySchema>;
+
+export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
+export type MotionMode = z.infer<typeof MotionModeSchema>;
+
+export const UserPreferencesSchema = z.object({
+  keyboardShortcuts: z.boolean().default(true),
+  motionMode: MotionModeSchema.default("system"),
+  showSecondaryName: z.boolean().default(true),
+  showMissingZhBadge: z.boolean().default(true),
+  descriptionLines: DescriptionLinesSchema.default("2-lines"),
+  listDensity: ListDensitySchema.default("comfortable"),
+  showModIcons: z.boolean().default(true),
+  showVersion: z.boolean().default(true),
+  showSideBadges: z.boolean().default(true),
+  showCategories: z.boolean().default(true),
+  showFilenames: z.boolean().default(true),
+  platformLinksVisibility: PlatformLinksVisibilitySchema.default("hover"),
+  showSearchFallbacks: z.boolean().default(true),
+});
+
+export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
+
+export const DEFAULT_USER_PREFERENCES: UserPreferences = UserPreferencesSchema.parse({});
+
+export function parseStoredUserPreferences(raw: string | null): UserPreferences {
+  if (!raw) return { ...DEFAULT_USER_PREFERENCES };
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    const result = UserPreferencesSchema.safeParse(parsed);
+    return result.success ? result.data : { ...DEFAULT_USER_PREFERENCES };
+  } catch {
+    return { ...DEFAULT_USER_PREFERENCES };
+  }
+}
+
 export type SideTag = "server" | "client" | "unknown";
 
 export const SIDE_ORDER: Record<SideRequirement, number> = {
