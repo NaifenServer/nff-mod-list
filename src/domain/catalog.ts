@@ -114,19 +114,17 @@ export function stripJsoncComments(source: string): string {
   return out;
 }
 
+function defaultSingleModSource(inventoryId: string, loader?: string): ServerSource {
+  return { inventoryId, kind: "mod", loader: loader ?? "Unknown" };
+}
+
 export function resolveServerSources(
   entry: Pick<ServerConfigEntry, "id" | "loader" | "sources">,
 ): ServerSource[] {
   if (entry.sources && entry.sources.length > 0) {
     return [...entry.sources];
   }
-  return [
-    {
-      inventoryId: entry.id,
-      kind: "mod",
-      loader: entry.loader ?? "Unknown",
-    },
-  ];
+  return [defaultSingleModSource(entry.id, entry.loader)];
 }
 
 const MOD_LOADER_HINTS = ["neoforge", "forge", "fabric", "quilt"] as const;
@@ -204,7 +202,7 @@ function inferSourcesFromTaggedRaw(
 interface DiscoveredInventoryGroup {
   mods?: string;
   plugins?: string;
-  singles: string[];
+  base?: string;
 }
 
 /** Derive server entries from R2 raw inventories, preferring single-file inventories with per-item kind tags. */
@@ -215,18 +213,13 @@ export function discoverServerConfigs(
   const getGroup = (id: string): DiscoveredInventoryGroup => {
     let group = groups.get(id);
     if (!group) {
-      group = { singles: [] };
+      group = {};
       groups.set(id, group);
     }
     return group;
   };
 
   for (const inventoryId of [...rawByInventoryId.keys()].sort()) {
-    const raw = rawByInventoryId.get(inventoryId);
-    if (raw && hasExplicitKinds(raw)) {
-      getGroup(inventoryId).singles.push(inventoryId);
-      continue;
-    }
     const modsMatch = /^(.+)-mods$/.exec(inventoryId);
     if (modsMatch?.[1]) {
       getGroup(modsMatch[1]).mods = inventoryId;
@@ -237,17 +230,16 @@ export function discoverServerConfigs(
       getGroup(pluginsMatch[1]).plugins = inventoryId;
       continue;
     }
-    getGroup(inventoryId).singles.push(inventoryId);
+    getGroup(inventoryId).base = inventoryId;
   }
 
   const servers: ServerConfigEntry[] = [];
   const groupEntries = [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
   for (const [id, group] of groupEntries) {
     const sources: ServerSource[] = [];
-    const baseSingleId = group.singles.find((singleId) => singleId === id);
-    const baseRaw = baseSingleId ? rawByInventoryId.get(baseSingleId) : undefined;
-    if (baseSingleId && baseRaw && hasExplicitKinds(baseRaw)) {
-      sources.push(...inferSourcesFromTaggedRaw(baseSingleId, baseRaw));
+    const baseRaw = group.base ? rawByInventoryId.get(group.base) : undefined;
+    if (group.base && baseRaw && hasExplicitKinds(baseRaw)) {
+      sources.push(...inferSourcesFromTaggedRaw(group.base, baseRaw));
     } else if (group.mods || group.plugins) {
       const modsRaw = group.mods ? rawByInventoryId.get(group.mods) : undefined;
       if (group.mods && modsRaw) {
@@ -265,18 +257,8 @@ export function discoverServerConfigs(
           loader: inferPluginLoader(pluginsRaw.mods),
         });
       }
-    } else if (baseSingleId && baseRaw) {
-      sources.push(inferSingleSource(baseSingleId, baseRaw));
-    }
-    for (const singleId of [...group.singles].sort()) {
-      if (singleId === id) continue;
-      const raw = rawByInventoryId.get(singleId);
-      if (!raw) continue;
-      if (hasExplicitKinds(raw)) {
-        sources.push(...inferSourcesFromTaggedRaw(singleId, raw));
-      } else {
-        sources.push(inferSingleSource(singleId, raw));
-      }
+    } else if (group.base && baseRaw) {
+      sources.push(inferSingleSource(group.base, baseRaw));
     }
     if (sources.length === 0) continue;
     servers.push({
@@ -309,12 +291,12 @@ export function applyServerConfigOverrides(
     if (override.sources && override.sources.length > 0) {
       sources = override.sources.map((source) => ({ ...source }));
     } else if (base?.sources && base.sources.length > 0) {
-      sources = base.sources.map((source) => ({ ...source }));
-      if (override.loader && sources.length === 1 && sources[0]) {
-        sources[0] = { ...sources[0], loader: override.loader };
-      }
+      const overlayLoader = override.loader;
+      sources = base.sources.map((source) =>
+        overlayLoader ? { ...source, loader: overlayLoader } : { ...source },
+      );
     } else {
-      sources = [{ inventoryId: override.id, kind: "mod", loader: override.loader ?? "Unknown" }];
+      sources = [defaultSingleModSource(override.id, override.loader)];
     }
 
     merged.push({
@@ -583,8 +565,7 @@ export function mergeServerCatalog(input: {
   for (const { source, rawInventory } of entries) {
     const mrPathSegment = source.kind === "plugin" ? "plugin" : "mod";
     const cfPathSegment = source.kind === "plugin" ? "bukkit-plugins" : "mc-mods";
-    const rawHasExplicitKinds = rawInventory.mods.some((mod) => mod.kind !== undefined);
-
+    const rawHasExplicitKinds = hasExplicitKinds(rawInventory);
     for (const raw of rawInventory.mods) {
       const itemKind = raw.kind ?? (rawHasExplicitKinds ? "mod" : source.kind);
       if (itemKind !== source.kind) continue;
@@ -718,7 +699,7 @@ export function mergeServerCatalog(input: {
   return {
     id: input.serverConfig.id,
     name: input.serverConfig.name,
-    loader: loaders.map((l) => l.name).join(" + "),
+    loader: [...new Set(loaders.map((l) => l.name))].join(" + "),
     loaders,
     mcVersion: input.serverConfig.mcVersion,
     port: input.serverConfig.port,

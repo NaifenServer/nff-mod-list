@@ -5,6 +5,7 @@ import {
   parseHmclModCsv,
 } from "../../scripts/sync-zh-mcmod-index.js";
 import {
+  applyServerConfigOverrides,
   buildSearchFallbacks,
   computeSideCounts,
   discoverServerConfigs,
@@ -28,10 +29,47 @@ import {
 import {
   type ModItem,
   type RawInventoryRequest,
+  type RawJarMeta,
   type ServerCatalog,
   ServerConfigEntrySchema,
 } from "../../src/domain/schema.js";
 import { getSideTags, resolveSideRequirement } from "../../src/domain/side.js";
+
+function makeRawMod(options: {
+  filename: string;
+  shaChar: string;
+  kind?: "mod" | "plugin";
+  loaderHint: RawJarMeta["loaderHint"];
+  modId: string;
+}): RawInventoryRequest["mods"][number] {
+  return {
+    ...(options.kind ? { kind: options.kind } : {}),
+    filename: options.filename,
+    sizeBytes: 100,
+    sha512: options.shaChar.repeat(128),
+    murmur2: 111,
+    jarMeta: {
+      loaderHint: options.loaderHint,
+      modId: options.modId,
+      displayName: options.modId,
+      version: "1.0.0",
+      description: null,
+      sideHint: "unknown",
+    },
+  };
+}
+
+function makeInventory(
+  inventoryId: string,
+  mods: RawInventoryRequest["mods"],
+): RawInventoryRequest {
+  return {
+    serverId: inventoryId,
+    inventoryHash: "0123456789abcdef0123456789abcdef",
+    scannedAt: "2026-12-10T00:00:00Z",
+    mods,
+  };
+}
 
 describe("stripJsoncComments", () => {
   it("strips line and block comments without corrupting URLs inside strings", () => {
@@ -255,6 +293,152 @@ describe("filterAndSortMods & export formatting", () => {
     expect(mdZh).toContain("[Modrinth](https://modrinth.com/mod/jei)");
     expect(mdZh).toContain("| 服务端/客户端 |");
     expect(mdZh).not.toContain("双端");
+  });
+});
+
+describe("discoverServerConfigs and server config overrides", () => {
+  const taggedSplits = (): Map<string, RawInventoryRequest> =>
+    new Map([
+      [
+        "Foo-mods",
+        makeInventory("Foo-mods", [
+          makeRawMod({
+            filename: "forge.jar",
+            shaChar: "a",
+            kind: "mod",
+            loaderHint: "forge",
+            modId: "forge-mod",
+          }),
+        ]),
+      ],
+      [
+        "Foo-plugins",
+        makeInventory("Foo-plugins", [
+          makeRawMod({
+            filename: "paper.jar",
+            shaChar: "b",
+            kind: "plugin",
+            loaderHint: "paper",
+            modId: "paper-plugin",
+          }),
+        ]),
+      ],
+    ]);
+
+  it("groups tagged -mods and -plugins inventories into one base server", () => {
+    const configs = discoverServerConfigs(taggedSplits());
+    expect(configs.map((config) => config.id)).toEqual(["Foo"]);
+    expect(configs[0]?.sources).toEqual([
+      { inventoryId: "Foo-mods", kind: "mod", loader: "Forge" },
+      { inventoryId: "Foo-plugins", kind: "plugin", loader: "Paper" },
+    ]);
+  });
+
+  it("prefers a tagged base inventory over tagged split inventories", () => {
+    const rawByInventoryId = taggedSplits();
+    rawByInventoryId.set(
+      "Foo",
+      makeInventory("Foo", [
+        makeRawMod({
+          filename: "base-mod.jar",
+          shaChar: "c",
+          kind: "mod",
+          loaderHint: "fabric",
+          modId: "base-mod",
+        }),
+        makeRawMod({
+          filename: "base-plugin.jar",
+          shaChar: "d",
+          kind: "plugin",
+          loaderHint: "paper",
+          modId: "base-plugin",
+        }),
+      ]),
+    );
+
+    const configs = discoverServerConfigs(rawByInventoryId);
+    expect(configs.map((config) => config.id)).toEqual(["Foo"]);
+    expect(configs[0]?.sources).toEqual([
+      { inventoryId: "Foo", kind: "mod", loader: "Fabric" },
+      { inventoryId: "Foo", kind: "plugin", loader: "Paper" },
+    ]);
+  });
+
+  it("applies overlay loader to every inherited source and dedupes catalog loader", () => {
+    const discovered = discoverServerConfigs(taggedSplits());
+    const overridden = applyServerConfigOverrides(discovered, [{ id: "Foo", loader: "Custom" }]);
+    expect(overridden[0]?.sources).toEqual([
+      { inventoryId: "Foo-mods", kind: "mod", loader: "Custom" },
+      { inventoryId: "Foo-plugins", kind: "plugin", loader: "Custom" },
+    ]);
+    const config = overridden[0];
+    if (!config?.sources) return;
+
+    const merged = mergeServerCatalog({
+      serverConfig: config,
+      sourceInventories: config.sources.map((source) => ({
+        source,
+        rawInventory: makeInventory(source.inventoryId, []),
+      })),
+      cacheBySha512: new Map(),
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(merged.loader).toBe("Custom");
+    expect(merged.loaders).toEqual([
+      { kind: "mod", name: "Custom" },
+      { kind: "plugin", name: "Custom" },
+    ]);
+  });
+
+  it("keeps explicit override sources and their loaders intact", () => {
+    const discovered = discoverServerConfigs(taggedSplits());
+    const overridden = applyServerConfigOverrides(discovered, [
+      {
+        id: "Foo",
+        loader: "Custom",
+        sources: [
+          { inventoryId: "Foo-mods", kind: "mod", loader: "Forge" },
+          { inventoryId: "Foo-plugins", kind: "plugin", loader: "Paper" },
+        ],
+      },
+    ]);
+    expect(overridden[0]?.sources).toEqual([
+      { inventoryId: "Foo-mods", kind: "mod", loader: "Forge" },
+      { inventoryId: "Foo-plugins", kind: "plugin", loader: "Paper" },
+    ]);
+  });
+
+  it("keeps single-loader shorthand for servers without explicit sources", () => {
+    const config = {
+      id: "Solo",
+      name: "Solo",
+      loader: "NeoForge",
+      mcVersion: "1.21.1",
+      port: null,
+      hidden: false,
+    };
+    expect(resolveServerSources(config)).toEqual([
+      { inventoryId: "Solo", kind: "mod", loader: "NeoForge" },
+    ]);
+
+    const merged = mergeServerCatalog({
+      serverConfig: config,
+      rawInventory: makeInventory("Solo", [
+        makeRawMod({
+          filename: "jei.jar",
+          shaChar: "e",
+          loaderHint: "neoforge",
+          modId: "jei",
+        }),
+      ]),
+      cacheBySha512: new Map(),
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(merged.loader).toBe("NeoForge");
+    expect(merged.loaders).toEqual([{ kind: "mod", name: "NeoForge" }]);
+    expect(merged.mods[0]?.loader).toBe("NeoForge");
   });
 });
 

@@ -121,31 +121,28 @@ export const RawInventoryRequestSchema = z.object({
 
 export type RawInventoryRequest = z.infer<typeof RawInventoryRequestSchema>;
 
-export const ServerConfigEntrySchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    loader: z.string().min(1).optional(),
-    mcVersion: z.string().min(1),
-    port: z.number().int().nullable().default(null),
-    hidden: z.boolean().optional().default(false),
-    sources: z.array(ServerSourceSchema).min(1).optional(),
-  })
-  .refine((entry) => Boolean(entry.loader) || (entry.sources?.length ?? 0) > 0, {
-    message: "ServerConfigEntry must specify either loader or sources",
-  });
+const ServerConfigFieldsSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  loader: z.string().min(1).optional(),
+  mcVersion: z.string().min(1),
+  port: z.number().int().nullable(),
+  hidden: z.boolean(),
+  sources: z.array(ServerSourceSchema).min(1).optional(),
+});
+
+export const ServerConfigEntrySchema = ServerConfigFieldsSchema.extend({
+  port: ServerConfigFieldsSchema.shape.port.default(null),
+  hidden: ServerConfigFieldsSchema.shape.hidden.optional().default(false),
+}).refine((entry) => Boolean(entry.loader) || (entry.sources?.length ?? 0) > 0, {
+  message: "ServerConfigEntry must specify either loader or sources",
+});
 
 export type ServerConfigEntry = z.infer<typeof ServerConfigEntrySchema>;
 
 /** Optional per-server overlay merged on top of auto-discovered R2 inventories. */
-export const ServerConfigOverrideSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1).optional(),
-  loader: z.string().min(1).optional(),
-  mcVersion: z.string().min(1).optional(),
-  port: z.number().int().nullable().optional(),
-  hidden: z.boolean().optional(),
-  sources: z.array(ServerSourceSchema).min(1).optional(),
+export const ServerConfigOverrideSchema = ServerConfigFieldsSchema.partial().extend({
+  id: ServerConfigFieldsSchema.shape.id,
 });
 
 export type ServerConfigOverride = z.infer<typeof ServerConfigOverrideSchema>;
