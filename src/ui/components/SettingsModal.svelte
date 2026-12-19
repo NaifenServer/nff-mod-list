@@ -34,6 +34,7 @@
   import { Switch } from "../shadcn/switch/index.js";
   import { isMacPlatform } from "../shared/platform.js";
   import { PAGE_VIEWS } from "../views/registry.js";
+  import SettingsRow from "./SettingsRow.svelte";
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
   import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
 
@@ -246,9 +247,6 @@
     phase === "exiting-dock" ? "settingsDockOut pointer-events-none" : "settingsDockIn",
   );
 
-  const showModalSurface = $derived(
-    open && (phase === "modal" || phase === "exiting-modal" || phase === "entering-modal"),
-  );
   const showDockSurface = $derived(open && (phase === "dock" || phase === "exiting-dock"));
 </script>
 
@@ -294,32 +292,23 @@
 
 {#snippet modDisplayNamingControls(compact: boolean)}
   <div class="divide-y divide-border rounded-xl border bg-card/50">
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showSecondaryName")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showSecondaryName")} {compact}>
       <Switch
         checked={store.settings.showSecondaryName}
         onCheckedChange={(v) => store.updateSettings({ showSecondaryName: v })}
         aria-label={t(store.locale, "settings.showSecondaryName")}
       />
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showMissingZhBadge")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showMissingZhBadge")} {compact}>
       <Switch
         checked={store.settings.showMissingZhBadge}
         onCheckedChange={(v) => store.updateSettings({ showMissingZhBadge: v })}
         aria-label={t(store.locale, "settings.showMissingZhBadge")}
       />
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.descriptionLines")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.descriptionLines")} {compact}>
       <Select.Root
         type="single"
         value={store.settings.descriptionLines}
@@ -346,20 +335,15 @@
           <Select.Item value="hidden" label={t(store.locale, "settings.descHidden")} />
         </Select.Content>
       </Select.Root>
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5 opacity-55", compact ? "py-2" : "py-3"].join(" ")}>
-      <div class="min-w-0 space-y-0.5">
-        <div class="flex items-center gap-1.5 text-xs font-medium text-foreground">
-          <span class="truncate">{t(store.locale, "settings.translatedDesc")}</span>
-          <Badge variant="muted">{t(store.locale, "settings.comingSoon")}</Badge>
-        </div>
-        {#if !compact}
-          <p class="text-[0.6875rem] text-muted-foreground">
-            {t(store.locale, "settings.translatedDescHelp")}
-          </p>
-        {/if}
-      </div>
+    <SettingsRow
+      label={t(store.locale, "settings.translatedDesc")}
+      badge={t(store.locale, "settings.comingSoon")}
+      description={t(store.locale, "settings.translatedDescHelp")}
+      {compact}
+      dimmed
+    >
       <Select.Root type="single" disabled={true} value="hover">
         <Select.Trigger size={compact ? "sm" : "default"} class="w-32" disabled>
           <span>{t(store.locale, "settings.translatedHover")}</span>
@@ -368,16 +352,13 @@
           <Select.Item value="hover" label={t(store.locale, "settings.translatedHover")} />
         </Select.Content>
       </Select.Root>
-    </div>
+    </SettingsRow>
   </div>
 {/snippet}
 
 {#snippet modDisplayElementControls(compact: boolean)}
   <div class="divide-y divide-border rounded-xl border bg-card/50">
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.density")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.density")} {compact}>
       <Select.Root
         type="single"
         value={store.settings.listDensity}
@@ -401,71 +382,53 @@
           <Select.Item value="compact" label={t(store.locale, "settings.densityCompact")} />
         </Select.Content>
       </Select.Root>
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showModIcons")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showModIcons")} {compact}>
       <Switch
         checked={store.settings.showModIcons}
         onCheckedChange={(v) => store.updateSettings({ showModIcons: v })}
         aria-label={t(store.locale, "settings.showModIcons")}
       />
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showVersion")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showVersion")} {compact}>
       <Switch
         checked={store.settings.showVersion}
         onCheckedChange={(v) => store.updateSettings({ showVersion: v })}
         aria-label={t(store.locale, "settings.showVersion")}
       />
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showSideBadges")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showSideBadges")} {compact}>
       <Switch
         checked={store.settings.showSideBadges}
         onCheckedChange={(v) => store.updateSettings({ showSideBadges: v })}
         aria-label={t(store.locale, "settings.showSideBadges")}
       />
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showCategories")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showCategories")} {compact}>
       <Switch
         checked={store.settings.showCategories}
         onCheckedChange={(v) => store.updateSettings({ showCategories: v })}
         aria-label={t(store.locale, "settings.showCategories")}
       />
-    </div>
+    </SettingsRow>
 
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showFilenames")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.showFilenames")} {compact}>
       <Switch
         checked={store.settings.showFilenames}
         onCheckedChange={(v) => store.updateSettings({ showFilenames: v })}
         aria-label={t(store.locale, "settings.showFilenames")}
       />
-    </div>
+    </SettingsRow>
   </div>
 {/snippet}
 
 {#snippet modDisplayLinkControls(compact: boolean)}
   <div class="divide-y divide-border rounded-xl border bg-card/50">
-    <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.platformLinks")}
-      </span>
+    <SettingsRow label={t(store.locale, "settings.platformLinks")} {compact}>
       <Select.Root
         type="single"
         value={store.settings.platformLinksVisibility}
@@ -493,29 +456,24 @@
           <Select.Item value="hidden" label={t(store.locale, "settings.linksHidden")} />
         </Select.Content>
       </Select.Root>
-    </div>
+    </SettingsRow>
 
-    <div
-      class={[
-        "flex items-center justify-between gap-3 px-3.5",
-        compact ? "py-2" : "py-3",
-        store.settings.platformLinksVisibility === "hidden" ? "opacity-55" : "",
-      ].join(" ")}
+    <SettingsRow
+      label={t(store.locale, "settings.showSearchFallbacks")}
+      {compact}
+      dimmed={store.settings.platformLinksVisibility === "hidden"}
     >
-      <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showSearchFallbacks")}
-      </span>
       <Switch
         disabled={store.settings.platformLinksVisibility === "hidden"}
         checked={store.settings.showSearchFallbacks}
         onCheckedChange={(v) => store.updateSettings({ showSearchFallbacks: v })}
         aria-label={t(store.locale, "settings.showSearchFallbacks")}
       />
-    </div>
+    </SettingsRow>
   </div>
 {/snippet}
 
-{#if showModalSurface}
+{#if phase === "modal" || phase === "exiting-modal" || phase === "entering-modal"}
   <Dialog.Root
     {open}
     onOpenChange={(next) => {
@@ -524,8 +482,9 @@
   >
     <Dialog.Content
       closeLabel={t(store.locale, "settings.close")}
+      overlayClass="dialogOverlay"
       class={[
-        "w-[min(960px,94vw)] h-[min(680px,86dvh)] flex flex-col md:flex-row p-0 gap-0",
+        "dialogContent w-[min(960px,94vw)] h-[min(680px,86dvh)] flex flex-col md:flex-row p-0 gap-0",
         modalAnimClass,
       ].join(" ")}
     >
@@ -610,18 +569,15 @@
                 <h3 class="text-xs font-medium text-foreground">
                   {t(store.locale, "settings.subLanguage")}
                 </h3>
-                <div class="rounded-xl border bg-card/50 px-4 py-3">
-                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <span class="text-xs font-medium text-foreground">
-                      {t(store.locale, "settings.language")}
-                    </span>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow label={t(store.locale, "settings.language")}>
                     <Select.Root
                       type="single"
                       value={store.locale}
                       onValueChange={(v) => store.setLocale(v as Locale)}
                     >
                       <Select.Trigger
-                        class="w-full sm:w-44"
+                        class="w-32"
                         aria-label={t(store.locale, "settings.language")}
                       >
                         <Languages class="size-3.5 text-muted-foreground" aria-hidden="true" />
@@ -636,7 +592,7 @@
                         {/each}
                       </Select.Content>
                     </Select.Root>
-                  </div>
+                  </SettingsRow>
                 </div>
               </section>
 
@@ -790,18 +746,15 @@
                 <h3 class="text-xs font-medium text-foreground">
                   {t(store.locale, "settings.subMotion")}
                 </h3>
-                <div class="rounded-xl border bg-card/50 px-4 py-3">
-                  <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                    <span class="text-xs font-medium text-foreground">
-                      {t(store.locale, "settings.motionMode")}
-                    </span>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow label={t(store.locale, "settings.motionMode")}>
                     <Select.Root
                       type="single"
                       value={store.settings.motionMode}
                       onValueChange={(v) => store.updateSettings({ motionMode: v as MotionMode })}
                     >
                       <Select.Trigger
-                        class="w-full sm:w-44"
+                        class="w-32"
                         aria-label={t(store.locale, "settings.motionMode")}
                       >
                         <span>
@@ -829,7 +782,7 @@
                         />
                       </Select.Content>
                     </Select.Root>
-                  </div>
+                  </SettingsRow>
                 </div>
               </section>
             {:else if activeSection === "display"}
@@ -859,36 +812,27 @@
                   {t(store.locale, "settings.subKeybindingsGlobal")}
                 </h3>
                 <div class="divide-y divide-border rounded-xl border bg-card/50">
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutPalette")}
-                    </span>
+                  <SettingsRow label={t(store.locale, "settings.shortcutPalette")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       {isMac ? "⌘K" : "Ctrl K"}
                     </kbd>
-                  </div>
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutSearch")}
-                    </span>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutSearch")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       /
                     </kbd>
-                  </div>
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutEsc")}
-                    </span>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutEsc")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       Esc
                     </kbd>
-                  </div>
+                  </SettingsRow>
                 </div>
               </section>
 
@@ -897,46 +841,34 @@
                   {t(store.locale, "settings.subKeybindingsPalette")}
                 </h3>
                 <div class="divide-y divide-border rounded-xl border bg-card/50">
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutHintColon")}
-                    </span>
+                  <SettingsRow label={t(store.locale, "settings.shortcutHintColon")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       :
                     </kbd>
-                  </div>
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutTabFill")}
-                    </span>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutTabFill")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       Tab
                     </kbd>
-                  </div>
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutArrows")}
-                    </span>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutArrows")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       ↑ / ↓
                     </kbd>
-                  </div>
-                  <div class="flex items-center justify-between gap-4 px-4 py-3">
-                    <span class="text-xs text-foreground">
-                      {t(store.locale, "settings.shortcutEnter")}
-                    </span>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutEnter")}>
                     <kbd
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       Enter
                     </kbd>
-                  </div>
+                  </SettingsRow>
                 </div>
               </section>
             {/if}

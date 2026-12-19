@@ -323,11 +323,9 @@
 
 <Dialog.Root bind:open>
   <Dialog.Portal>
-    <Dialog.Overlay
-      class="commandPaletteOverlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]"
-    />
+    <Dialog.Overlay class="dialogOverlay fixed inset-0 z-50 bg-black/50 backdrop-blur-[1px]" />
     <Dialog.Content
-      class="commandPaletteContent fixed left-1/2 top-[12vh] z-50 w-[min(660px,92vw)] -translate-x-1/2 overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"
+      class="dialogContent fixed left-1/2 top-[12vh] z-50 w-[min(660px,92vw)] -translate-x-1/2 overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"
     >
       <Dialog.Title class="sr-only">{t(store.locale, "palette.title")}</Dialog.Title>
       <Dialog.Description class="sr-only">

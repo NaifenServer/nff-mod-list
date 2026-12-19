@@ -331,20 +331,20 @@
  * animations compose with it and the panel stays horizontally centered.
  */
 @media (prefers-reduced-motion: no-preference) {
-  .commandPaletteOverlay[data-state="open"] {
-    animation: commandPaletteOverlayFade 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  .dialogOverlay[data-state="open"] {
+    animation: dialogOverlayFade 140ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .commandPaletteOverlay[data-state="closed"] {
-    animation: commandPaletteOverlayFadeOut 100ms ease-in forwards;
+  .dialogOverlay[data-state="closed"] {
+    animation: dialogOverlayFadeOut 100ms ease-in forwards;
   }
 
-  .commandPaletteContent[data-state="open"] {
-    animation: commandPaletteContentIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  .dialogContent[data-state="open"] {
+    animation: dialogContentIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .commandPaletteContent[data-state="closed"] {
-    animation: commandPaletteContentOut 100ms ease-in forwards;
+  .dialogContent[data-state="closed"] {
+    animation: dialogContentOut 100ms ease-in forwards;
   }
 
   .commandPaletteEmpty {
@@ -419,7 +419,7 @@
   --query-token-color: oklch(0.78 0.16 305);
 }
 
-@keyframes commandPaletteOverlayFade {
+@keyframes dialogOverlayFade {
   from {
     opacity: 0;
   }
@@ -428,7 +428,7 @@
   }
 }
 
-@keyframes commandPaletteOverlayFadeOut {
+@keyframes dialogOverlayFadeOut {
   from {
     opacity: 1;
   }
@@ -437,7 +437,7 @@
   }
 }
 
-@keyframes commandPaletteContentIn {
+@keyframes dialogContentIn {
   from {
     opacity: 0;
     transform: translateY(-6px) scale(0.985);
@@ -448,7 +448,7 @@
   }
 }
 
-@keyframes commandPaletteContentOut {
+@keyframes dialogContentOut {
   from {
     opacity: 1;
     transform: translateY(0) scale(1);
