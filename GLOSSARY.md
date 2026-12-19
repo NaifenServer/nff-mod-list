@@ -18,7 +18,7 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Side Requirement**: The execution-side classification of a Mod indicating whether it is required on the server only, required on both client and server, optional on the client, client-only, or unknown. _Avoid_: Environment tag, side flag
 
-**Raw Inventory**: The minimal snapshot of installed `.jar` files collected from one server folder on the Host before external metadata lookup. New exporters emit one Raw Inventory per server with internal per-item `kind` tags (`mod` or `plugin`); legacy split inventories (`<base>-mods` / `<base>-plugins`) still compose into one Server in the Published Catalog. _Avoid_: Dump, export
+**Raw Inventory**: The minimal snapshot of installed `.jar` files collected from one server folder on the Host before external metadata lookup. _Avoid_: Dump, export
 
 **Enrichment**: The off-host process of resolving a Raw Inventory into bilingual names, icons, descriptions, categories, Side Requirements, and external links (Modrinth, CurseForge, mcmod.cn). _Avoid_: Scraping, sync
 

@@ -2,7 +2,7 @@
 
 **Status:** Ready for Implementation
 
-**Related:** [GitHub #3](https://github.com/NaifenServer/nff-mod-list/issues/3), [GLOSSARY.md](../../GLOSSARY.md), [ADR-0003](../adr/ADR-0003-hybrid-server-composition-and-grouped-display.md), [SPEC-0001](./SPEC-0001-nff-mod-list.md)
+**Related:** [GitHub #3](https://github.com/NaifenServer/nff-mod-list/issues/3), [GLOSSARY.md](../../GLOSSARY.md), [ADR-0006](../adr/ADR-0006-single-inventory-hybrid-server-composition.md), [ADR-0003](../adr/ADR-0003-hybrid-server-composition-and-grouped-display.md), [SPEC-0001](./SPEC-0001-nff-mod-list.md)
 
 ---
 
@@ -28,7 +28,7 @@ This specification defines how Raw Inventory snapshots are composed into a singl
 
 ## 2. Configuration Contract (`data/servers.jsonc`)
 
-Extend `ServerConfigEntrySchema` in `src/domain/schema.ts` to support an optional `sources` array alongside the existing single-loader `loader` shorthand:
+`data/servers.jsonc` is validated by `ServerConfigOverrideSchema`, an overlay entry whose every field is optional except `id` (`name`, `loader`, `mcVersion`, `port`, `hidden`, and `sources` are all optional), wrapped by `ServersConfigSchema = z.object({ servers: z.array(ServerConfigOverrideSchema) })`:
 
 ```ts
 export const ServerSourceSchema = z.object({
@@ -37,20 +37,22 @@ export const ServerSourceSchema = z.object({
   loader: z.string().min(1),
 });
 
-export const ServerConfigEntrySchema = z
-  .object({
-    id: z.string().min(1),
-    name: z.string().min(1),
-    loader: z.string().min(1).optional(),
-    mcVersion: z.string().min(1),
-    port: z.number().int().nullable().default(null),
-    hidden: z.boolean().optional().default(false),
-    sources: z.array(ServerSourceSchema).min(1).optional(),
-  })
-  .refine((entry) => Boolean(entry.loader) || (entry.sources?.length ?? 0) > 0, {
-    message: "ServerConfigEntry must specify either loader or sources",
-  });
+export const ServerConfigOverrideSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).optional(),
+  loader: z.string().min(1).optional(),
+  mcVersion: z.string().min(1).optional(),
+  port: z.number().int().nullable().optional(),
+  hidden: z.boolean().optional(),
+  sources: z.array(ServerSourceSchema).min(1).optional(),
+});
+
+export const ServersConfigSchema = z.object({
+  servers: z.array(ServerConfigOverrideSchema),
+});
 ```
+
+After merging an overlay with discovered server defaults, the resolved internal `ServerConfigEntrySchema` requires `name` and `mcVersion` and either `loader` or `sources`; `port` defaults to `null` and `hidden` defaults to `false`. A present overlay `loader` overrides inherited source loaders, including every slice of a multi-source discovered server, while explicit overlay `sources` replaces the discovered source list including its per-source loaders.
 
 ### 2.1 `ISG 1.3` Migration Example
 
@@ -77,7 +79,7 @@ Legacy `raw/ISG1.3-mods.json` and `raw/ISG1.3-plugins.json` snapshots remain sup
 
 Pure single-loader servers keep the existing `"id"`, `"loader"` shorthand unchanged (normalized internally to a single implicit source `{ inventoryId: id, kind: "mod", loader }`).
 
-`data/servers.jsonc` is an optional overlay rather than a required allowlist: during `rebuildPublishedCatalog`, the Worker lists R2 `raw/` inventories and derives sources from a tagged single inventory first, falling back to grouping `<base>-mods` with `<base>-plugins` into a Hybrid Server `id = <base>`. Explicit `sources` in `data/servers.jsonc` replace the discovered source list for that server id; omitted fields inherit discovered defaults.
+Discovery and overlay inheritance semantics are owned by [SPEC-0001 §3.2](./SPEC-0001-nff-mod-list.md); this specification owns how derived or explicit sources compose into a Hybrid Server, including tagged single-inventory precedence over the legacy `<base>-mods`/`<base>-plugins` fallback and explicit `sources` replacement.
 
 ---
 

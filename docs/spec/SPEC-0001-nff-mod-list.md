@@ -195,7 +195,7 @@ export const PublishedCatalogSchema = z.object({
   - `quilt.mod.json` -> `quilt_loader.id`, `quilt_loader.metadata.name`, `quilt_loader.version`, `quilt_loader.metadata.description`, `entrypoints` (`client_init`/`server_init`).
   - `plugin.yml` / `paper-plugin.yml` -> `name`, `version`, `description`, `sideHint: "server_only"`.
   - Fallback `nameZh` hint: if filename has a bracketed CJK prefix like `[JEI物品管理器] ...jar`, pass as non-authoritative hint or let Community Index/overrides resolve it.
-- **Chunked Sync Loop:** Computes deterministic `inventoryHash` over sorted `(filename, sha512)` entries. Posts `RawInventoryRequest` to `/api/sync`. If response is `202` `{ status: "partial", remaining }`, loops immediately (max 10 iterations, 500 ms delay) until `{ status: "updated" | "unchanged" }`.
+- **Chunked Sync Loop:** Computes deterministic `inventoryHash` over sorted `(kind, filename, sha512)` triples matching §3.1. Posts `RawInventoryRequest` to `/api/sync`. If response is `202` `{ status: "partial", remaining }`, loops immediately (max 10 iterations, 500 ms delay) until `{ status: "updated" | "unchanged" }`.
 
 ---
 
