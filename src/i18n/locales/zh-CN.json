@@ -1,13 +1,13 @@
 {
   "app": {
     "title": "奶粉服模组目录",
-    "loading": "正在加载模组目录...",
+    "loading": "正在加载模组目录⋯⋯",
     "loadFailed": "加载失败：{error}",
     "loadErrorFallback": "加载数据失败"
   },
   "sidebar": {
     "toggle": "切换侧边栏",
-    "servers": "服务器列表",
+    "servers": "服务器",
     "side": "端侧",
     "clear": "清除",
     "all": "全部",
@@ -19,16 +19,14 @@
     "sideHelpUnknown": "端侧需求未知。"
   },
   "settings": {
-    "open": "网页设置",
-    "title": "网页设置",
-    "description": "调整全局主题外观、页面布局与界面显示语言。",
-    "appearance": "外观主题",
-    "layout": "页面布局",
+    "open": "设置",
+    "title": "设置",
+    "description": "调整主题配色、视图与界面语言。",
     "language": "界面语言",
     "close": "关闭",
     "searchPlaceholder": "搜索设置",
     "searchEmpty": "没有匹配的设置项。",
-    "groupPreferences": "偏好设置",
+    "groupSettings": "设置",
     "navGeneral": "通用",
     "navAppearance": "外观",
     "navDisplay": "模组展示",
@@ -37,15 +35,15 @@
     "subFeatures": "功能开关",
     "subReset": "重置",
     "subTheme": "主题配色",
-    "subLayout": "页面布局",
+    "subView": "视图",
     "subMotion": "动画效果",
     "subNamingDesc": "名称与简介",
-    "subEntryElements": "条目元素",
+    "subRowElements": "行元素",
     "subPlatformLinks": "平台外链",
     "subKeybindingsGlobal": "全局快捷键",
     "subKeybindingsPalette": "命令面板",
     "showSecondaryName": "副名称",
-    "showMissingZh": "缺中文名徽章",
+    "showMissingZhBadge": "缺中文名徽章",
     "descriptionLines": "模组简介",
     "descTwoLines": "2 行",
     "descOneLine": "1 行",
@@ -58,15 +56,15 @@
     "densityCompact": "紧凑",
     "showModIcons": "模组图标",
     "showVersion": "版本号",
-    "showSideBadges": "端侧标签",
-    "showCategories": "分类标签",
+    "showSideBadges": "端侧徽章",
+    "showCategories": "分类徽章",
     "showFilenames": "JAR 文件名",
     "platformLinks": "平台外链",
     "linksOnHover": "悬停显示",
     "linksAlways": "始终显示",
     "linksHidden": "隐藏",
-    "showFallbacks": "平台搜索回退",
-    "motion": "动画效果",
+    "showSearchFallbacks": "搜索回退链接",
+    "motionMode": "动画模式",
     "motionSystem": "跟随系统",
     "motionReduce": "减弱动画",
     "motionStandard": "标准动画",
@@ -86,13 +84,13 @@
     "preview": "预览",
     "back": "返回"
   },
-  "layout": {
-    "defaultLabel": "列表",
-    "defaultDesc": "侧边栏筛选与清晰的模组列表",
-    "tableLabel": "数据表格",
+  "view": {
+    "listLabel": "列表视图",
+    "listDesc": "侧边栏筛选与清晰的模组列表",
+    "tableLabel": "数据表格视图",
     "tableDesc": "高密度表格视图，支持列排序与表头筛选",
-    "pixelLabel": "像素背包",
-    "pixelDesc": "Minecraft 物品栏像素风界面与分类标签"
+    "pixelLabel": "像素背包视图",
+    "pixelDesc": "Minecraft 物品栏像素风界面与分类页签"
   },
   "language": {
     "en": "English",
@@ -129,7 +127,7 @@
   },
   "list": {
     "emptyMods": "没有符合条件的模组。",
-    "emptyHybrid": "没有符合条件的条目。",
+    "emptyHybrid": "没有符合条件的模组或插件。",
     "resetFilters": "重置全部筛选",
     "modsSection": "模组 · {loader}",
     "pluginsSection": "插件 · {loader}",
@@ -137,7 +135,7 @@
   },
   "palette": {
     "title": "命令面板",
-    "description": "执行快捷操作、排序或筛选模组、构建组合查询或跳转模组外链。",
+    "description": "执行快捷操作、排序或筛选模组和插件、构建组合查询，或打开平台外链。",
     "inputPlaceholder": "输入冒号获取提示",
     "empty": "没有匹配的命令、筛选条件或模组。",
     "booleanHint": "支持 AND / OR / NOT",
@@ -151,7 +149,7 @@
     "sortCurrent": "当前（{dir}）",
     "sortBy": "按{field}{dir}排序",
     "sortDirection": "排序方向",
-    "cycleTheme": "切换外观主题",
+    "cycleTheme": "切换主题配色",
     "allMods": "全部模组",
     "allPlugins": "全部插件",
     "searchSuffix": "{platform} 搜索",
@@ -179,7 +177,7 @@
     "openServer": "打开服务器",
     "collapseAll": "全部折叠",
     "expandAll": "全部展开",
-    "emptyTitle": "跨服结果中没有匹配条目。",
+    "emptyTitle": "跨服结果中没有匹配的模组或插件。",
     "emptyHint": "可尝试重置视图内筛选，或编辑命令面板查询。",
     "editQuery": "编辑查询",
     "exportHeader_one": "筛选视图（共{count}项）",
@@ -208,7 +206,7 @@
     "mdColModName": "模组名称",
     "mdColVersion": "版本",
     "mdColSide": "端侧",
-    "mdColLinks": "外部链接",
+    "mdColLinks": "平台外链",
     "localOnly": "仅本地"
   },
   "toast": {
@@ -238,17 +236,17 @@
     "unknown": "未知端侧"
   },
   "sideDetail": {
-    "manualOverride": "人工覆写",
+    "manualOverride": "手动覆写",
     "jarMetadata": "JAR元数据推断",
-    "pluginServerOnly": "插件：仅服务端运行",
-    "pluginLoaderServerOnly": "{loader} 插件：仅服务端运行"
+    "pluginServerOnly": "插件：仅服务端",
+    "pluginLoaderServerOnly": "{loader}插件：仅服务端"
   },
   "category": {
     "technology": "科技",
-    "utility": "实用工具",
+    "utility": "实用",
     "library": "前置库",
     "mobs": "生物",
-    "optimization": "性能优化",
+    "optimization": "性能",
     "storage": "仓储",
     "magic": "魔法",
     "adventure": "冒险",
@@ -258,11 +256,11 @@
     "equipment": "装备",
     "management": "管理",
     "social": "社交",
-    "game-mechanics": "游戏机制",
+    "game-mechanics": "机制",
     "cursed": "整活",
     "economy": "经济",
     "minigame": "小游戏",
     "transportation": "交通",
-    "addons": "附属模组"
+    "addons": "附属"
   }
 }

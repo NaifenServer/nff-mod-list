@@ -10,7 +10,7 @@ description: Bilingual (en / zh-CN) Minecraft multi-server mod directory built o
 
 ## Overview
 
-This document is the single source of truth for visual tokens, interaction patterns, tooltip/toggletip/toast rules, copy conventions, and baseline accessibility in `nff-mod-list`. Feature PRs that introduce new UI surfaces or page layouts must extend `DESIGN.md` in the same PR.
+This document is the single source of truth for visual tokens, interaction patterns, tooltip/toggletip/toast rules, copy conventions, and baseline accessibility in `nff-mod-list`. Feature PRs that introduce new UI surfaces or page views must extend `DESIGN.md` in the same PR.
 
 - **Directory-first clarity**: Keep mod names, versions, side requirements, categories, and platform actions scannable without hover-only mystery meat or redundant instructional prose.
 - **Native web-platform primitives**: Prefer semantic HTML (`<aside>`, `<main>`, `<search>`, `<time>`, `<ul>`/`<li>`), `popover`, `interestfor`, `<dialog>`, `color-scheme`, and `@starting-style`, backed by lazy polyfills or JS fallbacks (`@oddbird/popover-polyfill`, `interestfor`, Floating UI) where browser support varies.
@@ -152,9 +152,9 @@ The application renders inside a viewport-locked `h-dvh overflow-hidden` frame (
 
 Under `@media (pointer: coarse)`, `.touch-target` enforces `min-block-size: 2.75rem; min-inline-size: 2.75rem` (`44px`) and `.touch-target-compact` enforces `min-block-size: 2.25rem; min-inline-size: 2.25rem` (`36px`).
 
-### Page Layouts & Extension Contract
+### Page Views & Extension Contract
 
-Alternative full-page layouts register in `@src/ui/layouts/registry.ts` and switch in `@src/ui/components/SettingsModal.svelte`. PR #17 ships `default` (**Default List**); subsequent PRs adding layouts or new global surfaces must document their layout-specific visual tokens, interactions, and exceptions here.
+Alternative full-page views register in `@src/ui/views/registry.ts` and switch in `@src/ui/components/SettingsModal.svelte`. PR #17 ships `list` (**List View**); subsequent PRs adding views or new global surfaces must document their view-specific visual tokens, interactions, and exceptions here.
 
 ```yaml
 spacing:
@@ -253,7 +253,7 @@ motion:
 - **Server Header (`@src/ui/components/ServerHeader.svelte`)**: Displays server name, loader badges, MC version badge, `<time datetime>` sync timestamp, copy-port button (`Copy` -> `Check` feedback for `2000ms`), and `@src/ui/components/ExportMenu.svelte`.
 - **Toolbar & Sort (`@src/ui/components/SortControls.svelte`)**: `<search>` landmark with `type="search"` input and conditional clear/`<kbd>` `/` swap, `Reset` button shown only when `hasActiveFilters` is true, Hybrid quick-jump buttons (`Mods`, `Plugins`), and directional sort buttons (`Name`, `Side`).
 - **Mod Row (`@src/ui/components/ModRow.svelte`, `@src/ui/components/ModIcon.svelte`, `@src/ui/components/SideBadge.svelte`, `@src/ui/components/PlatformLinks.svelte`)**: `ModIcon` (`alt=""`), primary/secondary bilingual names (`Missing zh-CN` badge when `locale === "zh-CN"` without `nameZh`), `v{version}`, clickable `SideBadge` and category filter pills, `line-clamp-2` description, `<code>` filename, and `PlatformLinks`.
-- **Settings Modal (`@src/ui/components/SettingsModal.svelte`, `@src/ui/components/ThemePreviewGraphic.svelte`, `@src/ui/components/LayoutPreviewGraphic.svelte`)**: Two-pane sidebar settings modal (`Search settings` + `Preferences`: `General`, `Appearance`, `Mod Display`, `Shortcuts`) switching `en`/`zh-CN` locale, `keyboardShortcuts`, `auto`/`light`/`dark` theme with vertical-split `Follow system` miniature graphic, `List` layout (with `Coming soon` disabled `Data Table` and `Pixel Inventory` previews), `motionMode`, and persisted `Mod Display` toggles (`UserPreferences` in `localStorage`) with a bottom `Preview` bar that docks controls into a 3-column bottom bar above the live app viewport.
+- **Settings Modal (`@src/ui/components/SettingsModal.svelte`, `@src/ui/components/ThemePreviewGraphic.svelte`, `@src/ui/components/ViewPreviewGraphic.svelte`)**: Two-pane sidebar settings modal (`Search settings` + `Settings`: `General`, `Appearance`, `Mod Display`, `Shortcuts`) switching `en`/`zh-CN` locale, `keyboardShortcuts`, `auto`/`light`/`dark` theme with vertical-split `Follow system` miniature graphic, `List View` (with `Coming soon` disabled `Data Table View` and `Pixel Inventory View` previews), `Motion mode`, and persisted `Mod Display` toggles (`UserSettings` in `localStorage`) with a bottom `Preview` bar that docks controls into a 3-column bottom bar above the live app viewport.
 - **Vendored shadcn-svelte primitives**: `@src/ui/shadcn/button/variants.ts`, `@src/ui/shadcn/badge/variants.ts`, `@src/ui/shadcn/input/input.svelte`, `@src/ui/shadcn/checkbox/checkbox.svelte`, `@src/ui/shadcn/separator/separator.svelte`, `@src/ui/shadcn/dialog/`, `@src/ui/shadcn/select/`, and `@src/ui/shadcn/switch/`.
 
 ### Tooltips, Toggletips & Toasts
@@ -454,7 +454,7 @@ components:
 
 ## Do's and Don'ts
 
-- Do keep `DESIGN.md` tokens and prose updated in the same PR whenever adding new UI surfaces or page layouts.
+- Do keep `DESIGN.md` tokens and prose updated in the same PR whenever adding new UI surfaces or page views.
 - Do apply symmetric tooltips across every link in `PlatformLinks` (`"Open on {platform}"` for direct links, `"Search on {platform}"` for fallbacks) — never tooltip only one state in a paired link group.
 - Do show concise direction-only tooltips (`"Ascending"` / `"Descending"`, `"正序"` / `"倒序"`) on the active sort button — never `"Ascending — click to sort descending"`.
 - Do use `data-tooltip-overflow=""` for truncation-only tooltips, `rem` units for UI font sizes, and `44px` / `36px` touch targets under `@media (pointer: coarse)`.

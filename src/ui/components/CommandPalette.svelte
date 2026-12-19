@@ -74,7 +74,7 @@
       sortDir: store.sortDir,
       theme: store.theme,
       filteredCount:
-        store.activeView === "filter" ? store.filterViewResults.length : store.filteredMods.length,
+        store.activeMode === "filter" ? store.filterViewResults.length : store.filteredMods.length,
     }),
   );
 
@@ -484,8 +484,8 @@
                       </span>
 
                       <span class="flex shrink-0 items-center gap-1.5">
-                        {#if item.badgeText}
-                          <span class="font-mono text-[0.6875rem]">{item.badgeText}</span>
+                        {#if item.trailingText}
+                          <span class="font-mono text-[0.6875rem]">{item.trailingText}</span>
                         {/if}
                         {#if item.active}
                           <Check class="size-3.5 text-primary" aria-hidden="true" />

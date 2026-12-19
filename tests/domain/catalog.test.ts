@@ -282,7 +282,7 @@ describe("filterAndSortMods & export formatting", () => {
     expect(txtEn).toContain("测试服 [NeoForge 1.21.1] (4 mods)");
     expect(txtEn).toContain("1. Just Enough Items (JEI物品管理器) — v19.64.0 [Client]");
     const mdEn = formatExportMarkdown(server, sampleMods);
-    expect(mdEn).toContain("| Mod Name | Version | Side | Links |");
+    expect(mdEn).toContain("| Mod Name | Version | Side | Platform Links |");
     expect(mdEn).toContain("[Modrinth](https://modrinth.com/mod/jei)");
 
     const txtZh = formatExportText(server, sampleMods, "zh-CN");
@@ -291,6 +291,7 @@ describe("filterAndSortMods & export formatting", () => {
     expect(txtZh).not.toContain("双端");
     const mdZh = formatExportMarkdown(server, sampleMods, "zh-CN");
     expect(mdZh).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+    expect(mdZh).toContain("| 平台外链 |");
     expect(mdZh).toContain("| 服务端/客户端 |");
     expect(mdZh).not.toContain("双端");
   });

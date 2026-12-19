@@ -14,20 +14,20 @@ import {
 } from "../domain/catalog.js";
 import { parseQueryPlan } from "../domain/query.js";
 import {
-  DEFAULT_USER_PREFERENCES,
-  isPageLayout,
+  DEFAULT_USER_SETTINGS,
+  isPageView,
   type Locale,
   type MotionMode,
-  type PageLayout,
+  type PageView,
   type PublishedCatalog,
   PublishedCatalogSchema,
-  parseStoredUserPreferences,
+  parseStoredUserSettings,
   type ServerCatalog,
   type SideTag,
   type SortDir,
   type SortField,
   type ThemeMode,
-  type UserPreferences,
+  type UserSettings,
 } from "../domain/schema.js";
 import {
   DEFAULT_LOCALE,
@@ -39,8 +39,10 @@ import {
 } from "../i18n/index.js";
 
 const THEME_STORAGE_KEY = "nff-theme";
-const LAYOUT_STORAGE_KEY = "nff-layout";
-const PREFS_STORAGE_KEY = "nff-prefs";
+const VIEW_STORAGE_KEY = "nff-view";
+const LEGACY_VIEW_STORAGE_KEY = "nff-layout";
+const SETTINGS_STORAGE_KEY = "nff-settings";
+const LEGACY_PREFS_STORAGE_KEY = "nff-prefs";
 
 function triggerDownload(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
@@ -59,7 +61,7 @@ export function createCatalogStore() {
   let loading = $state(true);
   let loadError = $state<string | null>(null);
 
-  let activeView = $state<"server" | "filter">("server");
+  let activeMode = $state<"server" | "filter">("server");
   let activeServerId = $state<string>("");
   let searchQuery = $state("");
   let paletteQuery = $state("");
@@ -69,9 +71,9 @@ export function createCatalogStore() {
   let sortBy = $state<SortField>("name");
   let sortDir = $state<SortDir>("asc");
   let theme = $state<ThemeMode>("auto");
-  let layout = $state<PageLayout>("default");
+  let view = $state<PageView>("list");
   let locale = $state<Locale>(DEFAULT_LOCALE);
-  let prefs = $state<UserPreferences>({ ...DEFAULT_USER_PREFERENCES });
+  let settings = $state<UserSettings>({ ...DEFAULT_USER_SETTINGS });
   let toastMessage = $state<string | null>(null);
   let toastTone = $state<"success" | "error">("success");
 
@@ -183,18 +185,27 @@ export function createCatalogStore() {
     setTheme(next);
   }
 
-  function initLayout(): void {
+  function initView(): void {
     if (typeof window === "undefined") return;
-    const saved = window.localStorage.getItem(LAYOUT_STORAGE_KEY);
-    if (saved && isPageLayout(saved)) {
-      layout = saved;
+    try {
+      const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
+      if (saved && isPageView(saved)) {
+        view = saved;
+      }
+      window.localStorage.removeItem(LEGACY_VIEW_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors when site data is blocked.
     }
   }
 
-  function setLayout(next: PageLayout): void {
-    layout = next;
+  function setView(next: PageView): void {
+    view = next;
     if (typeof window !== "undefined") {
-      window.localStorage.setItem(LAYOUT_STORAGE_KEY, next);
+      try {
+        window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+      } catch {
+        // Ignore storage errors when site data is blocked.
+      }
     }
   }
 
@@ -207,39 +218,53 @@ export function createCatalogStore() {
     }
   }
 
-  function initPreferences(): void {
+  function initSettings(): void {
     if (typeof window === "undefined") return;
     try {
-      const saved = window.localStorage.getItem(PREFS_STORAGE_KEY);
-      prefs = parseStoredUserPreferences(saved);
+      let saved = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+      if (saved === null) {
+        const legacy = window.localStorage.getItem(LEGACY_PREFS_STORAGE_KEY);
+        if (legacy !== null) {
+          saved = legacy;
+          try {
+            window.localStorage.setItem(SETTINGS_STORAGE_KEY, legacy);
+            window.localStorage.removeItem(LEGACY_PREFS_STORAGE_KEY);
+          } catch {
+            // Keep the migrated value even when storage writes are blocked.
+          }
+        }
+      }
+      settings = parseStoredUserSettings(saved);
     } catch {
-      prefs = { ...DEFAULT_USER_PREFERENCES };
+      settings = { ...DEFAULT_USER_SETTINGS };
     }
-    applyMotionPreference(prefs.motionMode);
+    applyMotionPreference(settings.motionMode);
   }
 
-  function updatePreferences(patch: Partial<UserPreferences>): void {
-    const next: UserPreferences = { ...prefs, ...patch };
-    prefs = next;
+  function updateSettings(patch: Partial<UserSettings>): void {
+    const next: UserSettings = { ...settings, ...patch };
+    settings = next;
     applyMotionPreference(next.motionMode);
     if (typeof window !== "undefined") {
       try {
-        window.localStorage.setItem(PREFS_STORAGE_KEY, JSON.stringify(next));
+        window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
       } catch {
         // Ignore storage errors when site data is blocked.
       }
     }
   }
 
-  function resetPreferences(): void {
+  function resetSettings(): void {
     setTheme("auto");
-    setLayout("default");
-    prefs = { ...DEFAULT_USER_PREFERENCES };
+    setView("list");
+    settings = { ...DEFAULT_USER_SETTINGS };
     applyMotionPreference("system");
     if (typeof window !== "undefined") {
       try {
-        window.localStorage.removeItem(PREFS_STORAGE_KEY);
-        window.localStorage.removeItem(LAYOUT_STORAGE_KEY);
+        window.localStorage.removeItem(SETTINGS_STORAGE_KEY);
+        window.localStorage.removeItem(LEGACY_PREFS_STORAGE_KEY);
+        window.localStorage.removeItem(VIEW_STORAGE_KEY);
+        window.localStorage.removeItem(LEGACY_VIEW_STORAGE_KEY);
       } catch {
         // Ignore storage errors when site data is blocked.
       }
@@ -308,7 +333,7 @@ export function createCatalogStore() {
   );
 
   const filterViewPool = $derived<CrossServerModEntry[]>(
-    activeView === "filter" || paletteQuery.trim().length > 0
+    activeMode === "filter" || paletteQuery.trim().length > 0
       ? evaluateCrossServerQuery(servers, paletteQuery, locale)
       : [],
   );
@@ -337,7 +362,7 @@ export function createCatalogStore() {
 
   const sideCounts = $derived(
     computeSideCounts(
-      activeView === "filter"
+      activeMode === "filter"
         ? filterViewPool.map((entry) => entry.mod)
         : (activeServer?.mods ?? []),
     ),
@@ -345,7 +370,7 @@ export function createCatalogStore() {
 
   const availableCategories = $derived(
     computeAvailableCategories(
-      activeView === "filter"
+      activeMode === "filter"
         ? filterViewPool.map((entry) => entry.mod)
         : (activeServer?.mods ?? []),
       locale,
@@ -376,7 +401,7 @@ export function createCatalogStore() {
 
   function selectServer(serverId: string): void {
     activeServerId = serverId;
-    activeView = "server";
+    activeMode = "server";
     categoryFilters = [];
   }
 
@@ -418,12 +443,12 @@ export function createCatalogStore() {
     if (!trimmed) {
       paletteQuery = "";
       filterViewSearch = "";
-      activeView = "server";
+      activeMode = "server";
       return;
     }
     paletteQuery = trimmed;
     filterViewSearch = "";
-    activeView = "filter";
+    activeMode = "filter";
     const plan = parseQueryPlan(trimmed);
     if (plan.sort) {
       sortBy = plan.sort.field;
@@ -436,11 +461,11 @@ export function createCatalogStore() {
       applyQuery(query);
       return;
     }
-    activeView = "filter";
+    activeMode = "filter";
   }
 
   function exitFilterView(clearQuery = false): void {
-    activeView = "server";
+    activeMode = "server";
     if (clearQuery) {
       paletteQuery = "";
       filterViewSearch = "";
@@ -449,7 +474,7 @@ export function createCatalogStore() {
   }
 
   function resetFilters(): void {
-    if (activeView === "filter") {
+    if (activeMode === "filter") {
       filterViewSearch = "";
       sideFilters = [];
       categoryFilters = [];
@@ -474,7 +499,7 @@ export function createCatalogStore() {
   }
 
   function exportFiltered(format: "markdown" | "text"): void {
-    if (activeView === "filter") {
+    if (activeMode === "filter") {
       const rows = filterViewResults;
       if (format === "markdown") {
         const filename = "filter-view-mods.md";
@@ -532,8 +557,8 @@ export function createCatalogStore() {
     get servers() {
       return servers;
     },
-    get activeView() {
-      return activeView;
+    get activeMode() {
+      return activeMode;
     },
     get activeServer() {
       return activeServer;
@@ -580,14 +605,14 @@ export function createCatalogStore() {
     get theme() {
       return theme;
     },
-    get layout() {
-      return layout;
+    get view() {
+      return view;
     },
     get locale() {
       return locale;
     },
-    get prefs() {
-      return prefs;
+    get settings() {
+      return settings;
     },
     get toastMessage() {
       return toastMessage;
@@ -617,11 +642,11 @@ export function createCatalogStore() {
       return filteredPluginItems;
     },
     initTheme,
-    initLayout,
+    initView,
     initLocale,
-    initPreferences,
-    updatePreferences,
-    resetPreferences,
+    initSettings,
+    updateSettings,
+    resetSettings,
     setLocale,
     syncDocumentTitle,
     load,
@@ -634,7 +659,7 @@ export function createCatalogStore() {
     resetFilters,
     setTheme,
     cycleTheme,
-    setLayout,
+    setView,
     copyServerPort,
     exportFiltered,
     dismissToast,

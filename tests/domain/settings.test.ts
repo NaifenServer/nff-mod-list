@@ -1,0 +1,38 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_USER_SETTINGS,
+  parseStoredUserSettings,
+  UserSettingsSchema,
+} from "../../src/domain/schema.js";
+
+describe("UserSettingsSchema and parseStoredUserSettings", () => {
+  it("returns default settings for null, empty, or corrupt JSON", () => {
+    expect(parseStoredUserSettings(null)).toEqual(DEFAULT_USER_SETTINGS);
+    expect(parseStoredUserSettings("")).toEqual(DEFAULT_USER_SETTINGS);
+    expect(parseStoredUserSettings("{broken json")).toEqual(DEFAULT_USER_SETTINGS);
+    expect(parseStoredUserSettings("[]")).toEqual(DEFAULT_USER_SETTINGS);
+  });
+
+  it("fills missing fields with defaults for partial stored objects", () => {
+    const parsed = parseStoredUserSettings(
+      JSON.stringify({
+        listDensity: "compact",
+        showModIcons: false,
+        platformLinksVisibility: "always",
+      }),
+    );
+    expect(parsed).toEqual({
+      ...DEFAULT_USER_SETTINGS,
+      listDensity: "compact",
+      showModIcons: false,
+      platformLinksVisibility: "always",
+    });
+  });
+
+  it("falls back to defaults when an enum field has an invalid value", () => {
+    expect(parseStoredUserSettings(JSON.stringify({ listDensity: "ultra-tiny" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+    expect(UserSettingsSchema.safeParse({ motionMode: "turbo" }).success).toBe(false);
+  });
+});

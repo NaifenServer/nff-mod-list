@@ -245,11 +245,11 @@ export type CommandCategory = (typeof COMMAND_CATEGORY_ORDER)[number];
 
 export type SortDir = "asc" | "desc";
 export type ThemeMode = "light" | "dark" | "auto";
-export const PAGE_LAYOUT_IDS = ["default"] as const;
-export type PageLayout = (typeof PAGE_LAYOUT_IDS)[number];
+export const PAGE_VIEW_IDS = ["list"] as const;
+export type PageView = (typeof PAGE_VIEW_IDS)[number];
 
-export function isPageLayout(value: string): value is PageLayout {
-  return (PAGE_LAYOUT_IDS as readonly string[]).includes(value);
+export function isPageView(value: string): value is PageView {
+  return (PAGE_VIEW_IDS as readonly string[]).includes(value);
 }
 
 export const DescriptionLinesSchema = z.enum(["2-lines", "1-line", "hidden"]);
@@ -264,7 +264,7 @@ export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySche
 export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
 export type MotionMode = z.infer<typeof MotionModeSchema>;
 
-export const UserPreferencesSchema = z.object({
+export const UserSettingsSchema = z.object({
   keyboardShortcuts: z.boolean().default(true),
   motionMode: MotionModeSchema.default("system"),
   showSecondaryName: z.boolean().default(true),
@@ -280,18 +280,18 @@ export const UserPreferencesSchema = z.object({
   showSearchFallbacks: z.boolean().default(true),
 });
 
-export type UserPreferences = z.infer<typeof UserPreferencesSchema>;
+export type UserSettings = z.infer<typeof UserSettingsSchema>;
 
-export const DEFAULT_USER_PREFERENCES: UserPreferences = UserPreferencesSchema.parse({});
+export const DEFAULT_USER_SETTINGS: UserSettings = UserSettingsSchema.parse({});
 
-export function parseStoredUserPreferences(raw: string | null): UserPreferences {
-  if (!raw) return { ...DEFAULT_USER_PREFERENCES };
+export function parseStoredUserSettings(raw: string | null): UserSettings {
+  if (!raw) return { ...DEFAULT_USER_SETTINGS };
   try {
     const parsed: unknown = JSON.parse(raw);
-    const result = UserPreferencesSchema.safeParse(parsed);
-    return result.success ? result.data : { ...DEFAULT_USER_PREFERENCES };
+    const result = UserSettingsSchema.safeParse(parsed);
+    return result.success ? result.data : { ...DEFAULT_USER_SETTINGS };
   } catch {
-    return { ...DEFAULT_USER_PREFERENCES };
+    return { ...DEFAULT_USER_SETTINGS };
   }
 }
 

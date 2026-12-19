@@ -122,7 +122,7 @@ describe("locale detection and formatting", () => {
   });
 
   it("translates both English base and legacy Chinese sideDetail strings", () => {
-    expect(translateSideDetail("Manual override", "zh-CN")).toBe("人工覆写");
+    expect(translateSideDetail("Manual override", "zh-CN")).toBe("手动覆写");
     expect(translateSideDetail("人工覆写", "en")).toBe("Manual override");
     expect(translateSideDetail("Inferred from JAR metadata", "zh-CN")).toBe("JAR元数据推断");
     expect(translateSideDetail("JAR元数据推断", "en")).toBe("Inferred from JAR metadata");
@@ -130,9 +130,7 @@ describe("locale detection and formatting", () => {
     expect(translateSideDetail("Side unverified", "zh-CN")).toBe("未知端侧");
     expect(translateSideDetail("待确认端侧", "en")).toBe("Unknown");
     expect(translateSideDetail("Unknown", "zh-CN")).toBe("未知端侧");
-    expect(translateSideDetail("Paper plugin: server-only", "zh-CN")).toBe(
-      "Paper 插件：仅服务端运行",
-    );
+    expect(translateSideDetail("Paper plugin: server-only", "zh-CN")).toBe("Paper插件：仅服务端");
     expect(translateSideDetail("Paper 插件：仅服务端运行", "en")).toBe("Paper plugin: server-only");
     expect(translateSideDetail("Modrinth: client=required, server=required", "zh-CN")).toBe(
       "Modrinth: client=required, server=required",

@@ -83,8 +83,8 @@
         {t(store.locale, "sidebar.servers")}
       </h2>
       <ul class="space-y-1">
-        {#if store.paletteQuery.trim().length > 0 || store.activeView === "filter"}
-          {@const filterActive = store.activeView === "filter"}
+        {#if store.paletteQuery.trim().length > 0 || store.activeMode === "filter"}
+          {@const filterActive = store.activeMode === "filter"}
           <li>
             <div
               class={[
@@ -128,8 +128,8 @@
         {/if}
 
         {#each store.servers as srv (srv.id)}
-          {@const active = store.activeView === "server" && store.activeServer?.id === srv.id}
-          {@const inFilterView = store.activeView === "filter"}
+          {@const active = store.activeMode === "server" && store.activeServer?.id === srv.id}
+          {@const inFilterView = store.activeMode === "filter"}
           {@const filterMatchCount = store.filterViewServerMatchCounts[srv.id] ?? 0}
           {@const hybrid = isHybridServer(srv)}
           {@const loaders = getServerLoaders(srv)}
@@ -288,7 +288,7 @@
           </span>
           <span class="font-mono text-[0.6875rem] text-muted-foreground">
             {
-              store.activeView === "filter"
+              store.activeMode === "filter"
               ? store.filterViewPool.length
               : (store.activeServer?.mods.length ?? 0)
             }
@@ -324,7 +324,7 @@
         <div class="flex items-center justify-between px-1">
           <h2 class="text-[0.6875rem] font-medium text-muted-foreground">
             {
-              store.activeView === "filter" || store.isActiveHybrid
+              store.activeMode === "filter" || store.isActiveHybrid
               ? t(store.locale, "sidebar.categories")
               : t(store.locale, "sidebar.modCategories")
             }
@@ -362,7 +362,7 @@
     {/if}
   </div>
 
-  <!-- Webpage Footer Triggers -->
+  <!-- Sidebar Footer Triggers -->
   <div class="shrink-0 space-y-1.5 border-t pt-3">
     {#if onOpenCommandPalette}
       <button

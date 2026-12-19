@@ -86,7 +86,7 @@ export interface PaletteItem {
   primaryText: string;
   /** Optional muted secondary label (`text-muted-foreground`); never filled by Tab / ArrowRight. */
   secondaryText?: string;
-  badgeText?: string;
+  trailingText?: string;
   active?: boolean;
   disabled?: boolean;
   iconKey:
@@ -601,7 +601,7 @@ function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): Pa
         groupId: "actions",
         kind: "action",
         primaryText: exportTextLabel,
-        badgeText: String(ctx.filteredCount),
+        trailingText: String(ctx.filteredCount),
         disabled: ctx.filteredCount === 0,
         iconKey: "export-txt",
         fillRule: "primary",
@@ -616,7 +616,7 @@ function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): Pa
         groupId: "actions",
         kind: "action",
         primaryText: exportMarkdownLabel,
-        badgeText: String(ctx.filteredCount),
+        trailingText: String(ctx.filteredCount),
         disabled: ctx.filteredCount === 0,
         iconKey: "export-md",
         fillRule: "primary",
@@ -636,15 +636,7 @@ function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): Pa
         fillValue: settingsLabel,
         execute: { type: "action", action: "open-settings" },
       },
-      keywords: [
-        "settings",
-        "preferences",
-        "layout",
-        "language",
-        "设置",
-        "网页设置",
-        settingsLabel,
-      ],
+      keywords: ["settings", "view", "language", "设置", "视图", settingsLabel],
     },
     {
       item: {
@@ -765,14 +757,18 @@ function buildFilterFacetItems(
     matchesSearchTerms(filterTerm, [facetLabel(ctx.locale, facet), ...FIELD_ALIAS_LIST[facet]]),
   ).map((facet) => {
     const label = facetLabel(ctx.locale, facet);
-    let badgeText: string | undefined;
-    if (facet === "server") badgeText = String(ctx.servers.length);
-    else if (facet === "side") badgeText = String(SIDE_FACET_ORDER.length);
-    else if (facet === "category") badgeText = String(ctx.availableCategories.length);
+    let trailingText: string | undefined;
+    if (facet === "server") trailingText = String(ctx.servers.length);
+    else if (facet === "side") trailingText = String(SIDE_FACET_ORDER.length);
+    else if (facet === "category") trailingText = String(ctx.availableCategories.length);
     else if (facet === "mod") {
-      badgeText = String((ctx.activeServer?.mods ?? []).filter((m) => m.kind !== "plugin").length);
+      trailingText = String(
+        (ctx.activeServer?.mods ?? []).filter((m) => m.kind !== "plugin").length,
+      );
     } else if (facet === "plugin") {
-      badgeText = String((ctx.activeServer?.mods ?? []).filter((m) => m.kind === "plugin").length);
+      trailingText = String(
+        (ctx.activeServer?.mods ?? []).filter((m) => m.kind === "plugin").length,
+      );
     }
 
     return {
@@ -781,7 +777,7 @@ function buildFilterFacetItems(
       kind: "filter-facet" as const,
       queryTarget: { kind: "filter-facet", facet },
       primaryText: label,
-      badgeText,
+      trailingText,
       iconKey: facet,
       ...buildFacetColonFillMetadata(label, prefixBefore),
     };
@@ -811,7 +807,7 @@ function buildFilterValueItems(
           queryTarget: { kind: "filter-value" as const, facet: "server" as const, value: srv.name },
           primaryText: srv.name,
           secondaryText: `${srv.loader} / MC ${srv.mcVersion}`,
-          badgeText: String(srv.mods.length),
+          trailingText: String(srv.mods.length),
           active: ctx.activeServer?.id === srv.id,
           iconKey: "server" as const,
           fillRule: "facet-value" as const,
@@ -833,7 +829,7 @@ function buildFilterValueItems(
         kind: "filter-value" as const,
         queryTarget: { kind: "filter-value" as const, facet: "side" as const, value: label },
         primaryText: label,
-        badgeText: String(ctx.sideCounts[side]),
+        trailingText: String(ctx.sideCounts[side]),
         active: ctx.sideFilters.includes(side),
         iconKey: "side" as const,
         fillRule: "facet-value" as const,
@@ -858,7 +854,7 @@ function buildFilterValueItems(
             value: cat.label,
           },
           primaryText: cat.label,
-          badgeText: String(cat.count),
+          trailingText: String(cat.count),
           active: ctx.categoryFilters.includes(cat.id),
           iconKey: "category" as const,
           fillRule: "facet-value" as const,
@@ -885,7 +881,7 @@ function buildFilterValueItems(
       queryTarget: { kind: "filter-value", facet, value: "*" },
       primaryText: allLabel,
       secondaryText: `${keyPrefix}:*`,
-      badgeText: String(mods.length),
+      trailingText: String(mods.length),
       iconKey: facet,
       fillRule: "facet-value",
       fillValue: "*",
@@ -930,7 +926,7 @@ function buildModItem(mod: ModItem, groupId: string, locale: Locale): PaletteIte
     kind: "mod",
     primaryText: primary,
     secondaryText: secondary,
-    badgeText: best.direct
+    trailingText: best.direct
       ? best.label
       : t(locale, "palette.searchSuffix", { platform: best.label }),
     iconKey: mod.kind === "plugin" ? "plugin" : "mod",

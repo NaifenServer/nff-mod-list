@@ -23,11 +23,11 @@
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
   import { preloadRemoteFonts } from "./ui/shared/fonts.js";
-  import { setModDisplayPrefs } from "./ui/shared/modDisplayPrefs.js";
+  import { setModDisplaySettings } from "./ui/shared/modDisplaySettings.js";
   import { installDelegatedTooltips } from "./ui/shared/tooltip.js";
 
   const store = createCatalogStore();
-  setModDisplayPrefs(() => store.prefs);
+  setModDisplaySettings(() => store.settings);
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let filterViewRef = $state<{ focusSearch: () => void } | null>(null);
   let settingsOpen = $state(false);
@@ -47,7 +47,7 @@
         target.tagName === "SELECT" ||
         target.isContentEditable);
 
-    if (!store.prefs.keyboardShortcuts) return;
+    if (!store.settings.keyboardShortcuts) return;
 
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !settingsOpen) {
       event.preventDefault();
@@ -65,7 +65,7 @@
       !commandPaletteOpen
     ) {
       event.preventDefault();
-      if (store.activeView === "filter") {
+      if (store.activeMode === "filter") {
         filterViewRef?.focusSearch();
         return;
       }
@@ -119,8 +119,8 @@
     const cleanupTooltips = installDelegatedTooltips(document.body);
     store.initLocale();
     const cleanupTheme = store.initTheme();
-    store.initLayout();
-    store.initPreferences();
+    store.initView();
+    store.initSettings();
     void store.load().then(() => {
       if (store.catalog) {
         void preloadRemoteFonts(store.catalog);
@@ -165,7 +165,7 @@
       />
 
       <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
-        {#if store.activeView === "filter"}
+        {#if store.activeMode === "filter"}
           <FilterView
             bind:this={filterViewRef}
             {store}

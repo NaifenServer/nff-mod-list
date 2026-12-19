@@ -1,11 +1,11 @@
 <script lang="ts">
-  export type LayoutPreviewId = "default" | "table" | "pixel";
+  export type ViewPreviewId = "list" | "table" | "pixel";
 
   let {
-    layoutId,
+    viewId,
     size = "compact",
   }: {
-    layoutId: LayoutPreviewId;
+    viewId: ViewPreviewId;
     size?: "compact" | "wide";
   } = $props();
 
@@ -35,7 +35,7 @@
     size === "wide" ? "h-24" : "h-20",
   ].join(" ")}
 >
-  {#if layoutId === "default"}
+  {#if viewId === "list"}
     <div class="flex h-full w-full bg-background">
       <div class="flex w-[28%] shrink-0 flex-col justify-between border-r border-border bg-muted/45 p-2">
         <div class="space-y-1">
@@ -78,7 +78,7 @@
         {/each}
       </div>
     </div>
-  {:else if layoutId === "table"}
+  {:else if viewId === "table"}
     <div class="flex h-full w-full flex-col justify-between bg-background">
       <div class="flex-1 overflow-hidden">
         <div class="grid grid-cols-12 items-center gap-1 border-b border-border bg-muted/60 px-2 py-1.5">

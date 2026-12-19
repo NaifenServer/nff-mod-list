@@ -33,9 +33,9 @@
   import * as Select from "../shadcn/select/index.js";
   import { Switch } from "../shadcn/switch/index.js";
   import { isMacPlatform } from "../shared/platform.js";
-  import { PAGE_LAYOUTS } from "../layouts/registry.js";
-  import LayoutPreviewGraphic, { type LayoutPreviewId } from "./LayoutPreviewGraphic.svelte";
+  import { PAGE_VIEWS } from "../views/registry.js";
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
+  import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
 
   type SectionId = "general" | "appearance" | "display" | "shortcuts";
   type TransitionPhase = "modal" | "exiting-modal" | "entering-modal" | "dock" | "exiting-dock";
@@ -80,7 +80,7 @@
       id: "appearance",
       label: t(store.locale, "settings.navAppearance"),
       keywords:
-        "theme light dark follow system layout list data table pixel inventory motion animations 主题 布局 列表 表格 像素 动画",
+        "theme light dark follow system view list data table pixel inventory motion 主题 视图 列表 表格 像素 动画",
     },
     {
       id: "display",
@@ -137,36 +137,36 @@
     navItems.find((item) => item.id === activeSection) ?? navItems[0],
   );
 
-  const layoutCards = $derived.by<
+  const viewCards = $derived.by<
     Array<{
-      id: LayoutPreviewId;
+      id: ViewPreviewId;
       label: string;
       desc: string;
       comingSoon?: boolean;
     }>
   >(() => {
-    const registered = PAGE_LAYOUTS.map((opt) => ({
-      id: opt.id as LayoutPreviewId,
+    const registered = PAGE_VIEWS.map((opt) => ({
+      id: opt.id as ViewPreviewId,
       label: t(store.locale, opt.labelKey),
       desc: t(store.locale, opt.descKey),
     }));
     const registeredIds = new Set(registered.map((item) => item.id));
     const upcoming: Array<{
-      id: LayoutPreviewId;
+      id: ViewPreviewId;
       label: string;
       desc: string;
       comingSoon: boolean;
     }> = [
       {
         id: "table",
-        label: t(store.locale, "layout.tableLabel"),
-        desc: t(store.locale, "layout.tableDesc"),
+        label: t(store.locale, "view.tableLabel"),
+        desc: t(store.locale, "view.tableDesc"),
         comingSoon: true,
       },
       {
         id: "pixel",
-        label: t(store.locale, "layout.pixelLabel"),
-        desc: t(store.locale, "layout.pixelDesc"),
+        label: t(store.locale, "view.pixelLabel"),
+        desc: t(store.locale, "view.pixelDesc"),
         comingSoon: true,
       },
     ];
@@ -174,8 +174,8 @@
   });
 
   function shouldSkipAnimation(): boolean {
-    if (store.prefs.motionMode === "reduce") return true;
-    if (store.prefs.motionMode === "standard") return false;
+    if (store.settings.motionMode === "reduce") return true;
+    if (store.settings.motionMode === "standard") return false;
     return (
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -299,20 +299,20 @@
         {t(store.locale, "settings.showSecondaryName")}
       </span>
       <Switch
-        checked={store.prefs.showSecondaryName}
-        onCheckedChange={(v) => store.updatePreferences({ showSecondaryName: v })}
+        checked={store.settings.showSecondaryName}
+        onCheckedChange={(v) => store.updateSettings({ showSecondaryName: v })}
         aria-label={t(store.locale, "settings.showSecondaryName")}
       />
     </div>
 
     <div class={["flex items-center justify-between gap-3 px-3.5", compact ? "py-2" : "py-3"].join(" ")}>
       <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showMissingZh")}
+        {t(store.locale, "settings.showMissingZhBadge")}
       </span>
       <Switch
-        checked={store.prefs.showMissingZhBadge}
-        onCheckedChange={(v) => store.updatePreferences({ showMissingZhBadge: v })}
-        aria-label={t(store.locale, "settings.showMissingZh")}
+        checked={store.settings.showMissingZhBadge}
+        onCheckedChange={(v) => store.updateSettings({ showMissingZhBadge: v })}
+        aria-label={t(store.locale, "settings.showMissingZhBadge")}
       />
     </div>
 
@@ -322,8 +322,8 @@
       </span>
       <Select.Root
         type="single"
-        value={store.prefs.descriptionLines}
-        onValueChange={(v) => store.updatePreferences({ descriptionLines: v as DescriptionLines })}
+        value={store.settings.descriptionLines}
+        onValueChange={(v) => store.updateSettings({ descriptionLines: v as DescriptionLines })}
       >
         <Select.Trigger
           size={compact ? "sm" : "default"}
@@ -332,9 +332,9 @@
         >
           <span>
             {
-              store.prefs.descriptionLines === "1-line"
+              store.settings.descriptionLines === "1-line"
               ? t(store.locale, "settings.descOneLine")
-              : store.prefs.descriptionLines === "hidden"
+              : store.settings.descriptionLines === "hidden"
                 ? t(store.locale, "settings.descHidden")
                 : t(store.locale, "settings.descTwoLines")
             }
@@ -380,8 +380,8 @@
       </span>
       <Select.Root
         type="single"
-        value={store.prefs.listDensity}
-        onValueChange={(v) => store.updatePreferences({ listDensity: v as ListDensity })}
+        value={store.settings.listDensity}
+        onValueChange={(v) => store.updateSettings({ listDensity: v as ListDensity })}
       >
         <Select.Trigger
           size={compact ? "sm" : "default"}
@@ -390,7 +390,7 @@
         >
           <span>
             {
-              store.prefs.listDensity === "compact"
+              store.settings.listDensity === "compact"
               ? t(store.locale, "settings.densityCompact")
               : t(store.locale, "settings.densityComfortable")
             }
@@ -408,8 +408,8 @@
         {t(store.locale, "settings.showModIcons")}
       </span>
       <Switch
-        checked={store.prefs.showModIcons}
-        onCheckedChange={(v) => store.updatePreferences({ showModIcons: v })}
+        checked={store.settings.showModIcons}
+        onCheckedChange={(v) => store.updateSettings({ showModIcons: v })}
         aria-label={t(store.locale, "settings.showModIcons")}
       />
     </div>
@@ -419,8 +419,8 @@
         {t(store.locale, "settings.showVersion")}
       </span>
       <Switch
-        checked={store.prefs.showVersion}
-        onCheckedChange={(v) => store.updatePreferences({ showVersion: v })}
+        checked={store.settings.showVersion}
+        onCheckedChange={(v) => store.updateSettings({ showVersion: v })}
         aria-label={t(store.locale, "settings.showVersion")}
       />
     </div>
@@ -430,8 +430,8 @@
         {t(store.locale, "settings.showSideBadges")}
       </span>
       <Switch
-        checked={store.prefs.showSideBadges}
-        onCheckedChange={(v) => store.updatePreferences({ showSideBadges: v })}
+        checked={store.settings.showSideBadges}
+        onCheckedChange={(v) => store.updateSettings({ showSideBadges: v })}
         aria-label={t(store.locale, "settings.showSideBadges")}
       />
     </div>
@@ -441,8 +441,8 @@
         {t(store.locale, "settings.showCategories")}
       </span>
       <Switch
-        checked={store.prefs.showCategories}
-        onCheckedChange={(v) => store.updatePreferences({ showCategories: v })}
+        checked={store.settings.showCategories}
+        onCheckedChange={(v) => store.updateSettings({ showCategories: v })}
         aria-label={t(store.locale, "settings.showCategories")}
       />
     </div>
@@ -452,8 +452,8 @@
         {t(store.locale, "settings.showFilenames")}
       </span>
       <Switch
-        checked={store.prefs.showFilenames}
-        onCheckedChange={(v) => store.updatePreferences({ showFilenames: v })}
+        checked={store.settings.showFilenames}
+        onCheckedChange={(v) => store.updateSettings({ showFilenames: v })}
         aria-label={t(store.locale, "settings.showFilenames")}
       />
     </div>
@@ -468,9 +468,9 @@
       </span>
       <Select.Root
         type="single"
-        value={store.prefs.platformLinksVisibility}
+        value={store.settings.platformLinksVisibility}
         onValueChange={(v) =>
-        store.updatePreferences({ platformLinksVisibility: v as PlatformLinksVisibility })}
+        store.updateSettings({ platformLinksVisibility: v as PlatformLinksVisibility })}
       >
         <Select.Trigger
           size={compact ? "sm" : "default"}
@@ -479,9 +479,9 @@
         >
           <span>
             {
-              store.prefs.platformLinksVisibility === "always"
+              store.settings.platformLinksVisibility === "always"
               ? t(store.locale, "settings.linksAlways")
-              : store.prefs.platformLinksVisibility === "hidden"
+              : store.settings.platformLinksVisibility === "hidden"
                 ? t(store.locale, "settings.linksHidden")
                 : t(store.locale, "settings.linksOnHover")
             }
@@ -499,17 +499,17 @@
       class={[
         "flex items-center justify-between gap-3 px-3.5",
         compact ? "py-2" : "py-3",
-        store.prefs.platformLinksVisibility === "hidden" ? "opacity-55" : "",
+        store.settings.platformLinksVisibility === "hidden" ? "opacity-55" : "",
       ].join(" ")}
     >
       <span class="text-xs font-medium text-foreground">
-        {t(store.locale, "settings.showFallbacks")}
+        {t(store.locale, "settings.showSearchFallbacks")}
       </span>
       <Switch
-        disabled={store.prefs.platformLinksVisibility === "hidden"}
-        checked={store.prefs.showSearchFallbacks}
-        onCheckedChange={(v) => store.updatePreferences({ showSearchFallbacks: v })}
-        aria-label={t(store.locale, "settings.showFallbacks")}
+        disabled={store.settings.platformLinksVisibility === "hidden"}
+        checked={store.settings.showSearchFallbacks}
+        onCheckedChange={(v) => store.updateSettings({ showSearchFallbacks: v })}
+        aria-label={t(store.locale, "settings.showSearchFallbacks")}
       />
     </div>
   </div>
@@ -553,7 +553,7 @@
           {#if filteredNavItems.length > 0}
             <div class="space-y-1">
               <div class="px-2 py-1 text-[0.6875rem] font-semibold text-muted-foreground">
-                {t(store.locale, "settings.groupPreferences")}
+                {t(store.locale, "settings.groupSettings")}
               </div>
               <ul class="flex flex-row gap-1 md:flex-col md:gap-0.5">
                 {#each filteredNavItems as item (item.id)}
@@ -659,8 +659,8 @@
                       </button>
                     </div>
                     <Switch
-                      checked={store.prefs.keyboardShortcuts}
-                      onCheckedChange={(v) => store.updatePreferences({ keyboardShortcuts: v })}
+                      checked={store.settings.keyboardShortcuts}
+                      onCheckedChange={(v) => store.updateSettings({ keyboardShortcuts: v })}
                       aria-label={t(store.locale, "settings.shortcuts")}
                     />
                   </div>
@@ -684,7 +684,7 @@
                     <Button
                       variant="destructive"
                       size="sm"
-                      onclick={() => store.resetPreferences()}
+                      onclick={() => store.resetSettings()}
                     >
                       <RotateCcw aria-hidden="true" />
                       <span>{t(store.locale, "settings.resetButton")}</span>
@@ -736,19 +736,19 @@
 
               <section class="space-y-2">
                 <h3 class="text-xs font-medium text-foreground">
-                  {t(store.locale, "settings.subLayout")}
+                  {t(store.locale, "settings.subView")}
                 </h3>
                 <div class="rounded-xl border bg-card/50 p-4">
                   <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                    {#each layoutCards as card (card.id)}
-                      {@const active = store.layout === card.id}
+                    {#each viewCards as card (card.id)}
+                      {@const active = store.view === card.id}
                       <button
                         type="button"
                         disabled={card.comingSoon}
                         onclick={() =>
                         !card.comingSoon &&
-                        card.id === "default" &&
-                        store.setLayout(card.id)}
+                        card.id === "list" &&
+                        store.setView(card.id)}
                         aria-pressed={active}
                         class={[
                           "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors",
@@ -760,7 +760,7 @@
                         ].join(" ")}
                       >
                         <div class={card.comingSoon ? "grayscale-[0.35]" : ""}>
-                          <LayoutPreviewGraphic layoutId={card.id} />
+                          <ViewPreviewGraphic viewId={card.id} />
                         </div>
                         <div class="space-y-1">
                           <div class="flex items-center justify-between gap-1.5">
@@ -793,22 +793,22 @@
                 <div class="rounded-xl border bg-card/50 px-4 py-3">
                   <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                     <span class="text-xs font-medium text-foreground">
-                      {t(store.locale, "settings.motion")}
+                      {t(store.locale, "settings.motionMode")}
                     </span>
                     <Select.Root
                       type="single"
-                      value={store.prefs.motionMode}
-                      onValueChange={(v) => store.updatePreferences({ motionMode: v as MotionMode })}
+                      value={store.settings.motionMode}
+                      onValueChange={(v) => store.updateSettings({ motionMode: v as MotionMode })}
                     >
                       <Select.Trigger
                         class="w-full sm:w-44"
-                        aria-label={t(store.locale, "settings.motion")}
+                        aria-label={t(store.locale, "settings.motionMode")}
                       >
                         <span>
                           {
-                            store.prefs.motionMode === "reduce"
+                            store.settings.motionMode === "reduce"
                             ? t(store.locale, "settings.motionReduce")
-                            : store.prefs.motionMode === "standard"
+                            : store.settings.motionMode === "standard"
                               ? t(store.locale, "settings.motionStandard")
                               : t(store.locale, "settings.motionSystem")
                           }
@@ -842,7 +842,7 @@
 
               <section class="space-y-2">
                 <h3 class="text-xs font-medium text-foreground">
-                  {t(store.locale, "settings.subEntryElements")}
+                  {t(store.locale, "settings.subRowElements")}
                 </h3>
                 {@render modDisplayElementControls(false)}
               </section>
@@ -1007,7 +1007,7 @@
         </div>
         <div class="settingsDockColIn space-y-1.5" style="animation-delay: 65ms;">
           <h3 class="text-[0.6875rem] font-semibold text-muted-foreground">
-            {t(store.locale, "settings.subEntryElements")}
+            {t(store.locale, "settings.subRowElements")}
           </h3>
           {@render modDisplayElementControls(true)}
         </div>
