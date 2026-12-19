@@ -339,7 +339,7 @@
     animation: dialogOverlayFadeOut 100ms ease-in forwards;
   }
 
-  .dialogContent[data-state="open"] {
+  .dialogContent[data-state="open"]:not(.settingsModalSettled) {
     animation: dialogContentIn 160ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 

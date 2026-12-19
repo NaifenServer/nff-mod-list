@@ -54,6 +54,7 @@
   let activeSection = $state<SectionId>("general");
   let searchQuery = $state("");
   let phase = $state<TransitionPhase>("modal");
+  let modalReturnedFromDock = $state(false);
   let previewButtonRef = $state<HTMLButtonElement | null>(null);
   let backButtonRef = $state<HTMLButtonElement | null>(null);
   let phaseTimer: ReturnType<typeof setTimeout> | undefined;
@@ -131,6 +132,7 @@
       clearPhaseTimer();
       previewDockOpen = false;
       phase = "modal";
+      modalReturnedFromDock = false;
     }
   });
 
@@ -204,12 +206,14 @@
     clearPhaseTimer();
     previewDockOpen = false;
     if (shouldSkipAnimation()) {
+      modalReturnedFromDock = false;
       phase = "modal";
       void tick().then(() => previewButtonRef?.focus());
       return;
     }
     phase = "exiting-dock";
     phaseTimer = setTimeout(() => {
+      modalReturnedFromDock = true;
       phase = "entering-modal";
       void tick().then(() => previewButtonRef?.focus());
       phaseTimer = setTimeout(() => {
@@ -223,6 +227,7 @@
     clearPhaseTimer();
     previewDockOpen = false;
     phase = "modal";
+    modalReturnedFromDock = false;
     open = false;
   }
 
@@ -240,7 +245,9 @@
       ? "settingsModalOut pointer-events-none"
       : phase === "entering-modal"
         ? "settingsModalIn"
-        : "",
+        : modalReturnedFromDock
+          ? "settingsModalSettled"
+          : "",
   );
 
   const dockAnimClass = $derived(
