@@ -268,7 +268,7 @@ export const UserSettingsSchema = z.object({
   keyboardShortcuts: z.boolean().default(true),
   motionMode: MotionModeSchema.default("system"),
   showSecondaryName: z.boolean().default(true),
-  showMissingZhBadge: z.boolean().default(true),
+  showMissingZhBadge: z.boolean().default(false),
   descriptionLines: DescriptionLinesSchema.default("2-lines"),
   listDensity: ListDensitySchema.default("comfortable"),
   showModIcons: z.boolean().default(true),

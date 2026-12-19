@@ -29,6 +29,14 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     });
   });
 
+  it("defaults the missing zh-CN badge to off and preserves explicit values", () => {
+    expect(DEFAULT_USER_SETTINGS.showMissingZhBadge).toBe(false);
+    expect(parseStoredUserSettings("{}").showMissingZhBadge).toBe(false);
+    expect(
+      parseStoredUserSettings(JSON.stringify({ showMissingZhBadge: true })).showMissingZhBadge,
+    ).toBe(true);
+  });
+
   it("falls back to defaults when an enum field has an invalid value", () => {
     expect(parseStoredUserSettings(JSON.stringify({ listDensity: "ultra-tiny" }))).toEqual(
       DEFAULT_USER_SETTINGS,
