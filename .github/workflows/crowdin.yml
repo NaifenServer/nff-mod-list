@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "src/i18n/locales/en.json"
+      - "src/i18n/locales/*.json"
       - "crowdin.yml"
       - ".github/workflows/crowdin.yml"
   schedule:
@@ -30,7 +30,8 @@ jobs:
         uses: crowdin/github-action@v3
         with:
           upload_sources: true
-          upload_translations: false
+          upload_translations: true
+          auto_approve_imported: false
           download_translations: true
           commit_message: "chore(i18n): update Crowdin translations"
           localization_branch_name: l10n_main
@@ -42,7 +43,7 @@ jobs:
 
             Automated Crowdin translation sync from `main`.
 
-            - Uploads source strings from `src/i18n/locales/en.json`
+            - Uploads source strings from `src/i18n/locales/en.json` and existing translations from `src/i18n/locales/*.json`
             - Downloads translations from Crowdin into `src/i18n/locales/`
 
             ## Review notes
