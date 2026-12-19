@@ -64,6 +64,7 @@
     "linksAlways": "Always visible",
     "linksHidden": "Hidden",
     "showSearchFallbacks": "Search fallback links",
+    "showSearchFallbacksHelp": "Show search link as fallback when no mod page link is available",
     "motionMode": "Motion mode",
     "motionSystem": "Follow system",
     "motionReduce": "Reduced",

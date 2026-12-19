@@ -460,6 +460,7 @@
 
     <SettingsRow
       label={t(store.locale, "settings.showSearchFallbacks")}
+      description={t(store.locale, "settings.showSearchFallbacksHelp")}
       {compact}
       dimmed={store.settings.platformLinksVisibility === "hidden"}
     >

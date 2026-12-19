@@ -64,6 +64,7 @@
     "linksAlways": "始终显示",
     "linksHidden": "隐藏",
     "showSearchFallbacks": "搜索回退链接",
+    "showSearchFallbacksHelp": "没有模组页面链接时，显示搜索链接作为回退。",
     "motionMode": "动画模式",
     "motionSystem": "跟随系统",
     "motionReduce": "减弱动画",
