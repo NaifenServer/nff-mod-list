@@ -727,6 +727,147 @@ describe("Cloudflare Worker routes", () => {
     expect(await rebuild.json()).toMatchObject({ status: "rebuilt", serverCount: 3 });
   });
 
+  it("reads one raw inventory with per-item kinds as a hybrid server and ignores stale split files", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/v2/version_files")) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    await bucket.put(
+      "raw/HybridOne-mods.json",
+      JSON.stringify({
+        serverId: "HybridOne-mods",
+        inventoryHash: "legacy-hybrid-mods-0001",
+        scannedAt: "2026-12-09T00:00:00Z",
+        mods: [
+          {
+            filename: "stale-mod.jar",
+            sizeBytes: 10,
+            sha512: "5".repeat(128),
+            murmur2: 50,
+            jarMeta: {
+              loaderHint: "forge",
+              modId: "stale-mod",
+              displayName: "Stale Mod",
+              version: "0.1.0",
+              description: null,
+              sideHint: "unknown",
+            },
+          },
+        ],
+      }),
+    );
+    await bucket.put(
+      "raw/HybridOne-plugins.json",
+      JSON.stringify({
+        serverId: "HybridOne-plugins",
+        inventoryHash: "legacy-hybrid-plugins-0001",
+        scannedAt: "2026-12-09T01:00:00Z",
+        mods: [
+          {
+            filename: "StalePlugin.jar",
+            sizeBytes: 20,
+            sha512: "4".repeat(128),
+            murmur2: 40,
+            jarMeta: {
+              loaderHint: "paper",
+              modId: "staleplugin",
+              displayName: "Stale Plugin",
+              version: "0.1.0",
+              description: null,
+              sideHint: "unknown",
+            },
+          },
+        ],
+      }),
+    );
+
+    const modFile = {
+      kind: "mod" as const,
+      filename: "forge-mod.jar",
+      sizeBytes: 100,
+      sha512: "6".repeat(128),
+      murmur2: 61,
+      jarMeta: {
+        loaderHint: "forge" as const,
+        modId: "forge-mod",
+        displayName: "Forge Mod",
+        version: "1.0.0",
+        description: null,
+        sideHint: "unknown" as const,
+      },
+    };
+    const pluginFile = {
+      kind: "plugin" as const,
+      filename: "EssentialsX.jar",
+      sizeBytes: 200,
+      sha512: "7".repeat(128),
+      murmur2: 71,
+      jarMeta: {
+        loaderHint: "paper" as const,
+        modId: "essentialsx",
+        displayName: "EssentialsX",
+        version: "2.19.7",
+        description: null,
+        sideHint: "unknown" as const,
+      },
+    };
+    const syncResp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "HybridOne",
+          inventoryHash: "hybrid-one-0000000001",
+          scannedAt: "2026-12-10T01:00:00Z",
+          mods: [modFile, pluginFile],
+        }),
+      }),
+      env,
+    );
+    expect(syncResp.status).toBe(200);
+    expect(await syncResp.json()).toEqual({
+      status: "updated",
+      serverId: "HybridOne",
+      serverCount: 1,
+    });
+    fetchSpy.mockRestore();
+
+    const catalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        id: string;
+        loader: string;
+        loaders: Array<{ kind: string; name: string }>;
+        lastSyncedAt: string;
+        mods: Array<{ modId: string; kind: string; loader: string; side: string }>;
+      }>;
+    };
+    expect(catalog.servers).toHaveLength(1);
+    expect(catalog.servers[0]).toMatchObject({
+      id: "HybridOne",
+      loader: "Forge + Paper",
+      loaders: [
+        { kind: "mod", name: "Forge" },
+        { kind: "plugin", name: "Paper" },
+      ],
+      lastSyncedAt: "2026-12-10T01:00:00Z",
+    });
+    expect(catalog.servers[0]?.mods.map((m) => [m.kind, m.loader, m.side, m.modId])).toEqual([
+      ["mod", "Forge", "unknown", "forge-mod"],
+      ["plugin", "Paper", "server_only", "essentialsx"],
+    ]);
+  });
+
   it("auto-composes hybrid servers from -mods and -plugins inventories without config", async () => {
     const bucket = new MemoryR2Bucket();
     const env = makeEnv(bucket);

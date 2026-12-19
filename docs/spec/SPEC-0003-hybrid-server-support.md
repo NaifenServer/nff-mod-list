@@ -8,20 +8,20 @@
 
 ## 1. Overview & Scope
 
-Previously, a Hybrid Server running both a mod loader and a plugin platform (such as `ISG 1.3` running `Forge` + `Paper` on Minecraft `1.16.5`) had to be listed as two separate entries in the sidebar (`ISG1.3-mods` and `ISG1.3-plugins`) because each Host directory syncs a separate `RawInventory`.
+Previously, a Hybrid Server running both a mod loader and a plugin platform (such as `ISG 1.3` running `Forge` + `Paper` on Minecraft `1.16.5`) was modeled from separate `-mods` and `-plugins` directory snapshots, which risked split sidebar entries. Newer Host exporters emit one Raw Inventory per server folder with internal per-item `kind` tags; legacy directory-level snapshots remain compatible.
 
-This specification defines how multiple directory-level `RawInventory` snapshots are composed into a single `Server` in `PublishedCatalog` and presented in the web UI using the validated Variant C layout (grouped collapsible sections with hover/focus/active-revealed sidebar proportion bar).
+This specification defines how Raw Inventory snapshots are composed into a single `Server` in `PublishedCatalog` and presented in the web UI using the validated Variant C layout (grouped collapsible sections with hover/focus/active-revealed sidebar proportion bar).
 
 ### 1.1 In Scope
 
-- Multi-source `Server` declarations in `data/servers.jsonc` as optional overlays, plus automatic Worker grouping of `<base>-mods` and `<base>-plugins` raw inventories into one Hybrid Server when no explicit entry exists.
+- Multi-source `Server` declarations in `data/servers.jsonc` as optional overlays, worker-side derivation of per-kind sources from a single tagged inventory `<id>`, plus legacy grouping of `<base>-mods` and `<base>-plugins` raw inventories when no tagged single inventory exists.
 - Worker composition, unique item IDs, plugin `SideRequirement` defaults, and plugin link generation in `mergeServerCatalog` / `rebuildPublishedCatalog`.
 - Backward-compatible additive extensions to `PublishedCatalog` (`schemaVersion: 1`).
 - Frontend Hybrid Server presentation (sidebar neutral-to-colored hover/focus/active accents, unified header badges, quick-jump toolbar, and grouped collapsible Mod/Plugin sections).
 
 ### 1.2 Out of Scope
 
-- Changing the Host exporter (`mc-mod-metadata-exporter.exe`) or `POST /api/sync` single-directory payload contract.
+- Server-level exporter metadata such as Minecraft version, port, or server name (those remain `data/servers.jsonc` overlays). The internal per-item `kind` tag is part of the single-inventory export contract.
 - Breaking `schemaVersion: 1` compatibility for existing cached or published catalogs.
 
 ---
@@ -54,7 +54,7 @@ export const ServerConfigEntrySchema = z
 
 ### 2.1 `ISG 1.3` Migration Example
 
-In `data/servers.jsonc`, replace the separate `ISG1.3-mods` and `ISG1.3-plugins` entries with a single `ISG1.3` entry pointing at both existing `raw/<inventoryId>.json` snapshots:
+The current Host exporter scans both `mods/` and `plugins/` into one `raw/ISG1.3.json` snapshot whose items carry `kind: "mod"` or `kind: "plugin"`; keep the overlay minimal and let the Worker derive the Forge + Paper loader slices:
 
 ```jsonc
 {
@@ -62,17 +62,22 @@ In `data/servers.jsonc`, replace the separate `ISG1.3-mods` and `ISG1.3-plugins`
   "name": "ISG 1.3",
   "mcVersion": "1.16.5",
   "port": null,
-  "hidden": false,
-  "sources": [
-    { "inventoryId": "ISG1.3-mods", "kind": "mod", "loader": "Forge" },
-    { "inventoryId": "ISG1.3-plugins", "kind": "plugin", "loader": "Paper" }
-  ]
+  "hidden": false
 }
+```
+
+Legacy `raw/ISG1.3-mods.json` and `raw/ISG1.3-plugins.json` snapshots remain supported as a fallback, and an explicit `sources` array still overrides discovery when needed:
+
+```jsonc
+"sources": [
+  { "inventoryId": "ISG1.3-mods", "kind": "mod", "loader": "Forge" },
+  { "inventoryId": "ISG1.3-plugins", "kind": "plugin", "loader": "Paper" }
+]
 ```
 
 Pure single-loader servers keep the existing `"id"`, `"loader"` shorthand unchanged (normalized internally to a single implicit source `{ inventoryId: id, kind: "mod", loader }`).
 
-`data/servers.jsonc` is an optional overlay rather than a required allowlist: during `rebuildPublishedCatalog`, the Worker lists R2 `raw/` inventories and groups `<base>-mods` with `<base>-plugins` into a Hybrid Server `id = <base>` automatically. Explicit `sources` in `data/servers.jsonc` replace the discovered source list for that server id; omitted fields inherit discovered defaults.
+`data/servers.jsonc` is an optional overlay rather than a required allowlist: during `rebuildPublishedCatalog`, the Worker lists R2 `raw/` inventories and derives sources from a tagged single inventory first, falling back to grouping `<base>-mods` with `<base>-plugins` into a Hybrid Server `id = <base>`. Explicit `sources` in `data/servers.jsonc` replace the discovered source list for that server id; omitted fields inherit discovered defaults.
 
 ---
 
@@ -114,14 +119,15 @@ export const ServerCatalogSchema = z.object({
 
 ### 4.1 Multi-Source Loading in `rebuildPublishedCatalog`
 
-1. For each visible server (`!srv.hidden`), normalize its configured sources:
-   - If `srv.sources` is defined, iterate `srv.sources` in order.
-   - Otherwise, use `[{ inventoryId: srv.id, kind: "mod", loader: srv.loader }]`.
+1. For each visible server (`!srv.hidden`), normalize its sources:
+   - Explicit `srv.sources` wins when defined, iterated in order.
+   - Otherwise use the discovered sources: a tagged single inventory `raw/<srv.id>.json` yields one `mod` slice and/or one `plugin` slice (both referencing the same inventory id, with loaders inferred per kind), legacy `<srv.id>-mods`/`<srv.id>-plugins` inventories are a fallback, and an untagged single inventory uses `[{ inventoryId: srv.id, kind: inferred, loader }]` (default kind `"mod"`).
+   - When reading a raw inventory that has per-item `kind` tags, each source consumes only items matching `source.kind`; untagged legacy items belong to `source.kind`.
 2. Load `raw/<source.inventoryId>.json` from R2 (or `options.rawOverrides.get(source.inventoryId)`).
    - If an individual source's raw inventory is missing from R2, skip that missing source gracefully rather than failing the whole server.
    - If **no** source for a server has a raw inventory in R2, skip the server from `published/catalog.json` (matching existing behavior).
 3. Set `ServerCatalog.lastSyncedAt` to the latest (maximum) ISO timestamp across all loaded source inventories.
-4. Ensure `POST /api/sync` continues writing `raw/<request.serverId>.json` and invoking `rebuildPublishedCatalog`; syncing either `ISG1.3-mods` or `ISG1.3-plugins` automatically updates the composed `ISG1.3` entry.
+4. Ensure `POST /api/sync` continues writing `raw/<request.serverId>.json` and invoking `rebuildPublishedCatalog`; syncing a server's single hybrid inventory automatically updates its composed entry, and legacy syncs of `<base>-mods` or `<base>-plugins` still update the fallback composition when no tagged single inventory exists.
 
 ### 4.2 Entry Identity, Side Defaults & Links
 
@@ -206,6 +212,7 @@ Whenever a Hybrid Server's runtime kinds require color differentiation:
 - **Unit & Worker tests:**
   - Single-loader `servers.jsonc` entries normalize identically to before.
   - Multi-source `ISG1.3` composition merges `ISG1.3-mods` + `ISG1.3-plugins`, tolerates one missing source, assigns unique IDs, defaults plugin `side` to `server_only`, and uses plugin URLs.
+  - A single mixed raw inventory `raw/<id>.json` with per-item `kind` tags derives `mod` and `plugin` slices with per-kind loaders, filters items into the matching slices without duplication, and ignores stale legacy `<id>-mods`/`<id>-plugins` objects when the tagged single inventory exists.
 - **UI & Visual verification:**
   - Sidebar displays one `ISG 1.3` row (`Forge + Paper · 1.16.5`) with neutral colors at rest and smooth blue/purple transition on hover, focus, or active selection.
   - Header badges `Forge` and `Paper` share identical neutral `secondary` styling, distinct from `MC 1.16.5` (`outline`).

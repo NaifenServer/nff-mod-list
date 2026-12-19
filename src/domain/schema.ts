@@ -101,6 +101,7 @@ export const RawJarMetaSchema = z.object({
 export type RawJarMeta = z.infer<typeof RawJarMetaSchema>;
 
 export const RawModFileSchema = z.object({
+  kind: EntryKindSchema.optional(),
   filename: z.string().min(1),
   sizeBytes: z.number().int().nonnegative(),
   sha512: z.string().regex(/^[0-9a-f]{128}$/i),

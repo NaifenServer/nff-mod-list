@@ -68,6 +68,7 @@ export const RawJarMetaSchema = z.object({
 });
 
 export const RawModFileSchema = z.object({
+  kind: z.enum(["mod", "plugin"]).optional(), // legacy snapshots omit; new hybrid snapshots tag every item
   filename: z.string(),
   sizeBytes: z.number().int().nonnegative(),
   sha512: z.string().length(128),
@@ -77,7 +78,7 @@ export const RawModFileSchema = z.object({
 
 export const RawInventoryRequestSchema = z.object({
   serverId: z.string().min(1),
-  inventoryHash: z.string().min(16), // SHA-256 over sorted (filename, sha512) pairs
+  inventoryHash: z.string().min(16), // SHA-256 over sorted (kind, filename, sha512) triples
   scannedAt: z.string().datetime(),
   mods: z.array(RawModFileSchema),
 });
@@ -85,7 +86,7 @@ export const RawInventoryRequestSchema = z.object({
 
 ### 3.2 `data/servers.jsonc`
 
-Optional ordered overlay keyed by `id` applied over servers auto-discovered from R2 `raw/<inventoryId>.json` inventories (`POST /api/sync` or `/api/rebuild`). `<base>-mods` and `<base>-plugins` inventories compose into one Hybrid Server `id = <base>` without a config entry. Any field present here wins; omitted fields inherit discovered defaults (`name = id`, `mcVersion = "Unknown"`, `port = null`, loader inferred from JAR metadata hints), and auto-only servers are appended in id order. `hidden: true` hides a discovered server.
+Optional ordered overlay keyed by `id` applied over servers auto-discovered from R2 `raw/<inventoryId>.json` inventories (`POST /api/sync` or `/api/rebuild`). A tagged single inventory `<id>` whose items carry `kind: "mod" | "plugin"` derives one Server `id = <id>` with one loader slice per present kind (both slices reference that same raw file when the Server is Hybrid); legacy `<base>-mods` and `<base>-plugins` inventories remain a fallback when no tagged single inventory exists for `<base>`. Any field present here wins; omitted fields inherit discovered defaults (`name = id`, `mcVersion = "Unknown"`, `port = null`, loader inferred from JAR metadata hints), and auto-only servers are appended in id order. `hidden: true` hides a discovered server.
 
 ```jsonc
 {

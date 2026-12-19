@@ -7,6 +7,7 @@ import {
 import {
   buildSearchFallbacks,
   computeSideCounts,
+  discoverServerConfigs,
   evaluateCrossServerQuery,
   filterAndSortMods,
   filterCrossServerEntries,
@@ -26,6 +27,7 @@ import {
 } from "../../src/domain/catalog.js";
 import {
   type ModItem,
+  type RawInventoryRequest,
   type ServerCatalog,
   ServerConfigEntrySchema,
 } from "../../src/domain/schema.js";
@@ -402,6 +404,75 @@ describe("mergeServerCatalog", () => {
       curseforge: "https://www.curseforge.com/minecraft/mc-mods/custom-tech-slug",
       mcmod: "https://www.mcmod.cn/class/12345.html",
     });
+  });
+
+  it("derives mod and plugin loader slices from one raw inventory with per-item kinds", () => {
+    const raw: RawInventoryRequest = {
+      serverId: "Hybrid",
+      inventoryHash: "0123456789abcdef0123456789abcdef",
+      scannedAt: "2026-12-10T01:00:00Z",
+      mods: [
+        {
+          kind: "mod",
+          filename: "forge-mod.jar",
+          sizeBytes: 100,
+          sha512: "a".repeat(128),
+          murmur2: 111,
+          jarMeta: {
+            loaderHint: "forge",
+            modId: "forge-mod",
+            displayName: "Forge Mod",
+            version: "1.0.0",
+            description: null,
+            sideHint: "unknown",
+          },
+        },
+        {
+          kind: "plugin",
+          filename: "EssentialsX.jar",
+          sizeBytes: 200,
+          sha512: "b".repeat(128),
+          murmur2: 222,
+          jarMeta: {
+            loaderHint: "paper",
+            modId: "essentialsx",
+            displayName: "EssentialsX",
+            version: "2.19.7",
+            description: null,
+            sideHint: "unknown",
+          },
+        },
+      ],
+    };
+
+    const configs = discoverServerConfigs(new Map([["Hybrid", raw]]));
+    expect(configs).toHaveLength(1);
+    const config = configs[0];
+    expect(config?.sources).toEqual([
+      { inventoryId: "Hybrid", kind: "mod", loader: "Forge" },
+      { inventoryId: "Hybrid", kind: "plugin", loader: "Paper" },
+    ]);
+    if (!config?.sources) return;
+
+    const merged = mergeServerCatalog({
+      serverConfig: config,
+      sourceInventories: config.sources.map((source) => ({
+        source,
+        rawInventory: raw,
+      })),
+      cacheBySha512: new Map(),
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(isHybridServer(merged)).toBe(true);
+    expect(merged.loaders).toEqual([
+      { kind: "mod", name: "Forge" },
+      { kind: "plugin", name: "Paper" },
+    ]);
+    expect(merged.mods.map((m) => [m.kind, m.loader, m.side])).toEqual([
+      ["mod", "Forge", "unknown"],
+      ["plugin", "Paper", "server_only"],
+    ]);
   });
 
   it("composes multi-source hybrid servers with plugin defaults, URLs, and exports", () => {
