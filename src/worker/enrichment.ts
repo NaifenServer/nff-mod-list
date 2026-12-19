@@ -1,4 +1,6 @@
 import {
+  applyServerConfigOverrides,
+  discoverServerConfigs,
   getIndexBucketKey,
   mergeServerCatalog,
   resolveServerSources,
@@ -99,6 +101,45 @@ export async function readR2Json<T>(
   const text = await obj.text();
   const raw: unknown = JSON.parse(stripJsoncComments(text));
   return parse(raw);
+}
+
+async function readRawInventories(
+  bucket: R2Bucket,
+  rawOverrides?: ReadonlyMap<string, RawInventoryRequest>,
+): Promise<Map<string, RawInventoryRequest>> {
+  const inventoryIds = new Set<string>();
+  let cursor: string | undefined;
+  for (;;) {
+    const listed = await bucket.list(
+      cursor ? { prefix: "raw/", cursor } : { prefix: "raw/", limit: 1000 },
+    );
+    for (const object of listed.objects) {
+      if (!object.key.startsWith("raw/") || !object.key.endsWith(".json")) continue;
+      const inventoryId = object.key.slice("raw/".length, -".json".length);
+      if (inventoryId) inventoryIds.add(inventoryId);
+    }
+    if (!listed.truncated || !listed.cursor) break;
+    cursor = listed.cursor;
+  }
+  if (rawOverrides) {
+    for (const inventoryId of rawOverrides.keys()) {
+      inventoryIds.add(inventoryId);
+    }
+  }
+
+  const rawByInventoryId = new Map<string, RawInventoryRequest>();
+  for (const inventoryId of [...inventoryIds].sort()) {
+    const override = rawOverrides?.get(inventoryId);
+    if (override) {
+      rawByInventoryId.set(inventoryId, override);
+      continue;
+    }
+    const raw = await readR2Json(bucket, `raw/${inventoryId}.json`, (value) =>
+      RawInventoryRequestSchema.parse(value),
+    );
+    if (raw) rawByInventoryId.set(inventoryId, raw);
+  }
+  return rawByInventoryId;
 }
 
 function normalizeHttpUrl(value: string | null | undefined): string | null {
@@ -421,29 +462,24 @@ export async function rebuildPublishedCatalog(
     OverridesConfigSchema.parse(raw),
   )) ?? { overrides: {} as Record<string, ModOverride> };
 
-  const rawByInventoryId = new Map<string, RawInventoryRequest>();
-  const sourcesByServerId = new Map<string, SourceInventoryInput[]>();
+  const rawByInventoryId = await readRawInventories(bucket, options?.rawOverrides);
+  const resolvedServers = applyServerConfigOverrides(
+    discoverServerConfigs(rawByInventoryId),
+    serversCfg.servers,
+  );
 
-  for (const srv of serversCfg.servers) {
+  const sourcesByServerId = new Map<string, SourceInventoryInput[]>();
+  const usedRawInventories = new Map<string, RawInventoryRequest>();
+
+  for (const srv of resolvedServers) {
     if (srv.hidden) continue;
     const sources = resolveServerSources(srv);
     const loaded: SourceInventoryInput[] = [];
     for (const source of sources) {
-      let rawInv = rawByInventoryId.get(source.inventoryId);
-      if (rawInv === undefined) {
-        const overrideRaw = options?.rawOverrides?.get(source.inventoryId);
-        const fetched =
-          overrideRaw ??
-          (await readR2Json(bucket, `raw/${source.inventoryId}.json`, (raw) =>
-            RawInventoryRequestSchema.parse(raw),
-          ));
-        if (fetched) {
-          rawInv = fetched;
-          rawByInventoryId.set(source.inventoryId, fetched);
-        }
-      }
+      const rawInv = rawByInventoryId.get(source.inventoryId);
       if (rawInv) {
         loaded.push({ source, rawInventory: rawInv });
+        usedRawInventories.set(source.inventoryId, rawInv);
       }
     }
     if (loaded.length > 0) {
@@ -459,7 +495,7 @@ export async function rebuildPublishedCatalog(
 
   // Determine only the sharded index buckets (0-f) needed by present modIds/slugs
   const neededBuckets = new Set<string>();
-  for (const rawInv of rawByInventoryId.values()) {
+  for (const rawInv of usedRawInventories.values()) {
     for (const raw of rawInv.mods) {
       const modId = (raw.jarMeta?.modId ?? raw.filename.replace(/\.jar$/i, "")).trim();
       neededBuckets.add(getIndexBucketKey(modId));
@@ -487,7 +523,7 @@ export async function rebuildPublishedCatalog(
   );
 
   const servers: ServerCatalog[] = [];
-  for (const srv of serversCfg.servers) {
+  for (const srv of resolvedServers) {
     if (srv.hidden) continue;
     const sourceInventories = sourcesByServerId.get(srv.id);
     if (!sourceInventories || sourceInventories.length === 0) continue;

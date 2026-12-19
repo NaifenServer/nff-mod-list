@@ -43,8 +43,8 @@ flowchart LR
 | `raw/<serverId>.json` | Worker (`POST /api/sync`) | Latest `RawInventory` snapshot and `inventoryHash` per server. |
 | `cache/mods/<sha512>.json` | Worker (`POST /api/sync`) | Immutable per-file enrichment cache (Modrinth/CurseForge/MCIM fields). |
 | `index/zh-mcmod/<bucket>.json` | GitHub Actions | 16–32 hex/alpha-sharded Community Index (`modId`/`slug` -> `nameZh`, `mcmodId`, `cfSlug`). |
-| `config/servers.json` | GitHub Actions | Stripped JSON compiled from `data/servers.jsonc`. |
-| `config/overrides.json` | GitHub Actions | Stripped JSON compiled from `data/overrides.jsonc`. |
+| `config/servers.json` | GitHub Actions | Optional stripped server overlay compiled from `data/servers.jsonc`. |
+| `config/overrides.json` | GitHub Actions | Stripped server-mod overlay compiled from `data/overrides.jsonc`. |
 | `published/catalog.json` | Worker (`sync` / `rebuild`) | Single merged `PublishedCatalog` JSON served directly to browsers. |
 
 ---
@@ -85,9 +85,10 @@ export const RawInventoryRequestSchema = z.object({
 
 ### 3.2 `data/servers.jsonc`
 
+Optional ordered overlay keyed by `id` applied over servers auto-discovered from R2 `raw/<inventoryId>.json` inventories (`POST /api/sync` or `/api/rebuild`). `<base>-mods` and `<base>-plugins` inventories compose into one Hybrid Server `id = <base>` without a config entry. Any field present here wins; omitted fields inherit discovered defaults (`name = id`, `mcVersion = "Unknown"`, `port = null`, loader inferred from JAR metadata hints), and auto-only servers are appended in id order. `hidden: true` hides a discovered server.
+
 ```jsonc
 {
-  // Ordered list of servers displayed in the sidebar
   "servers": [
     {
       "id": "nff-neoforge-1211",
@@ -216,7 +217,7 @@ export const PublishedCatalogSchema = z.object({
   2. `GET https://api.modrinth.com/v2/projects?ids=[...]` for matched project IDs (1 subrequest).
   3. `POST https://api.curseforge.com/v1/fingerprints/432` for Murmur2 hashes (`x-api-key` secret, 1 subrequest).
   4. Optional MCIM (`https://mod.mcimirror.top/translate/modrinth` & `/translate/curseforge`) for `zh-CN` descriptions on remaining budget (only if total external subrequests stay `<= 20`, leaving generous margin below Workers Free's 50-subrequest cap).
-- Write newly cached records to R2. If `remaining > 0`, return `202 { status: "partial", processed, remaining }` without publishing incomplete catalog. When `remaining === 0`, write `raw/<serverId>.json`, load only needed `index/zh-mcmod/<bucket>.json` shards + `config/servers.json` + `config/overrides.json`, merge, write `published/catalog.json`, and return `200 { status: "updated" }`.
+- Write newly cached records to R2. If `remaining > 0`, return `202 { status: "partial", processed, remaining }` without publishing incomplete catalog. When `remaining === 0`, write `raw/<serverId>.json`, list R2 `raw/` to discover all server inventories, merge `config/servers.json` as an overlay over discovered servers plus `config/overrides.json`, load only needed `index/zh-mcmod/<bucket>.json` shards, write `published/catalog.json`, and return `200 { status: "updated" }`.
 
 ### 5.3 Precedence & Classification Rules
 

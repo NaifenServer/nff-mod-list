@@ -19,6 +19,7 @@ import {
   type SearchFallbacks,
   type ServerCatalog,
   type ServerConfigEntry,
+  type ServerConfigOverride,
   type ServerLoader,
   type ServerSource,
   SIDE_ORDER,
@@ -112,7 +113,9 @@ export function stripJsoncComments(source: string): string {
   return out;
 }
 
-export function resolveServerSources(entry: ServerConfigEntry): ServerSource[] {
+export function resolveServerSources(
+  entry: Pick<ServerConfigEntry, "id" | "loader" | "sources">,
+): ServerSource[] {
   if (entry.sources && entry.sources.length > 0) {
     return [...entry.sources];
   }
@@ -123,6 +126,171 @@ export function resolveServerSources(entry: ServerConfigEntry): ServerSource[] {
       loader: entry.loader ?? "Unknown",
     },
   ];
+}
+
+const MOD_LOADER_HINTS = ["neoforge", "forge", "fabric", "quilt"] as const;
+type ModLoaderHint = (typeof MOD_LOADER_HINTS)[number];
+
+const LOADER_LABELS: Record<ModLoaderHint | "paper", string> = {
+  neoforge: "NeoForge",
+  forge: "Forge",
+  fabric: "Fabric",
+  quilt: "Quilt",
+  paper: "Paper",
+};
+
+function countLoaderHints(rawInventory: RawInventoryRequest): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const mod of rawInventory.mods) {
+    const hint = mod.jarMeta?.loaderHint;
+    if (!hint || hint === "unknown") continue;
+    counts.set(hint, (counts.get(hint) ?? 0) + 1);
+  }
+  return counts;
+}
+
+function inferModLoader(rawInventory: RawInventoryRequest): string {
+  const counts = countLoaderHints(rawInventory);
+  let best: ModLoaderHint | null = null;
+  let bestCount = 0;
+  for (const hint of MOD_LOADER_HINTS) {
+    const count = counts.get(hint) ?? 0;
+    if (count > bestCount) {
+      best = hint;
+      bestCount = count;
+    }
+  }
+  return best ? LOADER_LABELS[best] : "Unknown";
+}
+
+function inferPluginLoader(rawInventory: RawInventoryRequest): string {
+  const counts = countLoaderHints(rawInventory);
+  return (counts.get("paper") ?? 0) > 0 ? LOADER_LABELS.paper : "Unknown";
+}
+
+function inferSingleSource(inventoryId: string, rawInventory: RawInventoryRequest): ServerSource {
+  const counts = countLoaderHints(rawInventory);
+  let modHintCount = 0;
+  for (const hint of MOD_LOADER_HINTS) {
+    modHintCount += counts.get(hint) ?? 0;
+  }
+  if ((counts.get("paper") ?? 0) > 0 && modHintCount === 0) {
+    return { inventoryId, kind: "plugin", loader: LOADER_LABELS.paper };
+  }
+  return { inventoryId, kind: "mod", loader: inferModLoader(rawInventory) };
+}
+
+interface DiscoveredInventoryGroup {
+  mods?: string;
+  plugins?: string;
+  singles: string[];
+}
+
+/** Derive server entries from R2 raw inventories, composing `-mods`/`-plugins` pairs into hybrids. */
+export function discoverServerConfigs(
+  rawByInventoryId: ReadonlyMap<string, RawInventoryRequest>,
+): ServerConfigEntry[] {
+  const groups = new Map<string, DiscoveredInventoryGroup>();
+  const getGroup = (id: string): DiscoveredInventoryGroup => {
+    let group = groups.get(id);
+    if (!group) {
+      group = { singles: [] };
+      groups.set(id, group);
+    }
+    return group;
+  };
+
+  for (const inventoryId of [...rawByInventoryId.keys()].sort()) {
+    const modsMatch = /^(.+)-mods$/.exec(inventoryId);
+    if (modsMatch?.[1]) {
+      getGroup(modsMatch[1]).mods = inventoryId;
+      continue;
+    }
+    const pluginsMatch = /^(.+)-plugins$/.exec(inventoryId);
+    if (pluginsMatch?.[1]) {
+      getGroup(pluginsMatch[1]).plugins = inventoryId;
+      continue;
+    }
+    getGroup(inventoryId).singles.push(inventoryId);
+  }
+
+  const servers: ServerConfigEntry[] = [];
+  const groupEntries = [...groups.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const [id, group] of groupEntries) {
+    const sources: ServerSource[] = [];
+    if (group.mods) {
+      const raw = rawByInventoryId.get(group.mods);
+      if (raw) {
+        sources.push({ inventoryId: group.mods, kind: "mod", loader: inferModLoader(raw) });
+      }
+    }
+    if (group.plugins) {
+      const raw = rawByInventoryId.get(group.plugins);
+      if (raw) {
+        sources.push({
+          inventoryId: group.plugins,
+          kind: "plugin",
+          loader: inferPluginLoader(raw),
+        });
+      }
+    }
+    for (const singleId of [...group.singles].sort()) {
+      const raw = rawByInventoryId.get(singleId);
+      if (raw) sources.push(inferSingleSource(singleId, raw));
+    }
+    if (sources.length === 0) continue;
+    servers.push({
+      id,
+      name: id,
+      mcVersion: "Unknown",
+      port: null,
+      hidden: false,
+      sources,
+    });
+  }
+  return servers;
+}
+
+/** Merge manual `data/servers.jsonc` entries over auto-discovered servers by id. */
+export function applyServerConfigOverrides(
+  discovered: readonly ServerConfigEntry[],
+  overrides: readonly ServerConfigOverride[],
+): ServerConfigEntry[] {
+  const discoveredById = new Map(discovered.map((server) => [server.id, server]));
+  const seen = new Set<string>();
+  const merged: ServerConfigEntry[] = [];
+
+  for (const override of overrides) {
+    if (seen.has(override.id)) continue;
+    seen.add(override.id);
+    const base = discoveredById.get(override.id);
+
+    let sources: ServerSource[];
+    if (override.sources && override.sources.length > 0) {
+      sources = override.sources.map((source) => ({ ...source }));
+    } else if (base?.sources && base.sources.length > 0) {
+      sources = base.sources.map((source) => ({ ...source }));
+      if (override.loader && sources.length === 1 && sources[0]) {
+        sources[0] = { ...sources[0], loader: override.loader };
+      }
+    } else {
+      sources = [{ inventoryId: override.id, kind: "mod", loader: override.loader ?? "Unknown" }];
+    }
+
+    merged.push({
+      id: override.id,
+      name: override.name ?? base?.name ?? override.id,
+      mcVersion: override.mcVersion ?? base?.mcVersion ?? "Unknown",
+      port: override.port !== undefined ? override.port : (base?.port ?? null),
+      hidden: override.hidden !== undefined ? override.hidden : (base?.hidden ?? false),
+      sources,
+    });
+  }
+
+  const autoServers = discovered
+    .filter((server) => !seen.has(server.id))
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return [...merged, ...autoServers];
 }
 
 export function getServerLoaders(

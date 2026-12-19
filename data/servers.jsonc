@@ -1,6 +1,7 @@
 {
-  // Ordered list of servers displayed in the left sidebar.
-  // Edit server names, loaders, Minecraft versions, or ports here; CI publishes to R2.
+  // Optional ordered overrides merged on top of auto-discovered R2 raw/<inventoryId>.json servers.
+  // Any field specified here wins (name, loader, mcVersion, port, hidden, sources) and listed order is preserved.
+  // Omitted fields inherit discovered defaults; auto-only servers are appended automatically.
   "servers": [
     {
       "id": "HI_NeoJournarutics_1.8_Modify",

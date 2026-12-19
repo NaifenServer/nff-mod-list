@@ -136,8 +136,21 @@ export const ServerConfigEntrySchema = z
 
 export type ServerConfigEntry = z.infer<typeof ServerConfigEntrySchema>;
 
+/** Optional per-server overlay merged on top of auto-discovered R2 inventories. */
+export const ServerConfigOverrideSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1).optional(),
+  loader: z.string().min(1).optional(),
+  mcVersion: z.string().min(1).optional(),
+  port: z.number().int().nullable().optional(),
+  hidden: z.boolean().optional(),
+  sources: z.array(ServerSourceSchema).min(1).optional(),
+});
+
+export type ServerConfigOverride = z.infer<typeof ServerConfigOverrideSchema>;
+
 export const ServersConfigSchema = z.object({
-  servers: z.array(ServerConfigEntrySchema),
+  servers: z.array(ServerConfigOverrideSchema),
 });
 
 export type ServersConfig = z.infer<typeof ServersConfigSchema>;

@@ -48,7 +48,7 @@ Rules:
 - `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `dialog`, `input`, `select`, `separator`, `switch`, `utils.ts`).
 - `src/ui/shared`: Command palette model/builder (`commandPalette.ts`), query syntax highlighting (`queryHighlight.ts`), platform shortcut detection (`platform.ts`), native Popover tooltips/toggletips (`tooltip.ts`), mod display preferences context (`modDisplayPrefs.ts`), and gated remote font loading (`fonts.ts`).
 - `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).
-- `data`: Git-tracked JSONC server registry (`servers.jsonc`) and human-authored mod overrides (`overrides.jsonc`).
+- `data`: Git-tracked JSONC optional server overrides (`servers.jsonc`, layered over auto-discovered R2 inventories) and human-authored mod overrides (`overrides.jsonc`).
 - `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`) and gitignored local catalog builder (`build-local-catalog.py`).
 - `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, and R2 publishing workflows.
 

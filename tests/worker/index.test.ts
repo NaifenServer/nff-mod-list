@@ -71,6 +71,24 @@ class MemoryR2Bucket {
     return this.makeObject(key, entry);
   }
 
+  async list(options?: R2ListOptions): Promise<R2Objects> {
+    const prefix = options?.prefix ?? "";
+    const all = [...this.store.entries()]
+      .filter(([key]) => key.startsWith(prefix))
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+    const limit = options?.limit ?? 1000;
+    const start = options?.cursor ? Number.parseInt(options.cursor, 10) : 0;
+    const page = all.slice(start, start + limit);
+    const next = start + page.length;
+    const truncated = next < all.length;
+    return {
+      objects: page.map(([key, entry]) => this.makeObject(key, entry)),
+      truncated,
+      cursor: truncated ? String(next) : "",
+      delimitedPrefixes: [],
+    };
+  }
+
   async put(
     key: string,
     value: string | ArrayBuffer | ArrayBufferView | ReadableStream,
@@ -574,6 +592,240 @@ describe("Cloudflare Worker routes", () => {
       remaining: 20,
     });
     fetchSpy.mockRestore();
+  });
+
+  it("auto-discovers new servers from raw inventories and applies config overrides on top", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+
+    await bucket.put(
+      "config/servers.json",
+      JSON.stringify({
+        servers: [
+          { id: "s1", name: "自定义 S1", mcVersion: "1.20.1", port: 25565 },
+          { id: "hidden-srv", hidden: true },
+        ],
+      }),
+    );
+    await bucket.put(
+      "raw/s1.json",
+      JSON.stringify({
+        serverId: "s1",
+        inventoryHash: "hash-s1-000000000001",
+        scannedAt: "2026-12-10T00:00:00Z",
+        mods: [
+          {
+            filename: "forge-mod.jar",
+            sizeBytes: 10,
+            sha512: "1".repeat(128),
+            murmur2: 11,
+            jarMeta: {
+              loaderHint: "forge",
+              modId: "forge-mod",
+              displayName: "Forge Mod",
+              version: "1.0.0",
+              description: null,
+              sideHint: "unknown",
+            },
+          },
+        ],
+      }),
+    );
+    await bucket.put(
+      "raw/hidden-srv.json",
+      JSON.stringify({
+        serverId: "hidden-srv",
+        inventoryHash: "hash-hidden-00000001",
+        scannedAt: "2026-12-10T00:00:00Z",
+        mods: [],
+      }),
+    );
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/v2/version_files")) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const newMod = makeMods(1)[0];
+    const syncResp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "new-auto",
+          inventoryHash: "hash-new-auto-000001",
+          scannedAt: "2026-12-10T01:00:00Z",
+          mods: [newMod],
+        }),
+      }),
+      env,
+    );
+    expect(syncResp.status).toBe(200);
+    expect(await syncResp.json()).toEqual({
+      status: "updated",
+      serverId: "new-auto",
+      serverCount: 2,
+    });
+    fetchSpy.mockRestore();
+
+    const catAfterSync = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        id: string;
+        name: string;
+        loader: string;
+        loaders: Array<{ kind: string; name: string }>;
+        mcVersion: string;
+        port: number | null;
+        mods: Array<{ modId: string }>;
+      }>;
+    };
+    expect(catAfterSync.servers.map((srv) => srv.id)).toEqual(["s1", "new-auto"]);
+    expect(catAfterSync.servers[0]).toMatchObject({
+      id: "s1",
+      name: "自定义 S1",
+      loader: "Forge",
+      loaders: [{ kind: "mod", name: "Forge" }],
+      mcVersion: "1.20.1",
+      port: 25565,
+    });
+    expect(catAfterSync.servers[1]).toMatchObject({
+      id: "new-auto",
+      name: "new-auto",
+      loader: "NeoForge",
+      loaders: [{ kind: "mod", name: "NeoForge" }],
+      mcVersion: "Unknown",
+      port: null,
+    });
+    expect(catAfterSync.servers[1]?.mods.map((m) => m.modId)).toEqual(["mod0"]);
+
+    // A raw inventory appearing without a sync is picked up by /api/rebuild too.
+    await bucket.put(
+      "raw/third.json",
+      JSON.stringify({
+        serverId: "third",
+        inventoryHash: "hash-third-0000000001",
+        scannedAt: "2026-12-10T02:00:00Z",
+        mods: [],
+      }),
+    );
+    const rebuild = await worker.fetch(
+      new Request("http://localhost/api/rebuild", {
+        method: "POST",
+        headers: { authorization: "Bearer secret-rebuild-token" },
+      }),
+      env,
+    );
+    expect(rebuild.status).toBe(200);
+    expect(await rebuild.json()).toMatchObject({ status: "rebuilt", serverCount: 3 });
+  });
+
+  it("auto-composes hybrid servers from -mods and -plugins inventories without config", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("/v2/version_files")) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      return new Response(JSON.stringify([]), { status: 200 });
+    });
+
+    const modFile = {
+      filename: "forge-mod.jar",
+      sizeBytes: 10,
+      sha512: "a".repeat(128),
+      murmur2: 42,
+      jarMeta: {
+        loaderHint: "forge" as const,
+        modId: "forge-mod",
+        displayName: "Forge Mod",
+        version: "1.0.0",
+        description: null,
+        sideHint: "unknown" as const,
+      },
+    };
+    const modSync = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "AutoHybrid-mods",
+          inventoryHash: "hash-auto-hybrid-mods",
+          scannedAt: "2026-12-10T00:00:00Z",
+          mods: [modFile],
+        }),
+      }),
+      env,
+    );
+    expect(modSync.status).toBe(200);
+
+    const pluginFile = {
+      filename: "plugin.jar",
+      sizeBytes: 20,
+      sha512: "b".repeat(128),
+      murmur2: 43,
+      jarMeta: {
+        loaderHint: "paper" as const,
+        modId: "plugin",
+        displayName: "Plugin",
+        version: "2.0.0",
+        description: null,
+        sideHint: "unknown" as const,
+      },
+    };
+    const pluginSync = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "AutoHybrid-plugins",
+          inventoryHash: "hash-auto-hybrid-plugins",
+          scannedAt: "2026-12-10T01:00:00Z",
+          mods: [pluginFile],
+        }),
+      }),
+      env,
+    );
+    expect(pluginSync.status).toBe(200);
+    fetchSpy.mockRestore();
+
+    const catalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        id: string;
+        loader: string;
+        loaders: Array<{ kind: string; name: string }>;
+        mods: Array<{ kind: string; side: string }>;
+      }>;
+    };
+    expect(catalog.servers).toHaveLength(1);
+    expect(catalog.servers[0]).toMatchObject({
+      id: "AutoHybrid",
+      loader: "Forge + Paper",
+      loaders: [
+        { kind: "mod", name: "Forge" },
+        { kind: "plugin", name: "Paper" },
+      ],
+    });
+    expect(catalog.servers[0]?.mods.map((m) => [m.kind, m.side])).toEqual([
+      ["mod", "unknown"],
+      ["plugin", "server_only"],
+    ]);
   });
 
   it("composes multi-source hybrid server from independent raw inventories", async () => {

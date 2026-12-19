@@ -14,7 +14,7 @@ This specification defines how multiple directory-level `RawInventory` snapshots
 
 ### 1.1 In Scope
 
-- Multi-source `Server` declarations in `data/servers.jsonc`.
+- Multi-source `Server` declarations in `data/servers.jsonc` as optional overlays, plus automatic Worker grouping of `<base>-mods` and `<base>-plugins` raw inventories into one Hybrid Server when no explicit entry exists.
 - Worker composition, unique item IDs, plugin `SideRequirement` defaults, and plugin link generation in `mergeServerCatalog` / `rebuildPublishedCatalog`.
 - Backward-compatible additive extensions to `PublishedCatalog` (`schemaVersion: 1`).
 - Frontend Hybrid Server presentation (sidebar neutral-to-colored hover/focus/active accents, unified header badges, quick-jump toolbar, and grouped collapsible Mod/Plugin sections).
@@ -71,6 +71,8 @@ In `data/servers.jsonc`, replace the separate `ISG1.3-mods` and `ISG1.3-plugins`
 ```
 
 Pure single-loader servers keep the existing `"id"`, `"loader"` shorthand unchanged (normalized internally to a single implicit source `{ inventoryId: id, kind: "mod", loader }`).
+
+`data/servers.jsonc` is an optional overlay rather than a required allowlist: during `rebuildPublishedCatalog`, the Worker lists R2 `raw/` inventories and groups `<base>-mods` with `<base>-plugins` into a Hybrid Server `id = <base>` automatically. Explicit `sources` in `data/servers.jsonc` replace the discovered source list for that server id; omitted fields inherit discovered defaults.
 
 ---
 
