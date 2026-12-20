@@ -20,7 +20,7 @@
   import SettingsModal from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
   import SortControls from "./ui/components/SortControls.svelte";
-  import PixelInventoryLayout from "./ui/layouts/pixel/PixelInventoryLayout.svelte";
+  import PixelInventoryView from "./ui/views/pixel/PixelInventoryView.svelte";
   import DataTableView from "./ui/views/table/DataTableView.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
@@ -178,11 +178,12 @@
           onOpenCommandPalette={() => (commandPaletteOpen = true)}
         />
       {:else if store.view === "pixel" && store.activeMode !== "filter"}
-        <PixelInventoryLayout
+        <PixelInventoryView
           bind:this={pixelRef}
           {store}
           locale={store.locale}
           onOpenSettings={() => (settingsOpen = true)}
+          onOpenCommandPalette={() => (commandPaletteOpen = true)}
         />
       {:else}
         <Sidebar

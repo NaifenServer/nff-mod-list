@@ -13,6 +13,7 @@
     RotateCcw,
     Search,
     Settings2,
+    Terminal,
     X,
   } from "@lucide/svelte";
   import { onDestroy } from "svelte";
@@ -37,10 +38,12 @@
     store,
     locale,
     onOpenSettings,
+    onOpenCommandPalette,
   }: {
     store: CatalogStore;
     locale: Locale;
     onOpenSettings: () => void;
+    onOpenCommandPalette?: () => void;
   } = $props();
 
   const summaryText = $derived.by(() => {
@@ -84,6 +87,9 @@
   let modsCollapsed = $state(false);
   let pluginsCollapsed = $state(false);
 
+  const TOOLTIP_HIDE_GRACE_MS = 120;
+  let tooltipHideTimer: ReturnType<typeof setTimeout> | undefined;
+
   let scrollContainer = $state<HTMLDivElement | null>(null);
   let modSectionEl = $state<HTMLElement | null>(null);
   let pluginSectionEl = $state<HTMLElement | null>(null);
@@ -96,6 +102,7 @@
     const srvId = store.activeServer?.id ?? "";
     if (srvId !== lastServerId) {
       lastServerId = srvId;
+      cancelTooltipHide();
       hoveredMod = null;
       hoveredAnchor = null;
       selectedModId = null;
@@ -112,6 +119,7 @@
 
   onDestroy(() => {
     if (portCopyTimer) clearTimeout(portCopyTimer);
+    cancelTooltipHide();
   });
 
   async function handleCopyPort(): Promise<void> {
@@ -135,19 +143,36 @@
 
   const inspectMod = $derived(hoveredMod ?? activeBookMod ?? store.filteredMods[0] ?? null);
 
+  function cancelTooltipHide(): void {
+    if (tooltipHideTimer) {
+      clearTimeout(tooltipHideTimer);
+      tooltipHideTimer = undefined;
+    }
+  }
+
+  function scheduleTooltipHide(): void {
+    cancelTooltipHide();
+    tooltipHideTimer = setTimeout(() => {
+      tooltipHideTimer = undefined;
+      hoveredMod = null;
+      hoveredAnchor = null;
+    }, TOOLTIP_HIDE_GRACE_MS);
+  }
+
   function handleSlotHover(mod: ModItem, anchor: HTMLElement): void {
+    cancelTooltipHide();
     hoveredMod = mod;
     hoveredAnchor = anchor;
   }
 
   function handleSlotLeave(mod: ModItem): void {
     if (hoveredMod?.id === mod.id) {
-      hoveredMod = null;
-      hoveredAnchor = null;
+      scheduleTooltipHide();
     }
   }
 
   function handleSlotSelect(mod: ModItem): void {
+    cancelTooltipHide();
     hoveredMod = null;
     hoveredAnchor = null;
     selectedModId = mod.id;
@@ -174,7 +199,7 @@
   }
 </script>
 
-<div class="mc-root mc-dirt-bg h-dvh w-screen overflow-hidden text-[12px] leading-[18px] text-[#3F3F3F]">
+<div class="mc-root mc-dirt-bg h-full w-full min-h-0 min-w-0 overflow-hidden text-[12px] leading-[18px] text-[#3F3F3F]">
   <div class="mx-auto flex h-full max-w-[1640px] flex-col gap-4 p-4 lg:flex-row">
     <ServerSidebar {store} {locale} />
 
@@ -256,6 +281,20 @@
                 <FileText class="size-3.5" aria-hidden="true" />
                 <span>{t(locale, "export.markdownButton")}</span>
               </button>
+
+              {#if onOpenCommandPalette}
+                <button
+                  type="button"
+                  onclick={onOpenCommandPalette}
+                  aria-label={t(locale, "palette.title")}
+                  data-tooltip={t(locale, "palette.title")}
+                  data-tooltip-side="top"
+                  class="mc-btn-stone flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] leading-[16px] text-white"
+                >
+                  <Terminal class="size-3.5" aria-hidden="true" />
+                  <span>{t(locale, "palette.title")}</span>
+                </button>
+              {/if}
 
               <button
                 type="button"
@@ -680,6 +719,8 @@
     mod={activeBookMod ? null : hoveredMod}
     anchorEl={activeBookMod ? null : hoveredAnchor}
     {locale}
+    onPointerEnter={cancelTooltipHide}
+    onPointerLeave={scheduleTooltipHide}
   />
 
   <ModBookModal

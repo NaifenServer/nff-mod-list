@@ -35,3 +35,5 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 **Data Table View**: The full-page `table` View replacing the normal server shell with a dense, sticky-header TanStack Table grid, header filter popovers, expandable detail rows, server sheet tabs, and status bar while active filters and sort still apply. _Avoid_: Spreadsheet view, data table layout
 
 **Filter View**: The cross-server query results surface (`activeMode === "filter"`) rendered in the List View shell regardless of the saved View, with grouped per-server match sections and query editing. _Avoid_: Filter layout, search page
+
+**Pixel Inventory View**: The full-page `pixel` View (`src/ui/views/pixel/`) replacing the normal server shell in non-filter mode with a responsive frame-filling shell, server sidebar, category tabs, inventory slot grid with rarity pips, inspect strip, hover/focus tooltip, and codex dialog while shared filters, sort, search, and commands still apply. _Avoid_: Pixel layout, inventory layout, PixelView

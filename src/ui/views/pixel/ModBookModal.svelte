@@ -8,6 +8,7 @@
     translateSideDetail,
     translateSideRequirement,
   } from "../../../i18n/index.js";
+  import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
   import ModIconPixel from "./ModIconPixel.svelte";
   import { SIDE_RARITY_META } from "./pixelSprites.js";
 
@@ -28,6 +29,9 @@
     onPrev: () => void;
     onNext: () => void;
   } = $props();
+
+  const getSettings = getModDisplaySettings();
+  const settings = $derived(getSettings());
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let backdropPointerDown = false;
@@ -124,7 +128,9 @@
         direct: mod.links.mcmod,
         fallback: mod.searchFallbacks.mcmod,
       },
-    ];
+    ].filter(
+      (row) => Boolean(row.direct) || (settings.showSearchFallbacks && Boolean(row.fallback)),
+    );
   });
 </script>
 
@@ -278,55 +284,57 @@
             {/if}
           </div>
 
-          <div class="space-y-2 border-t-2 border-dashed border-[#C7B084] pt-3">
-            <div class="text-[12px] leading-[16px] text-[#7A6144]">
-              {t(locale, "pixel.externalResources")}
+          {#if platformRows.length > 0}
+            <div class="space-y-2 border-t-2 border-dashed border-[#C7B084] pt-3">
+              <div class="text-[12px] leading-[16px] text-[#7A6144]">
+                {t(locale, "pixel.externalResources")}
+              </div>
+              <div class="space-y-2">
+                {#each platformRows as row (row.key)}
+                  {@const isDirect = Boolean(row.direct)}
+                  {@const href = row.direct ?? row.fallback}
+                  {@const tooltip = isDirect
+                  ? t(locale, "platform.openTooltip", { platform: row.name })
+                  : t(locale, "platform.searchTooltip", { platform: row.name })}
+                  <a
+                    {href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={tooltip}
+                    data-tooltip={tooltip}
+                    data-tooltip-side="top"
+                    class={isDirect
+                    ? "mc-btn-stone flex w-full items-center justify-between px-3 py-2 text-[12px] leading-[16px] text-white"
+                    : "mc-btn-fallback flex w-full items-center justify-between px-3 py-2 text-[12px] leading-[16px] text-[#5C4E37]"}
+                  >
+                    <span class="flex items-center gap-2">
+                      {#if isDirect}
+                        <span
+                          class="inline-block h-[10px] w-[10px] shrink-0 border border-black"
+                          style={`background:${row.dotColor};`}
+                        ></span>
+                        <span>
+                          {t(locale, "pixel.openPage", { name: row.name })}
+                        </span>
+                      {:else}
+                        <Search class="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
+                        <span>
+                          {t(locale, "pixel.searchPage", { name: row.name })}
+                        </span>
+                      {/if}
+                    </span>
+                    <span class={isDirect ? "text-[#FFFF55]" : "text-[#847254]"}>
+                      {
+                        isDirect
+                        ? t(locale, "pixel.direct")
+                        : t(locale, "pixel.searchFallback")
+                      }
+                    </span>
+                  </a>
+                {/each}
+              </div>
             </div>
-            <div class="space-y-2">
-              {#each platformRows as row (row.key)}
-                {@const isDirect = Boolean(row.direct)}
-                {@const href = row.direct ?? row.fallback}
-                {@const tooltip = isDirect
-                ? t(locale, "platform.openTooltip", { platform: row.name })
-                : t(locale, "platform.searchTooltip", { platform: row.name })}
-                <a
-                  {href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={tooltip}
-                  data-tooltip={tooltip}
-                  data-tooltip-side="top"
-                  class={isDirect
-                  ? "mc-btn-stone flex w-full items-center justify-between px-3 py-2 text-[12px] leading-[16px] text-white"
-                  : "mc-btn-fallback flex w-full items-center justify-between px-3 py-2 text-[12px] leading-[16px] text-[#5C4E37]"}
-                >
-                  <span class="flex items-center gap-2">
-                    {#if isDirect}
-                      <span
-                        class="inline-block h-[10px] w-[10px] shrink-0 border border-black"
-                        style={`background:${row.dotColor};`}
-                      ></span>
-                      <span>
-                        {t(locale, "pixel.openPage", { name: row.name })}
-                      </span>
-                    {:else}
-                      <Search class="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                      <span>
-                        {t(locale, "pixel.searchPage", { name: row.name })}
-                      </span>
-                    {/if}
-                  </span>
-                  <span class={isDirect ? "text-[#FFFF55]" : "text-[#847254]"}>
-                    {
-                      isDirect
-                      ? t(locale, "pixel.direct")
-                      : t(locale, "pixel.searchFallback")
-                    }
-                  </span>
-                </a>
-              {/each}
-            </div>
-          </div>
+          {/if}
         </div>
 
         <div class="flex flex-wrap items-center justify-between gap-2 border-t-2 border-dashed border-[#C7B084] pt-3">

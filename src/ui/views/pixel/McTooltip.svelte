@@ -9,16 +9,21 @@
     translateSideRequirement,
   } from "../../../i18n/index.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
+  import { shouldAttachDescribedBy } from "../../shared/tooltip.js";
   import { SIDE_RARITY_META } from "./pixelSprites.js";
 
   let {
     mod,
     anchorEl,
     locale,
+    onPointerEnter,
+    onPointerLeave,
   }: {
     mod: ModItem | null;
     anchorEl: HTMLElement | null;
     locale: Locale;
+    onPointerEnter?: () => void;
+    onPointerLeave?: () => void;
   } = $props();
 
   const getSettings = getModDisplaySettings();
@@ -78,6 +83,34 @@
       }
     };
   });
+
+  $effect(() => {
+    const target = anchorEl;
+    const floating = tooltipEl;
+    const currentMod = mod;
+    void locale;
+    void settings.showMissingZhBadge;
+    if (!target || !floating || !currentMod || dismissed || !target.isConnected) {
+      return;
+    }
+
+    const ariaLabel = target.getAttribute("aria-label");
+    const triggerName = ariaLabel && ariaLabel.trim() ? ariaLabel : (target.textContent ?? "");
+    const tooltipText = floating.textContent ?? "";
+    if (
+      !shouldAttachDescribedBy(triggerName, tooltipText) ||
+      target.hasAttribute("aria-describedby")
+    ) {
+      return;
+    }
+
+    target.setAttribute("aria-describedby", "pixel-tooltip");
+    return () => {
+      if (target.getAttribute("aria-describedby") === "pixel-tooltip") {
+        target.removeAttribute("aria-describedby");
+      }
+    };
+  });
 </script>
 
 <svelte:window
@@ -95,9 +128,12 @@
   {@const names = getModDisplayNames(mod, locale)}
   <div
     bind:this={tooltipEl}
+    id="pixel-tooltip"
     popover="hint"
     role="tooltip"
-    class="mc-tooltip pointer-events-none w-[320px] max-w-[calc(100vw-24px)] select-none"
+    onpointerenter={() => onPointerEnter?.()}
+    onpointerleave={() => onPointerLeave?.()}
+    class="mc-tooltip w-[320px] max-w-[calc(100vw-24px)] select-none"
     style={`left:${pos.x}px;top:${pos.y}px;`}
   >
     <div class="mc-tooltip-inner">

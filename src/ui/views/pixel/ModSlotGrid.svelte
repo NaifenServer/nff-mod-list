@@ -41,6 +41,7 @@
       <button
         type="button"
         onclick={() => onSelect(mod)}
+        aria-pressed={isSelected}
         onpointerenter={(e) => onHover(mod, e.currentTarget)}
         onpointerleave={() => onLeave(mod)}
         onfocus={(e) => onHover(mod, e.currentTarget)}

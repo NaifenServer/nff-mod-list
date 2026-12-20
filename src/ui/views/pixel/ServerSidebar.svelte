@@ -20,7 +20,7 @@
   );
 </script>
 
-<aside class="flex h-full w-[290px] shrink-0 flex-col gap-3 xl:w-[320px]">
+<aside class="flex w-full min-w-0 max-h-[45dvh] shrink-0 flex-col gap-3 overflow-y-auto pr-1 lg:h-full lg:max-h-none lg:w-[290px] lg:overflow-visible lg:pr-0 xl:w-[320px]">
   <div class="mc-panel-dark px-3.5 py-2.5">
     <h1 class="mc-text-shadow text-[24px] leading-[28px] text-[#FFFF55]">
       {t(locale, "app.title")}
