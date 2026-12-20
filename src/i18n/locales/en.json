@@ -116,8 +116,6 @@
     "shownPrefix": "Showing",
     "noDescription": "No description available.",
     "uncategorized": "Uncategorized",
-    "sideChip": "Side: {side}",
-    "categoryChip": "Category: {category}",
     "sideDetailLabel": "Side detail:",
     "categoriesLabel": "Categories:",
     "modIdLabel": "Mod ID:",

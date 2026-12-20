@@ -308,7 +308,6 @@
 
   function handleResetAll(): void {
     store.resetFilters();
-    setLocalSorting([]);
   }
 
   const sideOptions = $derived<FilterOption[]>(
@@ -330,8 +329,7 @@
   const hasActiveFilters = $derived(
     store.searchQuery.trim().length > 0 ||
       store.sideFilters.length > 0 ||
-      store.categoryFilters.length > 0 ||
-      localSorting().length > 0,
+      store.categoryFilters.length > 0,
   );
 
   const loaders = $derived(store.activeServer ? getServerLoaders(store.activeServer) : []);
@@ -550,45 +548,8 @@
       {/if}
     </div>
 
-    <!-- Active Filter Chips + Column Visibility Menu -->
+    <!-- Port Copy, Exports + Column Visibility Menu -->
     <div class="flex shrink-0 items-center gap-2">
-      {#if store.sideFilters.length > 0 || store.categoryFilters.length > 0}
-        <div class="hidden items-center gap-1 md:flex">
-          {#each store.sideFilters as sideTag (sideTag)}
-            <button
-              type="button"
-              onclick={() => store.toggleSideFilter(sideTag)}
-              class={[
-                badgeVariants({ variant: "default" }),
-                "min-h-6 cursor-pointer gap-1 px-2 text-[0.6875rem]",
-              ].join(" ")}
-            >
-              <span>{
-                t(locale, "table.sideChip", { side: translateSideTag(sideTag, locale) })
-              }</span>
-              <X class="size-3" aria-hidden="true" />
-            </button>
-          {/each}
-          {#each store.categoryFilters as cat (cat)}
-            <button
-              type="button"
-              onclick={() => store.toggleCategoryFilter(cat)}
-              class={[
-                badgeVariants({ variant: "secondary" }),
-                "min-h-6 cursor-pointer gap-1 px-2 text-[0.6875rem]",
-              ].join(" ")}
-            >
-              <span>{
-                t(locale, "table.categoryChip", {
-                  category: translateCategory(cat, locale),
-                })
-              }</span>
-              <X class="size-3" aria-hidden="true" />
-            </button>
-          {/each}
-        </div>
-      {/if}
-
       {#if store.activeServer?.port != null}
         <div class="hidden items-center gap-1 whitespace-nowrap sm:flex">
           <span class="text-[0.6875rem] text-muted-foreground">{
