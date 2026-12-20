@@ -18,6 +18,7 @@
     X,
   } from "@lucide/svelte";
   import { onDestroy } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import {
     type Column,
     type ColumnVisibilityState,
@@ -138,8 +139,10 @@
     allLeafColumns.filter((col) => col.getCanHide() && !col.getIsVisible()).length,
   );
 
-  let expandedRowIds = $state<Set<string>>(new Set());
-  let expandedCategoryRowIds = $state<Set<string>>(new Set());
+  const expandedRowIds = new SvelteSet<string>();
+  const expandedCategoryRowIds = new SvelteSet<string>();
+  const collapsedRowIds = new SvelteSet<string>();
+  const collapsedTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let modsCollapsed = $state(false);
   let pluginsCollapsed = $state(false);
   let lastServerId = "";
@@ -180,8 +183,17 @@
     }, 2000);
   }
 
+  function clearCollapsedState(): void {
+    for (const timer of collapsedTimers.values()) {
+      clearTimeout(timer);
+    }
+    collapsedTimers.clear();
+    collapsedRowIds.clear();
+  }
+
   onDestroy(() => {
     clearPortCopyTimer();
+    clearCollapsedState();
   });
 
   $effect(() => {
@@ -201,8 +213,9 @@
     const serverId = store.activeServer?.id ?? "";
     if (serverId !== lastServerId) {
       lastServerId = serverId;
-      expandedRowIds = new Set();
-      expandedCategoryRowIds = new Set();
+      expandedRowIds.clear();
+      expandedCategoryRowIds.clear();
+      clearCollapsedState();
       modsCollapsed = false;
       pluginsCollapsed = false;
       activeFilterPopover = null;
@@ -232,23 +245,35 @@
   });
 
   function toggleRowExpand(rowId: string): void {
-    const next = new Set(expandedRowIds);
-    if (next.has(rowId)) {
-      next.delete(rowId);
+    if (expandedRowIds.has(rowId)) {
+      expandedRowIds.delete(rowId);
+      const prevTimer = collapsedTimers.get(rowId);
+      if (prevTimer) clearTimeout(prevTimer);
+      collapsedRowIds.add(rowId);
+      collapsedTimers.set(
+        rowId,
+        setTimeout(() => {
+          collapsedRowIds.delete(rowId);
+          collapsedTimers.delete(rowId);
+        }, 180),
+      );
     } else {
-      next.add(rowId);
+      const prevTimer = collapsedTimers.get(rowId);
+      if (prevTimer) {
+        clearTimeout(prevTimer);
+        collapsedTimers.delete(rowId);
+      }
+      collapsedRowIds.delete(rowId);
+      expandedRowIds.add(rowId);
     }
-    expandedRowIds = next;
   }
 
   function toggleCategoryExpand(rowId: string): void {
-    const next = new Set(expandedCategoryRowIds);
-    if (next.has(rowId)) {
-      next.delete(rowId);
+    if (expandedCategoryRowIds.has(rowId)) {
+      expandedCategoryRowIds.delete(rowId);
     } else {
-      next.add(rowId);
+      expandedCategoryRowIds.add(rowId);
     }
-    expandedCategoryRowIds = next;
   }
 
   function handleRowClick(rowId: string, event: MouseEvent): void {
@@ -362,6 +387,7 @@
         onCollapse={() => toggleRowExpand(row.id)}
       />
     {:else}
+      {@const justCollapsed = collapsedRowIds.has(row.id)}
       <tr
         onclick={(event) => handleRowClick(row.id, event)}
         class={[
@@ -369,6 +395,7 @@
           isPluginGroup
             ? "bg-background hover:bg-violet-500/5"
             : "bg-background hover:bg-muted/50",
+          justCollapsed ? (isPluginGroup ? "rowJustCollapsedPlugin" : "rowJustCollapsed") : "",
         ].join(" ")}
       >
         {#each row.getVisibleCells() as cell (cell.id)}
@@ -385,15 +412,15 @@
                 <button
                   type="button"
                   onclick={() => toggleRowExpand(row.id)}
-                  aria-expanded={expanded}
+                  aria-expanded={false}
                   aria-label={names.primary}
                   class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
-                  {#if expanded}
-                    <ChevronDown class="size-3.5 text-primary" aria-hidden="true" />
-                  {:else}
+                  <span
+                    class={["inline-flex", justCollapsed ? "rowChevronCollapse" : ""].join(" ")}
+                  >
                     <ChevronRight class="size-3.5" aria-hidden="true" />
-                  {/if}
+                  </span>
                 </button>
                 <span
                   class="truncate text-[0.78125rem] font-medium text-foreground"
@@ -1042,5 +1069,52 @@
 .data-table-root :global(.font-mono.truncate) {
   line-height: 1.3;
   text-box-trim: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion="reduce"])) .rowChevronCollapse {
+    animation: rowChevronCollapse 120ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  :global(:root:not([data-motion="reduce"])) .rowJustCollapsed {
+    animation: rowSettle 160ms ease-out;
+  }
+
+  :global(:root:not([data-motion="reduce"])) .rowJustCollapsedPlugin {
+    animation: rowSettlePlugin 160ms ease-out;
+  }
+}
+
+:global(:root[data-motion="standard"]) .rowChevronCollapse {
+  animation: rowChevronCollapse 120ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+:global(:root[data-motion="standard"]) .rowJustCollapsed {
+  animation: rowSettle 160ms ease-out;
+}
+
+:global(:root[data-motion="standard"]) .rowJustCollapsedPlugin {
+  animation: rowSettlePlugin 160ms ease-out;
+}
+
+@keyframes rowChevronCollapse {
+  from {
+    transform: rotate(90deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes rowSettle {
+  from {
+    background-color: color-mix(in oklab, var(--accent) 40%, var(--background));
+  }
+}
+
+@keyframes rowSettlePlugin {
+  from {
+    background-color: color-mix(in oklab, rgb(139 92 246) 8%, var(--background));
+  }
 }
 </style>

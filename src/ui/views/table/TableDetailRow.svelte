@@ -36,103 +36,9 @@
 
   const names = $derived(getModDisplayNames(mod, locale));
 
-  let shellEl = $state<HTMLDivElement | null>(null);
-  let contentEl = $state<HTMLDivElement | null>(null);
-  let didAnimateOpen = false;
-  let collapsing = false;
-  let activeAnims: Animation[] = [];
-
-  function isReducedMotion(): boolean {
-    if (typeof document === "undefined" || typeof window === "undefined") return true;
-    const mode = document.documentElement.dataset.motion;
-    if (mode === "reduce") return true;
-    if (mode === "standard") return false;
-    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  }
-
-  function cancelActiveAnims(): void {
-    for (const anim of activeAnims) {
-      anim.cancel();
-    }
-    activeAnims = [];
-  }
-
-  $effect(() => {
-    const shell = shellEl;
-    const content = contentEl;
-    if (!shell || !content || didAnimateOpen) return;
-    didAnimateOpen = true;
-
-    if (!isReducedMotion() && typeof shell.animate === "function") {
-      const targetHeight = shell.scrollHeight;
-      const shellAnim = shell.animate(
-        [{ height: "36px" }, { height: `${targetHeight}px` }],
-        {
-          duration: 200,
-          easing: "cubic-bezier(0.16, 1, 0.3, 1)",
-        },
-      );
-      const contentAnim = content.animate(
-        [
-          { opacity: 0.45, transform: "translateY(-2px)" },
-          { opacity: 1, transform: "translateY(0)" },
-        ],
-        {
-          duration: 160,
-          easing: "ease-out",
-        },
-      );
-      activeAnims = [shellAnim, contentAnim];
-    }
-
-    return () => {
-      cancelActiveAnims();
-    };
-  });
-
-  function requestCollapse(): void {
-    if (collapsing) return;
-    collapsing = true;
-    cancelActiveAnims();
-
-    const shell = shellEl;
-    const content = contentEl;
-    if (isReducedMotion() || !shell || typeof shell.animate !== "function") {
-      onCollapse();
-      return;
-    }
-
-    const startHeight = shell.offsetHeight;
-    const shellAnim = shell.animate(
-      [{ height: `${startHeight}px` }, { height: "36px" }],
-      {
-        duration: 160,
-        easing: "ease-in",
-        fill: "forwards",
-      },
-    );
-    const anims: Animation[] = [shellAnim];
-    if (content && typeof content.animate === "function") {
-      anims.push(
-        content.animate([{ opacity: 1 }, { opacity: 0.35 }], {
-          duration: 140,
-          easing: "ease-in",
-          fill: "forwards",
-        }),
-      );
-    }
-    activeAnims = anims;
-
-    void shellAnim.finished
-      .catch(() => undefined)
-      .then(() => {
-        onCollapse();
-      });
-  }
-
   function handleRowClick(event: MouseEvent): void {
     if ((event.target as HTMLElement | null)?.closest("a, button")) return;
-    requestCollapse();
+    onCollapse();
   }
 </script>
 
@@ -146,20 +52,19 @@
   ].join(" ")}
 >
   <td {colspan} class="border-b border-border p-0">
-    <div bind:this={shellEl} class="overflow-hidden border-l-2 border-l-primary">
-      <div
-        bind:this={contentEl}
-        class="flex flex-col gap-3 px-3 py-3 text-xs sm:flex-row sm:items-start sm:justify-between"
-      >
+    <div class="detailAccent relative">
+      <div class="detailContent flex flex-col gap-3 px-3 py-3 text-xs sm:flex-row sm:items-start sm:justify-between">
         <div class="flex min-w-0 flex-1 items-start gap-2.5">
           <button
             type="button"
-            onclick={requestCollapse}
+            onclick={onCollapse}
             aria-expanded="true"
             aria-label={names.primary}
             class="mt-2 inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-primary hover:bg-accent hover:text-foreground"
           >
-            <ChevronDown class="size-3.5" aria-hidden="true" />
+            <span class="detailChevron inline-flex">
+              <ChevronDown class="size-3.5" aria-hidden="true" />
+            </span>
           </button>
 
           <ModIcon iconUrl={mod.iconUrl} name={names.primary} />
@@ -228,3 +133,72 @@
     </div>
   </td>
 </tr>
+
+<style>
+.detailAccent::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: 2px;
+  background-color: var(--primary);
+  transform-origin: top;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :global(:root:not([data-motion="reduce"])) .detailAccent::before {
+    animation: detailAccentIn 140ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  :global(:root:not([data-motion="reduce"])) .detailContent {
+    animation: detailContentIn 130ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+
+  :global(:root:not([data-motion="reduce"])) .detailChevron {
+    animation: detailChevronIn 130ms cubic-bezier(0.2, 0, 0, 1) backwards;
+  }
+}
+
+:global(:root[data-motion="standard"]) .detailAccent::before {
+  animation: detailAccentIn 140ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+:global(:root[data-motion="standard"]) .detailContent {
+  animation: detailContentIn 130ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+:global(:root[data-motion="standard"]) .detailChevron {
+  animation: detailChevronIn 130ms cubic-bezier(0.2, 0, 0, 1) backwards;
+}
+
+@keyframes detailAccentIn {
+  from {
+    opacity: 0.35;
+    transform: scaleY(0.25);
+  }
+  to {
+    opacity: 1;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes detailContentIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes detailChevronIn {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+</style>
