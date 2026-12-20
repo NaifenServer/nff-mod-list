@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   DEFAULT_USER_SETTINGS,
+  isPageView,
+  PAGE_VIEW_IDS,
   parseStoredUserSettings,
   UserSettingsSchema,
 } from "../../src/domain/schema.js";
@@ -42,5 +44,12 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
       DEFAULT_USER_SETTINGS,
     );
     expect(UserSettingsSchema.safeParse({ motionMode: "turbo" }).success).toBe(false);
+  });
+
+  it("recognizes list and table page views and rejects unregistered views", () => {
+    expect(PAGE_VIEW_IDS).toEqual(["list", "table"]);
+    expect(isPageView("list")).toBe(true);
+    expect(isPageView("table")).toBe(true);
+    expect(isPageView("pixel")).toBe(false);
   });
 });

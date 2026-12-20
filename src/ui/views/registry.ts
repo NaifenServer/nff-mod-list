@@ -13,4 +13,9 @@ export const PAGE_VIEWS: readonly ViewOption[] = [
     labelKey: "view.listLabel",
     descKey: "view.listDesc",
   },
+  {
+    id: "table",
+    labelKey: "view.tableLabel",
+    descKey: "view.tableDesc",
+  },
 ];

@@ -21,6 +21,7 @@
     type ListDensity,
     type Locale,
     type MotionMode,
+    type PageView,
     type PlatformLinksVisibility,
     type ThemeMode,
   } from "../../domain/schema.js";
@@ -140,32 +141,18 @@
     navItems.find((item) => item.id === activeSection) ?? navItems[0],
   );
 
-  const viewCards = $derived.by<
-    Array<{
-      id: ViewPreviewId;
-      label: string;
-      desc: string;
-      comingSoon?: boolean;
-    }>
-  >(() => {
-    const registered = PAGE_VIEWS.map((opt) => ({
-      id: opt.id as ViewPreviewId,
+  type ViewCard =
+    | { id: PageView; label: string; desc: string; comingSoon?: false }
+    | { id: ViewPreviewId; label: string; desc: string; comingSoon: true };
+
+  const viewCards = $derived.by<ViewCard[]>(() => {
+    const registered: ViewCard[] = PAGE_VIEWS.map((opt) => ({
+      id: opt.id,
       label: t(store.locale, opt.labelKey),
       desc: t(store.locale, opt.descKey),
     }));
     const registeredIds = new Set(registered.map((item) => item.id));
-    const upcoming: Array<{
-      id: ViewPreviewId;
-      label: string;
-      desc: string;
-      comingSoon: boolean;
-    }> = [
-      {
-        id: "table",
-        label: t(store.locale, "view.tableLabel"),
-        desc: t(store.locale, "view.tableDesc"),
-        comingSoon: true,
-      },
+    const upcoming: ViewCard[] = [
       {
         id: "pixel",
         label: t(store.locale, "view.pixelLabel"),
@@ -709,10 +696,9 @@
                       <button
                         type="button"
                         disabled={card.comingSoon}
-                        onclick={() =>
-                        !card.comingSoon &&
-                        card.id === "list" &&
-                        store.setView(card.id)}
+                        onclick={() => {
+                          if (!card.comingSoon) store.setView(card.id);
+                        }}
                         aria-pressed={active}
                         class={[
                           "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors",
