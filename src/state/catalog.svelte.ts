@@ -17,6 +17,7 @@ import {
   DEFAULT_USER_SETTINGS,
   isPageView,
   type Locale,
+  type ModItem,
   type MotionMode,
   type PageView,
   type PublishedCatalog,
@@ -498,7 +499,7 @@ export function createCatalogStore() {
     }
   }
 
-  function exportFiltered(format: "markdown" | "text"): void {
+  function exportFiltered(format: "markdown" | "text", modsOverride?: readonly ModItem[]): void {
     if (activeMode === "filter") {
       const rows = filterViewResults;
       if (format === "markdown") {
@@ -522,7 +523,7 @@ export function createCatalogStore() {
     }
 
     if (!activeServer) return;
-    const rows = filteredMods;
+    const rows = modsOverride ?? filteredMods;
     const toastKey = isActiveHybrid ? "toast.exported" : "toast.exportedMods";
     if (format === "markdown") {
       const filename = `${activeServer.id}-mods.md`;

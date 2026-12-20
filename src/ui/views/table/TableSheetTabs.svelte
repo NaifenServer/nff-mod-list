@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Filter, X } from "@lucide/svelte";
   import { getServerLoaders } from "../../../domain/catalog.js";
   import type { Locale, ServerCatalog } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
@@ -8,12 +9,22 @@
     servers,
     activeServerId,
     locale,
+    hasActiveFilterView = false,
+    filterMatchCount = 0,
+    filterTotalCount = 0,
     onSelect,
+    onOpenFilterView,
+    onClearFilterView,
   }: {
     servers: readonly ServerCatalog[];
     activeServerId: string;
     locale: Locale;
+    hasActiveFilterView?: boolean;
+    filterMatchCount?: number;
+    filterTotalCount?: number;
     onSelect: (serverId: string) => void;
+    onOpenFilterView?: () => void;
+    onClearFilterView?: () => void;
   } = $props();
 </script>
 
@@ -22,6 +33,34 @@
   class="flex min-h-9 shrink-0 items-end overflow-x-auto border-t border-border bg-muted/60 px-2 pt-1"
 >
   <div class="flex items-end gap-0.5" role="tablist">
+    {#if hasActiveFilterView && onOpenFilterView}
+      <div class="flex shrink-0 items-stretch rounded-t-md border border-b-0 border-primary/35 bg-primary/10 text-primary">
+        <button
+          type="button"
+          onclick={onOpenFilterView}
+          class="flex min-h-8 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap hover:bg-primary/15"
+        >
+          <Filter class="size-3" aria-hidden="true" />
+          <span>{t(locale, "filterView.title")}</span>
+          <span class="rounded bg-primary/15 px-1 py-0.5 font-mono text-[0.625rem]">
+            {filterMatchCount}/{filterTotalCount}
+          </span>
+        </button>
+        {#if onClearFilterView}
+          <button
+            type="button"
+            onclick={onClearFilterView}
+            aria-label={t(locale, "filterView.clear")}
+            data-tooltip={t(locale, "filterView.clear")}
+            data-tooltip-side="top"
+            class="flex min-h-8 cursor-pointer items-center justify-center border-l border-primary/25 px-1.5 hover:bg-primary/20"
+          >
+            <X class="size-3" aria-hidden="true" />
+          </button>
+        {/if}
+      </div>
+    {/if}
+
     {#each servers as server (server.id)}
       {@const active = server.id === activeServerId}
       {@const loaders = getServerLoaders(server)}

@@ -17,6 +17,7 @@
     options,
     selected,
     locale,
+    dimZeroCount = false,
     onToggle,
     onClear,
     onClose,
@@ -26,6 +27,7 @@
     options: readonly FilterOption[];
     selected: readonly string[];
     locale: Locale;
+    dimZeroCount?: boolean;
     onToggle: (value: string) => void;
     onClear: () => void;
     onClose: () => void;
@@ -161,12 +163,14 @@
     {:else}
       {#each visibleOptions as opt (opt.value)}
         {@const checked = selected.includes(opt.value)}
+        {@const dimmed = dimZeroCount && opt.count === 0 && !checked}
         <button
           type="button"
           onclick={() => onToggle(opt.value)}
           class={[
             "flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
             checked ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
+            dimmed ? "opacity-45" : "",
           ].join(" ")}
         >
           <span class="flex min-w-0 items-center gap-2">

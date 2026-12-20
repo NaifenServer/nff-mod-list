@@ -125,8 +125,10 @@
   <!-- Port Copy, Exports + Column Visibility Menu -->
   <div class="flex shrink-0 items-center gap-2">
     {#if server?.port != null}
-      <div class="hidden items-center gap-1 whitespace-nowrap sm:flex">
-        <span class="text-[0.6875rem] text-muted-foreground">{t(locale, "header.portLabel")}</span>
+      <div class="flex items-center gap-1 whitespace-nowrap">
+        <span class="hidden text-[0.6875rem] text-muted-foreground sm:inline">{
+          t(locale, "header.portLabel")
+        }</span>
         <Button
           variant="outline"
           size="xs"

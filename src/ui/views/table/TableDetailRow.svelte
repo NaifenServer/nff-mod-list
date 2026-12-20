@@ -38,6 +38,7 @@
 
   function handleRowClick(event: MouseEvent): void {
     if ((event.target as HTMLElement | null)?.closest("a, button")) return;
+    if (window.getSelection()?.toString().trim().length) return;
     onCollapse();
   }
 </script>
@@ -53,7 +54,12 @@
 >
   <td {colspan} class="border-b border-border p-0">
     <div class="detailAccent relative">
-      <div class="detailContent flex flex-col gap-3 px-3 py-3 text-xs sm:flex-row sm:items-start sm:justify-between">
+      <div
+        class={[
+          "detailContent flex flex-col gap-3 px-3 text-xs sm:flex-row sm:items-start sm:justify-between",
+          settings.listDensity === "compact" ? "py-2" : "py-3",
+        ].join(" ")}
+      >
         <div class="flex min-w-0 flex-1 items-start gap-2.5">
           <button
             type="button"
@@ -67,12 +73,14 @@
             </span>
           </button>
 
-          <ModIcon iconUrl={mod.iconUrl} name={names.primary} />
+          {#if settings.showModIcons}
+            <ModIcon iconUrl={mod.iconUrl} name={names.primary} />
+          {/if}
 
           <div class="min-w-0 flex-1 space-y-1.5">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
               <span class="text-sm font-semibold text-foreground">{names.primary}</span>
-              {#if names.secondary}
+              {#if settings.showSecondaryName && names.secondary}
                 <span class="text-xs text-muted-foreground">{names.secondary}</span>
               {/if}
               {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
@@ -80,42 +88,59 @@
                   {t(locale, "mod.missingZhBadge")}
                 </Badge>
               {/if}
-              <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
-              <SideBadge
-                side={mod.side}
-                activeSides={selectedSides}
-                {locale}
-                {onToggleSide}
-              />
+              {#if settings.showVersion}
+                <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
+              {/if}
+              {#if !isPluginGroup && settings.showSideBadges}
+                <SideBadge
+                  side={mod.side}
+                  activeSides={selectedSides}
+                  {locale}
+                  {onToggleSide}
+                />
+              {/if}
             </div>
 
-            <p
-              class={[
-                "max-w-[70ch] text-xs leading-relaxed",
-                mod.description ? "text-foreground/90" : "text-muted-foreground",
-              ].join(" ")}
-            >
-              {mod.description ?? t(locale, "table.noDescription")}
-            </p>
+            {#if settings.descriptionLines !== "hidden"}
+              <p
+                class={[
+                  "max-w-[70ch] text-xs leading-relaxed",
+                  mod.description ? "text-foreground/90" : "text-muted-foreground",
+                  settings.descriptionLines === "1-line" ? "line-clamp-1" : "",
+                ].join(" ")}
+              >
+                {mod.description ?? t(locale, "table.noDescription")}
+              </p>
+            {/if}
 
-            <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-0.5">
-              <TableCategoryPills
-                categories={mod.categories}
-                {selectedCategories}
-                {locale}
-                mode="full"
-                {onToggleCategory}
-              />
-              <code class="font-mono font-mono-multiline text-[0.6875rem] text-muted-foreground">
-                {mod.filename}
-              </code>
-            </div>
+            {#if settings.showCategories || settings.showFilenames}
+              <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-0.5">
+                {#if settings.showCategories}
+                  <TableCategoryPills
+                    categories={mod.categories}
+                    {selectedCategories}
+                    {locale}
+                    mode="full"
+                    {onToggleCategory}
+                  />
+                {/if}
+                {#if settings.showFilenames}
+                  <code
+                    class="font-mono font-mono-multiline text-[0.6875rem] text-muted-foreground"
+                  >
+                    {mod.filename}
+                  </code>
+                {/if}
+              </div>
+            {/if}
           </div>
         </div>
 
-        <div class="shrink-0 pt-0.5 sm:pl-3">
-          <PlatformLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
-        </div>
+        {#if settings.platformLinksVisibility !== "hidden"}
+          <div class="shrink-0 pt-0.5 sm:pl-3">
+            <PlatformLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
+          </div>
+        {/if}
       </div>
     </div>
   </td>

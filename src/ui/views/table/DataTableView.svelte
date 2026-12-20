@@ -19,8 +19,9 @@
     FlexRender,
     type Row,
     type SortingState,
+    type Updater,
   } from "@tanstack/svelte-table";
-  import { onDestroy } from "svelte";
+  import { onDestroy, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { getModDisplayNames, getServerLoaders } from "../../../domain/catalog.js";
   import { type ModItem, SIDE_FACET_ORDER, type SideTag } from "../../../domain/schema.js";
@@ -70,7 +71,75 @@
   }
 
   const [localSorting, setLocalSorting] = createTableState<SortingState>([]);
-  const [columnVisibility, setColumnVisibility] = createTableState<ColumnVisibilityState>({});
+  let userColumnOverrides = $state<ColumnVisibilityState>({});
+
+  const settingsColVis = $derived<Record<string, boolean>>({
+    icon: settings.showModIcons,
+    secondaryName: settings.showSecondaryName,
+    version: settings.showVersion,
+    side: settings.showSideBadges,
+    categories: settings.showCategories,
+    filename: settings.showFilenames,
+    links: settings.platformLinksVisibility !== "hidden",
+  });
+
+  const effectiveColumnVisibility = $derived<ColumnVisibilityState>({
+    ...settingsColVis,
+    ...userColumnOverrides,
+  });
+
+  let prevSettingsColVis: Record<string, boolean> | null = null;
+  $effect(() => {
+    const current = settingsColVis;
+    if (prevSettingsColVis !== null) {
+      const overrides = untrack(() => userColumnOverrides);
+      let changed = false;
+      const nextOverrides: ColumnVisibilityState = { ...overrides };
+      for (const key of Object.keys(current)) {
+        if (prevSettingsColVis[key] !== current[key] && key in nextOverrides) {
+          delete nextOverrides[key];
+          changed = true;
+        }
+      }
+      if (changed) {
+        userColumnOverrides = nextOverrides;
+      }
+    }
+    prevSettingsColVis = { ...current };
+  });
+
+  function handleColumnVisibilityChange(updater: Updater<ColumnVisibilityState>): void {
+    const prev = effectiveColumnVisibility;
+    const next = typeof updater === "function" ? updater(prev) : updater;
+    const overrides: ColumnVisibilityState = { ...userColumnOverrides };
+    for (const [key, val] of Object.entries(next)) {
+      if (val === settingsColVis[key]) {
+        delete overrides[key];
+      } else {
+        overrides[key] = val;
+      }
+    }
+    userColumnOverrides = overrides;
+  }
+
+  function handleShowAllColumns(): void {
+    const overrides: ColumnVisibilityState = {};
+    for (const col of allLeafColumns) {
+      if (col.getCanHide() && settingsColVis[col.id] === false) {
+        overrides[col.id] = true;
+      }
+    }
+    userColumnOverrides = overrides;
+  }
+
+  let prevStoreSort = "";
+  $effect(() => {
+    const key = `${store.sortBy}:${store.sortDir}`;
+    if (prevStoreSort !== "" && key !== prevStoreSort) {
+      setLocalSorting([]);
+    }
+    prevStoreSort = key;
+  });
 
   const modData = $derived(store.isActiveHybrid ? store.filteredModItems : store.filteredMods);
   const pluginData = $derived(store.isActiveHybrid ? store.filteredPluginItems : ([] as ModItem[]));
@@ -88,11 +157,11 @@
           return localSorting();
         },
         get columnVisibility() {
-          return columnVisibility();
+          return effectiveColumnVisibility;
         },
       },
       onSortingChange: setLocalSorting,
-      onColumnVisibilityChange: setColumnVisibility,
+      onColumnVisibilityChange: handleColumnVisibilityChange,
     });
   }
 
@@ -307,7 +376,7 @@
       <tr
         onclick={(event) => handleRowClick(row.id, event)}
         class={[
-          "cursor-pointer transition-colors",
+          "group cursor-pointer transition-colors",
           isPluginGroup
             ? "bg-background hover:bg-violet-500/5"
             : "bg-background hover:bg-muted/50",
@@ -317,14 +386,18 @@
         {#each row.getVisibleCells() as cell (cell.id)}
           {@const colId = cell.column.id}
           {@const meta = cell.column.columnDef.meta as ModColumnMeta | undefined}
+          {@const compact = settings.listDensity === "compact"}
           <td
             class={[
-              "h-9 border-b border-border/80 border-r border-border/50 align-middle last:border-r-0",
+              compact ? "h-8" : "h-10",
+              "border-b border-border/80 border-r border-border/50 align-middle last:border-r-0",
               colId === "secondaryName" || colId === "version" || colId === "filename"
                 ? "p-0"
                 : colId === "name"
                   ? "px-2.5 py-0"
-                  : "px-2.5 py-1.5",
+                  : compact
+                    ? "px-2.5 py-1"
+                    : "px-2.5 py-2",
               meta?.align === "center" ? "text-center" : "text-left",
             ].join(" ")}
           >
@@ -344,7 +417,10 @@
                   </span>
                 </button>
                 <span
-                  class="truncate py-2 text-[0.78125rem] font-medium text-foreground"
+                  class={[
+                    "truncate text-[0.78125rem] font-medium text-foreground",
+                    compact ? "py-1.5" : "py-2",
+                  ].join(" ")}
                   data-tooltip={names.primary}
                   data-tooltip-overflow=""
                   data-tooltip-side="top"
@@ -360,7 +436,10 @@
             {:else if colId === "secondaryName"}
               {#if names.secondary}
                 <div
-                  class="truncate px-2.5 py-2 text-xs text-muted-foreground"
+                  class={[
+                    "truncate px-2.5 text-xs text-muted-foreground",
+                    compact ? "py-1.5" : "py-2",
+                  ].join(" ")}
                   data-tooltip={names.secondary}
                   data-tooltip-overflow=""
                   data-tooltip-side="top"
@@ -368,13 +447,16 @@
                   {names.secondary}
                 </div>
               {:else}
-                <div class="px-2.5 py-1.5">
+                <div class={compact ? "px-2.5 py-1" : "px-2.5 py-2"}>
                   <span class="text-[0.6875rem] text-muted-foreground">—</span>
                 </div>
               {/if}
             {:else if colId === "version"}
               <div
-                class="truncate px-2.5 py-2.5 font-mono text-[0.71875rem] text-foreground"
+                class={[
+                  "truncate px-2.5 font-mono text-[0.71875rem] text-foreground",
+                  compact ? "py-1.5" : "py-2.5",
+                ].join(" ")}
                 data-tooltip={mod.version}
                 data-tooltip-overflow=""
                 data-tooltip-side="top"
@@ -382,12 +464,16 @@
                 {mod.version}
               </div>
             {:else if colId === "side"}
-              <SideBadge
-                side={mod.side}
-                activeSides={store.sideFilters}
-                {locale}
-                onToggleSide={(side) => store.toggleSideFilter(side)}
-              />
+              {#if isPluginGroup}
+                <span class="text-[0.6875rem] text-muted-foreground">—</span>
+              {:else}
+                <SideBadge
+                  side={mod.side}
+                  activeSides={store.sideFilters}
+                  {locale}
+                  onToggleSide={(side) => store.toggleSideFilter(side)}
+                />
+              {/if}
             {:else if colId === "categories"}
               <TableCategoryPills
                 categories={mod.categories}
@@ -400,7 +486,10 @@
               />
             {:else if colId === "filename"}
               <div
-                class="truncate px-2.5 py-2.5 font-mono text-[0.6875rem] text-muted-foreground"
+                class={[
+                  "truncate px-2.5 font-mono text-[0.6875rem] text-muted-foreground",
+                  compact ? "py-1.5" : "py-2.5",
+                ].join(" ")}
                 data-tooltip={mod.filename}
                 data-tooltip-overflow=""
                 data-tooltip-side="top"
@@ -408,12 +497,18 @@
                 {mod.filename}
               </div>
             {:else if colId === "links"}
-              <PlatformLinks
-                {mod}
-                {locale}
-                showSearchFallbacks={settings.showSearchFallbacks}
-                compact
-              />
+              <div
+                class={settings.platformLinksVisibility === "hover"
+                ? "[@media(hover:hover)]:sm:opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-focus-within:opacity-100"
+                : ""}
+              >
+                <PlatformLinks
+                  {mod}
+                  {locale}
+                  showSearchFallbacks={settings.showSearchFallbacks}
+                  compact
+                />
+              </div>
             {:else}
               <FlexRender {cell} />
             {/if}
@@ -432,12 +527,17 @@
     {hiddenColumnCount}
     exportDisabled={!store.activeServer || store.filteredMods.length === 0}
     onCopyPort={() => store.copyServerPort()}
-    onExport={(fmt) => store.exportFiltered(fmt)}
-    onShowAllColumns={() => setColumnVisibility({})}
+    onExport={(fmt) => {
+      const displayedMods = store.isActiveHybrid
+        ? [...modRows.map((r) => r.original), ...pluginRows.map((r) => r.original)]
+        : modRows.map((r) => r.original);
+      store.exportFiltered(fmt, displayedMods);
+    }}
+    onShowAllColumns={handleShowAllColumns}
   />
 
   <!-- Formula / Filter Toolbar Strip -->
-  <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
+  <div class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
     <search class="relative flex-1 min-w-[200px]">
       <Search
         class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -471,7 +571,7 @@
     </search>
 
     {#if store.isActiveHybrid}
-      <div class="hidden items-center gap-1.5 border-l border-border pl-2 sm:flex">
+      <div class="flex items-center gap-1.5 sm:border-l sm:border-border sm:pl-2">
         <Button
           variant="outline"
           size="xs"
@@ -691,7 +791,12 @@
     servers={store.servers}
     activeServerId={store.activeServer?.id ?? ""}
     {locale}
+    hasActiveFilterView={store.paletteQuery.trim().length > 0}
+    filterMatchCount={store.filterViewResults.length}
+    filterTotalCount={store.filterViewPool.length}
     onSelect={(id) => store.selectServer(id)}
+    onOpenFilterView={() => store.openFilterView()}
+    onClearFilterView={() => store.exitFilterView(true)}
   />
 
   <!-- Bottom Status Bar -->
@@ -714,6 +819,7 @@
     options={isSide ? sideOptions : categoryOptions}
     selected={isSide ? store.sideFilters : store.categoryFilters}
     {locale}
+    dimZeroCount={isSide}
     onToggle={(value) => {
       if (isSide) {
         store.toggleSideFilter(value as SideTag);

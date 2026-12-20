@@ -28,7 +28,7 @@
   const hybrid = $derived(server ? isHybridServer(server) : false);
 </script>
 
-<footer class="flex min-h-9 shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground">
+<footer class="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground">
   <ExpandableIconGroup class="shrink-0 gap-1.5">
     <ExpandableIconButton label={t(locale, "settings.open")} size="xs" onclick={onOpenSettings}>
       <Settings2 class="size-3" aria-hidden="true" />
@@ -44,7 +44,7 @@
     {/if}
   </ExpandableIconGroup>
 
-  <div class="flex min-w-0 items-center">
+  <div class="flex min-w-0 flex-wrap items-center gap-y-1">
     {#if server}
       <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap">
         <span>{t(locale, "table.shownPrefix")}</span>
@@ -62,7 +62,7 @@
         {/if}
       </div>
 
-      <div class="hidden items-center gap-1.5 border-l border-border pl-3 whitespace-nowrap sm:flex">
+      <div class="flex items-center gap-1.5 whitespace-nowrap sm:border-l sm:border-border sm:pl-3">
         <time datetime={server.lastSyncedAt}>
           {t(locale, "header.lastSynced", { time: formatSyncTime(server.lastSyncedAt, locale) })}
         </time>
