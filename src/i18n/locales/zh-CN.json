@@ -128,8 +128,6 @@
     "fullFilenameLabel": "完整文件名：",
     "externalPagesLabel": "平台外链",
     "searchSuffix": "搜索{platform}",
-    "collapseGroup": "点击收起",
-    "expandGroup": "点击展开",
     "sheetTabsAriaLabel": "服务器工作表切换"
   },
   "language": {

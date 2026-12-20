@@ -128,8 +128,6 @@
     "fullFilenameLabel": "Filename:",
     "externalPagesLabel": "Platform Links",
     "searchSuffix": "Search {platform}",
-    "collapseGroup": "Click to collapse",
-    "expandGroup": "Click to expand",
     "sheetTabsAriaLabel": "Server sheets"
   },
   "language": {

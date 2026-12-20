@@ -769,50 +769,44 @@
           </tr>
         {:else if store.isActiveHybrid}
           {#if modRows.length > 0}
-            <tr
-              bind:this={modGroupEl}
-              class="border-b border-sky-500/25 bg-sky-500/10"
-            >
+            <tr bind:this={modGroupEl}>
               <td colspan={visibleColumnCount} class="p-0">
                 <button
                   type="button"
                   aria-expanded={!modsCollapsed}
                   onclick={() => (modsCollapsed = !modsCollapsed)}
-                  class="flex min-h-8 w-full cursor-pointer items-center justify-between px-3 py-1 text-left text-xs font-semibold text-foreground hover:bg-sky-500/15"
+                  class="flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer hover:bg-sky-500/[0.12]"
                 >
                   <span class="flex items-center gap-2">
                     {#if modsCollapsed}
                       <ChevronRight
-                        class="size-3.5 text-sky-600 dark:text-sky-400"
+                        class="size-4 text-sky-600 dark:text-sky-300"
                         aria-hidden="true"
                       />
                     {:else}
                       <ChevronDown
-                        class="size-3.5 text-sky-600 dark:text-sky-400"
+                        class="size-4 text-sky-600 dark:text-sky-300"
                         aria-hidden="true"
                       />
                     {/if}
-                    {#if hasLoaderIcon(modLoaderName)}
-                      <LoaderIcon
-                        name={modLoaderName}
-                        size="md"
-                        class="text-sky-600 dark:text-sky-400"
-                      />
-                    {:else}
-                      <Boxes class="size-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
-                    {/if}
-                    <span>{t(locale, "table.modsLabel")} · {modLoaderName}</span>
+                    <span
+                      class="inline-flex size-5 items-center justify-center rounded bg-sky-500/20 text-sky-700 dark:text-sky-300"
+                    >
+                      {#if hasLoaderIcon(modLoaderName)}
+                        <LoaderIcon name={modLoaderName} size="md" />
+                      {:else}
+                        <Boxes class="size-3.5" aria-hidden="true" />
+                      {/if}
+                    </span>
+                    <span class="text-xs font-semibold text-sky-950 dark:text-sky-100">
+                      {t(locale, "list.modsSection", { loader: modLoaderName })}
+                    </span>
                     <Badge
                       variant="outline"
-                      class="border-sky-500/35 bg-background font-mono text-[0.6875rem] text-sky-700 dark:text-sky-300"
+                      class="border-sky-500/35 bg-sky-500/10 font-mono text-[0.625rem] text-sky-700 dark:text-sky-300"
                     >
                       {modRows.length}
                     </Badge>
-                  </span>
-                  <span class="text-[0.6875rem] font-normal text-muted-foreground">
-                    {
-                      modsCollapsed ? t(locale, "table.expandGroup") : t(locale, "table.collapseGroup")
-                    }
                   </span>
                 </button>
               </td>
@@ -823,53 +817,47 @@
           {/if}
 
           {#if pluginRows.length > 0}
-            <tr
-              bind:this={pluginGroupEl}
-              class="border-b border-violet-500/25 bg-violet-500/10"
-            >
+            <tr bind:this={pluginGroupEl}>
               <td colspan={visibleColumnCount} class="p-0">
                 <button
                   type="button"
                   aria-expanded={!pluginsCollapsed}
                   onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
-                  class="flex min-h-8 w-full cursor-pointer items-center justify-between px-3 py-1 text-left text-xs font-semibold text-foreground hover:bg-violet-500/15"
+                  class="flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer hover:bg-violet-500/[0.12]"
                 >
                   <span class="flex items-center gap-2">
                     {#if pluginsCollapsed}
                       <ChevronRight
-                        class="size-3.5 text-violet-600 dark:text-violet-400"
+                        class="size-4 text-violet-600 dark:text-violet-300"
                         aria-hidden="true"
                       />
                     {:else}
                       <ChevronDown
-                        class="size-3.5 text-violet-600 dark:text-violet-400"
+                        class="size-4 text-violet-600 dark:text-violet-300"
                         aria-hidden="true"
                       />
                     {/if}
-                    {#if hasLoaderIcon(pluginLoaderName)}
-                      <LoaderIcon
-                        name={pluginLoaderName}
-                        size="md"
-                        class="text-violet-600 dark:text-violet-400"
-                      />
-                    {:else}
-                      <Plug
-                        class="size-3.5 text-violet-600 dark:text-violet-400"
-                        aria-hidden="true"
-                      />
-                    {/if}
-                    <span>{t(locale, "table.pluginsLabel")} · {pluginLoaderName}</span>
+                    <span
+                      class="inline-flex size-5 items-center justify-center rounded bg-violet-500/20 text-violet-700 dark:text-violet-300"
+                    >
+                      {#if hasLoaderIcon(pluginLoaderName)}
+                        <LoaderIcon name={pluginLoaderName} size="md" />
+                      {:else}
+                        <Plug class="size-3.5" aria-hidden="true" />
+                      {/if}
+                    </span>
+                    <span class="text-xs font-semibold text-violet-950 dark:text-violet-100">
+                      {t(locale, "list.pluginsSection", { loader: pluginLoaderName })}
+                    </span>
                     <Badge
                       variant="outline"
-                      class="border-violet-500/35 bg-background font-mono text-[0.6875rem] text-violet-700 dark:text-violet-300"
+                      class="border-violet-500/35 bg-violet-500/10 font-mono text-[0.625rem] text-violet-700 dark:text-violet-300"
                     >
                       {pluginRows.length}
                     </Badge>
                   </span>
-                  <span class="text-[0.6875rem] font-normal text-violet-700 dark:text-violet-300">
-                    {t(locale, "list.serverOnlyNote")} · {
-                      pluginsCollapsed ? t(locale, "table.expandGroup") : t(locale, "table.collapseGroup")
-                    }
+                  <span class="text-[0.6875rem] text-violet-700/90 dark:text-violet-300/90">
+                    {t(locale, "list.serverOnlyNote")}
                   </span>
                 </button>
               </td>
