@@ -8,12 +8,16 @@
     ChevronDown,
     ChevronRight,
     Columns3,
+    Copy,
+    Download,
+    FileText,
     Filter,
     Plug,
     RotateCcw,
     Search,
     X,
   } from "@lucide/svelte";
+  import { onDestroy } from "svelte";
   import {
     type Column,
     type ColumnVisibilityState,
@@ -46,6 +50,7 @@
     type ModColumnMeta,
     TABLE_COLUMN_LABEL_KEYS,
   } from "./columns.js";
+  import ExpandableIconButton from "./ExpandableIconButton.svelte";
   import TableCellLinks from "./TableCellLinks.svelte";
   import TableDetailRow from "./TableDetailRow.svelte";
   import TableHeaderFilterPopover, { type FilterOption } from "./TableHeaderFilterPopover.svelte";
@@ -150,6 +155,31 @@
     anchorEl: HTMLElement;
   } | null>(null);
 
+  let portCopied = $state(false);
+  let portCopyTimer: ReturnType<typeof setTimeout> | undefined;
+
+  function clearPortCopyTimer(): void {
+    if (portCopyTimer) {
+      clearTimeout(portCopyTimer);
+      portCopyTimer = undefined;
+    }
+  }
+
+  async function handleCopyPort(): Promise<void> {
+    const ok = await store.copyServerPort();
+    if (!ok) return;
+    clearPortCopyTimer();
+    portCopied = true;
+    portCopyTimer = setTimeout(() => {
+      portCopied = false;
+      portCopyTimer = undefined;
+    }, 2000);
+  }
+
+  onDestroy(() => {
+    clearPortCopyTimer();
+  });
+
   $effect(() => {
     const serverId = store.activeServer?.id ?? "";
     if (serverId !== lastServerId) {
@@ -158,6 +188,8 @@
       modsCollapsed = false;
       pluginsCollapsed = false;
       activeFilterPopover = null;
+      clearPortCopyTimer();
+      portCopied = false;
       gridScrollEl?.scrollTo({ top: 0 });
     }
   });
@@ -493,6 +525,48 @@
           {/each}
         </div>
       {/if}
+
+      {#if store.activeServer?.port != null}
+        <div class="hidden items-center gap-1 whitespace-nowrap sm:flex">
+          <span class="text-[0.6875rem] text-muted-foreground">{
+            t(locale, "header.portLabel")
+          }</span>
+          <Button
+            variant="outline"
+            size="xs"
+            onclick={() => void handleCopyPort()}
+            aria-label={t(locale, "header.copyPortAria", { port: store.activeServer.port })}
+            data-tooltip={portCopied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
+            data-tooltip-side="bottom"
+            class="min-h-7 px-2 font-mono text-xs"
+          >
+            <span>{store.activeServer.port}</span>
+            {#if portCopied}
+              <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+            {:else}
+              <Copy class="size-3 text-muted-foreground" aria-hidden="true" />
+            {/if}
+          </Button>
+        </div>
+      {/if}
+
+      <ExpandableIconButton
+        label={t(locale, "export.textButton")}
+        disabled={!store.activeServer || store.filteredMods.length === 0}
+        size="sm"
+        onclick={() => store.exportFiltered("text")}
+      >
+        <Download class="size-3.5" aria-hidden="true" />
+      </ExpandableIconButton>
+
+      <ExpandableIconButton
+        label={t(locale, "export.markdownButton")}
+        disabled={!store.activeServer || store.filteredMods.length === 0}
+        size="sm"
+        onclick={() => store.exportFiltered("markdown")}
+      >
+        <FileText class="size-3.5" aria-hidden="true" />
+      </ExpandableIconButton>
 
       <div class="relative">
         <Button
@@ -888,8 +962,6 @@
     filteredModCount={store.filteredModItems.length}
     filteredPluginCount={store.filteredPluginItems.length}
     {locale}
-    onCopyPort={() => store.copyServerPort()}
-    onExport={(fmt) => store.exportFiltered(fmt)}
     {onOpenSettings}
     {onOpenCommandPalette}
   />
