@@ -27,6 +27,7 @@
     translateSideRequirement,
   } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import LoaderIcon from "../../components/LoaderIcon.svelte";
   import McTooltip from "./McTooltip.svelte";
   import ModBookModal from "./ModBookModal.svelte";
   import ModIconPixel from "./ModIconPixel.svelte";
@@ -221,10 +222,11 @@
                 {#each loaders as loader (`${loader.kind}:${loader.name}`)}
                   <span
                     class={[
-                      "border-2 border-[#000000] px-2 py-0.5 text-[12px] leading-[14px] text-white mc-text-shadow",
+                      "inline-flex items-center gap-1 border-2 border-[#000000] px-2 py-0.5 text-[12px] leading-[14px] text-white mc-text-shadow",
                       loader.kind === "plugin" ? "bg-[#7A3FA8]" : "bg-[#2C7F9E]",
                     ].join(" ")}
                   >
+                    <LoaderIcon name={loader.name} size="xs" />
                     {loader.name}
                   </span>
                 {/each}
@@ -561,8 +563,9 @@
                         {/if}
                         <span>{t(locale, "table.modsLabel")}</span>
                         <span
-                          class="bg-[#2C7F9E] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
+                          class="inline-flex items-center gap-1 bg-[#2C7F9E] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
                         >
+                          <LoaderIcon name={modLoader} size="xs" />
                           {modLoader}
                         </span>
                       </span>
@@ -613,8 +616,9 @@
                         ></span>
                         <span>{t(locale, "table.pluginsLabel")}</span>
                         <span
-                          class="bg-[#7A3FA8] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
+                          class="inline-flex items-center gap-1 bg-[#7A3FA8] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
                         >
+                          <LoaderIcon name={pluginLoader} size="xs" />
                           {pluginLoader}
                         </span>
                         <span

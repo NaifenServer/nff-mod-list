@@ -3,6 +3,7 @@
   import { SIDE_FACET_ORDER, type Locale, type SideTag } from "../../../domain/schema.js";
   import { t, tp, translateSideTag } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import LoaderIcon from "../../components/LoaderIcon.svelte";
   import { getServerPixelSprite } from "./pixelSprites.js";
 
   let { store, locale }: { store: CatalogStore; locale: Locale } = $props();
@@ -100,12 +101,21 @@
                       {#if idx > 0}
                         <span class="text-[#777777]">+</span>
                       {/if}
-                      <span class={loader.kind === "plugin" ? "text-[#DF9EFF]" : "text-[#55FFFF]"}>
+                      <span
+                        class={[
+                          "inline-flex items-center gap-1",
+                          loader.kind === "plugin" ? "text-[#DF9EFF]" : "text-[#55FFFF]",
+                        ].join(" ")}
+                      >
+                        <LoaderIcon name={loader.name} size="xs" />
                         {loader.name}
                       </span>
                     {/each}
                   {:else}
-                    <span class="text-[#9EF7FF]">{srv.loader}</span>
+                    <span class="inline-flex items-center gap-1 text-[#9EF7FF]">
+                      <LoaderIcon name={srv.loader} size="xs" />
+                      {srv.loader}
+                    </span>
                   {/if}
                   <span class="bg-[#252525] px-1 text-[#CCCCCC]">{srv.mcVersion}</span>
                 </div>

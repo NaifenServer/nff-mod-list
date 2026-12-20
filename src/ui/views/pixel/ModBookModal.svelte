@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, Search, X } from "@lucide/svelte";
+  import { Check, Copy, X } from "@lucide/svelte";
   import { getModDisplayNames } from "../../../domain/catalog.js";
   import type { Locale, ModItem } from "../../../domain/schema.js";
   import {
@@ -8,6 +8,8 @@
     translateSideDetail,
     translateSideRequirement,
   } from "../../../i18n/index.js";
+  import LoaderIcon from "../../components/LoaderIcon.svelte";
+  import PlatformIcon from "../../components/PlatformIcon.svelte";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
   import ModIconPixel from "./ModIconPixel.svelte";
   import { SIDE_RARITY_META } from "./pixelSprites.js";
@@ -110,21 +112,18 @@
       {
         key: "modrinth" as const,
         name: "Modrinth",
-        dotColor: "#1BD96A",
         direct: mod.links.modrinth,
         fallback: mod.searchFallbacks.modrinth,
       },
       {
         key: "curseforge" as const,
         name: "CurseForge",
-        dotColor: "#F16436",
         direct: mod.links.curseforge,
         fallback: mod.searchFallbacks.curseforge,
       },
       {
         key: "mcmod" as const,
         name: t(locale, "platform.mcmod"),
-        dotColor: "#4AA3FF",
         direct: mod.links.mcmod,
         fallback: mod.searchFallbacks.mcmod,
       },
@@ -173,8 +172,9 @@
             </span>
             {#if mod.loader}
               <span
-                class="border border-[#8C704B] bg-[#E8D5A7] px-2 py-0.5 text-[12px] leading-[16px] text-[#4A3621]"
+                class="inline-flex items-center gap-1 border border-[#8C704B] bg-[#E8D5A7] px-2 py-0.5 text-[12px] leading-[16px] text-[#4A3621]"
               >
+                <LoaderIcon name={mod.loader} size="xs" />
                 {mod.loader}
               </span>
             {/if}
@@ -308,20 +308,14 @@
                     : "mc-btn-fallback flex w-full items-center justify-between px-3 py-2 text-[12px] leading-[16px] text-[#5C4E37]"}
                   >
                     <span class="flex items-center gap-2">
-                      {#if isDirect}
-                        <span
-                          class="inline-block h-[10px] w-[10px] shrink-0 border border-black"
-                          style={`background:${row.dotColor};`}
-                        ></span>
-                        <span>
-                          {t(locale, "pixel.openPage", { name: row.name })}
-                        </span>
-                      {:else}
-                        <Search class="size-3.5 shrink-0 opacity-75" aria-hidden="true" />
-                        <span>
-                          {t(locale, "pixel.searchPage", { name: row.name })}
-                        </span>
-                      {/if}
+                      <PlatformIcon platform={row.key} colorful size="sm" />
+                      <span>
+                        {
+                          isDirect
+                          ? t(locale, "pixel.openPage", { name: row.name })
+                          : t(locale, "pixel.searchPage", { name: row.name })
+                        }
+                      </span>
                     </span>
                     <span class={isDirect ? "text-[#FFFF55]" : "text-[#847254]"}>
                       {
