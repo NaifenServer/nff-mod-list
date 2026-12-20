@@ -46,10 +46,11 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     expect(UserSettingsSchema.safeParse({ motionMode: "turbo" }).success).toBe(false);
   });
 
-  it("recognizes list and table page views and rejects unregistered views", () => {
-    expect(PAGE_VIEW_IDS).toEqual(["list", "table"]);
+  it("recognizes list, table, and pixel page views and rejects unregistered views", () => {
+    expect(PAGE_VIEW_IDS).toEqual(["list", "table", "pixel"]);
     expect(isPageView("list")).toBe(true);
     expect(isPageView("table")).toBe(true);
-    expect(isPageView("pixel")).toBe(false);
+    expect(isPageView("pixel")).toBe(true);
+    expect(isPageView("invalid")).toBe(false);
   });
 });
