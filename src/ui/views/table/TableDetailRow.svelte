@@ -2,11 +2,13 @@
   import { ChevronDown } from "@lucide/svelte";
   import { getModDisplayNames } from "../../../domain/catalog.js";
   import type { Locale, ModItem, SideTag } from "../../../domain/schema.js";
-  import { t, translateCategory } from "../../../i18n/index.js";
+  import { t } from "../../../i18n/index.js";
   import ModIcon from "../../components/ModIcon.svelte";
   import PlatformLinks from "../../components/PlatformLinks.svelte";
   import SideBadge from "../../components/SideBadge.svelte";
-  import { Badge, badgeVariants } from "../../shadcn/badge/index.js";
+  import { Badge } from "../../shadcn/badge/index.js";
+  import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
+  import TableCategoryPills from "./TableCategoryPills.svelte";
 
   let {
     mod,
@@ -14,8 +16,6 @@
     selectedSides,
     selectedCategories,
     locale,
-    showSearchFallbacks = true,
-    showMissingZhBadge = true,
     isPluginGroup = false,
     onToggleSide,
     onToggleCategory,
@@ -26,14 +26,14 @@
     selectedSides: readonly SideTag[];
     selectedCategories: readonly string[];
     locale: Locale;
-    showSearchFallbacks?: boolean;
-    showMissingZhBadge?: boolean;
     isPluginGroup?: boolean;
     onToggleSide: (side: SideTag) => void;
     onToggleCategory: (category: string) => void;
     onCollapse: () => void;
   } = $props();
 
+  const getSettings = getModDisplaySettings();
+  const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
 
   function handleRowClick(event: MouseEvent): void {
@@ -75,7 +75,7 @@
               {#if names.secondary}
                 <span class="text-xs text-muted-foreground">{names.secondary}</span>
               {/if}
-              {#if showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
+              {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
                 <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                   {t(locale, "mod.missingZhBadge")}
                 </Badge>
@@ -99,26 +99,13 @@
             </p>
 
             <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pt-0.5">
-              {#if mod.categories.length > 0}
-                {#each mod.categories as cat (cat)}
-                  {@const active = selectedCategories.includes(cat)}
-                  <button
-                    type="button"
-                    onclick={() => onToggleCategory(cat)}
-                    aria-pressed={active}
-                    class={[
-                      badgeVariants({ variant: active ? "default" : "secondary" }),
-                      "cursor-pointer font-normal",
-                    ].join(" ")}
-                  >
-                    {translateCategory(cat, locale)}
-                  </button>
-                {/each}
-              {:else}
-                <span class="text-[0.6875rem] text-muted-foreground">{
-                  t(locale, "table.uncategorized")
-                }</span>
-              {/if}
+              <TableCategoryPills
+                categories={mod.categories}
+                {selectedCategories}
+                {locale}
+                mode="full"
+                {onToggleCategory}
+              />
               <code class="font-mono font-mono-multiline text-[0.6875rem] text-muted-foreground">
                 {mod.filename}
               </code>
@@ -127,7 +114,7 @@
         </div>
 
         <div class="shrink-0 pt-0.5 sm:pl-3">
-          <PlatformLinks {mod} {locale} {showSearchFallbacks} />
+          <PlatformLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
         </div>
       </div>
     </div>

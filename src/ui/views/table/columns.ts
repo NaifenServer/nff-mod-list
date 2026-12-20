@@ -7,10 +7,10 @@ import {
   type SortFn,
   tableFeatures,
 } from "@tanstack/svelte-table";
-import { getModDisplayNames } from "../../../domain/catalog.js";
-import type { Locale, ModItem } from "../../../domain/schema.js";
+import { getCollator, getModDisplayNames } from "../../../domain/catalog.js";
+import type { Locale, ModItem, SortField } from "../../../domain/schema.js";
 import { type MessageKey, translateCategory } from "../../../i18n/index.js";
-import TableCellIcon from "./TableCellIcon.svelte";
+import ModIcon from "../../components/ModIcon.svelte";
 
 export type TableColumnId =
   | "icon"
@@ -36,66 +36,35 @@ export const TABLE_COLUMN_LABEL_KEYS: Record<TableColumnId, MessageKey> = {
 export interface ModColumnMeta {
   id: TableColumnId;
   widthClass: string;
-  storeSort?: "name" | "side";
+  storeSort?: Extract<SortField, "name" | "side">;
   localSortable?: boolean;
   filterKind?: "side" | "categories";
-  align?: "left" | "center" | "right";
+  align?: "center";
 }
 
-export const ledgerFeatures = tableFeatures({
+export const tableColumnFeatures = tableFeatures({
   columnVisibilityFeature,
   rowSortingFeature,
   sortedRowModel: createSortedRowModel(),
   columnMeta: {} as ModColumnMeta,
 });
 
-export type LedgerFeatures = typeof ledgerFeatures;
+export type TableColumnFeatures = typeof tableColumnFeatures;
 
-const collators = new Map<Locale, Intl.Collator>();
+const helper = createColumnHelper<TableColumnFeatures, ModItem>();
 
-function getCollator(locale: Locale): Intl.Collator {
-  let collator = collators.get(locale);
-  if (!collator) {
-    collator = new Intl.Collator(locale === "zh-CN" ? "zh-Hans-CN" : "en", {
-      sensitivity: "base",
-      numeric: true,
-    });
-    collators.set(locale, collator);
-  }
-  return collator;
-}
-
-const helper = createColumnHelper<LedgerFeatures, ModItem>();
-
-export function createLedgerColumns(getLocale: () => Locale) {
-  const compareLocaleString: SortFn<LedgerFeatures, ModItem> = (rowA, rowB, columnId) => {
+export function createTableColumns(getLocale: () => Locale) {
+  const compareLocaleString: SortFn<TableColumnFeatures, ModItem> = (rowA, rowB, columnId) => {
     const a = String(rowA.getValue(columnId) ?? "");
     const b = String(rowB.getValue(columnId) ?? "");
     return getCollator(getLocale()).compare(a, b);
   };
 
-  const compareSecondaryName: SortFn<LedgerFeatures, ModItem> = (rowA, rowB, columnId) => {
-    const a = String(rowA.getValue(columnId) ?? "");
-    const b = String(rowB.getValue(columnId) ?? "");
-    if (!a && !b) return 0;
-    if (!a) return 1;
-    if (!b) return -1;
-    return getCollator(getLocale()).compare(a, b);
-  };
-
-  const compareCategories: SortFn<LedgerFeatures, ModItem> = (rowA, rowB) => {
+  const compareCategories: SortFn<TableColumnFeatures, ModItem> = (rowA, rowB) => {
     const locale = getLocale();
     const collator = getCollator(locale);
-    const aRaw = rowA.original.categories[0];
-    const bRaw = rowB.original.categories[0];
-    if (!aRaw && !bRaw) {
-      return collator.compare(
-        getModDisplayNames(rowA.original, locale).primary,
-        getModDisplayNames(rowB.original, locale).primary,
-      );
-    }
-    if (!aRaw) return 1;
-    if (!bRaw) return -1;
+    const aRaw = rowA.original.categories[0] ?? "";
+    const bRaw = rowB.original.categories[0] ?? "";
     const cmp = collator.compare(translateCategory(aRaw, locale), translateCategory(bRaw, locale));
     if (cmp !== 0) return cmp;
     return collator.compare(
@@ -110,9 +79,10 @@ export function createLedgerColumns(getLocale: () => Locale) {
       enableSorting: false,
       enableHiding: true,
       cell: (ctx) =>
-        renderComponent(TableCellIcon, {
+        renderComponent(ModIcon, {
           iconUrl: ctx.row.original.iconUrl,
           name: getModDisplayNames(ctx.row.original, getLocale()).primary,
+          size: "sm",
         }),
       meta: {
         id: "icon",
@@ -130,9 +100,10 @@ export function createLedgerColumns(getLocale: () => Locale) {
         storeSort: "name",
       },
     }),
-    helper.accessor((row) => getModDisplayNames(row, getLocale()).secondary ?? "", {
+    helper.accessor((row) => getModDisplayNames(row, getLocale()).secondary || undefined, {
       id: "secondaryName",
-      sortFn: compareSecondaryName,
+      sortUndefined: "last",
+      sortFn: compareLocaleString,
       meta: {
         id: "secondaryName",
         widthClass: "w-[17%]",
@@ -158,8 +129,9 @@ export function createLedgerColumns(getLocale: () => Locale) {
         filterKind: "side",
       },
     }),
-    helper.accessor((row) => row.categories.join(" / "), {
+    helper.accessor((row) => (row.categories.length > 0 ? row.categories[0] : undefined), {
       id: "categories",
+      sortUndefined: "last",
       sortFn: compareCategories,
       meta: {
         id: "categories",

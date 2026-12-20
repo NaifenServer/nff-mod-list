@@ -4,9 +4,11 @@
   let {
     iconUrl,
     name,
+    size = "md",
   }: {
     iconUrl: string | null;
     name: string;
+    size?: "sm" | "md";
   } = $props();
 
   let broken = $state(false);
@@ -17,28 +19,35 @@
   });
 
   const initial = $derived(name.trim().slice(0, 1).toUpperCase() || "M");
+  const px = $derived(size === "sm" ? 24 : 40);
 </script>
 
 {#if iconUrl && !broken}
   <img
     src={iconUrl}
     alt=""
-    width="40"
-    height="40"
+    width={px}
+    height={px}
     decoding="async"
     loading="lazy"
     onerror={() => (broken = true)}
-    class="size-10 shrink-0 rounded-md border bg-muted object-cover"
+    class={[
+      "shrink-0 border bg-muted object-cover",
+      size === "sm" ? "size-6 rounded-sm" : "size-10 rounded-md",
+    ].join(" ")}
   />
 {:else}
   <div
-    class="size-10 shrink-0 rounded-md border bg-muted/70 text-muted-foreground flex items-center justify-center font-mono text-xs font-semibold"
+    class={[
+      "shrink-0 border bg-muted/70 text-muted-foreground flex items-center justify-center font-mono font-semibold",
+      size === "sm" ? "size-6 rounded-sm text-[0.625rem]" : "size-10 rounded-md text-xs",
+    ].join(" ")}
     aria-hidden="true"
   >
     {#if initial}
       {initial}
     {:else}
-      <Package class="size-4" />
+      <Package class={size === "sm" ? "size-3" : "size-4"} />
     {/if}
   </div>
 {/if}

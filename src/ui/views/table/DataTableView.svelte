@@ -4,21 +4,13 @@
     ArrowUp,
     ArrowUpDown,
     Boxes,
-    Check,
-    ChevronDown,
     ChevronRight,
-    Columns3,
-    Copy,
-    Download,
-    FileText,
     Filter,
     Plug,
     RotateCcw,
     Search,
     X,
   } from "@lucide/svelte";
-  import { onDestroy } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
   import {
     type Column,
     type ColumnVisibilityState,
@@ -28,50 +20,45 @@
     type Row,
     type SortingState,
   } from "@tanstack/svelte-table";
+  import { onDestroy } from "svelte";
+  import { SvelteSet } from "svelte/reactivity";
   import { getModDisplayNames, getServerLoaders } from "../../../domain/catalog.js";
-  import {
-    type Locale,
-    type ModItem,
-    SIDE_FACET_ORDER,
-    type SideTag,
-  } from "../../../domain/schema.js";
-  import { t, translateCategory, translateSideTag } from "../../../i18n/index.js";
+  import { type ModItem, SIDE_FACET_ORDER, type SideTag } from "../../../domain/schema.js";
+  import { t, translateSideTag } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
-  import { hasLoaderIcon } from "../../shared/brandIcons.js";
-  import LoaderIcon from "../../components/LoaderIcon.svelte";
+  import PlatformLinks from "../../components/PlatformLinks.svelte";
   import SideBadge from "../../components/SideBadge.svelte";
-  import { Badge, badgeVariants } from "../../shadcn/badge/index.js";
+  import { Badge } from "../../shadcn/badge/index.js";
   import { Button } from "../../shadcn/button/index.js";
   import { Input } from "../../shadcn/input/index.js";
+  import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
   import {
-    createLedgerColumns,
-    type LedgerFeatures,
-    ledgerFeatures,
+    createTableColumns,
     type ModColumnMeta,
     TABLE_COLUMN_LABEL_KEYS,
+    type TableColumnFeatures,
+    tableColumnFeatures,
   } from "./columns.js";
-  import ExpandableIconButton from "./ExpandableIconButton.svelte";
-  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
-  import TableCellLinks from "./TableCellLinks.svelte";
+  import TableCategoryPills from "./TableCategoryPills.svelte";
   import TableDetailRow from "./TableDetailRow.svelte";
+  import TableHeader from "./TableHeader.svelte";
   import TableHeaderFilterPopover, { type FilterOption } from "./TableHeaderFilterPopover.svelte";
+  import TableHybridGroupRow from "./TableHybridGroupRow.svelte";
   import TableSheetTabs from "./TableSheetTabs.svelte";
   import TableStatusBar from "./TableStatusBar.svelte";
 
   let {
     store,
-    locale,
     onOpenSettings,
     onOpenCommandPalette,
   }: {
     store: CatalogStore;
-    locale: Locale;
     onOpenSettings: () => void;
     onOpenCommandPalette?: () => void;
   } = $props();
 
-  const columns = createLedgerColumns(() => locale);
+  const locale = $derived(store.locale);
+  const columns = createTableColumns(() => locale);
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
 
@@ -85,50 +72,32 @@
   const [localSorting, setLocalSorting] = createTableState<SortingState>([]);
   const [columnVisibility, setColumnVisibility] = createTableState<ColumnVisibilityState>({});
 
-  const modData = $derived(
-    store.isActiveHybrid ? store.filteredModItems : store.filteredMods,
-  );
-  const pluginData = $derived(
-    store.isActiveHybrid ? store.filteredPluginItems : ([] as ModItem[]),
-  );
+  const modData = $derived(store.isActiveHybrid ? store.filteredModItems : store.filteredMods);
+  const pluginData = $derived(store.isActiveHybrid ? store.filteredPluginItems : ([] as ModItem[]));
 
-  const modTable = createTable({
-    features: ledgerFeatures,
-    columns,
-    get data() {
-      return modData;
-    },
-    getRowId: (row) => row.id,
-    state: {
-      get sorting() {
-        return localSorting();
+  function createModTable(getData: () => ModItem[]) {
+    return createTable({
+      features: tableColumnFeatures,
+      columns,
+      get data() {
+        return getData();
       },
-      get columnVisibility() {
-        return columnVisibility();
+      getRowId: (row) => row.id,
+      state: {
+        get sorting() {
+          return localSorting();
+        },
+        get columnVisibility() {
+          return columnVisibility();
+        },
       },
-    },
-    onSortingChange: setLocalSorting,
-    onColumnVisibilityChange: setColumnVisibility,
-  });
+      onSortingChange: setLocalSorting,
+      onColumnVisibilityChange: setColumnVisibility,
+    });
+  }
 
-  const pluginTable = createTable({
-    features: ledgerFeatures,
-    columns,
-    get data() {
-      return pluginData;
-    },
-    getRowId: (row) => row.id,
-    state: {
-      get sorting() {
-        return localSorting();
-      },
-      get columnVisibility() {
-        return columnVisibility();
-      },
-    },
-    onSortingChange: setLocalSorting,
-    onColumnVisibilityChange: setColumnVisibility,
-  });
+  const modTable = createModTable(() => modData);
+  const pluginTable = createModTable(() => pluginData);
 
   const modRows = $derived(modTable.getRowModel().rows);
   const pluginRows = $derived(pluginTable.getRowModel().rows);
@@ -153,35 +122,10 @@
   let modGroupEl = $state<HTMLTableRowElement | null>(null);
   let pluginGroupEl = $state<HTMLTableRowElement | null>(null);
 
-  let columnsMenuOpen = $state(false);
-  let columnsBtnEl = $state<HTMLButtonElement | null>(null);
-  let columnsMenuEl = $state<HTMLDivElement | null>(null);
-
   let activeFilterPopover = $state<{
     kind: "side" | "categories";
     anchorEl: HTMLElement;
   } | null>(null);
-
-  let portCopied = $state(false);
-  let portCopyTimer: ReturnType<typeof setTimeout> | undefined;
-
-  function clearPortCopyTimer(): void {
-    if (portCopyTimer) {
-      clearTimeout(portCopyTimer);
-      portCopyTimer = undefined;
-    }
-  }
-
-  async function handleCopyPort(): Promise<void> {
-    const ok = await store.copyServerPort();
-    if (!ok) return;
-    clearPortCopyTimer();
-    portCopied = true;
-    portCopyTimer = setTimeout(() => {
-      portCopied = false;
-      portCopyTimer = undefined;
-    }, 2000);
-  }
 
   function clearCollapsedState(): void {
     for (const timer of collapsedTimers.values()) {
@@ -192,7 +136,6 @@
   }
 
   onDestroy(() => {
-    clearPortCopyTimer();
     clearCollapsedState();
   });
 
@@ -219,29 +162,8 @@
       modsCollapsed = false;
       pluginsCollapsed = false;
       activeFilterPopover = null;
-      clearPortCopyTimer();
-      portCopied = false;
       gridScrollEl?.scrollTo({ top: 0 });
     }
-  });
-
-  $effect(() => {
-    if (!columnsMenuOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (columnsMenuEl?.contains(target) || columnsBtnEl?.contains(target)) return;
-      columnsMenuOpen = false;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") columnsMenuOpen = false;
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
   });
 
   function toggleRowExpand(rowId: string): void {
@@ -281,7 +203,7 @@
     toggleRowExpand(rowId);
   }
 
-  function handleHeaderSort(column: Column<LedgerFeatures, ModItem, unknown>): void {
+  function handleHeaderSort(column: Column<TableColumnFeatures, ModItem, unknown>): void {
     const meta = column.columnDef.meta;
     if (meta?.storeSort) {
       setLocalSorting([]);
@@ -300,7 +222,9 @@
     }
   }
 
-  function getSortState(column: Column<LedgerFeatures, ModItem, unknown>): "asc" | "desc" | null {
+  function getSortState(
+    column: Column<TableColumnFeatures, ModItem, unknown>,
+  ): "asc" | "desc" | null {
     const meta = column.columnDef.meta;
     const activeLocal = localSorting();
     if (activeLocal.length > 0) {
@@ -352,12 +276,6 @@
     })),
   );
 
-  const hasActiveFilters = $derived(
-    store.searchQuery.trim().length > 0 ||
-      store.sideFilters.length > 0 ||
-      store.categoryFilters.length > 0,
-  );
-
   const loaders = $derived(store.activeServer ? getServerLoaders(store.activeServer) : []);
   const modLoaderName = $derived(
     loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "export.kindMod"),
@@ -367,7 +285,7 @@
   );
 </script>
 
-{#snippet dataRows(rows: Row<LedgerFeatures, ModItem>[], isPluginGroup: boolean)}
+{#snippet dataRows(rows: Row<TableColumnFeatures, ModItem>[], isPluginGroup: boolean)}
   {#each rows as row (row.id)}
     {@const mod = row.original}
     {@const names = getModDisplayNames(mod, locale)}
@@ -379,8 +297,6 @@
         selectedSides={store.sideFilters}
         selectedCategories={store.categoryFilters}
         {locale}
-        showSearchFallbacks={settings.showSearchFallbacks}
-        showMissingZhBadge={settings.showMissingZhBadge}
         {isPluginGroup}
         onToggleSide={(side) => store.toggleSideFilter(side)}
         onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
@@ -473,70 +389,15 @@
                 onToggleSide={(side) => store.toggleSideFilter(side)}
               />
             {:else if colId === "categories"}
-              {#if mod.categories.length === 0}
-                <span class="text-[0.6875rem] text-muted-foreground">—</span>
-              {:else if expandedCategoryRowIds.has(row.id)}
-                <div class="flex flex-wrap items-center gap-1 py-0.5">
-                  {#each mod.categories as cat (cat)}
-                    {@const active = store.categoryFilters.includes(cat)}
-                    <button
-                      type="button"
-                      onclick={() => store.toggleCategoryFilter(cat)}
-                      aria-pressed={active}
-                      class={[
-                        badgeVariants({ variant: active ? "default" : "secondary" }),
-                        "max-w-full truncate cursor-pointer font-normal",
-                      ].join(" ")}
-                    >
-                      <span class="truncate">{translateCategory(cat, locale)}</span>
-                    </button>
-                  {/each}
-                  <button
-                    type="button"
-                    onclick={() => toggleCategoryExpand(row.id)}
-                    aria-expanded="true"
-                    aria-label={t(locale, "table.colCategories")}
-                    class={[
-                      badgeVariants({ variant: "outline" }),
-                      "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
-                    ].join(" ")}
-                  >
-                    −
-                  </button>
-                </div>
-              {:else}
-                <div class="flex min-w-0 items-center gap-1 overflow-hidden">
-                  {#each mod.categories.slice(0, 2) as cat (cat)}
-                    {@const active = store.categoryFilters.includes(cat)}
-                    <button
-                      type="button"
-                      onclick={() => store.toggleCategoryFilter(cat)}
-                      aria-pressed={active}
-                      class={[
-                        badgeVariants({ variant: active ? "default" : "secondary" }),
-                        "max-w-[82px] truncate cursor-pointer font-normal",
-                      ].join(" ")}
-                    >
-                      <span class="truncate">{translateCategory(cat, locale)}</span>
-                    </button>
-                  {/each}
-                  {#if mod.categories.length > 2}
-                    <button
-                      type="button"
-                      onclick={() => toggleCategoryExpand(row.id)}
-                      aria-expanded="false"
-                      data-tooltip={mod.categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
-                      data-tooltip-side="top"
-                      class={[
-                        badgeVariants({ variant: "outline" }),
-                        "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
-                      ].join(" ")}
-                    >
-                      +{mod.categories.length - 2}
-                    </button>
-                  {/if}
-                </div>
-              {/if}
+              <TableCategoryPills
+                categories={mod.categories}
+                selectedCategories={store.categoryFilters}
+                {locale}
+                mode="cell"
+                expanded={expandedCategoryRowIds.has(row.id)}
+                onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
+                onToggleExpand={() => toggleCategoryExpand(row.id)}
+              />
             {:else if colId === "filename"}
               <div
                 class="truncate px-2.5 py-2.5 font-mono text-[0.6875rem] text-muted-foreground"
@@ -547,7 +408,12 @@
                 {mod.filename}
               </div>
             {:else if colId === "links"}
-              <TableCellLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
+              <PlatformLinks
+                {mod}
+                {locale}
+                showSearchFallbacks={settings.showSearchFallbacks}
+                compact
+              />
             {:else}
               <FlexRender {cell} />
             {/if}
@@ -559,149 +425,16 @@
 {/snippet}
 
 <div class="data-table-root flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
-  <!-- Top Workbook Header -->
-  <header class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1">
-    <div class="flex min-w-0 items-center gap-2.5">
-      <div class="flex shrink-0 items-center font-semibold text-foreground">
-        <span class="text-xs tracking-tight">{t(locale, "app.title")}</span>
-      </div>
-
-      {#if store.activeServer}
-        <span class="h-4 w-px shrink-0 bg-border"></span>
-        <div class="flex min-w-0 items-center gap-1.5">
-          <h1 class="truncate text-xs font-semibold text-foreground">
-            {store.activeServer.name}
-          </h1>
-          {#each loaders as loader (`${loader.kind}:${loader.name}`)}
-            <Badge variant="secondary" class="hidden sm:inline-flex">
-              <LoaderIcon name={loader.name} size="xs" />
-              {loader.name}
-            </Badge>
-          {/each}
-          <Badge variant="outline" class="hidden font-mono text-muted-foreground md:inline-flex">
-            MC {store.activeServer.mcVersion}
-          </Badge>
-        </div>
-      {/if}
-    </div>
-
-    <!-- Port Copy, Exports + Column Visibility Menu -->
-    <div class="flex shrink-0 items-center gap-2">
-      {#if store.activeServer?.port != null}
-        <div class="hidden items-center gap-1 whitespace-nowrap sm:flex">
-          <span class="text-[0.6875rem] text-muted-foreground">{
-            t(locale, "header.portLabel")
-          }</span>
-          <Button
-            variant="outline"
-            size="xs"
-            onclick={() => void handleCopyPort()}
-            aria-label={t(locale, "header.copyPortAria", { port: store.activeServer.port })}
-            data-tooltip={portCopied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
-            data-tooltip-side="bottom"
-            class="min-h-7 px-2 font-mono text-xs"
-          >
-            <span>{store.activeServer.port}</span>
-            {#if portCopied}
-              <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-            {:else}
-              <Copy class="size-3 text-muted-foreground" aria-hidden="true" />
-            {/if}
-          </Button>
-        </div>
-      {/if}
-
-      <ExpandableIconGroup class="shrink-0 gap-2">
-        <ExpandableIconButton
-          label={t(locale, "export.textButton")}
-          disabled={!store.activeServer || store.filteredMods.length === 0}
-          size="sm"
-          onclick={() => store.exportFiltered("text")}
-        >
-          <Download class="size-3.5" aria-hidden="true" />
-        </ExpandableIconButton>
-
-        <ExpandableIconButton
-          label={t(locale, "export.markdownButton")}
-          disabled={!store.activeServer || store.filteredMods.length === 0}
-          size="sm"
-          onclick={() => store.exportFiltered("markdown")}
-        >
-          <FileText class="size-3.5" aria-hidden="true" />
-        </ExpandableIconButton>
-      </ExpandableIconGroup>
-
-      <div class="relative">
-        <Button
-          bind:ref={columnsBtnEl}
-          variant={hiddenColumnCount > 0 || columnsMenuOpen ? "secondary" : "outline"}
-          size="xs"
-          onclick={() => (columnsMenuOpen = !columnsMenuOpen)}
-          aria-expanded={columnsMenuOpen}
-          class="min-h-7 px-2.5 text-xs"
-        >
-          <Columns3 class="size-3.5" aria-hidden="true" />
-          <span>{t(locale, "table.columnsButton")}</span>
-          {#if hiddenColumnCount > 0}
-            <span class="font-mono text-[0.6875rem]">
-              {allLeafColumns.length - hiddenColumnCount}/{allLeafColumns.length}
-            </span>
-          {/if}
-        </Button>
-
-        {#if columnsMenuOpen}
-          <div
-            bind:this={columnsMenuEl}
-            role="menu"
-            class="absolute right-0 top-[calc(100%+4px)] z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
-          >
-            <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[0.6875rem] text-muted-foreground">
-              <span>{t(locale, "table.showColumnsTitle")}</span>
-              {#if hiddenColumnCount > 0}
-                <button
-                  type="button"
-                  onclick={() => setColumnVisibility({})}
-                  class="cursor-pointer font-medium text-primary hover:underline"
-                >
-                  {t(locale, "table.showAllColumns")}
-                </button>
-              {/if}
-            </div>
-            <div class="py-1">
-              {#each allLeafColumns as col (col.id)}
-                {@const meta = col.columnDef.meta as ModColumnMeta | undefined}
-                {@const visible = col.getIsVisible()}
-                {@const canHide = col.getCanHide()}
-                <button
-                  type="button"
-                  disabled={!canHide}
-                  onclick={() => col.toggleVisibility()}
-                  class="flex min-h-7 w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span class="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      class={[
-                        "flex size-3.5 items-center justify-center rounded-[3px] border",
-                        visible
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-input bg-background",
-                      ].join(" ")}
-                    >
-                      {#if visible}
-                        <Check class="size-2.5 stroke-[3]" />
-                      {/if}
-                    </span>
-                    <span>{meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : col.id}</span>
-                  </span>
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </div>
-    </div>
-  </header>
+  <TableHeader
+    server={store.activeServer}
+    {locale}
+    {allLeafColumns}
+    {hiddenColumnCount}
+    exportDisabled={!store.activeServer || store.filteredMods.length === 0}
+    onCopyPort={() => store.copyServerPort()}
+    onExport={(fmt) => store.exportFiltered(fmt)}
+    onShowAllColumns={() => setColumnVisibility({})}
+  />
 
   <!-- Formula / Filter Toolbar Strip -->
   <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
@@ -760,7 +493,7 @@
       </div>
     {/if}
 
-    {#if hasActiveFilters}
+    {#if store.hasActiveFilters}
       <div class="flex shrink-0 items-center border-l border-border pl-2.5">
         <Button
           variant="outline"
@@ -910,52 +643,17 @@
       {:else if store.isActiveHybrid}
         {#if modRows.length > 0}
           <tbody data-group="mods">
-            <tr bind:this={modGroupEl} style={`scroll-margin-top: ${theadHeight}px;`}>
-              <td
-                colspan={visibleColumnCount}
-                style={`top: ${theadHeight}px;`}
-                class="sticky z-10 p-0"
-              >
-                <button
-                  type="button"
-                  aria-expanded={!modsCollapsed}
-                  onclick={() => (modsCollapsed = !modsCollapsed)}
-                  class="flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer hover:bg-sky-500/[0.12]"
-                >
-                  <span class="flex items-center gap-2">
-                    {#if modsCollapsed}
-                      <ChevronRight
-                        class="size-4 text-sky-600 dark:text-sky-300"
-                        aria-hidden="true"
-                      />
-                    {:else}
-                      <ChevronDown
-                        class="size-4 text-sky-600 dark:text-sky-300"
-                        aria-hidden="true"
-                      />
-                    {/if}
-                    <span
-                      class="inline-flex size-5 items-center justify-center rounded bg-sky-500/20 text-sky-700 dark:text-sky-300"
-                    >
-                      {#if hasLoaderIcon(modLoaderName)}
-                        <LoaderIcon name={modLoaderName} size="md" />
-                      {:else}
-                        <Boxes class="size-3.5" aria-hidden="true" />
-                      {/if}
-                    </span>
-                    <span class="text-xs font-semibold text-sky-950 dark:text-sky-100">
-                      {t(locale, "list.modsSection", { loader: modLoaderName })}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      class="border-sky-500/35 bg-sky-500/10 font-mono text-[0.625rem] text-sky-700 hover:border-sky-500/70 dark:text-sky-300 dark:hover:border-sky-400/75"
-                    >
-                      {modRows.length}
-                    </Badge>
-                  </span>
-                </button>
-              </td>
-            </tr>
+            <TableHybridGroupRow
+              bind:rowEl={modGroupEl}
+              kind="mod"
+              loaderName={modLoaderName}
+              count={modRows.length}
+              collapsed={modsCollapsed}
+              colspan={visibleColumnCount}
+              {theadHeight}
+              {locale}
+              onToggle={() => (modsCollapsed = !modsCollapsed)}
+            />
             {#if !modsCollapsed}
               {@render dataRows(modRows, false)}
             {/if}
@@ -964,55 +662,17 @@
 
         {#if pluginRows.length > 0}
           <tbody data-group="plugins">
-            <tr bind:this={pluginGroupEl} style={`scroll-margin-top: ${theadHeight}px;`}>
-              <td
-                colspan={visibleColumnCount}
-                style={`top: ${theadHeight}px;`}
-                class="sticky z-10 p-0"
-              >
-                <button
-                  type="button"
-                  aria-expanded={!pluginsCollapsed}
-                  onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
-                  class="flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer hover:bg-violet-500/[0.12]"
-                >
-                  <span class="flex items-center gap-2">
-                    {#if pluginsCollapsed}
-                      <ChevronRight
-                        class="size-4 text-violet-600 dark:text-violet-300"
-                        aria-hidden="true"
-                      />
-                    {:else}
-                      <ChevronDown
-                        class="size-4 text-violet-600 dark:text-violet-300"
-                        aria-hidden="true"
-                      />
-                    {/if}
-                    <span
-                      class="inline-flex size-5 items-center justify-center rounded bg-violet-500/20 text-violet-700 dark:text-violet-300"
-                    >
-                      {#if hasLoaderIcon(pluginLoaderName)}
-                        <LoaderIcon name={pluginLoaderName} size="md" />
-                      {:else}
-                        <Plug class="size-3.5" aria-hidden="true" />
-                      {/if}
-                    </span>
-                    <span class="text-xs font-semibold text-violet-950 dark:text-violet-100">
-                      {t(locale, "list.pluginsSection", { loader: pluginLoaderName })}
-                    </span>
-                    <Badge
-                      variant="outline"
-                      class="border-violet-500/35 bg-violet-500/10 font-mono text-[0.625rem] text-violet-700 hover:border-violet-500/70 dark:text-violet-300 dark:hover:border-violet-400/75"
-                    >
-                      {pluginRows.length}
-                    </Badge>
-                  </span>
-                  <span class="text-[0.6875rem] text-violet-700/90 dark:text-violet-300/90">
-                    {t(locale, "list.serverOnlyNote")}
-                  </span>
-                </button>
-              </td>
-            </tr>
+            <TableHybridGroupRow
+              bind:rowEl={pluginGroupEl}
+              kind="plugin"
+              loaderName={pluginLoaderName}
+              count={pluginRows.length}
+              collapsed={pluginsCollapsed}
+              colspan={visibleColumnCount}
+              {theadHeight}
+              {locale}
+              onToggle={() => (pluginsCollapsed = !pluginsCollapsed)}
+            />
             {#if !pluginsCollapsed}
               {@render dataRows(pluginRows, true)}
             {/if}

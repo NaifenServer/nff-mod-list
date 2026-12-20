@@ -32,7 +32,7 @@ import { getSideTags, resolveSideRequirement } from "./side.js";
 
 const collators = new Map<Locale, Intl.Collator>();
 
-function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
+export function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
   let collator = collators.get(locale);
   if (!collator) {
     collator = new Intl.Collator(locale === "zh-CN" ? "zh-Hans-CN" : "en", {

@@ -168,7 +168,6 @@
         <DataTableView
           bind:this={dataTableRef}
           {store}
-          locale={store.locale}
           onOpenSettings={() => (settingsOpen = true)}
           onOpenCommandPalette={() => (commandPaletteOpen = true)}
         />

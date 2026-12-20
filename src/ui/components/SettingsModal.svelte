@@ -154,12 +154,6 @@
     const registeredIds = new Set(registered.map((item) => item.id));
     const upcoming: ViewCard[] = [
       {
-        id: "table",
-        label: t(store.locale, "view.tableLabel"),
-        desc: t(store.locale, "view.tableDesc"),
-        comingSoon: true,
-      },
-      {
         id: "pixel",
         label: t(store.locale, "view.pixelLabel"),
         desc: t(store.locale, "view.pixelDesc"),
