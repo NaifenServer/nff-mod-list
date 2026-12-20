@@ -106,6 +106,8 @@ async function positionElement(
   isActive: () => boolean = () => true,
 ): Promise<void> {
   if (!target.isConnected || !floating.isConnected) return;
+  floating.style.left = "0px";
+  floating.style.top = "0px";
   const result = await computePosition(target, floating, {
     placement: side,
     strategy: "fixed",
@@ -138,6 +140,7 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
   let describedTarget: HTMLElement | null = null;
   let isVisible = false;
   let targetObserver: MutationObserver | null = null;
+  let positionSeq = 0;
 
   const ensureTooltipElement = (): HTMLElement => {
     if (tooltipEl?.isConnected) return tooltipEl;
@@ -201,6 +204,7 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
   };
 
   const hideNow = () => {
+    positionSeq += 1;
     clearShowTimer();
     cancelHideTimer();
     disconnectObserver();
@@ -237,6 +241,7 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
   }
 
   const updateTooltipContentAndPosition = (target: HTMLElement, options: TooltipOptions) => {
+    const seq = ++positionSeq;
     const el = ensureTooltipElement();
     el.textContent = options.text;
     clearDescribedBy();
@@ -247,25 +252,25 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
         describedTarget = target;
       }
     }
+    showPopoverSafe(el);
     void positionElement(
       target,
       el,
       options.side ?? "bottom",
-      () => currentTarget === target && isVisible,
+      () => seq === positionSeq && currentTarget === target && isVisible,
     );
   };
 
   const showNow = (target: HTMLElement, options: TooltipOptions) => {
     if (!target.isConnected) return;
     cancelHideTimer();
-    const el = ensureTooltipElement();
+    ensureTooltipElement();
 
     currentTarget = target;
     currentOptions = options;
     isVisible = true;
 
     updateTooltipContentAndPosition(target, options);
-    showPopoverSafe(el);
 
     disconnectObserver();
     targetObserver = new MutationObserver(() => {
@@ -293,7 +298,10 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
 
     clearShowTimer();
     if (isVisible && currentTarget !== target) {
-      hideNow();
+      disconnectObserver();
+      clearDescribedBy();
+      showNow(target, options);
+      return;
     }
 
     const delay = immediate || Date.now() - lastHiddenTime < WARM_WINDOW_MS ? 0 : SHOW_DELAY_MS;
@@ -385,11 +393,12 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
 
   const onGlobalResize = () => {
     if (currentTarget && currentOptions && isVisible && tooltipEl) {
+      const seq = ++positionSeq;
       void positionElement(
         currentTarget,
         tooltipEl,
         currentOptions.side ?? "bottom",
-        () => currentTarget !== null && isVisible,
+        () => seq === positionSeq && currentTarget !== null && isVisible,
       );
     }
   };
