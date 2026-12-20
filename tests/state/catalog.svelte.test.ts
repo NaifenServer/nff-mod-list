@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_USER_SETTINGS, type UserSettings } from "../../src/domain/schema.js";
+import {
+  DEFAULT_USER_SETTINGS,
+  type ModItem,
+  type PublishedCatalog,
+  type UserSettings,
+} from "../../src/domain/schema.js";
 import { createCatalogStore } from "../../src/state/catalog.svelte.js";
 
 function createStorage(entries: Record<string, string>): Storage {
@@ -21,6 +26,7 @@ function createStorage(entries: Record<string, string>): Storage {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -55,5 +61,98 @@ describe("catalog store terminology migration", () => {
 
     expect(store.view).toBe("list");
     expect(storage.getItem("nff-layout")).toBeNull();
+  });
+
+  it("persists table view, restores it on initView, and resets to list", () => {
+    const storage = createStorage({});
+    vi.stubGlobal("window", { localStorage: storage });
+
+    const store = createCatalogStore();
+    store.setView("table");
+    expect(store.view).toBe("table");
+    expect(storage.getItem("nff-view")).toBe("table");
+
+    const reloaded = createCatalogStore();
+    reloaded.initView();
+    expect(reloaded.view).toBe("table");
+
+    reloaded.resetSettings();
+    expect(reloaded.view).toBe("list");
+    expect(storage.getItem("nff-view")).toBeNull();
+  });
+
+  it("exports server mods in the caller-supplied override order", async () => {
+    const makeMod = (id: string, nameEn: string): ModItem => ({
+      id,
+      modId: id,
+      filename: `${id}.jar`,
+      source: "server",
+      kind: "mod",
+      loader: "Fabric",
+      nameZh: null,
+      nameEn,
+      version: "1.0.0",
+      side: "both_required",
+      sideDetail: "Test",
+      iconUrl: null,
+      description: null,
+      categories: [],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: {
+        modrinth: "https://modrinth.com/mods?q=test",
+        curseforge: "https://www.curseforge.com/minecraft/search?search=test",
+        mcmod: "https://search.mcmod.cn/s?key=test",
+      },
+    });
+    const modA = makeMod("alpha", "Alpha");
+    const modB = makeMod("beta", "Beta");
+    const catalog: PublishedCatalog = {
+      schemaVersion: 1,
+      generatedAt: "2026-12-20T00:00:00.000Z",
+      servers: [
+        {
+          id: "srv-1",
+          name: "Server One",
+          loader: "Fabric",
+          mcVersion: "1.21.1",
+          port: 25565,
+          lastSyncedAt: "2026-12-20T00:00:00.000Z",
+          mods: [modA, modB],
+        },
+      ],
+    };
+
+    let capturedBlob: Blob | null = null;
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      json: async () => catalog,
+    }));
+    vi.spyOn(URL, "createObjectURL").mockImplementation((blob: Blob | MediaSource) => {
+      if (blob instanceof Blob) capturedBlob = blob;
+      return "blob:mock";
+    });
+    vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
+    vi.stubGlobal("document", {
+      createElement: () => ({
+        href: "",
+        download: "",
+        click: () => {},
+        remove: () => {},
+      }),
+      body: { appendChild: () => {} },
+    });
+
+    const store = createCatalogStore();
+    await store.load();
+    expect(store.loadError).toBeNull();
+    expect(store.activeServer?.id).toBe("srv-1");
+    store.exportFiltered("text", [modB, modA]);
+
+    if (!capturedBlob) {
+      throw new Error("Expected exportFiltered to create a downloadable Blob");
+    }
+    const exportedText = await (capturedBlob as Blob).text();
+    expect(exportedText.indexOf("Beta")).toBeGreaterThan(-1);
+    expect(exportedText.indexOf("Alpha")).toBeGreaterThan(exportedText.indexOf("Beta"));
   });
 });
