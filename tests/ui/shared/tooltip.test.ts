@@ -10,6 +10,7 @@ vi.mock("@floating-ui/dom", () => ({
 
 import {
   installDelegatedTooltips,
+  isElementOverflowing,
   shouldAttachDescribedBy,
 } from "../../../src/ui/shared/tooltip.js";
 
@@ -238,5 +239,153 @@ describe("delegated tooltip rapid hover positioning", () => {
     expect(tooltip?.style).toEqual({ left: "120px", top: "240px" });
 
     cleanup();
+  });
+});
+
+function createMeasurableTarget({
+  scrollWidth,
+  clientWidth,
+  rectWidth,
+  rangeWidth,
+  paddingLeft = "0px",
+  paddingRight = "0px",
+  borderLeftWidth = "0px",
+  borderRightWidth = "0px",
+  overflowOnly = false,
+  tooltip = "1.20.1-4.12.3-beta",
+}: {
+  scrollWidth: number;
+  clientWidth: number;
+  rectWidth: number;
+  rangeWidth: number;
+  paddingLeft?: string;
+  paddingRight?: string;
+  borderLeftWidth?: string;
+  borderRightWidth?: string;
+  overflowOnly?: boolean;
+  tooltip?: string;
+}) {
+  const attrs = new Map<string, string>([["data-tooltip", tooltip]]);
+  if (overflowOnly) attrs.set("data-tooltip-overflow", "");
+  const doc = {
+    defaultView: {
+      getComputedStyle: () => ({
+        paddingLeft,
+        paddingRight,
+        borderLeftWidth,
+        borderRightWidth,
+      }),
+    },
+    createRange: () => ({
+      selectNodeContents: () => {},
+      getBoundingClientRect: () => ({ width: rangeWidth }),
+    }),
+  };
+  const target = {
+    isConnected: true,
+    ownerDocument: doc,
+    scrollWidth,
+    clientWidth,
+    textContent: tooltip,
+    getBoundingClientRect: () => ({ width: rectWidth }),
+    getAttribute: (k: string) => attrs.get(k) ?? null,
+    setAttribute: (k: string, v: string) => {
+      attrs.set(k, v);
+    },
+    removeAttribute: (k: string) => {
+      attrs.delete(k);
+    },
+    hasAttribute: (k: string) => attrs.has(k),
+    matches: () => true,
+    contains: (node: unknown) => node === target,
+    closest: (sel: string) => (sel === "[data-tooltip]" ? target : null),
+  };
+  return target;
+}
+
+describe("isElementOverflowing", () => {
+  it("returns true for integer scrollWidth overflow", () => {
+    const el = createMeasurableTarget({
+      scrollWidth: 120,
+      clientWidth: 96,
+      rectWidth: 96,
+      rangeWidth: 96,
+    });
+    expect(isElementOverflowing(el as unknown as HTMLElement)).toBe(true);
+  });
+
+  it("returns true for sub-pixel overflow when scrollWidth equals clientWidth", () => {
+    const el = createMeasurableTarget({
+      scrollWidth: 96,
+      clientWidth: 96,
+      rectWidth: 95.72,
+      rangeWidth: 96.2,
+    });
+    expect(isElementOverflowing(el as unknown as HTMLElement)).toBe(true);
+  });
+
+  it("returns true for padded box overflow when range exceeds content width", () => {
+    const el = createMeasurableTarget({
+      scrollWidth: 103,
+      clientWidth: 103,
+      rectWidth: 103,
+      rangeWidth: 84.1,
+      paddingLeft: "10px",
+      paddingRight: "10px",
+      borderLeftWidth: "0px",
+      borderRightWidth: "0px",
+    });
+    expect(isElementOverflowing(el as unknown as HTMLElement)).toBe(true);
+  });
+
+  it("returns false when content fits within the inner content box", () => {
+    const el = createMeasurableTarget({
+      scrollWidth: 103,
+      clientWidth: 103,
+      rectWidth: 103,
+      rangeWidth: 82.8,
+      paddingLeft: "10px",
+      paddingRight: "10px",
+    });
+    expect(isElementOverflowing(el as unknown as HTMLElement)).toBe(false);
+  });
+
+  it("shows delegated overflow tooltip for sub-pixel overflow and suppresses non-overflowing text", () => {
+    vi.stubGlobal("MutationObserver", FakeMutationObserver);
+    vi.stubGlobal("HTMLElement", class {});
+    computePositionMock.mockResolvedValue({ x: 10, y: 20 });
+    const dom = createFakeDom();
+    const cleanup = installDelegatedTooltips(dom.root);
+
+    const fits = createMeasurableTarget({
+      scrollWidth: 103,
+      clientWidth: 103,
+      rectWidth: 103,
+      rangeWidth: 82.8,
+      paddingLeft: "10px",
+      paddingRight: "10px",
+      overflowOnly: true,
+      tooltip: "1.20.1-12345",
+    });
+    dom.dispatchRoot("focusin", fits);
+    expect(dom.getTooltip()).toBeNull();
+
+    const subPixel = createMeasurableTarget({
+      scrollWidth: 96,
+      clientWidth: 96,
+      rectWidth: 95.72,
+      rangeWidth: 96.2,
+      overflowOnly: true,
+      tooltip: "1.20.1-1234567",
+    });
+    dom.dispatchRoot("focusin", subPixel);
+    const tooltip = dom.getTooltip();
+    expect(tooltip).not.toBeNull();
+    expect(tooltip?.textContent).toBe("1.20.1-1234567");
+    expect(tooltip?.showPopover).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    vi.unstubAllGlobals();
+    computePositionMock.mockReset();
   });
 });

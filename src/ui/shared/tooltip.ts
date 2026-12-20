@@ -119,6 +119,33 @@ async function positionElement(
   }
 }
 
+/**
+ * Returns true when an element's inline content overflows its visible content
+ * box, including sub-pixel truncation and elements that carry their own padding.
+ */
+export function isElementOverflowing(target: HTMLElement): boolean {
+  if (target.scrollWidth > target.clientWidth) return true;
+  if (typeof target.getBoundingClientRect !== "function") return false;
+  const doc = target.ownerDocument;
+  if (!doc || typeof doc.createRange !== "function") return false;
+  const win = doc.defaultView ?? (typeof window !== "undefined" ? window : null);
+  if (!win || typeof win.getComputedStyle !== "function") return false;
+
+  const rect = target.getBoundingClientRect();
+  const style = win.getComputedStyle(target);
+  const padX =
+    (Number.parseFloat(style.paddingLeft) || 0) + (Number.parseFloat(style.paddingRight) || 0);
+  const borderX =
+    (Number.parseFloat(style.borderLeftWidth) || 0) +
+    (Number.parseFloat(style.borderRightWidth) || 0);
+  const contentWidth = rect.width - padX - borderX;
+  if (contentWidth <= 0) return false;
+
+  const range = doc.createRange();
+  range.selectNodeContents(target);
+  return range.getBoundingClientRect().width > contentWidth + 0.05;
+}
+
 const installedRoots = new WeakSet<HTMLElement>();
 
 export function installDelegatedTooltips(root: HTMLElement): () => void {
@@ -318,7 +345,7 @@ export function installDelegatedTooltips(root: HTMLElement): () => void {
   const getTargetInfo = (el: HTMLElement | null) => {
     const target = el?.closest<HTMLElement>("[data-tooltip]");
     if (!target || !root.contains(target)) return null;
-    if (target.hasAttribute("data-tooltip-overflow") && target.scrollWidth <= target.clientWidth) {
+    if (target.hasAttribute("data-tooltip-overflow") && !isElementOverflowing(target)) {
       return null;
     }
     const options = readTargetOptions(target);
