@@ -5,6 +5,7 @@
   import { t } from "../../../i18n/index.js";
   import { formatSyncTime } from "../../../state/catalog.svelte.js";
   import ExpandableIconButton from "./ExpandableIconButton.svelte";
+  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
 
   let {
     server,
@@ -28,7 +29,10 @@
 </script>
 
 <footer class="flex min-h-9 shrink-0 items-center justify-between gap-3 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground">
-  <div class="flex shrink-0 items-center gap-1.5">
+  <ExpandableIconGroup class="shrink-0 gap-1.5">
+    <ExpandableIconButton label={t(locale, "settings.open")} size="xs" onclick={onOpenSettings}>
+      <Settings2 class="size-3" aria-hidden="true" />
+    </ExpandableIconButton>
     {#if onOpenCommandPalette}
       <ExpandableIconButton
         label={t(locale, "palette.title")}
@@ -38,10 +42,7 @@
         <Terminal class="size-3" aria-hidden="true" />
       </ExpandableIconButton>
     {/if}
-    <ExpandableIconButton label={t(locale, "settings.open")} size="xs" onclick={onOpenSettings}>
-      <Settings2 class="size-3" aria-hidden="true" />
-    </ExpandableIconButton>
-  </div>
+  </ExpandableIconGroup>
 
   <div class="flex min-w-0 items-center">
     {#if server}

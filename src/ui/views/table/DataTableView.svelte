@@ -51,6 +51,7 @@
     TABLE_COLUMN_LABEL_KEYS,
   } from "./columns.js";
   import ExpandableIconButton from "./ExpandableIconButton.svelte";
+  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
   import TableCellLinks from "./TableCellLinks.svelte";
   import TableDetailRow from "./TableDetailRow.svelte";
   import TableHeaderFilterPopover, { type FilterOption } from "./TableHeaderFilterPopover.svelte";
@@ -576,23 +577,25 @@
         </div>
       {/if}
 
-      <ExpandableIconButton
-        label={t(locale, "export.textButton")}
-        disabled={!store.activeServer || store.filteredMods.length === 0}
-        size="sm"
-        onclick={() => store.exportFiltered("text")}
-      >
-        <Download class="size-3.5" aria-hidden="true" />
-      </ExpandableIconButton>
+      <ExpandableIconGroup class="shrink-0 gap-2">
+        <ExpandableIconButton
+          label={t(locale, "export.textButton")}
+          disabled={!store.activeServer || store.filteredMods.length === 0}
+          size="sm"
+          onclick={() => store.exportFiltered("text")}
+        >
+          <Download class="size-3.5" aria-hidden="true" />
+        </ExpandableIconButton>
 
-      <ExpandableIconButton
-        label={t(locale, "export.markdownButton")}
-        disabled={!store.activeServer || store.filteredMods.length === 0}
-        size="sm"
-        onclick={() => store.exportFiltered("markdown")}
-      >
-        <FileText class="size-3.5" aria-hidden="true" />
-      </ExpandableIconButton>
+        <ExpandableIconButton
+          label={t(locale, "export.markdownButton")}
+          disabled={!store.activeServer || store.filteredMods.length === 0}
+          size="sm"
+          onclick={() => store.exportFiltered("markdown")}
+        >
+          <FileText class="size-3.5" aria-hidden="true" />
+        </ExpandableIconButton>
+      </ExpandableIconGroup>
 
       <div class="relative">
         <Button

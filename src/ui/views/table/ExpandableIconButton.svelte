@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
+  import { getExpandableIconGroupContext } from "./ExpandableIconGroup.svelte";
 
   let {
     label,
@@ -14,12 +15,36 @@
     onclick: () => void;
     children: Snippet;
   } = $props();
+
+  const id = $props.id();
+  const group = getExpandableIconGroupContext();
+  const expanded = $derived(group ? !disabled && group.isExpanded(id) : false);
+
+  function handlePointerEnter(event: PointerEvent): void {
+    if (!group || disabled || event.pointerType === "touch") return;
+    group.markHovered(id);
+  }
+
+  function handleFocus(event: FocusEvent): void {
+    if (!group || disabled) return;
+    const target = event.currentTarget as HTMLElement | null;
+    if (target?.matches(":focus-visible")) {
+      group.setFocused(id);
+    }
+  }
+
+  function handleBlur(): void {
+    group?.clearFocused(id);
+  }
 </script>
 
 <button
   type="button"
   {disabled}
   {onclick}
+  onpointerenter={handlePointerEnter}
+  onfocus={handleFocus}
+  onblur={handleBlur}
   aria-label={label}
   class={[
     "group inline-flex cursor-pointer items-center justify-center rounded-md border border-input bg-background px-2 font-medium text-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50",
@@ -30,7 +55,14 @@
     {@render children()}
   </span>
   <span
-    class="grid grid-cols-[0fr] opacity-0 transition-[grid-template-columns,opacity,margin] duration-200 ease-out motion-reduce:transition-none group-hover:ml-1.5 group-hover:grid-cols-[1fr] group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100"
+    class={[
+      "grid transition-[grid-template-columns,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
+      group
+        ? expanded
+          ? "ml-1.5 grid-cols-[1fr] opacity-100"
+          : "grid-cols-[0fr] opacity-0"
+        : "grid-cols-[0fr] opacity-0 group-hover:ml-1.5 group-hover:grid-cols-[1fr] group-hover:opacity-100 group-focus-visible:ml-1.5 group-focus-visible:grid-cols-[1fr] group-focus-visible:opacity-100",
+    ].join(" ")}
   >
     <span class="overflow-hidden whitespace-nowrap">{label}</span>
   </span>
