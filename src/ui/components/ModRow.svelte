@@ -36,7 +36,7 @@
 
 <article
   class={[
-    "group flex flex-col transition-colors duration-150 hover:bg-muted/40 focus-within:bg-muted/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between",
+    "group flex flex-col transition-colors duration-150 hover:bg-muted/40 has-focus-visible:bg-muted/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between",
     settings.listDensity === "compact" ? "gap-2 px-4 py-2.5" : "gap-3 p-4",
   ].join(" ")}
 >
@@ -117,7 +117,7 @@
       class={[
         "shrink-0 sm:pl-3",
         settings.platformLinksVisibility === "hover"
-          ? "[@media(hover:hover)]:sm:opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-focus-within:opacity-100"
+          ? "[@media(hover:hover)]:sm:opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-has-focus-visible:opacity-100"
           : "",
       ].join(" ")}
     >
