@@ -384,10 +384,7 @@
                 {/if}
               </button>
               <span
-                class={[
-                  "truncate text-[0.78125rem]",
-                  mod.nameZh ? "font-medium text-foreground" : "font-normal text-muted-foreground",
-                ].join(" ")}
+                class="truncate text-[0.78125rem] font-medium text-foreground"
                 data-tooltip={names.primary}
                 data-tooltip-overflow=""
                 data-tooltip-side="top"
