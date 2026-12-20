@@ -807,8 +807,8 @@
                 ].join(" ")}
               >
                 {#if header.column.id === "icon"}
-                  <div class="flex min-h-8 items-center justify-center text-[0.6875rem] font-medium text-muted-foreground">
-                    {t(locale, "table.iconHeaderShort")}
+                  <div class="min-h-8">
+                    <span class="sr-only">{t(locale, "table.colIcon")}</span>
                   </div>
                 {:else}
                   <div
