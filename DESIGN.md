@@ -268,7 +268,6 @@ motion:
 
 ### Shell & Directory Controls
 
-- **Brand icons (`@src/ui/components/LoaderIcon.svelte`, `@src/ui/components/PlatformIcon.svelte`, registry `@src/ui/shared/brandIcons.ts`)**: Loader and platform glyphs share a normalized `24×24` box rendered through `xs`/`sm`/`md` (`12`/`14`/`16px`) tokens. Loader glyphs stay monochrome with `currentColor` tinted by surrounding badge/text color; platform glyphs default to monochrome `currentColor` on standard surfaces and switch to brand color only in colorful contexts such as the pixel mod book.
 - **Sidebar (`@src/ui/components/Sidebar.svelte`)**: Lists active Filter View entry, servers (with Hybrid loader summary and hover/active split bar), Side Requirement multi-select checkboxes, category filter pills, Command Palette trigger, and footer Settings button (displays `<Settings>` icon + `Settings` (`settings.open`) only — never append inline theme badges or status pills inside the button).
 - **Server Header (`@src/ui/components/ServerHeader.svelte`)**: Displays server name, loader badges, MC version badge, `<time datetime>` sync timestamp, copy-port button (`Copy` -> `Check` feedback for `2000ms`), and `@src/ui/components/ExportMenu.svelte`.
 - **Toolbar & Sort (`@src/ui/components/SortControls.svelte`)**: `<search>` landmark with `type="search"` input and conditional clear/`<kbd>` `/` swap, `Reset` button shown only when `hasActiveFilters` is true, Hybrid quick-jump buttons (`Mods`, `Plugins`), and directional sort buttons (`Name`, `Side`).
