@@ -403,7 +403,12 @@
           {@const meta = cell.column.columnDef.meta as ModColumnMeta | undefined}
           <td
             class={[
-              "h-9 border-b border-border/80 border-r border-border/50 px-2.5 py-1.5 align-middle last:border-r-0",
+              "h-9 border-b border-border/80 border-r border-border/50 align-middle last:border-r-0",
+              colId === "secondaryName" || colId === "version" || colId === "filename"
+                ? "p-0"
+                : colId === "name"
+                  ? "px-2.5 py-0"
+                  : "px-2.5 py-1.5",
               meta?.align === "center" ? "text-center" : "text-left",
             ].join(" ")}
           >
@@ -423,7 +428,7 @@
                   </span>
                 </button>
                 <span
-                  class="truncate text-[0.78125rem] font-medium text-foreground"
+                  class="truncate py-2 text-[0.78125rem] font-medium text-foreground"
                   data-tooltip={names.primary}
                   data-tooltip-overflow=""
                   data-tooltip-side="top"
@@ -439,7 +444,7 @@
             {:else if colId === "secondaryName"}
               {#if names.secondary}
                 <div
-                  class="truncate text-xs text-muted-foreground"
+                  class="truncate px-2.5 py-2 text-xs text-muted-foreground"
                   data-tooltip={names.secondary}
                   data-tooltip-overflow=""
                   data-tooltip-side="top"
@@ -447,11 +452,13 @@
                   {names.secondary}
                 </div>
               {:else}
-                <span class="text-[0.6875rem] text-muted-foreground">—</span>
+                <div class="px-2.5 py-1.5">
+                  <span class="text-[0.6875rem] text-muted-foreground">—</span>
+                </div>
               {/if}
             {:else if colId === "version"}
               <div
-                class="truncate font-mono text-[0.71875rem] text-foreground"
+                class="truncate px-2.5 py-2.5 font-mono text-[0.71875rem] text-foreground"
                 data-tooltip={mod.version}
                 data-tooltip-overflow=""
                 data-tooltip-side="top"
@@ -532,7 +539,7 @@
               {/if}
             {:else if colId === "filename"}
               <div
-                class="truncate font-mono text-[0.6875rem] text-muted-foreground"
+                class="truncate px-2.5 py-2.5 font-mono text-[0.6875rem] text-muted-foreground"
                 data-tooltip={mod.filename}
                 data-tooltip-overflow=""
                 data-tooltip-side="top"
