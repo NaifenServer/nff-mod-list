@@ -135,7 +135,7 @@ describe("buildPaletteModel root and colon hinting", () => {
       ]);
 
       const zhModel = buildPaletteModel(makeContext(q, "zh-CN"));
-      expect(zhModel.groups.map((g) => g.heading)).toEqual(["快捷操作", "排序", "过滤"]);
+      expect(zhModel.groups.map((g) => g.heading)).toEqual(["快捷操作", "排序器", "筛选器"]);
       const zhSorts = zhModel.groups[1]?.items ?? [];
       expect(zhSorts.map((i) => i.primaryText)).toEqual(["名称", "端侧"]);
       expect(zhSorts.map((i) => i.fillRule)).toEqual(["query", "query"]);
@@ -148,7 +148,7 @@ describe("buildPaletteModel root and colon hinting", () => {
       expect(zhModel.groups[2]?.items.map((i) => i.primaryText)).toEqual([
         "服务器",
         "端侧",
-        "分类",
+        "类别",
         "模组",
         "插件",
       ]);
@@ -175,7 +175,7 @@ describe("buildPaletteModel root and colon hinting", () => {
     expect(sortHints.find((h) => h.id === "execute")?.label).toBe("Sort");
 
     const zhSorts = buildPaletteModel(makeContext("：sor", "zh-CN"));
-    expect(zhSorts.groups.map((g) => g.heading)).toEqual(["排序"]);
+    expect(zhSorts.groups.map((g) => g.heading)).toEqual(["排序器"]);
     expect(zhSorts.items.map((i) => i.primaryText)).toEqual(["名称", "端侧"]);
 
     const zhFilters = buildPaletteModel(makeContext("：过滤器", "zh-CN"));
@@ -183,7 +183,7 @@ describe("buildPaletteModel root and colon hinting", () => {
     expect(zhFilters.items.map((i) => i.primaryText)).toEqual([
       "服务器",
       "端侧",
-      "分类",
+      "类别",
       "模组",
       "插件",
     ]);
@@ -337,7 +337,7 @@ describe("section drill-down and layer-2 filter choices", () => {
       expect(zhFilters.items.map((i) => i.primaryText)).toEqual([
         "服务器",
         "端侧",
-        "分类",
+        "类别",
         "模组",
         "插件",
       ]);
@@ -624,7 +624,7 @@ describe("sort direction commands", () => {
       type: "fill",
       nextInput: "Sorts:(名称:降序)",
     });
-    expect(zh.items[0]?.primaryText).toBe("按名称降序排序");
+    expect(zh.items[0]?.primaryText).toBe("按名称排序（降序）");
 
     const zhSide = buildPaletteModel(makeContext("端侧:DSC", "zh-CN"));
     expect(zhSide.items[0]?.execute).toMatchObject({
@@ -1051,7 +1051,7 @@ describe("query builder completeness, multi-clause sections, and edge cases", ()
     );
     expect(implicitAnd.mode).toBe("filter-values");
     expect(implicitAnd.items.find((i) => i.id === "value:category:冒险")?.fillValue).toBe(
-      "Filters:(端侧:服务端 AND 分类:冒险)",
+      "Filters:(端侧:服务端 AND 类别:冒险)",
     );
 
     const earlierGroupInput = "Filters:((Side:Server OR Side:Client) AND Category:冒险)";

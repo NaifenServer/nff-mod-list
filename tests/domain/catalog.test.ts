@@ -287,12 +287,12 @@ describe("filterAndSortMods & export formatting", () => {
 
     const txtZh = formatExportText(server, sampleMods, "zh-CN");
     expect(txtZh).toContain("1. JEI物品管理器(Just Enough Items)");
-    expect(txtZh).toContain("[服务端/客户端]");
+    expect(txtZh).toContain("[服务端／客户端]");
     expect(txtZh).not.toContain("双端");
     const mdZh = formatExportMarkdown(server, sampleMods, "zh-CN");
     expect(mdZh).toContain("[Modrinth](https://modrinth.com/mod/jei)");
     expect(mdZh).toContain("| 平台外链 |");
-    expect(mdZh).toContain("| 服务端/客户端 |");
+    expect(mdZh).toContain("| 服务端／客户端 |");
     expect(mdZh).not.toContain("双端");
   });
 });
@@ -781,7 +781,7 @@ describe("mergeServerCatalog", () => {
     expect(mdEn).toContain("| Plugin |");
 
     const txtZh = formatExportText(merged, merged.mods, "zh-CN");
-    expect(txtZh).toContain("(共2项)");
+    expect(txtZh).toContain("（共2项）");
     expect(txtZh).toContain("[模组]");
     expect(txtZh).toContain("[插件]");
     const mdZh = formatExportMarkdown(merged, merged.mods, "zh-CN");
