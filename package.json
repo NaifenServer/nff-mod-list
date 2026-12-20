@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",
+    "@fontsource/fusion-pixel-12px-proportional-sc": "5.3.1",
     "@lucide/svelte": "^1.63.0",
     "@oddbird/popover-polyfill": "^0.7.3",
     "@tanstack/svelte-table": "9.3.2",

@@ -245,7 +245,7 @@ export type CommandCategory = (typeof COMMAND_CATEGORY_ORDER)[number];
 
 export type SortDir = "asc" | "desc";
 export type ThemeMode = "light" | "dark" | "auto";
-export const PAGE_VIEW_IDS = ["list", "table"] as const;
+export const PAGE_VIEW_IDS = ["list", "table", "pixel"] as const;
 export type PageView = (typeof PAGE_VIEW_IDS)[number];
 
 export function isPageView(value: string): value is PageView {

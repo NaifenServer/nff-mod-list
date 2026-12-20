@@ -21,13 +21,11 @@
     type ListDensity,
     type Locale,
     type MotionMode,
-    type PageView,
     type PlatformLinksVisibility,
     type ThemeMode,
   } from "../../domain/schema.js";
   import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
-  import { Badge } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
   import * as Dialog from "../shadcn/dialog/index.js";
   import { Input } from "../shadcn/input/index.js";
@@ -37,7 +35,7 @@
   import { PAGE_VIEWS } from "../views/registry.js";
   import SettingsRow from "./SettingsRow.svelte";
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
-  import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
+  import ViewPreviewGraphic from "./ViewPreviewGraphic.svelte";
 
   type SectionId = "general" | "appearance" | "display" | "shortcuts";
   type TransitionPhase = "modal" | "exiting-modal" | "entering-modal" | "dock" | "exiting-dock";
@@ -141,27 +139,13 @@
     navItems.find((item) => item.id === activeSection) ?? navItems[0],
   );
 
-  type ViewCard =
-    | { id: PageView; label: string; desc: string; comingSoon?: false }
-    | { id: ViewPreviewId; label: string; desc: string; comingSoon: true };
-
-  const viewCards = $derived.by<ViewCard[]>(() => {
-    const registered: ViewCard[] = PAGE_VIEWS.map((opt) => ({
+  const viewCards = $derived(
+    PAGE_VIEWS.map((opt) => ({
       id: opt.id,
       label: t(store.locale, opt.labelKey),
       desc: t(store.locale, opt.descKey),
-    }));
-    const registeredIds = new Set(registered.map((item) => item.id));
-    const upcoming: ViewCard[] = [
-      {
-        id: "pixel",
-        label: t(store.locale, "view.pixelLabel"),
-        desc: t(store.locale, "view.pixelDesc"),
-        comingSoon: true,
-      },
-    ];
-    return [...registered, ...upcoming.filter((item) => !registeredIds.has(item.id))];
-  });
+    })),
+  );
 
   function shouldSkipAnimation(): boolean {
     if (store.settings.motionMode === "reduce") return true;
@@ -695,32 +679,22 @@
                       {@const active = store.view === card.id}
                       <button
                         type="button"
-                        disabled={card.comingSoon}
-                        onclick={() => {
-                          if (!card.comingSoon) store.setView(card.id);
-                        }}
+                        onclick={() => store.setView(card.id)}
                         aria-pressed={active}
                         class={[
                           "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors",
-                          card.comingSoon
-                            ? "border-border bg-background/35 opacity-55 cursor-not-allowed"
-                            : active
-                              ? "border-primary bg-accent/60 shadow-xs cursor-pointer"
-                              : "border-border bg-background/60 hover:bg-muted/50 cursor-pointer",
+                          active
+                            ? "border-primary bg-accent/60 shadow-xs cursor-pointer"
+                            : "border-border bg-background/60 hover:bg-muted/50 cursor-pointer",
                         ].join(" ")}
                       >
-                        <div class={card.comingSoon ? "grayscale-[0.35]" : ""}>
+                        <div>
                           <ViewPreviewGraphic viewId={card.id} />
                         </div>
                         <div class="space-y-1">
                           <div class="flex items-center justify-between gap-1.5">
                             <span class="flex flex-wrap items-center gap-1.5 text-xs font-medium">
                               <span>{card.label}</span>
-                              {#if card.comingSoon}
-                                <Badge variant="muted">{
-                                  t(store.locale, "settings.comingSoon")
-                                }</Badge>
-                              {/if}
                             </span>
                             {#if active}
                               <Check class="size-3.5 shrink-0 text-primary" aria-hidden="true" />

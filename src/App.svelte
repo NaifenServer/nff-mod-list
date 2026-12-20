@@ -20,6 +20,7 @@
   import SettingsModal from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
   import SortControls from "./ui/components/SortControls.svelte";
+  import PixelInventoryLayout from "./ui/layouts/pixel/PixelInventoryLayout.svelte";
   import DataTableView from "./ui/views/table/DataTableView.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
@@ -32,6 +33,7 @@
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let filterViewRef = $state<{ focusSearch: () => void } | null>(null);
   let dataTableRef = $state<{ focusSearch: () => void } | null>(null);
+  let pixelRef = $state<{ focusSearch: () => void } | null>(null);
   let settingsOpen = $state(false);
   let previewDockOpen = $state(false);
   let commandPaletteOpen = $state(false);
@@ -73,6 +75,10 @@
       }
       if (store.view === "table") {
         dataTableRef?.focusSearch();
+        return;
+      }
+      if (store.view === "pixel") {
+        pixelRef?.focusSearch();
         return;
       }
       if (store.activeServer) {
@@ -170,6 +176,13 @@
           {store}
           onOpenSettings={() => (settingsOpen = true)}
           onOpenCommandPalette={() => (commandPaletteOpen = true)}
+        />
+      {:else if store.view === "pixel" && store.activeMode !== "filter"}
+        <PixelInventoryLayout
+          bind:this={pixelRef}
+          {store}
+          locale={store.locale}
+          onOpenSettings={() => (settingsOpen = true)}
         />
       {:else}
         <Sidebar
