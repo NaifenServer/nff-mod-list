@@ -138,6 +138,7 @@
   );
 
   let expandedRowIds = $state<Set<string>>(new Set());
+  let expandedCategoryRowIds = $state<Set<string>>(new Set());
   let modsCollapsed = $state(false);
   let pluginsCollapsed = $state(false);
   let lastServerId = "";
@@ -185,6 +186,7 @@
     if (serverId !== lastServerId) {
       lastServerId = serverId;
       expandedRowIds = new Set();
+      expandedCategoryRowIds = new Set();
       modsCollapsed = false;
       pluginsCollapsed = false;
       activeFilterPopover = null;
@@ -221,6 +223,16 @@
       next.add(rowId);
     }
     expandedRowIds = next;
+  }
+
+  function toggleCategoryExpand(rowId: string): void {
+    const next = new Set(expandedCategoryRowIds);
+    if (next.has(rowId)) {
+      next.delete(rowId);
+    } else {
+      next.add(rowId);
+    }
+    expandedCategoryRowIds = next;
   }
 
   function handleRowClick(rowId: string, event: MouseEvent): void {
@@ -400,8 +412,37 @@
           {:else if colId === "categories"}
             {#if mod.categories.length === 0}
               <span class="text-[0.6875rem] text-muted-foreground">—</span>
+            {:else if expandedCategoryRowIds.has(row.id)}
+              <div class="flex flex-wrap items-center gap-1 py-0.5">
+                {#each mod.categories as cat (cat)}
+                  {@const active = store.categoryFilters.includes(cat)}
+                  <button
+                    type="button"
+                    onclick={() => store.toggleCategoryFilter(cat)}
+                    aria-pressed={active}
+                    class={[
+                      badgeVariants({ variant: active ? "default" : "secondary" }),
+                      "max-w-full truncate cursor-pointer font-normal",
+                    ].join(" ")}
+                  >
+                    <span class="truncate">{translateCategory(cat, locale)}</span>
+                  </button>
+                {/each}
+                <button
+                  type="button"
+                  onclick={() => toggleCategoryExpand(row.id)}
+                  aria-expanded="true"
+                  aria-label={t(locale, "table.colCategories")}
+                  class={[
+                    badgeVariants({ variant: "outline" }),
+                    "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
+                  ].join(" ")}
+                >
+                  −
+                </button>
+              </div>
             {:else}
-              <div class="flex min-w-0 items-center gap-1">
+              <div class="flex min-w-0 items-center gap-1 overflow-hidden">
                 {#each mod.categories.slice(0, 2) as cat (cat)}
                   {@const active = store.categoryFilters.includes(cat)}
                   <button
@@ -410,21 +451,26 @@
                     aria-pressed={active}
                     class={[
                       badgeVariants({ variant: active ? "default" : "secondary" }),
-                      "max-w-[96px] truncate cursor-pointer font-normal transition-colors hover:border-ring",
+                      "max-w-[82px] truncate cursor-pointer font-normal",
                     ].join(" ")}
                   >
                     <span class="truncate">{translateCategory(cat, locale)}</span>
                   </button>
                 {/each}
                 {#if mod.categories.length > 2}
-                  <Badge
-                    variant="outline"
-                    class="px-1 font-mono text-[0.625rem] font-normal text-muted-foreground"
+                  <button
+                    type="button"
+                    onclick={() => toggleCategoryExpand(row.id)}
+                    aria-expanded="false"
                     data-tooltip={mod.categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
                     data-tooltip-side="top"
+                    class={[
+                      badgeVariants({ variant: "outline" }),
+                      "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
+                    ].join(" ")}
                   >
                     +{mod.categories.length - 2}
-                  </Badge>
+                  </button>
                 {/if}
               </div>
             {/if}
@@ -721,7 +767,7 @@
     tabindex="0"
     class="min-h-0 flex-1 overflow-auto bg-background"
   >
-    <table class="w-full min-w-[780px] table-fixed border-collapse text-left">
+    <table class="w-full min-w-[1040px] table-fixed border-collapse text-left">
       <thead class="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
         {#each headerGroups as headerGroup (headerGroup.id)}
           <tr class="border-b border-border">

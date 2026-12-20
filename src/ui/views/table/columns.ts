@@ -97,7 +97,7 @@ export function createLedgerColumns() {
       enableSorting: false,
       meta: {
         id: "nameZh",
-        widthClass: "w-[18%]",
+        widthClass: "w-[19%]",
         storeSort: "name",
       },
     }),
@@ -106,7 +106,7 @@ export function createLedgerColumns() {
       sortFn: compareZhString,
       meta: {
         id: "nameEn",
-        widthClass: "w-[18%]",
+        widthClass: "w-[17%]",
         localSortable: true,
       },
     }),
@@ -115,7 +115,7 @@ export function createLedgerColumns() {
       sortFn: compareZhString,
       meta: {
         id: "version",
-        widthClass: "w-[12%]",
+        widthClass: "w-[10%]",
         localSortable: true,
       },
     }),
@@ -124,7 +124,7 @@ export function createLedgerColumns() {
       enableSorting: false,
       meta: {
         id: "side",
-        widthClass: "w-[144px]",
+        widthClass: "w-[176px]",
         storeSort: "side",
         filterKind: "side",
       },
@@ -134,7 +134,7 @@ export function createLedgerColumns() {
       sortFn: compareCategories,
       meta: {
         id: "categories",
-        widthClass: "w-[14%]",
+        widthClass: "w-[224px]",
         localSortable: true,
         filterKind: "categories",
       },
@@ -144,7 +144,7 @@ export function createLedgerColumns() {
       sortFn: compareZhString,
       meta: {
         id: "filename",
-        widthClass: "w-[18%]",
+        widthClass: "w-[15%]",
         localSortable: true,
       },
     }),
@@ -153,7 +153,7 @@ export function createLedgerColumns() {
       enableSorting: false,
       meta: {
         id: "links",
-        widthClass: "w-[150px]",
+        widthClass: "w-[124px]",
       },
     }),
   ]);
