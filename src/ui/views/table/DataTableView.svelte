@@ -27,7 +27,7 @@
     type Row,
     type SortingState,
   } from "@tanstack/svelte-table";
-  import { getServerLoaders } from "../../../domain/catalog.js";
+  import { getModDisplayNames, getServerLoaders } from "../../../domain/catalog.js";
   import {
     type Locale,
     type ModItem,
@@ -69,7 +69,7 @@
     onOpenCommandPalette?: () => void;
   } = $props();
 
-  const columns = createLedgerColumns();
+  const columns = createLedgerColumns(() => locale);
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
 
@@ -336,16 +336,17 @@
 
   const loaders = $derived(store.activeServer ? getServerLoaders(store.activeServer) : []);
   const modLoaderName = $derived(
-    loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "table.modsLabel"),
+    loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "export.kindMod"),
   );
   const pluginLoaderName = $derived(
-    loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "table.pluginsLabel"),
+    loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "export.kindPlugin"),
   );
 </script>
 
 {#snippet dataRows(rows: Row<LedgerFeatures, ModItem>[], isPluginGroup: boolean)}
   {#each rows as row (row.id)}
     {@const mod = row.original}
+    {@const names = getModDisplayNames(mod, locale)}
     {@const expanded = expandedRowIds.has(row.id)}
     <tr
       onclick={(event) => handleRowClick(row.id, event)}
@@ -367,13 +368,13 @@
             meta?.align === "center" ? "text-center" : "text-left",
           ].join(" ")}
         >
-          {#if colId === "nameZh"}
+          {#if colId === "name"}
             <div class="flex min-w-0 items-center gap-1.5">
               <button
                 type="button"
                 onclick={() => toggleRowExpand(row.id)}
                 aria-expanded={expanded}
-                aria-label={mod.nameZh ?? mod.nameEn}
+                aria-label={names.primary}
                 class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
               >
                 {#if expanded}
@@ -387,11 +388,11 @@
                   "truncate text-[0.78125rem]",
                   mod.nameZh ? "font-medium text-foreground" : "font-normal text-muted-foreground",
                 ].join(" ")}
-                data-tooltip={mod.nameZh ?? mod.nameEn}
+                data-tooltip={names.primary}
                 data-tooltip-overflow=""
                 data-tooltip-side="top"
               >
-                {mod.nameZh ?? mod.nameEn}
+                {names.primary}
               </span>
               {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
                 <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
@@ -399,15 +400,19 @@
                 </Badge>
               {/if}
             </div>
-          {:else if colId === "nameEn"}
-            <div
-              class="truncate text-xs text-muted-foreground"
-              data-tooltip={mod.nameEn}
-              data-tooltip-overflow=""
-              data-tooltip-side="top"
-            >
-              {mod.nameEn}
-            </div>
+          {:else if colId === "secondaryName"}
+            {#if names.secondary}
+              <div
+                class="truncate text-xs text-muted-foreground"
+                data-tooltip={names.secondary}
+                data-tooltip-overflow=""
+                data-tooltip-side="top"
+              >
+                {names.secondary}
+              </div>
+            {:else}
+              <span class="text-[0.6875rem] text-muted-foreground">—</span>
+            {/if}
           {:else if colId === "version"}
             <div
               class="truncate font-mono text-[0.71875rem] text-foreground"
@@ -744,7 +749,7 @@
           class="min-h-7 border-sky-500/35 px-2 text-[0.6875rem] text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
         >
           <Boxes class="size-3" aria-hidden="true" />
-          <span>{t(locale, "table.modsLabel")} ({modRows.length})</span>
+          <span>{t(locale, "toolbar.modsJump", { count: modRows.length })}</span>
         </Button>
         <Button
           variant="outline"
@@ -753,7 +758,7 @@
           class="min-h-7 border-violet-500/35 px-2 text-[0.6875rem] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
         >
           <Plug class="size-3" aria-hidden="true" />
-          <span>{t(locale, "table.pluginsLabel")} ({pluginRows.length})</span>
+          <span>{t(locale, "toolbar.pluginsJump", { count: pluginRows.length })}</span>
         </Button>
       </div>
     {/if}

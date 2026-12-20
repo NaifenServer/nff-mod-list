@@ -7,14 +7,15 @@ import {
   type SortFn,
   tableFeatures,
 } from "@tanstack/svelte-table";
-import type { ModItem } from "../../../domain/schema.js";
-import type { MessageKey } from "../../../i18n/index.js";
+import { getModDisplayNames } from "../../../domain/catalog.js";
+import type { Locale, ModItem } from "../../../domain/schema.js";
+import { type MessageKey, translateCategory } from "../../../i18n/index.js";
 import TableCellIcon from "./TableCellIcon.svelte";
 
 export type TableColumnId =
   | "icon"
-  | "nameZh"
-  | "nameEn"
+  | "name"
+  | "secondaryName"
   | "version"
   | "side"
   | "categories"
@@ -23,8 +24,8 @@ export type TableColumnId =
 
 export const TABLE_COLUMN_LABEL_KEYS: Record<TableColumnId, MessageKey> = {
   icon: "table.colIcon",
-  nameZh: "table.colNameZh",
-  nameEn: "table.colNameEn",
+  name: "table.colName",
+  secondaryName: "table.colSecondaryName",
   version: "table.colVersion",
   side: "table.colSide",
   categories: "table.colCategories",
@@ -50,31 +51,59 @@ export const ledgerFeatures = tableFeatures({
 
 export type LedgerFeatures = typeof ledgerFeatures;
 
-const zhCollator = new Intl.Collator("zh-Hans-CN", {
-  sensitivity: "base",
-  numeric: true,
-});
+const collators = new Map<Locale, Intl.Collator>();
 
-const compareZhString: SortFn<LedgerFeatures, ModItem> = (rowA, rowB, columnId) => {
-  const a = String(rowA.getValue(columnId) ?? "");
-  const b = String(rowB.getValue(columnId) ?? "");
-  return zhCollator.compare(a, b);
-};
-
-const compareCategories: SortFn<LedgerFeatures, ModItem> = (rowA, rowB) => {
-  const aFirst = rowA.original.categories[0] ?? "\uffff";
-  const bFirst = rowB.original.categories[0] ?? "\uffff";
-  const cmp = zhCollator.compare(aFirst, bFirst);
-  if (cmp !== 0) return cmp;
-  return zhCollator.compare(
-    rowA.original.nameZh ?? rowA.original.nameEn,
-    rowB.original.nameZh ?? rowB.original.nameEn,
-  );
-};
+function getCollator(locale: Locale): Intl.Collator {
+  let collator = collators.get(locale);
+  if (!collator) {
+    collator = new Intl.Collator(locale === "zh-CN" ? "zh-Hans-CN" : "en", {
+      sensitivity: "base",
+      numeric: true,
+    });
+    collators.set(locale, collator);
+  }
+  return collator;
+}
 
 const helper = createColumnHelper<LedgerFeatures, ModItem>();
 
-export function createLedgerColumns() {
+export function createLedgerColumns(getLocale: () => Locale) {
+  const compareLocaleString: SortFn<LedgerFeatures, ModItem> = (rowA, rowB, columnId) => {
+    const a = String(rowA.getValue(columnId) ?? "");
+    const b = String(rowB.getValue(columnId) ?? "");
+    return getCollator(getLocale()).compare(a, b);
+  };
+
+  const compareSecondaryName: SortFn<LedgerFeatures, ModItem> = (rowA, rowB, columnId) => {
+    const a = String(rowA.getValue(columnId) ?? "");
+    const b = String(rowB.getValue(columnId) ?? "");
+    if (!a && !b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+    return getCollator(getLocale()).compare(a, b);
+  };
+
+  const compareCategories: SortFn<LedgerFeatures, ModItem> = (rowA, rowB) => {
+    const locale = getLocale();
+    const collator = getCollator(locale);
+    const aRaw = rowA.original.categories[0];
+    const bRaw = rowB.original.categories[0];
+    if (!aRaw && !bRaw) {
+      return collator.compare(
+        getModDisplayNames(rowA.original, locale).primary,
+        getModDisplayNames(rowB.original, locale).primary,
+      );
+    }
+    if (!aRaw) return 1;
+    if (!bRaw) return -1;
+    const cmp = collator.compare(translateCategory(aRaw, locale), translateCategory(bRaw, locale));
+    if (cmp !== 0) return cmp;
+    return collator.compare(
+      getModDisplayNames(rowA.original, locale).primary,
+      getModDisplayNames(rowB.original, locale).primary,
+    );
+  };
+
   return helper.columns([
     helper.display({
       id: "icon",
@@ -83,7 +112,7 @@ export function createLedgerColumns() {
       cell: (ctx) =>
         renderComponent(TableCellIcon, {
           iconUrl: ctx.row.original.iconUrl,
-          name: ctx.row.original.nameZh ?? ctx.row.original.nameEn,
+          name: getModDisplayNames(ctx.row.original, getLocale()).primary,
         }),
       meta: {
         id: "icon",
@@ -91,28 +120,28 @@ export function createLedgerColumns() {
         align: "center",
       },
     }),
-    helper.accessor((row) => row.nameZh ?? row.nameEn, {
-      id: "nameZh",
+    helper.accessor((row) => getModDisplayNames(row, getLocale()).primary, {
+      id: "name",
       enableHiding: false,
       enableSorting: false,
       meta: {
-        id: "nameZh",
+        id: "name",
         widthClass: "w-[19%]",
         storeSort: "name",
       },
     }),
-    helper.accessor("nameEn", {
-      id: "nameEn",
-      sortFn: compareZhString,
+    helper.accessor((row) => getModDisplayNames(row, getLocale()).secondary ?? "", {
+      id: "secondaryName",
+      sortFn: compareSecondaryName,
       meta: {
-        id: "nameEn",
+        id: "secondaryName",
         widthClass: "w-[17%]",
         localSortable: true,
       },
     }),
     helper.accessor("version", {
       id: "version",
-      sortFn: compareZhString,
+      sortFn: compareLocaleString,
       meta: {
         id: "version",
         widthClass: "w-[10%]",
@@ -141,7 +170,7 @@ export function createLedgerColumns() {
     }),
     helper.accessor("filename", {
       id: "filename",
-      sortFn: compareZhString,
+      sortFn: compareLocaleString,
       meta: {
         id: "filename",
         widthClass: "w-[15%]",
