@@ -12,7 +12,6 @@
     Plug,
     RotateCcw,
     Search,
-    Sheet,
     X,
   } from "@lucide/svelte";
   import {
@@ -448,12 +447,7 @@
   <!-- Top Workbook Header -->
   <header class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1">
     <div class="flex min-w-0 items-center gap-2.5">
-      <div class="flex shrink-0 items-center gap-1.5 font-semibold text-foreground">
-        <span
-          class="flex size-5 items-center justify-center rounded-sm bg-primary text-primary-foreground"
-        >
-          <Sheet class="size-3.5" aria-hidden="true" />
-        </span>
+      <div class="flex shrink-0 items-center font-semibold text-foreground">
         <span class="text-xs tracking-tight">{t(locale, "app.title")}</span>
       </div>
 
@@ -464,12 +458,7 @@
             {store.activeServer.name}
           </h1>
           {#each loaders as loader (`${loader.kind}:${loader.name}`)}
-            <Badge
-              variant={loader.kind === "plugin" ? "outline" : "secondary"}
-              class={loader.kind === "plugin"
-              ? "hidden border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-300 sm:inline-flex"
-              : "hidden sm:inline-flex"}
-            >
+            <Badge variant="secondary" class="hidden sm:inline-flex">
               <LoaderIcon name={loader.name} size="xs" />
               {loader.name}
             </Badge>
