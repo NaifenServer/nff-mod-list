@@ -47,11 +47,22 @@ jobs:
             fs.writeFileSync("temp/overrides.json", JSON.stringify(JSON.parse(strip(fs.readFileSync("data/overrides.jsonc", "utf8")))));
           '
 
-      # New config may need the new Worker schema, so deploy the Worker before exposing it in R2.
+      # New config may need the new Worker schema, so wait only when this push changed Worker runtime code.
       - name: Wait for Workers Builds
+        if: github.event_name == 'push'
         env:
           GH_TOKEN: ${{ github.token }}
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            files=$(gh api "repos/${GITHUB_REPOSITORY}/compare/${BEFORE_SHA}...${GITHUB_SHA}" --jq '.files[].filename')
+          else
+            files=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}" --jq '.files[].filename')
+          fi
+          if ! printf '%s\n' "$files" | grep -Eq '^(src/(worker|domain)/|wrangler\.jsonc$)'; then
+            echo "No Worker runtime changes in push; skipping wait."
+            exit 0
+          fi
           deadline=$((SECONDS + 600))
           while true; do
             mapfile -t fields < <(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \

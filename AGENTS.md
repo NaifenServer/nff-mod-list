@@ -97,7 +97,7 @@ All package management, build, lint, and test commands MUST use `pnpm` (Node 26 
 
 ### Cloudflare deployment & publishing safety
 
-- Production Worker deployment is controlled by Cloudflare Git-connected Workers Builds; never run `wrangler deploy` from a local shell. `.github/workflows/publish-config.yml` waits for the commit's `Workers Builds` check to succeed before uploading `config/` and calling `/api/rebuild`, so new config never reaches an old Worker schema.
+- Production Worker deployment is controlled by Cloudflare Git-connected Workers Builds; never run `wrangler deploy` from a local shell. When a push changes Worker runtime code (`src/worker/`, `src/domain/`, or `wrangler.jsonc`), `.github/workflows/publish-config.yml` waits for that push's `Workers Builds` check to succeed before uploading `config/` and calling `/api/rebuild`, so new config never reaches an old Worker schema; data-only pushes skip the wait.
 - Declare every deployable Worker setting in `wrangler.jsonc` first: Wrangler deploys replace undeclared settings, so dashboard-only keys silently disappear on the next deploy.
 - R2 `config/` (`data/*.jsonc`) and `index/zh-mcmod/` are CI-published via `.github/workflows/publish-config.yml` and `.github/workflows/sync-zh-mcmod-index.yml`; never manually write production R2 config or index objects locally.
 
