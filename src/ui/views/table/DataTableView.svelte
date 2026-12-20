@@ -871,10 +871,10 @@
                         data-tooltip={t(locale, "table.filterColumn", { column: colLabel })}
                         data-tooltip-side="bottom"
                         class={[
-                          "mr-1 flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center gap-0.5 rounded-sm px-1.5 transition-colors",
+                          "flex min-h-8 min-w-7 self-stretch shrink-0 cursor-pointer items-center justify-center gap-0.5 px-2 transition-colors duration-150 ease-out motion-reduce:transition-none",
                           activeFilterCount > 0 || activeFilterPopover?.kind === filterKind
                             ? "bg-primary/15 text-primary"
-                            : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                            : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground dark:hover:bg-foreground/[0.08]",
                         ].join(" ")}
                       >
                         <Filter class="size-3" aria-hidden="true" />

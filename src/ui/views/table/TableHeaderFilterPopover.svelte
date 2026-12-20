@@ -57,7 +57,7 @@
 
     const update = async () => {
       const result = await computePosition(anchor, pop, {
-        placement: "bottom-start",
+        placement: "bottom-end",
         strategy: "fixed",
         middleware: [offset(4), flip(), shift({ padding: 8 })],
       });
