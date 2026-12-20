@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Check, Copy, Download, FileText, Settings2 } from "@lucide/svelte";
+  import { Check, Copy, Download, FileText, Settings2, Terminal } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import { isHybridServer } from "../../../domain/catalog.js";
   import type { Locale, ServerCatalog } from "../../../domain/schema.js";
@@ -16,6 +16,7 @@
     onCopyPort,
     onExport,
     onOpenSettings,
+    onOpenCommandPalette,
   }: {
     server: ServerCatalog | null;
     filteredCount: number;
@@ -25,6 +26,7 @@
     onCopyPort: () => Promise<boolean>;
     onExport: (format: "text" | "markdown") => void;
     onOpenSettings: () => void;
+    onOpenCommandPalette?: () => void;
   } = $props();
 
   let copied = $state(false);
@@ -139,7 +141,21 @@
       <span class="hidden sm:inline">{t(locale, "export.markdownButton")}</span>
     </Button>
 
-    <div class="ml-1 border-l border-border pl-2">
+    <div class="ml-1 flex items-center gap-1.5 border-l border-border pl-2">
+      {#if onOpenCommandPalette}
+        <Button
+          variant="outline"
+          size="xs"
+          onclick={onOpenCommandPalette}
+          aria-label={t(locale, "palette.title")}
+          data-tooltip={t(locale, "palette.title")}
+          data-tooltip-side="top"
+          class="min-h-6 px-2 text-[0.6875rem]"
+        >
+          <Terminal class="size-3" aria-hidden="true" />
+          <span class="hidden sm:inline">{t(locale, "palette.title")}</span>
+        </Button>
+      {/if}
       <Button
         variant="outline"
         size="xs"

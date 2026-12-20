@@ -165,7 +165,7 @@ Whenever a Hybrid Server's runtime kinds require color differentiation:
 - **Hidden-at-rest bar & animated hover/focus/active reveal:**
   - At rest (unselected, not hovered, not keyboard-focused), the loader names (`Forge`, `Paper`) stay neutral monochrome (`text-muted-foreground`) and the 2-segment proportion bar is **completely hidden** (`mt-0 grid-rows-[0fr] opacity-0`).
   - On pointer hover (`group-hover`), keyboard focus (`group-focus-visible`), or active selection, loader names transition (`transition-colors duration-200`) to blue (`mod`) and purple (`plugin`), and the 2-segment blue+purple proportion bar smoothly animates into view (`mt-1.5 grid-rows-[1fr] opacity-100`, `transition-[grid-template-rows,opacity,margin] duration-200 ease-out`).
-- **Existing facets:** `端侧` checkboxes (`全部` count equals total server items) and `分类` pills remain unchanged and filter across both mods and plugins.
+- **Existing facets:** `端侧` checkboxes (`全部` count equals total server items) and `类别` pills remain unchanged and filter across both mods and plugins.
 
 ### 5.3 Server Header Card
 

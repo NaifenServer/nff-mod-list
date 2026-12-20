@@ -55,10 +55,12 @@
     store,
     locale,
     onOpenSettings,
+    onOpenCommandPalette,
   }: {
     store: CatalogStore;
     locale: Locale;
     onOpenSettings: () => void;
+    onOpenCommandPalette?: () => void;
   } = $props();
 
   const columns = createLedgerColumns();
@@ -755,7 +757,7 @@
       </thead>
 
       <tbody>
-        {#if store.filteredMods.length === 0}
+        {#if modRows.length === 0 && pluginRows.length === 0}
           <tr>
             <td colspan={visibleColumnCount} class="py-20 text-center">
               <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
@@ -887,6 +889,7 @@
     onCopyPort={() => store.copyServerPort()}
     onExport={(fmt) => store.exportFiltered(fmt)}
     {onOpenSettings}
+    {onOpenCommandPalette}
   />
 </div>
 

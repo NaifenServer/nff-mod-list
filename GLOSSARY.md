@@ -27,3 +27,11 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 **Mod Override**: A human-authored record specifying canonical names, description, icon, categories, Side Requirement, or external links for a Mod, taking precedence over automatic Enrichment. _Avoid_: Patch, hotfix
 
 **Community Index**: A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping. _Avoid_: Scraper cache, dump
+
+**View**: A registered full-page presentation identified by a `PageView` id in `PAGE_VIEWS` (`src/ui/views/registry.ts`) and selected in Settings. _Avoid_: Layout, page layout (retired as View identifiers; reserve layout for visual arrangement)
+
+**List View**: The default `list` View pairing the persistent Sidebar with the Server Header, search/sort toolbar, and virtualized Mod list or grouped Hybrid Server sections. _Avoid_: Default layout, legacy list
+
+**Data Table View**: The full-page `table` View replacing the normal server shell with a dense, sticky-header TanStack Table grid, header filter popovers, expandable detail rows, server sheet tabs, and status bar while active filters and sort still apply. _Avoid_: Spreadsheet view, data table layout
+
+**Filter View**: The cross-server query results surface (`activeMode === "filter"`) rendered in the List View shell regardless of the saved View, with grouped per-server match sections and query editing. _Avoid_: Filter layout, search page

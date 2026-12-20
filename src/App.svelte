@@ -20,7 +20,7 @@
   import SettingsModal from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
   import SortControls from "./ui/components/SortControls.svelte";
-  import DataTableLayout from "./ui/layouts/table/DataTableLayout.svelte";
+  import DataTableView from "./ui/views/table/DataTableView.svelte";
   import { Button } from "./ui/shadcn/button/index.js";
   import { Input } from "./ui/shadcn/input/index.js";
   import { preloadRemoteFonts } from "./ui/shared/fonts.js";
@@ -165,11 +165,12 @@
       ].join(" ")}
     >
       {#if store.view === "table" && store.activeMode !== "filter"}
-        <DataTableLayout
+        <DataTableView
           bind:this={dataTableRef}
           {store}
           locale={store.locale}
           onOpenSettings={() => (settingsOpen = true)}
+          onOpenCommandPalette={() => (commandPaletteOpen = true)}
         />
       {:else}
         <Sidebar
