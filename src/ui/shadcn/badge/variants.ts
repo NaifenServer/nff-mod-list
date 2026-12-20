@@ -17,6 +17,7 @@ export const badgeVariants = tv({
       clientOptionalActive:
         "border-transparent bg-amber-700 text-white hover:border-amber-950/60 dark:bg-amber-400 dark:text-amber-950 dark:hover:border-amber-200",
       unknown: "border-border bg-muted/70 text-muted-foreground hover:border-ring",
+      unknownActive: "border-transparent bg-border text-foreground hover:border-ring dark:bg-muted",
     },
   },
   defaultVariants: {

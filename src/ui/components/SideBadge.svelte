@@ -26,7 +26,7 @@
   const activeVariantMap: Record<SideTag, BadgeVariant> = {
     server: "serverOnlyActive",
     client: "clientOptionalActive",
-    unknown: "default",
+    unknown: "unknownActive",
   };
 
   const tags = $derived(getSideTags(side));
