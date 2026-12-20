@@ -2,6 +2,7 @@
   import { Search } from "@lucide/svelte";
   import type { Locale, ModItem } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
+  import PlatformIcon from "../../components/PlatformIcon.svelte";
 
   let {
     mod,
@@ -16,7 +17,6 @@
   const items = $derived([
     {
       key: "modrinth" as const,
-      short: "MR",
       label: "Modrinth",
       direct: mod.links.modrinth,
       fallback: mod.searchFallbacks.modrinth,
@@ -25,7 +25,6 @@
     },
     {
       key: "curseforge" as const,
-      short: "CF",
       label: "CurseForge",
       direct: mod.links.curseforge,
       fallback: mod.searchFallbacks.curseforge,
@@ -34,7 +33,6 @@
     },
     {
       key: "mcmod" as const,
-      short: "MC",
       label: t(locale, "platform.mcmod"),
       direct: mod.links.mcmod,
       fallback: mod.searchFallbacks.mcmod,
@@ -62,13 +60,13 @@
       data-tooltip={tip}
       data-tooltip-side="top"
       class={[
-        "inline-flex min-h-6 items-center gap-0.5 rounded-sm border px-1.5 text-[0.6875rem] font-medium whitespace-nowrap transition-colors",
+        "inline-flex min-h-6 min-w-6 items-center justify-center gap-0.5 rounded-sm border px-1.5 text-[0.6875rem] font-medium whitespace-nowrap transition-colors",
         isDirect
           ? item.activeClass
           : "border-dashed border-border bg-transparent text-muted-foreground opacity-80 hover:border-ring hover:text-foreground hover:opacity-100",
       ].join(" ")}
     >
-      <span>{item.short}</span>
+      <PlatformIcon platform={item.key} size="xs" />
       {#if !isDirect}
         <Search class="size-2.5 shrink-0 opacity-75" aria-hidden="true" />
       {/if}

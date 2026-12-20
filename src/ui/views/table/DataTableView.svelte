@@ -34,6 +34,8 @@
   import { t, translateCategory, translateSideTag } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
+  import { hasLoaderIcon } from "../../shared/brandIcons.js";
+  import LoaderIcon from "../../components/LoaderIcon.svelte";
   import SideBadge from "../../components/SideBadge.svelte";
   import { Badge, badgeVariants } from "../../shadcn/badge/index.js";
   import { Button } from "../../shadcn/button/index.js";
@@ -468,6 +470,7 @@
               ? "hidden border-violet-500/35 bg-violet-500/10 text-violet-700 dark:text-violet-300 sm:inline-flex"
               : "hidden sm:inline-flex"}
             >
+              <LoaderIcon name={loader.name} size="xs" />
               {loader.name}
             </Badge>
           {/each}
@@ -794,7 +797,15 @@
                         aria-hidden="true"
                       />
                     {/if}
-                    <Boxes class="size-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                    {#if hasLoaderIcon(modLoaderName)}
+                      <LoaderIcon
+                        name={modLoaderName}
+                        size="md"
+                        class="text-sky-600 dark:text-sky-400"
+                      />
+                    {:else}
+                      <Boxes class="size-3.5 text-sky-600 dark:text-sky-400" aria-hidden="true" />
+                    {/if}
                     <span>{t(locale, "table.modsLabel")} · {modLoaderName}</span>
                     <Badge
                       variant="outline"
@@ -840,10 +851,18 @@
                         aria-hidden="true"
                       />
                     {/if}
-                    <Plug
-                      class="size-3.5 text-violet-600 dark:text-violet-400"
-                      aria-hidden="true"
-                    />
+                    {#if hasLoaderIcon(pluginLoaderName)}
+                      <LoaderIcon
+                        name={pluginLoaderName}
+                        size="md"
+                        class="text-violet-600 dark:text-violet-400"
+                      />
+                    {:else}
+                      <Plug
+                        class="size-3.5 text-violet-600 dark:text-violet-400"
+                        aria-hidden="true"
+                      />
+                    {/if}
                     <span>{t(locale, "table.pluginsLabel")} · {pluginLoaderName}</span>
                     <Badge
                       variant="outline"

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ExternalLink, Search } from "@lucide/svelte";
+  import { Search } from "@lucide/svelte";
   import { type Locale, type ModItem, type SideTag } from "../../../domain/schema.js";
   import {
     t,
@@ -7,6 +7,8 @@
     translateSideDetail,
     translateSideRequirement,
   } from "../../../i18n/index.js";
+  import LoaderIcon from "../../components/LoaderIcon.svelte";
+  import PlatformIcon from "../../components/PlatformIcon.svelte";
   import SideBadge from "../../components/SideBadge.svelte";
   import { badgeVariants } from "../../shadcn/badge/index.js";
   import { Button } from "../../shadcn/button/index.js";
@@ -124,7 +126,10 @@
           {#if mod.loader}
             <div>
               <span class="text-muted-foreground">{t(locale, "table.loaderLabel")}</span>
-              <span class="font-medium text-foreground">{mod.loader}</span>
+              <span class="inline-flex items-center gap-1 font-medium text-foreground">
+                <LoaderIcon name={mod.loader} size="xs" />
+                {mod.loader}
+              </span>
             </div>
           {/if}
         </div>
@@ -161,12 +166,13 @@
                   : "border-dashed text-muted-foreground hover:text-foreground",
               ].join(" ")}
             >
-              <span>{
-                isDirect ? item.label : t(locale, "table.searchSuffix", { platform: item.label })
-              }</span>
-              {#if isDirect}
-                <ExternalLink class="size-3 shrink-0" aria-hidden="true" />
-              {:else}
+              <span class="inline-flex items-center gap-1.5">
+                <PlatformIcon platform={item.key} size="xs" />
+                <span>{
+                  isDirect ? item.label : t(locale, "table.searchSuffix", { platform: item.label })
+                }</span>
+              </span>
+              {#if !isDirect}
                 <Search class="size-3 shrink-0 opacity-75" aria-hidden="true" />
               {/if}
             </Button>

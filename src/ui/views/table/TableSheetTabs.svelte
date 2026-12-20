@@ -2,6 +2,7 @@
   import { isHybridServer } from "../../../domain/catalog.js";
   import type { Locale, ServerCatalog } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
+  import LoaderIcon from "../../components/LoaderIcon.svelte";
 
   let {
     servers,
@@ -41,10 +42,11 @@
         <span>{server.name}</span>
         <span
           class={[
-            "rounded-sm px-1 py-0.5 font-mono text-[0.625rem]",
+            "inline-flex items-center gap-1 rounded-sm px-1 py-0.5 font-mono text-[0.625rem]",
             active ? "bg-muted text-foreground" : "bg-muted/80 text-muted-foreground",
           ].join(" ")}
         >
+          <LoaderIcon name={server.loader} size="xs" />
           {server.loader} {server.mcVersion}
         </span>
         <span
