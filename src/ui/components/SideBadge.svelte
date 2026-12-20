@@ -23,6 +23,12 @@
     unknown: "unknown",
   };
 
+  const activeVariantMap: Record<SideTag, BadgeVariant> = {
+    server: "serverOnlyActive",
+    client: "clientOptionalActive",
+    unknown: "default",
+  };
+
   const tags = $derived(getSideTags(side));
 </script>
 
@@ -36,9 +42,8 @@
         onclick={() => onToggleSide(tag)}
         aria-pressed={active}
         class={[
-          badgeVariants({ variant: variantMap[tag] }),
+          badgeVariants({ variant: active ? activeVariantMap[tag] : variantMap[tag] }),
           "cursor-pointer",
-          active ? "ring-1 ring-current/60 font-semibold" : "",
         ].join(" ")}
       >
         {#if tag === "server"}
