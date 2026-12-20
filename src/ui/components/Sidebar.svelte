@@ -353,8 +353,9 @@
               onclick={() => store.toggleCategoryFilter(cat.id)}
               aria-pressed={active}
               class={[
-                badgeVariants({ variant: active ? "default" : "secondary" }),
+                badgeVariants({ variant: active ? "default" : "outline" }),
                 "touch-target-compact gap-1.5 cursor-pointer",
+                active ? "" : "font-normal text-muted-foreground hover:text-foreground",
               ].join(" ")}
             >
               <span>{cat.label}</span>
