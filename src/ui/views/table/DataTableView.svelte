@@ -583,7 +583,7 @@
 
   <!-- Formula / Filter Toolbar Strip -->
   <div class="flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
-    <search class="relative flex min-w-0 flex-1 items-center">
+    <search class="relative flex-1 min-w-[200px]">
       <Search
         class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"
@@ -594,17 +594,24 @@
         bind:value={store.searchQuery}
         aria-label={t(locale, store.isActiveHybrid ? "toolbar.searchLabelHybrid" : "toolbar.searchLabel")}
         placeholder={t(locale, store.isActiveHybrid ? "toolbar.searchPlaceholderHybrid" : "toolbar.searchPlaceholder")}
-        class="min-h-7 border-0 bg-muted/40 pl-8 pr-8 text-xs shadow-none focus-visible:bg-background"
+        class="pl-8 pr-8"
       />
       {#if store.searchQuery}
         <button
           type="button"
           onclick={() => (store.searchQuery = "")}
           aria-label={t(locale, "toolbar.clearSearch")}
-          class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:text-foreground cursor-pointer"
+          class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
         >
           <X class="size-3.5" aria-hidden="true" />
         </button>
+      {:else}
+        <kbd
+          aria-hidden="true"
+          class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+        >
+          /
+        </kbd>
       {/if}
     </search>
 
