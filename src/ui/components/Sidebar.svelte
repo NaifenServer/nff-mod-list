@@ -8,6 +8,7 @@
   import { Checkbox } from "../shadcn/checkbox/index.js";
   import { Separator } from "../shadcn/separator/index.js";
   import { isMacPlatform } from "../shared/platform.js";
+  import LoaderIcon from "./LoaderIcon.svelte";
 
   let {
     store,
@@ -167,7 +168,7 @@
                     {/if}
                     <span
                       class={[
-                        "transition-colors duration-200",
+                        "inline-flex items-center gap-1 transition-colors duration-200",
                         loader.kind === "plugin"
                           ? active
                             ? "font-medium text-violet-600 dark:text-violet-400"
@@ -177,11 +178,15 @@
                             : "text-muted-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400 group-focus-visible:text-sky-600 dark:group-focus-visible:text-sky-400",
                       ].join(" ")}
                     >
+                      <LoaderIcon name={loader.name} size="xs" />
                       {loader.name}
                     </span>
                   {/each}
                 {:else}
-                  <span>{srv.loader}</span>
+                  <span class="inline-flex items-center gap-1">
+                    <LoaderIcon name={srv.loader} size="xs" />
+                    {srv.loader}
+                  </span>
                 {/if}
                 <span>·</span>
                 <span class="font-mono">{srv.mcVersion}</span>

@@ -21,8 +21,10 @@
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
   import { Input } from "../shadcn/input/index.js";
+  import { hasLoaderIcon } from "../shared/brandIcons.js";
   import ExportMenu from "./ExportMenu.svelte";
   import FilterQueryBar from "./FilterQueryBar.svelte";
+  import LoaderIcon from "./LoaderIcon.svelte";
   import ModRow from "./ModRow.svelte";
   import SortControls from "./SortControls.svelte";
 
@@ -195,8 +197,9 @@
               <ChevronDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {/if}
             <h3 class="truncate text-sm font-semibold text-foreground">{group.server.name}</h3>
-            <span class="truncate text-xs text-muted-foreground">
-              {group.server.loader} · MC {group.server.mcVersion}
+            <span class="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
+              <LoaderIcon name={group.server.loader} size="xs" />
+              <span class="truncate">{group.server.loader} · MC {group.server.mcVersion}</span>
             </span>
           </button>
 
@@ -214,7 +217,11 @@
           {#if hybrid}
             {#if modEntries.length > 0}
               <div class="flex items-center gap-1.5 border-b border-sky-500/15 bg-sky-500/[0.07] px-4 py-1.5 text-[0.6875rem] font-medium text-sky-700 dark:text-sky-300">
-                <Boxes class="size-3.5 shrink-0" aria-hidden="true" />
+                {#if hasLoaderIcon(modLoader)}
+                  <LoaderIcon name={modLoader} size="md" />
+                {:else}
+                  <Boxes class="size-3.5 shrink-0" aria-hidden="true" />
+                {/if}
                 <span>{t(store.locale, "list.modsSection", { loader: modLoader })}</span>
                 <span class="font-mono text-[0.625rem] opacity-80">{modEntries.length}</span>
               </div>
@@ -239,7 +246,11 @@
                   modEntries.length > 0 ? "border-t" : "",
                 ].join(" ")}
               >
-                <Plug class="size-3.5 shrink-0" aria-hidden="true" />
+                {#if hasLoaderIcon(pluginLoader)}
+                  <LoaderIcon name={pluginLoader} size="md" />
+                {:else}
+                  <Plug class="size-3.5 shrink-0" aria-hidden="true" />
+                {/if}
                 <span>{t(store.locale, "list.pluginsSection", { loader: pluginLoader })}</span>
                 <span class="font-mono text-[0.625rem] opacity-80">{pluginEntries.length}</span>
               </div>

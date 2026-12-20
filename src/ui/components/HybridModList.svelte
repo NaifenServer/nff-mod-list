@@ -4,6 +4,8 @@
   import { t } from "../../i18n/index.js";
   import { Badge } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
+  import { hasLoaderIcon } from "../shared/brandIcons.js";
+  import LoaderIcon from "./LoaderIcon.svelte";
   import ModRow from "./ModRow.svelte";
 
   let {
@@ -104,7 +106,11 @@
             <span
               class="inline-flex size-5 items-center justify-center rounded bg-sky-500/20 text-sky-700 dark:text-sky-300"
             >
-              <Boxes class="size-3.5" aria-hidden="true" />
+              {#if hasLoaderIcon(modLoader)}
+                <LoaderIcon name={modLoader} size="md" />
+              {:else}
+                <Boxes class="size-3.5" aria-hidden="true" />
+              {/if}
             </span>
             <span class="text-xs font-semibold text-sky-950 dark:text-sky-100">
               {t(locale, "list.modsSection", { loader: modLoader })}
@@ -155,7 +161,11 @@
             <span
               class="inline-flex size-5 items-center justify-center rounded bg-violet-500/20 text-violet-700 dark:text-violet-300"
             >
-              <Plug class="size-3.5" aria-hidden="true" />
+              {#if hasLoaderIcon(pluginLoader)}
+                <LoaderIcon name={pluginLoader} size="md" />
+              {:else}
+                <Plug class="size-3.5" aria-hidden="true" />
+              {/if}
             </span>
             <span class="text-xs font-semibold text-violet-950 dark:text-violet-100">
               {t(locale, "list.pluginsSection", { loader: pluginLoader })}

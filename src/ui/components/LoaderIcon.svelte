@@ -1,0 +1,32 @@
+<script lang="ts">
+  import {
+    BRAND_ICON_SIZE_CLASS,
+    type BrandIconSize,
+    getLoaderIconSvg,
+  } from "../shared/brandIcons.js";
+
+  let {
+    name,
+    size = "sm",
+    class: className = "",
+  }: {
+    name: string;
+    size?: BrandIconSize;
+    class?: string;
+  } = $props();
+
+  const svg = $derived(getLoaderIconSvg(name));
+</script>
+
+{#if svg}
+  <span
+    class={[
+      "inline-flex shrink-0 items-center justify-center leading-none align-middle",
+      BRAND_ICON_SIZE_CLASS[size],
+      className,
+    ].join(" ")}
+    aria-hidden="true"
+  >
+    {@html svg}
+  </span>
+{/if}

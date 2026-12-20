@@ -7,6 +7,7 @@
   import { formatSyncTime } from "../../state/catalog.svelte.js";
   import { Badge } from "../shadcn/badge/index.js";
   import ExportMenu from "./ExportMenu.svelte";
+  import LoaderIcon from "./LoaderIcon.svelte";
 
   let {
     server,
@@ -96,7 +97,10 @@
           {server.name}
         </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
-          <Badge variant="secondary">{loader.name}</Badge>
+          <Badge variant="secondary">
+            <LoaderIcon name={loader.name} size="xs" />
+            {loader.name}
+          </Badge>
         {/each}
         <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
         {#if condensed}
