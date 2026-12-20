@@ -144,6 +144,8 @@
   let lastServerId = "";
 
   let gridScrollEl = $state<HTMLDivElement | null>(null);
+  let theadEl = $state<HTMLTableSectionElement | null>(null);
+  let theadHeight = $state(33);
   let modGroupEl = $state<HTMLTableRowElement | null>(null);
   let pluginGroupEl = $state<HTMLTableRowElement | null>(null);
 
@@ -179,6 +181,19 @@
 
   onDestroy(() => {
     clearPortCopyTimer();
+  });
+
+  $effect(() => {
+    const el = theadEl;
+    if (!el) return;
+    const measure = () => {
+      theadHeight = Math.round(el.getBoundingClientRect().height);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   });
 
   $effect(() => {
@@ -335,7 +350,7 @@
     <tr
       onclick={(event) => handleRowClick(row.id, event)}
       class={[
-        "cursor-pointer border-b border-border/80 transition-colors",
+        "cursor-pointer transition-colors",
         expanded
           ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]"
           : isPluginGroup
@@ -348,7 +363,7 @@
         {@const meta = cell.column.columnDef.meta as ModColumnMeta | undefined}
         <td
           class={[
-            "h-9 border-r border-border/50 px-2.5 py-1.5 align-middle last:border-r-0",
+            "h-9 border-b border-border/80 border-r border-border/50 px-2.5 py-1.5 align-middle last:border-r-0",
             meta?.align === "center" ? "text-center" : "text-left",
           ].join(" ")}
         >
@@ -767,10 +782,10 @@
     tabindex="0"
     class="min-h-0 flex-1 overflow-auto bg-background"
   >
-    <table class="w-full min-w-[1040px] table-fixed border-collapse text-left">
-      <thead class="sticky top-0 z-20 bg-muted/95 backdrop-blur-sm">
+    <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
+      <thead bind:this={theadEl}>
         {#each headerGroups as headerGroup (headerGroup.id)}
-          <tr class="border-b border-border">
+          <tr>
             {#each headerGroup.headers as header (header.id)}
               {@const meta = header.column.columnDef.meta as ModColumnMeta | undefined}
               {@const sortDir = getSortState(header.column)}
@@ -787,10 +802,7 @@
                 scope="col"
                 aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined}
                 class={[
-                  "min-h-8 border-r border-border/60 p-0 text-xs font-semibold select-none last:border-r-0",
-                  sortDir
-                    ? "bg-foreground/[0.08] text-foreground dark:bg-foreground/[0.11]"
-                    : "text-foreground",
+                  "sticky top-0 z-20 min-h-8 border-b border-border border-r border-border/60 bg-muted/95 p-0 text-xs font-semibold text-foreground backdrop-blur-sm select-none last:border-r-0",
                   meta?.widthClass ?? "",
                 ].join(" ")}
               >
@@ -799,7 +811,12 @@
                     {t(locale, "table.iconHeaderShort")}
                   </div>
                 {:else}
-                  <div class="flex min-h-8 items-center justify-between">
+                  <div
+                    class={[
+                      "flex min-h-8 items-center justify-between",
+                      sortDir ? "bg-foreground/[0.08] dark:bg-foreground/[0.11]" : "",
+                    ].join(" ")}
+                  >
                     {#if isSortable}
                       <button
                         type="button"
@@ -874,8 +891,8 @@
         {/each}
       </thead>
 
-      <tbody>
-        {#if modRows.length === 0 && pluginRows.length === 0}
+      {#if modRows.length === 0 && pluginRows.length === 0}
+        <tbody>
           <tr>
             <td colspan={visibleColumnCount} class="py-20 text-center">
               <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
@@ -887,10 +904,16 @@
               </div>
             </td>
           </tr>
-        {:else if store.isActiveHybrid}
-          {#if modRows.length > 0}
-            <tr bind:this={modGroupEl}>
-              <td colspan={visibleColumnCount} class="p-0">
+        </tbody>
+      {:else if store.isActiveHybrid}
+        {#if modRows.length > 0}
+          <tbody data-group="mods">
+            <tr bind:this={modGroupEl} style={`scroll-margin-top: ${theadHeight}px;`}>
+              <td
+                colspan={visibleColumnCount}
+                style={`top: ${theadHeight}px;`}
+                class="sticky z-10 p-0"
+              >
                 <button
                   type="button"
                   aria-expanded={!modsCollapsed}
@@ -934,11 +957,17 @@
             {#if !modsCollapsed}
               {@render dataRows(modRows, false)}
             {/if}
-          {/if}
+          </tbody>
+        {/if}
 
-          {#if pluginRows.length > 0}
-            <tr bind:this={pluginGroupEl}>
-              <td colspan={visibleColumnCount} class="p-0">
+        {#if pluginRows.length > 0}
+          <tbody data-group="plugins">
+            <tr bind:this={pluginGroupEl} style={`scroll-margin-top: ${theadHeight}px;`}>
+              <td
+                colspan={visibleColumnCount}
+                style={`top: ${theadHeight}px;`}
+                class="sticky z-10 p-0"
+              >
                 <button
                   type="button"
                   aria-expanded={!pluginsCollapsed}
@@ -985,11 +1014,13 @@
             {#if !pluginsCollapsed}
               {@render dataRows(pluginRows, true)}
             {/if}
-          {/if}
-        {:else}
-          {@render dataRows(modRows, false)}
+          </tbody>
         {/if}
-      </tbody>
+      {:else}
+        <tbody>
+          {@render dataRows(modRows, false)}
+        </tbody>
+      {/if}
     </table>
   </div>
 

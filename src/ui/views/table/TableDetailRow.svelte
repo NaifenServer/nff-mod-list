@@ -35,8 +35,8 @@
   const sideDetail = $derived(translateSideDetail(mod.sideDetail, locale));
 </script>
 
-<tr class="border-b border-border bg-muted/35">
-  <td {colspan} class="p-0">
+<tr class="bg-muted/35">
+  <td {colspan} class="border-b border-border p-0">
     <div class="grid grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto] gap-x-6 gap-y-2.5 border-l-2 border-l-primary px-4 py-3 text-xs">
       <div class="min-w-0 space-y-2">
         <div>
