@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { Search } from "@lucide/svelte";
   import { type Locale, type ModItem, type SideTag } from "../../../domain/schema.js";
   import {
     t,
@@ -8,10 +7,9 @@
     translateSideRequirement,
   } from "../../../i18n/index.js";
   import LoaderIcon from "../../components/LoaderIcon.svelte";
-  import PlatformIcon from "../../components/PlatformIcon.svelte";
+  import PlatformLinks from "../../components/PlatformLinks.svelte";
   import SideBadge from "../../components/SideBadge.svelte";
   import { badgeVariants } from "../../shadcn/badge/index.js";
-  import { Button } from "../../shadcn/button/index.js";
 
   let {
     mod,
@@ -35,33 +33,6 @@
 
   const sideLabel = $derived(translateSideRequirement(mod.side, locale));
   const sideDetail = $derived(translateSideDetail(mod.sideDetail, locale));
-
-  const platformLinks = $derived([
-    {
-      key: "modrinth" as const,
-      label: "Modrinth",
-      direct: mod.links.modrinth,
-      fallback: mod.searchFallbacks.modrinth,
-      accent:
-        "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:border-emerald-500/60 dark:text-emerald-300",
-    },
-    {
-      key: "curseforge" as const,
-      label: "CurseForge",
-      direct: mod.links.curseforge,
-      fallback: mod.searchFallbacks.curseforge,
-      accent:
-        "border-orange-500/35 bg-orange-500/10 text-orange-700 hover:border-orange-500/60 dark:text-orange-300",
-    },
-    {
-      key: "mcmod" as const,
-      label: t(locale, "platform.mcmod"),
-      direct: mod.links.mcmod,
-      fallback: mod.searchFallbacks.mcmod,
-      accent:
-        "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/60 dark:text-sky-300",
-    },
-  ].filter((item) => Boolean(item.direct) || showSearchFallbacks));
 </script>
 
 <tr class="border-b border-border bg-muted/35">
@@ -86,8 +57,8 @@
                 onclick={() => onToggleCategory(cat)}
                 aria-pressed={active}
                 class={[
-                  badgeVariants({ variant: active ? "default" : "outline" }),
-                  "cursor-pointer transition-colors hover:border-ring",
+                  badgeVariants({ variant: active ? "default" : "secondary" }),
+                  "cursor-pointer",
                 ].join(" ")}
               >
                 {translateCategory(cat, locale)}
@@ -139,45 +110,11 @@
         </div>
       </div>
 
-      <div class="flex flex-col justify-between gap-2 border-l border-border pl-4">
+      <div class="flex flex-col justify-start gap-2 border-l border-border pl-4">
         <div class="text-[0.6875rem] font-medium text-muted-foreground">
           {t(locale, "table.externalPagesLabel")}
         </div>
-        <div class="flex flex-col gap-1.5">
-          {#each platformLinks as item (item.key)}
-            {@const isDirect = Boolean(item.direct)}
-            {@const href = item.direct ?? item.fallback}
-            {@const tip = isDirect
-            ? t(locale, "platform.openTooltip", { platform: item.label })
-            : t(locale, "platform.searchTooltip", { platform: item.label })}
-            <Button
-              variant="outline"
-              size="xs"
-              {href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={tip}
-              data-tooltip={tip}
-              data-tooltip-side="top"
-              class={[
-                "min-h-7 justify-between gap-2 px-2.5 text-[0.6875rem] font-medium whitespace-nowrap",
-                isDirect
-                  ? item.accent
-                  : "border-dashed text-muted-foreground hover:text-foreground",
-              ].join(" ")}
-            >
-              <span class="inline-flex items-center gap-1.5">
-                <PlatformIcon platform={item.key} size="xs" />
-                <span>{
-                  isDirect ? item.label : t(locale, "table.searchSuffix", { platform: item.label })
-                }</span>
-              </span>
-              {#if !isDirect}
-                <Search class="size-3 shrink-0 opacity-75" aria-hidden="true" />
-              {/if}
-            </Button>
-          {/each}
-        </div>
+        <PlatformLinks {mod} {locale} {showSearchFallbacks} />
       </div>
     </div>
   </td>

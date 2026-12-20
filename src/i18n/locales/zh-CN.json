@@ -127,7 +127,6 @@
     "loaderLabel": "加载器：",
     "fullFilenameLabel": "完整文件名：",
     "externalPagesLabel": "平台外链",
-    "searchSuffix": "搜索{platform}",
     "sheetTabsAriaLabel": "服务器工作表切换"
   },
   "language": {

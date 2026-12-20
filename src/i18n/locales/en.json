@@ -127,7 +127,6 @@
     "loaderLabel": "Loader:",
     "fullFilenameLabel": "Filename:",
     "externalPagesLabel": "Platform Links",
-    "searchSuffix": "Search {platform}",
     "sheetTabsAriaLabel": "Server sheets"
   },
   "language": {
