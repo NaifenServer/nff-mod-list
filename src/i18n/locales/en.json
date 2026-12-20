@@ -116,12 +116,6 @@
     "shownPrefix": "Showing",
     "noDescription": "No description available.",
     "uncategorized": "Uncategorized",
-    "sideDetailLabel": "Side detail:",
-    "categoriesLabel": "Categories:",
-    "modIdLabel": "Mod ID:",
-    "loaderLabel": "Loader:",
-    "fullFilenameLabel": "Filename:",
-    "externalPagesLabel": "Platform Links",
     "sheetTabsAriaLabel": "Server sheets"
   },
   "language": {

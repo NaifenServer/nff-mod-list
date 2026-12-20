@@ -346,166 +346,6 @@
     {@const mod = row.original}
     {@const names = getModDisplayNames(mod, locale)}
     {@const expanded = expandedRowIds.has(row.id)}
-    <tr
-      onclick={(event) => handleRowClick(row.id, event)}
-      class={[
-        "cursor-pointer transition-colors",
-        expanded
-          ? "bg-accent/50 shadow-[inset_2px_0_0_var(--primary)]"
-          : isPluginGroup
-            ? "bg-background hover:bg-violet-500/5"
-            : "bg-background hover:bg-muted/50",
-      ].join(" ")}
-    >
-      {#each row.getVisibleCells() as cell (cell.id)}
-        {@const colId = cell.column.id}
-        {@const meta = cell.column.columnDef.meta as ModColumnMeta | undefined}
-        <td
-          class={[
-            "h-9 border-b border-border/80 border-r border-border/50 px-2.5 py-1.5 align-middle last:border-r-0",
-            meta?.align === "center" ? "text-center" : "text-left",
-          ].join(" ")}
-        >
-          {#if colId === "name"}
-            <div class="flex min-w-0 items-center gap-1.5">
-              <button
-                type="button"
-                onclick={() => toggleRowExpand(row.id)}
-                aria-expanded={expanded}
-                aria-label={names.primary}
-                class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                {#if expanded}
-                  <ChevronDown class="size-3.5 text-primary" aria-hidden="true" />
-                {:else}
-                  <ChevronRight class="size-3.5" aria-hidden="true" />
-                {/if}
-              </button>
-              <span
-                class="truncate text-[0.78125rem] font-medium text-foreground"
-                data-tooltip={names.primary}
-                data-tooltip-overflow=""
-                data-tooltip-side="top"
-              >
-                {names.primary}
-              </span>
-              {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
-                <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
-                  {t(locale, "mod.missingZhBadge")}
-                </Badge>
-              {/if}
-            </div>
-          {:else if colId === "secondaryName"}
-            {#if names.secondary}
-              <div
-                class="truncate text-xs text-muted-foreground"
-                data-tooltip={names.secondary}
-                data-tooltip-overflow=""
-                data-tooltip-side="top"
-              >
-                {names.secondary}
-              </div>
-            {:else}
-              <span class="text-[0.6875rem] text-muted-foreground">—</span>
-            {/if}
-          {:else if colId === "version"}
-            <div
-              class="truncate font-mono text-[0.71875rem] text-foreground"
-              data-tooltip={mod.version}
-              data-tooltip-overflow=""
-              data-tooltip-side="top"
-            >
-              {mod.version}
-            </div>
-          {:else if colId === "side"}
-            <SideBadge
-              side={mod.side}
-              activeSides={store.sideFilters}
-              {locale}
-              onToggleSide={(side) => store.toggleSideFilter(side)}
-            />
-          {:else if colId === "categories"}
-            {#if mod.categories.length === 0}
-              <span class="text-[0.6875rem] text-muted-foreground">—</span>
-            {:else if expandedCategoryRowIds.has(row.id)}
-              <div class="flex flex-wrap items-center gap-1 py-0.5">
-                {#each mod.categories as cat (cat)}
-                  {@const active = store.categoryFilters.includes(cat)}
-                  <button
-                    type="button"
-                    onclick={() => store.toggleCategoryFilter(cat)}
-                    aria-pressed={active}
-                    class={[
-                      badgeVariants({ variant: active ? "default" : "secondary" }),
-                      "max-w-full truncate cursor-pointer font-normal",
-                    ].join(" ")}
-                  >
-                    <span class="truncate">{translateCategory(cat, locale)}</span>
-                  </button>
-                {/each}
-                <button
-                  type="button"
-                  onclick={() => toggleCategoryExpand(row.id)}
-                  aria-expanded="true"
-                  aria-label={t(locale, "table.colCategories")}
-                  class={[
-                    badgeVariants({ variant: "outline" }),
-                    "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
-                  ].join(" ")}
-                >
-                  −
-                </button>
-              </div>
-            {:else}
-              <div class="flex min-w-0 items-center gap-1 overflow-hidden">
-                {#each mod.categories.slice(0, 2) as cat (cat)}
-                  {@const active = store.categoryFilters.includes(cat)}
-                  <button
-                    type="button"
-                    onclick={() => store.toggleCategoryFilter(cat)}
-                    aria-pressed={active}
-                    class={[
-                      badgeVariants({ variant: active ? "default" : "secondary" }),
-                      "max-w-[82px] truncate cursor-pointer font-normal",
-                    ].join(" ")}
-                  >
-                    <span class="truncate">{translateCategory(cat, locale)}</span>
-                  </button>
-                {/each}
-                {#if mod.categories.length > 2}
-                  <button
-                    type="button"
-                    onclick={() => toggleCategoryExpand(row.id)}
-                    aria-expanded="false"
-                    data-tooltip={mod.categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
-                    data-tooltip-side="top"
-                    class={[
-                      badgeVariants({ variant: "outline" }),
-                      "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
-                    ].join(" ")}
-                  >
-                    +{mod.categories.length - 2}
-                  </button>
-                {/if}
-              </div>
-            {/if}
-          {:else if colId === "filename"}
-            <div
-              class="truncate font-mono text-[0.6875rem] text-muted-foreground"
-              data-tooltip={mod.filename}
-              data-tooltip-overflow=""
-              data-tooltip-side="top"
-            >
-              {mod.filename}
-            </div>
-          {:else if colId === "links"}
-            <TableCellLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
-          {:else}
-            <FlexRender {cell} />
-          {/if}
-        </td>
-      {/each}
-    </tr>
     {#if expanded}
       <TableDetailRow
         {mod}
@@ -514,9 +354,171 @@
         selectedCategories={store.categoryFilters}
         {locale}
         showSearchFallbacks={settings.showSearchFallbacks}
+        showMissingZhBadge={settings.showMissingZhBadge}
+        {isPluginGroup}
         onToggleSide={(side) => store.toggleSideFilter(side)}
         onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
+        onCollapse={() => toggleRowExpand(row.id)}
       />
+    {:else}
+      <tr
+        onclick={(event) => handleRowClick(row.id, event)}
+        class={[
+          "cursor-pointer transition-colors",
+          isPluginGroup
+            ? "bg-background hover:bg-violet-500/5"
+            : "bg-background hover:bg-muted/50",
+        ].join(" ")}
+      >
+        {#each row.getVisibleCells() as cell (cell.id)}
+          {@const colId = cell.column.id}
+          {@const meta = cell.column.columnDef.meta as ModColumnMeta | undefined}
+          <td
+            class={[
+              "h-9 border-b border-border/80 border-r border-border/50 px-2.5 py-1.5 align-middle last:border-r-0",
+              meta?.align === "center" ? "text-center" : "text-left",
+            ].join(" ")}
+          >
+            {#if colId === "name"}
+              <div class="flex min-w-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onclick={() => toggleRowExpand(row.id)}
+                  aria-expanded={expanded}
+                  aria-label={names.primary}
+                  class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  {#if expanded}
+                    <ChevronDown class="size-3.5 text-primary" aria-hidden="true" />
+                  {:else}
+                    <ChevronRight class="size-3.5" aria-hidden="true" />
+                  {/if}
+                </button>
+                <span
+                  class="truncate text-[0.78125rem] font-medium text-foreground"
+                  data-tooltip={names.primary}
+                  data-tooltip-overflow=""
+                  data-tooltip-side="top"
+                >
+                  {names.primary}
+                </span>
+                {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
+                  <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
+                    {t(locale, "mod.missingZhBadge")}
+                  </Badge>
+                {/if}
+              </div>
+            {:else if colId === "secondaryName"}
+              {#if names.secondary}
+                <div
+                  class="truncate text-xs text-muted-foreground"
+                  data-tooltip={names.secondary}
+                  data-tooltip-overflow=""
+                  data-tooltip-side="top"
+                >
+                  {names.secondary}
+                </div>
+              {:else}
+                <span class="text-[0.6875rem] text-muted-foreground">—</span>
+              {/if}
+            {:else if colId === "version"}
+              <div
+                class="truncate font-mono text-[0.71875rem] text-foreground"
+                data-tooltip={mod.version}
+                data-tooltip-overflow=""
+                data-tooltip-side="top"
+              >
+                {mod.version}
+              </div>
+            {:else if colId === "side"}
+              <SideBadge
+                side={mod.side}
+                activeSides={store.sideFilters}
+                {locale}
+                onToggleSide={(side) => store.toggleSideFilter(side)}
+              />
+            {:else if colId === "categories"}
+              {#if mod.categories.length === 0}
+                <span class="text-[0.6875rem] text-muted-foreground">—</span>
+              {:else if expandedCategoryRowIds.has(row.id)}
+                <div class="flex flex-wrap items-center gap-1 py-0.5">
+                  {#each mod.categories as cat (cat)}
+                    {@const active = store.categoryFilters.includes(cat)}
+                    <button
+                      type="button"
+                      onclick={() => store.toggleCategoryFilter(cat)}
+                      aria-pressed={active}
+                      class={[
+                        badgeVariants({ variant: active ? "default" : "secondary" }),
+                        "max-w-full truncate cursor-pointer font-normal",
+                      ].join(" ")}
+                    >
+                      <span class="truncate">{translateCategory(cat, locale)}</span>
+                    </button>
+                  {/each}
+                  <button
+                    type="button"
+                    onclick={() => toggleCategoryExpand(row.id)}
+                    aria-expanded="true"
+                    aria-label={t(locale, "table.colCategories")}
+                    class={[
+                      badgeVariants({ variant: "outline" }),
+                      "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
+                    ].join(" ")}
+                  >
+                    −
+                  </button>
+                </div>
+              {:else}
+                <div class="flex min-w-0 items-center gap-1 overflow-hidden">
+                  {#each mod.categories.slice(0, 2) as cat (cat)}
+                    {@const active = store.categoryFilters.includes(cat)}
+                    <button
+                      type="button"
+                      onclick={() => store.toggleCategoryFilter(cat)}
+                      aria-pressed={active}
+                      class={[
+                        badgeVariants({ variant: active ? "default" : "secondary" }),
+                        "max-w-[82px] truncate cursor-pointer font-normal",
+                      ].join(" ")}
+                    >
+                      <span class="truncate">{translateCategory(cat, locale)}</span>
+                    </button>
+                  {/each}
+                  {#if mod.categories.length > 2}
+                    <button
+                      type="button"
+                      onclick={() => toggleCategoryExpand(row.id)}
+                      aria-expanded="false"
+                      data-tooltip={mod.categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
+                      data-tooltip-side="top"
+                      class={[
+                        badgeVariants({ variant: "outline" }),
+                        "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
+                      ].join(" ")}
+                    >
+                      +{mod.categories.length - 2}
+                    </button>
+                  {/if}
+                </div>
+              {/if}
+            {:else if colId === "filename"}
+              <div
+                class="truncate font-mono text-[0.6875rem] text-muted-foreground"
+                data-tooltip={mod.filename}
+                data-tooltip-overflow=""
+                data-tooltip-side="top"
+              >
+                {mod.filename}
+              </div>
+            {:else if colId === "links"}
+              <TableCellLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
+            {:else}
+              <FlexRender {cell} />
+            {/if}
+          </td>
+        {/each}
+      </tr>
     {/if}
   {/each}
 {/snippet}
