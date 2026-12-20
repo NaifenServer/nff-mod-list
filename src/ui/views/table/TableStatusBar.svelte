@@ -46,7 +46,7 @@
 
   <div class="flex min-w-0 flex-wrap items-center gap-y-1">
     {#if server}
-      <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap font-mono">
+      <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap tabular-nums">
         {#if hybrid}
           <span>
             {
