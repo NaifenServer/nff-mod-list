@@ -208,8 +208,8 @@
       {#if store.activeServer}
         {@const srv = store.activeServer}
         {@const loaders = getServerLoaders(srv)}
-        {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "table.modsLabel")}
-        {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "table.pluginsLabel")}
+        {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "export.kindMod")}
+        {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "export.kindPlugin")}
         {@const allCatActive = store.categoryFilters.length === 0}
         {@const allCatSprite = getCategoryPixelSprite("全部")}
 
@@ -561,7 +561,7 @@
                         {:else}
                           <ChevronDown class="size-4" aria-hidden="true" />
                         {/if}
-                        <span>{t(locale, "table.modsLabel")}</span>
+                        <span>{t(locale, "pixel.modsLabel")}</span>
                         <span
                           class="inline-flex items-center gap-1 bg-[#2C7F9E] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
                         >
@@ -614,7 +614,7 @@
                           class="inline-block h-[12px] w-[10px] border border-black bg-[#E8BA46]"
                           aria-hidden="true"
                         ></span>
-                        <span>{t(locale, "table.pluginsLabel")}</span>
+                        <span>{t(locale, "pixel.pluginsLabel")}</span>
                         <span
                           class="inline-flex items-center gap-1 bg-[#7A3FA8] px-1.5 py-0.5 text-[12px] leading-[12px] text-white mc-text-shadow"
                         >

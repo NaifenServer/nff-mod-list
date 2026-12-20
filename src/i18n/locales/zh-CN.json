@@ -222,6 +222,8 @@
   },
   "pixel": {
     "siteSubtitle": "多服务器模组与插件图鉴",
+    "modsLabel": "模组",
+    "pluginsLabel": "插件",
     "search": "搜索",
     "showNames": "显示槽名",
     "hideNames": "隐藏槽名",

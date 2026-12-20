@@ -222,6 +222,8 @@
   },
   "pixel": {
     "siteSubtitle": "Multi-server Mod Codex",
+    "modsLabel": "Mods",
+    "pluginsLabel": "Plugins",
     "search": "Search",
     "showNames": "Show Names",
     "hideNames": "Hide Names",
