@@ -2,17 +2,18 @@
   import { Search } from "@lucide/svelte";
   import type { Locale, ModItem } from "../../domain/schema.js";
   import { t } from "../../i18n/index.js";
-  import { Button } from "../shadcn/button/index.js";
   import PlatformIcon from "./PlatformIcon.svelte";
 
   let {
     mod,
     locale,
     showSearchFallbacks = true,
+    compact = false,
   }: {
     mod: ModItem;
     locale: Locale;
     showSearchFallbacks?: boolean;
+    compact?: boolean;
   } = $props();
 
   const items = $derived([
@@ -22,7 +23,7 @@
       direct: mod.links.modrinth,
       fallback: mod.searchFallbacks.modrinth,
       accentClass:
-        "hover:border-emerald-500/50 hover:text-emerald-600 dark:hover:text-emerald-400",
+        "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:border-emerald-500/60 dark:text-emerald-300",
     },
     {
       key: "curseforge" as const,
@@ -30,14 +31,15 @@
       direct: mod.links.curseforge,
       fallback: mod.searchFallbacks.curseforge,
       accentClass:
-        "hover:border-orange-500/50 hover:text-orange-600 dark:hover:text-orange-400",
+        "border-orange-500/35 bg-orange-500/10 text-orange-700 hover:border-orange-500/60 dark:text-orange-300",
     },
     {
       key: "mcmod" as const,
       label: t(locale, "platform.mcmod"),
       direct: mod.links.mcmod,
       fallback: mod.searchFallbacks.mcmod,
-      accentClass: "hover:border-sky-500/50 hover:text-sky-600 dark:hover:text-sky-400",
+      accentClass:
+        "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/60 dark:text-sky-300",
     },
   ]);
   const visibleItems = $derived(
@@ -45,16 +47,14 @@
   );
 </script>
 
-<div class="flex items-center gap-1">
+<div class="inline-flex items-center gap-1.5">
   {#each visibleItems as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
     {@const tip = isDirect
     ? t(locale, "platform.openTooltip", { platform: item.label })
     : t(locale, "platform.searchTooltip", { platform: item.label })}
-    <Button
-      variant="outline"
-      size="xs"
+    <a
       {href}
       target="_blank"
       rel="noopener noreferrer"
@@ -62,17 +62,25 @@
       data-tooltip={tip}
       data-tooltip-side="top"
       class={[
-        "min-h-6.5 px-2 text-[0.6875rem] font-medium",
+        "relative inline-flex items-center justify-center rounded-md border text-[0.6875rem] font-medium whitespace-nowrap transition-colors",
+        compact ? "h-6.5 w-7" : "min-h-6.5 gap-1 px-2",
         isDirect
           ? item.accentClass
-          : "border-dashed text-muted-foreground/80 opacity-75 hover:opacity-100",
+          : "border-dashed border-border bg-transparent text-muted-foreground opacity-80 hover:border-ring hover:text-foreground hover:opacity-100",
       ].join(" ")}
     >
       <PlatformIcon platform={item.key} size="xs" />
-      <span>{item.label}</span>
-      {#if !isDirect}
-        <Search class="size-2.5 opacity-70" aria-hidden="true" />
+      {#if !compact}
+        <span>{item.label}</span>
       {/if}
-    </Button>
+      {#if !isDirect}
+        <span
+          aria-hidden="true"
+          class="pointer-events-none absolute -bottom-1 -right-1 flex size-3 items-center justify-center rounded-full border border-border bg-background text-muted-foreground"
+        >
+          <Search class="size-2 stroke-[2.5]" />
+        </span>
+      {/if}
+    </a>
   {/each}
 </div>
