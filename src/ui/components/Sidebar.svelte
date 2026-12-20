@@ -4,6 +4,7 @@
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
   import { t, translateSideTag } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
+  import { badgeVariants } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
   import { Checkbox } from "../shadcn/checkbox/index.js";
   import { Separator } from "../shadcn/separator/index.js";
@@ -352,10 +353,8 @@
               onclick={() => store.toggleCategoryFilter(cat.id)}
               aria-pressed={active}
               class={[
-                "touch-target-compact inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[0.6875rem] transition-colors cursor-pointer",
-                active
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-background text-muted-foreground hover:text-foreground",
+                badgeVariants({ variant: active ? "default" : "secondary" }),
+                "touch-target-compact gap-1.5 cursor-pointer",
               ].join(" ")}
             >
               <span>{cat.label}</span>

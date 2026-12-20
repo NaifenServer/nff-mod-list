@@ -37,7 +37,7 @@
         aria-pressed={active}
         class={[
           badgeVariants({ variant: variantMap[tag] }),
-          "cursor-pointer hover:brightness-95 dark:hover:brightness-110",
+          "cursor-pointer",
           active ? "ring-1 ring-current/60 font-semibold" : "",
         ].join(" ")}
       >

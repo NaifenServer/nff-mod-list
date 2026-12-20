@@ -90,7 +90,7 @@
                   aria-pressed={active}
                   class={[
                     badgeVariants({ variant: active ? "default" : "secondary" }),
-                    "text-[0.625rem] cursor-pointer hover:opacity-85",
+                    "text-[0.625rem] cursor-pointer",
                   ].join(" ")}
                 >
                   {translateCategory(cat, locale)}
