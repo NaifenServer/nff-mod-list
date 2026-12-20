@@ -1,6 +1,7 @@
 <script lang="ts">
   import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import { Check } from "@lucide/svelte";
+  import { tick } from "svelte";
   import type { Locale } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
   import { Input } from "../../shadcn/input/index.js";
@@ -12,6 +13,7 @@
   }
 
   let {
+    id,
     anchorEl,
     title,
     options,
@@ -22,6 +24,7 @@
     onClear,
     onClose,
   }: {
+    id?: string;
     anchorEl: HTMLElement | null;
     title: string;
     options: readonly FilterOption[];
@@ -61,6 +64,13 @@
       // Ignore if already open or before polyfill loads.
     }
 
+    void tick().then(() => {
+      const target = pop.querySelector<HTMLElement>(
+        "input[type='search'], button[role='checkbox']",
+      );
+      target?.focus();
+    });
+
     const measureColumnWidth = (): number | null => {
       if (!columnEl) return null;
       const rect = columnEl.getBoundingClientRect();
@@ -97,7 +107,10 @@
       onClose();
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+        anchor.focus();
+      }
     };
 
     window.addEventListener("pointerdown", onPointerDown, true);
@@ -117,6 +130,7 @@
 </script>
 
 <div
+  {id}
   bind:this={popoverEl}
   popover="manual"
   role="dialog"
@@ -134,7 +148,7 @@
         onclick={onClear}
         class="shrink-0 cursor-pointer text-[0.6875rem] font-medium text-primary hover:underline"
       >
-        {t(locale, "sidebar.clear")} ({selected.length})
+        {t(locale, "table.clearSelected", { count: selected.length })}
       </button>
     {:else}
       <span class="shrink-0 text-[0.6875rem] text-muted-foreground">{
@@ -166,9 +180,11 @@
         {@const dimmed = dimZeroCount && opt.count === 0 && !checked}
         <button
           type="button"
+          role="checkbox"
+          aria-checked={checked}
           onclick={() => onToggle(opt.value)}
           class={[
-            "flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
+            "touch-target-compact flex min-h-7 w-full cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left transition-colors",
             checked ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
             dimmed ? "opacity-45" : "",
           ].join(" ")}

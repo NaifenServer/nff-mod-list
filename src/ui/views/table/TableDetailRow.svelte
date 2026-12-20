@@ -63,10 +63,11 @@
         <div class="flex min-w-0 flex-1 items-start gap-2.5">
           <button
             type="button"
+            data-row-toggle={mod.id}
             onclick={onCollapse}
             aria-expanded="true"
             aria-label={names.primary}
-            class="mt-2 inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-primary hover:bg-accent hover:text-foreground"
+            class="touch-target-compact mt-2 inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-primary hover:bg-accent hover:text-foreground"
           >
             <span class="detailChevron inline-flex">
               <ChevronDown class="size-3.5" aria-hidden="true" />

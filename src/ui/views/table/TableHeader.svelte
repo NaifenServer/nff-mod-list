@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import { Check, Columns3, Copy, Download, FileText } from "@lucide/svelte";
   import type { Column } from "@tanstack/svelte-table";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { getServerLoaders } from "../../../domain/catalog.js";
   import type { Locale, ModItem, ServerCatalog } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
@@ -36,11 +37,13 @@
     onShowAllColumns: () => void;
   } = $props();
 
+  const columnsMenuId = $props.id();
   const loaders = $derived(server ? getServerLoaders(server) : []);
 
   let columnsMenuOpen = $state(false);
   let columnsBtnEl = $state<HTMLButtonElement | null>(null);
   let columnsMenuEl = $state<HTMLDivElement | null>(null);
+  let menuPos = $state<{ x: number; y: number }>({ x: 0, y: 0 });
 
   let portCopied = $state(false);
   let portCopyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -79,18 +82,56 @@
 
   $effect(() => {
     if (!columnsMenuOpen) return;
+    const anchor = columnsBtnEl;
+    const pop = columnsMenuEl as
+      | (HTMLDivElement & { showPopover?: () => void; hidePopover?: () => void })
+      | null;
+    if (!anchor || !pop) return;
+
+    try {
+      pop.showPopover?.();
+    } catch {
+      // Ignore if already open or before polyfill loads.
+    }
+
+    void tick().then(() => {
+      pop.querySelector<HTMLButtonElement>("[role='menuitemcheckbox']:not([disabled])")?.focus();
+    });
+
+    const update = async () => {
+      const result = await computePosition(anchor, pop, {
+        placement: "bottom-end",
+        strategy: "fixed",
+        middleware: [offset(4), flip(), shift({ padding: 8 })],
+      });
+      menuPos = { x: result.x, y: result.y };
+    };
+
+    const stopAutoUpdate = autoUpdate(anchor, pop, () => {
+      void update();
+    });
+
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (!target) return;
-      if (columnsMenuEl?.contains(target) || columnsBtnEl?.contains(target)) return;
+      if (pop.contains(target) || anchor.contains(target)) return;
       columnsMenuOpen = false;
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") columnsMenuOpen = false;
+      if (event.key === "Escape") {
+        columnsMenuOpen = false;
+        anchor.focus();
+      }
     };
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
     return () => {
+      stopAutoUpdate();
+      try {
+        pop.hidePopover?.();
+      } catch {
+        // Ignore if already closed.
+      }
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
     };
@@ -136,7 +177,7 @@
           aria-label={t(locale, "header.copyPortAria", { port: server.port })}
           data-tooltip={portCopied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
           data-tooltip-side="bottom"
-          class="min-h-7 px-2 font-mono text-xs"
+          class="touch-target-compact min-h-7 px-2 font-mono text-xs"
         >
           <span>{server.port}</span>
           {#if portCopied}
@@ -168,14 +209,16 @@
       </ExpandableIconButton>
     </ExpandableIconGroup>
 
-    <div class="relative">
+    <div>
       <Button
         bind:ref={columnsBtnEl}
         variant={hiddenColumnCount > 0 || columnsMenuOpen ? "secondary" : "outline"}
         size="xs"
         onclick={() => (columnsMenuOpen = !columnsMenuOpen)}
+        aria-haspopup="menu"
         aria-expanded={columnsMenuOpen}
-        class="min-h-7 px-2.5 text-xs"
+        aria-controls={columnsMenuOpen ? columnsMenuId : undefined}
+        class="touch-target-compact min-h-7 px-2.5 text-xs"
       >
         <Columns3 class="size-3.5" aria-hidden="true" />
         <span>{t(locale, "table.columnsButton")}</span>
@@ -188,9 +231,14 @@
 
       {#if columnsMenuOpen}
         <div
+          id={columnsMenuId}
           bind:this={columnsMenuEl}
+          popover="manual"
           role="menu"
-          class="absolute right-0 top-[calc(100%+4px)] z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
+          aria-label={t(locale, "table.showColumnsTitle")}
+          style:left={`${menuPos.x}px`}
+          style:top={`${menuPos.y}px`}
+          class="fixed inset-auto m-0 z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
         >
           <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[0.6875rem] text-muted-foreground">
             <span>{t(locale, "table.showColumnsTitle")}</span>
@@ -211,9 +259,11 @@
               {@const canHide = col.getCanHide()}
               <button
                 type="button"
+                role="menuitemcheckbox"
+                aria-checked={visible}
                 disabled={!canHide}
                 onclick={() => col.toggleVisibility()}
-                class="flex min-h-7 w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                class="touch-target-compact flex min-h-7 w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span class="flex items-center gap-2">
                   <span

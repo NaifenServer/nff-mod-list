@@ -32,13 +32,13 @@
   aria-label={t(locale, "table.sheetTabsAriaLabel")}
   class="flex min-h-9 shrink-0 items-end overflow-x-auto border-t border-border bg-muted/60 px-2 pt-1"
 >
-  <div class="flex items-end gap-0.5" role="tablist">
+  <ul class="flex items-end gap-0.5">
     {#if hasActiveFilterView && onOpenFilterView}
-      <div class="flex shrink-0 items-stretch rounded-t-md border border-b-0 border-primary/35 bg-primary/10 text-primary">
+      <li class="flex shrink-0 items-stretch rounded-t-md border border-b-0 border-primary/35 bg-primary/10 text-primary">
         <button
           type="button"
           onclick={onOpenFilterView}
-          class="flex min-h-8 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap hover:bg-primary/15"
+          class="touch-target-compact flex min-h-8 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap hover:bg-primary/15"
         >
           <Filter class="size-3" aria-hidden="true" />
           <span>{t(locale, "filterView.title")}</span>
@@ -53,42 +53,43 @@
             aria-label={t(locale, "filterView.clear")}
             data-tooltip={t(locale, "filterView.clear")}
             data-tooltip-side="top"
-            class="flex min-h-8 cursor-pointer items-center justify-center border-l border-primary/25 px-1.5 hover:bg-primary/20"
+            class="touch-target-compact flex min-h-8 cursor-pointer items-center justify-center border-l border-primary/25 px-1.5 hover:bg-primary/20"
           >
             <X class="size-3" aria-hidden="true" />
           </button>
         {/if}
-      </div>
+      </li>
     {/if}
 
     {#each servers as server (server.id)}
       {@const active = server.id === activeServerId}
       {@const loaders = getServerLoaders(server)}
-      <button
-        type="button"
-        role="tab"
-        aria-selected={active}
-        onclick={() => onSelect(server.id)}
-        class={[
-          "group relative flex min-h-8 shrink-0 cursor-pointer items-center gap-2 rounded-t-md border border-b-0 px-3 text-xs whitespace-nowrap transition-colors",
-          active
-            ? "z-10 border-border bg-background font-semibold text-foreground"
-            : "border-transparent bg-transparent font-normal text-muted-foreground hover:bg-background/60 hover:text-foreground",
-        ].join(" ")}
-      >
-        <span>{server.name}</span>
-        <span
+      <li class="shrink-0">
+        <button
+          type="button"
+          aria-current={active ? "page" : undefined}
+          onclick={() => onSelect(server.id)}
           class={[
-            "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[0.625rem]",
-            active ? "bg-muted text-foreground" : "bg-muted/80 text-muted-foreground",
+            "touch-target-compact group relative flex min-h-8 shrink-0 cursor-pointer items-center gap-2 rounded-t-md border border-b-0 px-3 text-xs whitespace-nowrap transition-colors",
+            active
+              ? "z-10 border-border bg-background font-semibold text-foreground"
+              : "border-transparent bg-transparent font-normal text-muted-foreground hover:bg-background/60 hover:text-foreground",
           ].join(" ")}
         >
-          {#each loaders as loader (`${loader.kind}:${loader.name}`)}
-            <LoaderIcon name={loader.name} size="xs" />
-          {/each}
-          {server.mcVersion}
-        </span>
-      </button>
+          <span>{server.name}</span>
+          <span
+            class={[
+              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[0.625rem]",
+              active ? "bg-muted text-foreground" : "bg-muted/80 text-muted-foreground",
+            ].join(" ")}
+          >
+            {#each loaders as loader (`${loader.kind}:${loader.name}`)}
+              <LoaderIcon name={loader.name} size="xs" />
+            {/each}
+            {server.mcVersion}
+          </span>
+        </button>
+      </li>
     {/each}
-  </div>
+  </ul>
 </nav>

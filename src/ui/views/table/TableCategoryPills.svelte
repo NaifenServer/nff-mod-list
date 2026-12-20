@@ -62,7 +62,7 @@
         type="button"
         onclick={onToggleExpand}
         aria-expanded="true"
-        aria-label={t(locale, "table.colCategories")}
+        aria-label={t(locale, "table.collapseCategories")}
         class={[
           badgeVariants({ variant: "outline" }),
           "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
@@ -93,6 +93,7 @@
         type="button"
         onclick={onToggleExpand}
         aria-expanded="false"
+        aria-label={t(locale, "table.expandCategories", { count: categories.length - 2 })}
         data-tooltip={categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
         data-tooltip-side="top"
         class={[

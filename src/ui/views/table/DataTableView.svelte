@@ -21,7 +21,7 @@
     type SortingState,
     type Updater,
   } from "@tanstack/svelte-table";
-  import { onDestroy, untrack } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { getModDisplayNames, getServerLoaders } from "../../../domain/catalog.js";
   import { type ModItem, SIDE_FACET_ORDER, type SideTag } from "../../../domain/schema.js";
@@ -191,6 +191,7 @@
   let modGroupEl = $state<HTMLTableRowElement | null>(null);
   let pluginGroupEl = $state<HTMLTableRowElement | null>(null);
 
+  const filterPopoverId = $props.id();
   let activeFilterPopover = $state<{
     kind: "side" | "categories";
     anchorEl: HTMLElement;
@@ -236,6 +237,12 @@
   });
 
   function toggleRowExpand(rowId: string): void {
+    const activeEl = typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
+    const shouldRestoreFocus =
+      activeEl !== null &&
+      (activeEl.dataset.rowToggle === rowId ||
+        Boolean(activeEl.closest("tr")?.querySelector(`[data-row-toggle="${CSS.escape(rowId)}"]`)));
+
     if (expandedRowIds.has(rowId)) {
       expandedRowIds.delete(rowId);
       const prevTimer = collapsedTimers.get(rowId);
@@ -256,6 +263,14 @@
       }
       collapsedRowIds.delete(rowId);
       expandedRowIds.add(rowId);
+    }
+
+    if (shouldRestoreFocus) {
+      void tick().then(() => {
+        gridScrollEl
+          ?.querySelector<HTMLButtonElement>(`button[data-row-toggle="${CSS.escape(rowId)}"]`)
+          ?.focus();
+      });
     }
   }
 
@@ -316,12 +331,18 @@
   }
 
   function jumpToGroup(group: "mod" | "plugin"): void {
+    const prefersReducedMotion =
+      store.settings.motionMode === "reduce" ||
+      (store.settings.motionMode === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+    const behavior: ScrollBehavior = prefersReducedMotion ? "auto" : "smooth";
     if (group === "mod") {
       modsCollapsed = false;
-      modGroupEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      modGroupEl?.scrollIntoView({ behavior, block: "start" });
     } else {
       pluginsCollapsed = false;
-      pluginGroupEl?.scrollIntoView({ behavior: "smooth", block: "start" });
+      pluginGroupEl?.scrollIntoView({ behavior, block: "start" });
     }
   }
 
@@ -405,10 +426,11 @@
               <div class="flex min-w-0 items-center gap-1.5">
                 <button
                   type="button"
+                  data-row-toggle={row.id}
                   onclick={() => toggleRowExpand(row.id)}
                   aria-expanded={false}
                   aria-label={names.primary}
-                  class="inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
                   <span
                     class={["inline-flex", justCollapsed ? "rowChevronCollapse" : ""].join(" ")}
@@ -536,255 +558,264 @@
     onShowAllColumns={handleShowAllColumns}
   />
 
-  <!-- Formula / Filter Toolbar Strip -->
-  <div class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
-    <search class="relative flex-1 min-w-[200px]">
-      <Search
-        class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-        aria-hidden="true"
-      />
-      <Input
-        bind:ref={searchInputRef}
-        type="search"
-        bind:value={store.searchQuery}
-        aria-label={t(locale, store.isActiveHybrid ? "toolbar.searchLabelHybrid" : "toolbar.searchLabel")}
-        placeholder={t(locale, store.isActiveHybrid ? "toolbar.searchPlaceholderHybrid" : "toolbar.searchPlaceholder")}
-        class="pl-8 pr-8"
-      />
-      {#if store.searchQuery}
-        <button
-          type="button"
-          onclick={() => (store.searchQuery = "")}
-          aria-label={t(locale, "toolbar.clearSearch")}
-          class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-        >
-          <X class="size-3.5" aria-hidden="true" />
-        </button>
-      {:else}
-        <kbd
+  <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
+    <!-- Formula / Filter Toolbar Strip -->
+    <div class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
+      <search class="relative flex-1 min-w-[200px]">
+        <Search
+          class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
-          class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
-        >
-          /
-        </kbd>
+        />
+        <Input
+          bind:ref={searchInputRef}
+          type="search"
+          bind:value={store.searchQuery}
+          aria-label={t(locale, store.isActiveHybrid ? "toolbar.searchLabelHybrid" : "toolbar.searchLabel")}
+          placeholder={t(locale, store.isActiveHybrid ? "toolbar.searchPlaceholderHybrid" : "toolbar.searchPlaceholder")}
+          class="pl-8 pr-8"
+        />
+        {#if store.searchQuery}
+          <button
+            type="button"
+            onclick={() => (store.searchQuery = "")}
+            aria-label={t(locale, "toolbar.clearSearch")}
+            class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+          >
+            <X class="size-3.5" aria-hidden="true" />
+          </button>
+        {:else}
+          <kbd
+            aria-hidden="true"
+            class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+          >
+            /
+          </kbd>
+        {/if}
+      </search>
+
+      {#if store.isActiveHybrid}
+        <div class="flex items-center gap-1.5 sm:border-l sm:border-border sm:pl-2">
+          <Button
+            variant="outline"
+            size="xs"
+            onclick={() => jumpToGroup("mod")}
+            class="min-h-7 border-sky-500/35 px-2 text-[0.6875rem] text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
+          >
+            <Boxes class="size-3" aria-hidden="true" />
+            <span>{t(locale, "toolbar.modsJump", { count: modRows.length })}</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            onclick={() => jumpToGroup("plugin")}
+            class="min-h-7 border-violet-500/35 px-2 text-[0.6875rem] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
+          >
+            <Plug class="size-3" aria-hidden="true" />
+            <span>{t(locale, "toolbar.pluginsJump", { count: pluginRows.length })}</span>
+          </Button>
+        </div>
       {/if}
-    </search>
 
-    {#if store.isActiveHybrid}
-      <div class="flex items-center gap-1.5 sm:border-l sm:border-border sm:pl-2">
-        <Button
-          variant="outline"
-          size="xs"
-          onclick={() => jumpToGroup("mod")}
-          class="min-h-7 border-sky-500/35 px-2 text-[0.6875rem] text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
-        >
-          <Boxes class="size-3" aria-hidden="true" />
-          <span>{t(locale, "toolbar.modsJump", { count: modRows.length })}</span>
-        </Button>
-        <Button
-          variant="outline"
-          size="xs"
-          onclick={() => jumpToGroup("plugin")}
-          class="min-h-7 border-violet-500/35 px-2 text-[0.6875rem] text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
-        >
-          <Plug class="size-3" aria-hidden="true" />
-          <span>{t(locale, "toolbar.pluginsJump", { count: pluginRows.length })}</span>
-        </Button>
-      </div>
-    {/if}
+      {#if store.hasActiveFilters}
+        <div class="flex shrink-0 items-center border-l border-border pl-2.5">
+          <Button
+            variant="outline"
+            size="xs"
+            onclick={handleResetAll}
+            class="touch-target-compact min-h-6 px-2 text-[0.6875rem]"
+          >
+            <RotateCcw class="size-3" aria-hidden="true" />
+            <span>{t(locale, "list.resetFilters")}</span>
+          </Button>
+        </div>
+      {/if}
+    </div>
 
-    {#if store.hasActiveFilters}
-      <div class="flex shrink-0 items-center border-l border-border pl-2.5">
-        <Button
-          variant="outline"
-          size="xs"
-          onclick={handleResetAll}
-          class="min-h-6 px-2 text-[0.6875rem]"
-        >
-          <RotateCcw class="size-3" aria-hidden="true" />
-          <span>{t(locale, "list.resetFilters")}</span>
-        </Button>
-      </div>
-    {/if}
-  </div>
+    <!-- Main Spreadsheet Grid -->
+    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+    <div
+      bind:this={gridScrollEl}
+      role="region"
+      aria-label={store.activeServer?.name ?? t(locale, "app.title")}
+      tabindex="0"
+      class="min-h-0 flex-1 overflow-auto bg-background"
+    >
+      <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
+        <thead bind:this={theadEl}>
+          {#each headerGroups as headerGroup (headerGroup.id)}
+            <tr>
+              {#each headerGroup.headers as header (header.id)}
+                {@const meta = header.column.columnDef.meta as ModColumnMeta | undefined}
+                {@const sortDir = getSortState(header.column)}
+                {@const isSortable = Boolean(meta?.storeSort || meta?.localSortable)}
+                {@const filterKind = meta?.filterKind}
+                {@const activeFilterCount =
+                filterKind === "side"
+                  ? store.sideFilters.length
+                  : filterKind === "categories"
+                    ? store.categoryFilters.length
+                    : 0}
+                {@const colLabel = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : ""}
+                <th
+                  scope="col"
+                  aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined}
+                  class={[
+                    "sticky top-0 z-20 min-h-8 border-b border-border border-r border-border/60 bg-muted/95 p-0 text-xs font-semibold text-foreground backdrop-blur-sm select-none last:border-r-0",
+                    meta?.widthClass ?? "",
+                  ].join(" ")}
+                >
+                  {#if header.column.id === "icon"}
+                    <div class="min-h-8">
+                      <span class="sr-only">{t(locale, "table.colIcon")}</span>
+                    </div>
+                  {:else}
+                    <div
+                      class={[
+                        "flex min-h-8 items-center justify-between",
+                        sortDir ? "bg-foreground/[0.08] dark:bg-foreground/[0.11]" : "",
+                      ].join(" ")}
+                    >
+                      {#if isSortable}
+                        <button
+                          type="button"
+                          onclick={() => handleHeaderSort(header.column)}
+                          data-tooltip={sortDir
+                          ? t(locale, sortDir === "asc" ? "toolbar.sortAscHint" : "toolbar.sortDescHint")
+                          : undefined}
+                          data-tooltip-side="bottom"
+                          class="group flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 px-2.5 text-left transition-colors duration-150 ease-out motion-reduce:transition-none hover:bg-foreground/[0.06] dark:hover:bg-foreground/[0.08]"
+                        >
+                          <span
+                            class={[
+                              "truncate transition-colors duration-150 ease-out motion-reduce:transition-none",
+                              sortDir
+                                ? "text-foreground"
+                                : "text-muted-foreground group-hover:text-foreground",
+                            ].join(" ")}
+                          >
+                            {colLabel}
+                          </span>
+                          <span class="shrink-0">
+                            {#if sortDir === "asc"}
+                              <ArrowUp
+                                class="size-3.5 text-primary transition-transform duration-150 ease-out motion-reduce:transition-none group-hover:-translate-y-0.5"
+                                aria-hidden="true"
+                              />
+                            {:else if sortDir === "desc"}
+                              <ArrowDown
+                                class="size-3.5 text-primary transition-transform duration-150 ease-out motion-reduce:transition-none group-hover:translate-y-0.5"
+                                aria-hidden="true"
+                              />
+                            {:else}
+                              <ArrowUpDown
+                                class="size-3 text-muted-foreground/60 transition-[color,opacity,transform] duration-150 ease-out motion-reduce:transition-none group-hover:scale-110 group-hover:text-foreground"
+                                aria-hidden="true"
+                              />
+                            {/if}
+                          </span>
+                        </button>
+                      {:else}
+                        <div class="flex min-h-8 min-w-0 flex-1 items-center px-2.5">
+                          <span class="truncate">{colLabel}</span>
+                        </div>
+                      {/if}
 
-  <!-- Main Spreadsheet Grid -->
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-  <div
-    bind:this={gridScrollEl}
-    role="region"
-    aria-label={store.activeServer?.name ?? t(locale, "app.title")}
-    tabindex="0"
-    class="min-h-0 flex-1 overflow-auto bg-background"
-  >
-    <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
-      <thead bind:this={theadEl}>
-        {#each headerGroups as headerGroup (headerGroup.id)}
-          <tr>
-            {#each headerGroup.headers as header (header.id)}
-              {@const meta = header.column.columnDef.meta as ModColumnMeta | undefined}
-              {@const sortDir = getSortState(header.column)}
-              {@const isSortable = Boolean(meta?.storeSort || meta?.localSortable)}
-              {@const filterKind = meta?.filterKind}
-              {@const activeFilterCount =
-              filterKind === "side"
-                ? store.sideFilters.length
-                : filterKind === "categories"
-                  ? store.categoryFilters.length
-                  : 0}
-              {@const colLabel = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : ""}
-              <th
-                scope="col"
-                aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined}
-                class={[
-                  "sticky top-0 z-20 min-h-8 border-b border-border border-r border-border/60 bg-muted/95 p-0 text-xs font-semibold text-foreground backdrop-blur-sm select-none last:border-r-0",
-                  meta?.widthClass ?? "",
-                ].join(" ")}
-              >
-                {#if header.column.id === "icon"}
-                  <div class="min-h-8">
-                    <span class="sr-only">{t(locale, "table.colIcon")}</span>
-                  </div>
-                {:else}
-                  <div
-                    class={[
-                      "flex min-h-8 items-center justify-between",
-                      sortDir ? "bg-foreground/[0.08] dark:bg-foreground/[0.11]" : "",
-                    ].join(" ")}
-                  >
-                    {#if isSortable}
-                      <button
-                        type="button"
-                        onclick={() => handleHeaderSort(header.column)}
-                        class="group flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 px-2.5 text-left transition-colors duration-150 ease-out motion-reduce:transition-none hover:bg-foreground/[0.06] dark:hover:bg-foreground/[0.08]"
-                      >
-                        <span
+                      {#if filterKind}
+                        <button
+                          type="button"
+                          onclick={(e) => {
+                            e.stopPropagation();
+                            openFilterPopover(filterKind, e.currentTarget);
+                          }}
+                          aria-haspopup="dialog"
+                          aria-expanded={activeFilterPopover?.kind === filterKind}
+                          aria-controls={activeFilterPopover?.kind === filterKind ? filterPopoverId : undefined}
+                          aria-label={t(locale, "table.filterColumn", { column: colLabel })}
+                          data-tooltip={t(locale, "table.filterColumn", { column: colLabel })}
+                          data-tooltip-side="bottom"
                           class={[
-                            "truncate transition-colors duration-150 ease-out motion-reduce:transition-none",
-                            sortDir
-                              ? "text-foreground"
-                              : "text-muted-foreground group-hover:text-foreground",
+                            "touch-target-compact flex min-h-8 min-w-7 self-stretch shrink-0 cursor-pointer items-center justify-center gap-0.5 px-2 transition-colors duration-150 ease-out motion-reduce:transition-none",
+                            activeFilterCount > 0 || activeFilterPopover?.kind === filterKind
+                              ? "bg-primary/15 text-primary"
+                              : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground dark:hover:bg-foreground/[0.08]",
                           ].join(" ")}
                         >
-                          {colLabel}
-                        </span>
-                        <span class="shrink-0">
-                          {#if sortDir === "asc"}
-                            <ArrowUp
-                              class="size-3.5 text-primary transition-transform duration-150 ease-out motion-reduce:transition-none group-hover:-translate-y-0.5"
-                              aria-hidden="true"
-                            />
-                          {:else if sortDir === "desc"}
-                            <ArrowDown
-                              class="size-3.5 text-primary transition-transform duration-150 ease-out motion-reduce:transition-none group-hover:translate-y-0.5"
-                              aria-hidden="true"
-                            />
-                          {:else}
-                            <ArrowUpDown
-                              class="size-3 text-muted-foreground/60 transition-[color,opacity,transform] duration-150 ease-out motion-reduce:transition-none group-hover:scale-110 group-hover:text-foreground"
-                              aria-hidden="true"
-                            />
+                          <Filter class="size-3" aria-hidden="true" />
+                          {#if activeFilterCount > 0}
+                            <span class="font-mono text-[0.625rem] font-semibold">
+                              {activeFilterCount}
+                            </span>
                           {/if}
-                        </span>
-                      </button>
-                    {:else}
-                      <div class="flex min-h-8 min-w-0 flex-1 items-center px-2.5">
-                        <span class="truncate">{colLabel}</span>
-                      </div>
-                    {/if}
+                        </button>
+                      {/if}
+                    </div>
+                  {/if}
+                </th>
+              {/each}
+            </tr>
+          {/each}
+        </thead>
 
-                    {#if filterKind}
-                      <button
-                        type="button"
-                        onclick={(e) => {
-                          e.stopPropagation();
-                          openFilterPopover(filterKind, e.currentTarget);
-                        }}
-                        aria-label={t(locale, "table.filterColumn", { column: colLabel })}
-                        data-tooltip={t(locale, "table.filterColumn", { column: colLabel })}
-                        data-tooltip-side="bottom"
-                        class={[
-                          "flex min-h-8 min-w-7 self-stretch shrink-0 cursor-pointer items-center justify-center gap-0.5 px-2 transition-colors duration-150 ease-out motion-reduce:transition-none",
-                          activeFilterCount > 0 || activeFilterPopover?.kind === filterKind
-                            ? "bg-primary/15 text-primary"
-                            : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground dark:hover:bg-foreground/[0.08]",
-                        ].join(" ")}
-                      >
-                        <Filter class="size-3" aria-hidden="true" />
-                        {#if activeFilterCount > 0}
-                          <span class="font-mono text-[0.625rem] font-semibold">
-                            {activeFilterCount}
-                          </span>
-                        {/if}
-                      </button>
-                    {/if}
-                  </div>
-                {/if}
-              </th>
-            {/each}
-          </tr>
-        {/each}
-      </thead>
+        {#if modRows.length === 0 && pluginRows.length === 0}
+          <tbody>
+            <tr>
+              <td colspan={visibleColumnCount} class="py-20 text-center">
+                <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
+                  <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
+                  <Button variant="outline" size="sm" onclick={handleResetAll}>
+                    <RotateCcw class="size-3.5" aria-hidden="true" />
+                    <span>{t(locale, "list.resetFilters")}</span>
+                  </Button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        {:else if store.isActiveHybrid}
+          {#if modRows.length > 0}
+            <tbody data-group="mods">
+              <TableHybridGroupRow
+                bind:rowEl={modGroupEl}
+                kind="mod"
+                loaderName={modLoaderName}
+                count={modRows.length}
+                collapsed={modsCollapsed}
+                colspan={visibleColumnCount}
+                {theadHeight}
+                {locale}
+                onToggle={() => (modsCollapsed = !modsCollapsed)}
+              />
+              {#if !modsCollapsed}
+                {@render dataRows(modRows, false)}
+              {/if}
+            </tbody>
+          {/if}
 
-      {#if modRows.length === 0 && pluginRows.length === 0}
-        <tbody>
-          <tr>
-            <td colspan={visibleColumnCount} class="py-20 text-center">
-              <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
-                <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
-                <Button variant="outline" size="sm" onclick={handleResetAll}>
-                  <RotateCcw class="size-3.5" aria-hidden="true" />
-                  <span>{t(locale, "list.resetFilters")}</span>
-                </Button>
-              </div>
-            </td>
-          </tr>
-        </tbody>
-      {:else if store.isActiveHybrid}
-        {#if modRows.length > 0}
-          <tbody data-group="mods">
-            <TableHybridGroupRow
-              bind:rowEl={modGroupEl}
-              kind="mod"
-              loaderName={modLoaderName}
-              count={modRows.length}
-              collapsed={modsCollapsed}
-              colspan={visibleColumnCount}
-              {theadHeight}
-              {locale}
-              onToggle={() => (modsCollapsed = !modsCollapsed)}
-            />
-            {#if !modsCollapsed}
-              {@render dataRows(modRows, false)}
-            {/if}
+          {#if pluginRows.length > 0}
+            <tbody data-group="plugins">
+              <TableHybridGroupRow
+                bind:rowEl={pluginGroupEl}
+                kind="plugin"
+                loaderName={pluginLoaderName}
+                count={pluginRows.length}
+                collapsed={pluginsCollapsed}
+                colspan={visibleColumnCount}
+                {theadHeight}
+                {locale}
+                onToggle={() => (pluginsCollapsed = !pluginsCollapsed)}
+              />
+              {#if !pluginsCollapsed}
+                {@render dataRows(pluginRows, true)}
+              {/if}
+            </tbody>
+          {/if}
+        {:else}
+          <tbody>
+            {@render dataRows(modRows, false)}
           </tbody>
         {/if}
-
-        {#if pluginRows.length > 0}
-          <tbody data-group="plugins">
-            <TableHybridGroupRow
-              bind:rowEl={pluginGroupEl}
-              kind="plugin"
-              loaderName={pluginLoaderName}
-              count={pluginRows.length}
-              collapsed={pluginsCollapsed}
-              colspan={visibleColumnCount}
-              {theadHeight}
-              {locale}
-              onToggle={() => (pluginsCollapsed = !pluginsCollapsed)}
-            />
-            {#if !pluginsCollapsed}
-              {@render dataRows(pluginRows, true)}
-            {/if}
-          </tbody>
-        {/if}
-      {:else}
-        <tbody>
-          {@render dataRows(modRows, false)}
-        </tbody>
-      {/if}
-    </table>
-  </div>
+      </table>
+    </div>
+  </main>
 
   <!-- Bottom Server Sheet Tabs -->
   <TableSheetTabs
@@ -814,6 +845,7 @@
 {#if activeFilterPopover}
   {@const isSide = activeFilterPopover.kind === "side"}
   <TableHeaderFilterPopover
+    id={filterPopoverId}
     anchorEl={activeFilterPopover.anchorEl}
     title={t(locale, isSide ? "table.filterSideTitle" : "table.filterCategoryTitle")}
     options={isSide ? sideOptions : categoryOptions}

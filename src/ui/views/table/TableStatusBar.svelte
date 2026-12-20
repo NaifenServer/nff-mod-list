@@ -2,7 +2,7 @@
   import { Settings2, Terminal } from "@lucide/svelte";
   import { isHybridServer } from "../../../domain/catalog.js";
   import type { Locale, ServerCatalog } from "../../../domain/schema.js";
-  import { t } from "../../../i18n/index.js";
+  import { t, tp } from "../../../i18n/index.js";
   import { formatSyncTime } from "../../../state/catalog.svelte.js";
   import ExpandableIconButton from "./ExpandableIconButton.svelte";
   import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
@@ -46,19 +46,27 @@
 
   <div class="flex min-w-0 flex-wrap items-center gap-y-1">
     {#if server}
-      <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap">
-        <span>{t(locale, "table.shownPrefix")}</span>
-        <span class="font-mono font-medium text-foreground">
-          {filteredCount}/{server.mods.length}
-        </span>
+      <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap font-mono">
         {#if hybrid}
-          <span class="font-mono text-muted-foreground">
+          <span>
             {
-              t(locale, "table.hybridUnit", { mods: filteredModCount, plugins: filteredPluginCount })
+              t(locale, "table.shownHybrid", {
+                shown: filteredCount,
+                total: server.mods.length,
+                modsText: tp(locale, "table.hybridModsCount", filteredModCount),
+                pluginsText: tp(locale, "table.hybridPluginsCount", filteredPluginCount),
+              })
             }
           </span>
         {:else}
-          <span>{t(locale, "table.modsUnit")}</span>
+          <span>
+            {
+              tp(locale, "table.shownMods", filteredCount, {
+                shown: filteredCount,
+                total: server.mods.length,
+              })
+            }
+          </span>
         {/if}
       </div>
 
