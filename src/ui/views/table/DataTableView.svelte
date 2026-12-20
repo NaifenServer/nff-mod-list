@@ -397,7 +397,7 @@
       <tr
         onclick={(event) => handleRowClick(row.id, event)}
         class={[
-          "group cursor-pointer transition-colors",
+          "cursor-pointer transition-colors",
           isPluginGroup
             ? "bg-background hover:bg-violet-500/5"
             : "bg-background hover:bg-muted/50",
@@ -519,18 +519,12 @@
                 {mod.filename}
               </div>
             {:else if colId === "links"}
-              <div
-                class={settings.platformLinksVisibility === "hover"
-                ? "[@media(hover:hover)]:sm:opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-focus-within:opacity-100"
-                : ""}
-              >
-                <PlatformLinks
-                  {mod}
-                  {locale}
-                  showSearchFallbacks={settings.showSearchFallbacks}
-                  compact
-                />
-              </div>
+              <PlatformLinks
+                {mod}
+                {locale}
+                showSearchFallbacks={settings.showSearchFallbacks}
+                compact
+              />
             {:else}
               <FlexRender {cell} />
             {/if}
@@ -716,7 +710,7 @@
                         </button>
                       {:else}
                         <div class="flex min-h-8 min-w-0 flex-1 items-center px-2.5">
-                          <span class="truncate">{colLabel}</span>
+                          <span class="truncate text-muted-foreground">{colLabel}</span>
                         </div>
                       {/if}
 
