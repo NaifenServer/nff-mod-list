@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { computePosition, flip, offset, shift } from "@floating-ui/dom";
+  import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import { Check } from "@lucide/svelte";
   import type { Locale } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
@@ -33,6 +33,7 @@
 
   let popoverEl = $state<HTMLDivElement | null>(null);
   let pos = $state<{ x: number; y: number }>({ x: 0, y: 0 });
+  let popoverWidth = $state<number | null>(null);
   let catSearch = $state("");
 
   const showSearch = $derived(options.length > 8);
@@ -49,13 +50,32 @@
       | null;
     if (!anchor || !pop) return;
 
+    catSearch = "";
+    const columnEl = anchor.closest("th");
+
     try {
       pop.showPopover?.();
     } catch {
       // Ignore if already open or before polyfill loads.
     }
 
+    const measureColumnWidth = (): number | null => {
+      if (!columnEl) return null;
+      const rect = columnEl.getBoundingClientRect();
+      const style = getComputedStyle(columnEl);
+      const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
+      const borderRight = Number.parseFloat(style.borderRightWidth) || 0;
+      const innerWidth = rect.width - borderLeft - borderRight;
+      return innerWidth > 0 ? innerWidth : null;
+    };
+
     const update = async () => {
+      const colWidth = measureColumnWidth();
+      const nextWidth = colWidth !== null ? `${colWidth}px` : "";
+      if (pop.style.width !== nextWidth) {
+        pop.style.width = nextWidth;
+      }
+      popoverWidth = colWidth;
       const result = await computePosition(anchor, pop, {
         placement: "bottom-end",
         strategy: "fixed",
@@ -64,7 +84,9 @@
       pos = { x: result.x, y: result.y };
     };
 
-    void update();
+    const stopAutoUpdate = autoUpdate(columnEl ?? anchor, pop, () => {
+      void update();
+    });
 
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
@@ -75,15 +97,12 @@
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
-    const onResize = () => {
-      void update();
-    };
 
     window.addEventListener("pointerdown", onPointerDown, true);
     window.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onResize);
 
     return () => {
+      stopAutoUpdate();
       try {
         pop.hidePopover?.();
       } catch {
@@ -91,7 +110,6 @@
       }
       window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onResize);
     };
   });
 </script>
@@ -101,21 +119,23 @@
   popover="manual"
   role="dialog"
   aria-label={title}
-  style={`left:${pos.x}px;top:${pos.y}px;`}
+  style:left={`${pos.x}px`}
+  style:top={`${pos.y}px`}
+  style:width={popoverWidth !== null ? `${popoverWidth}px` : undefined}
   class="fixed inset-auto m-0 z-50 w-56 rounded-md border border-border bg-popover text-xs text-popover-foreground shadow-md"
 >
-  <div class="flex items-center justify-between border-b border-border bg-muted/60 px-2.5 py-1.5">
-    <span class="font-medium text-foreground">{title}</span>
+  <div class="flex items-center justify-between gap-2 border-b border-border bg-muted/60 px-2.5 py-1.5">
+    <span class="truncate font-medium text-foreground">{title}</span>
     {#if selected.length > 0}
       <button
         type="button"
         onclick={onClear}
-        class="cursor-pointer text-[0.6875rem] font-medium text-primary hover:underline"
+        class="shrink-0 cursor-pointer text-[0.6875rem] font-medium text-primary hover:underline"
       >
         {t(locale, "sidebar.clear")} ({selected.length})
       </button>
     {:else}
-      <span class="text-[0.6875rem] text-muted-foreground">{
+      <span class="shrink-0 text-[0.6875rem] text-muted-foreground">{
         t(locale, "table.filterMultiHint")
       }</span>
     {/if}
