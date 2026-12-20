@@ -282,21 +282,6 @@
   const pluginLoaderName = $derived(
     loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "table.pluginsLabel"),
   );
-
-  const activeSortLabel = $derived.by(() => {
-    const activeLocal = localSorting();
-    if (activeLocal.length > 0) {
-      const col = allLeafColumns.find((c) => c.id === activeLocal[0].id);
-      const meta = col?.columnDef.meta as ModColumnMeta | undefined;
-      const label = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : activeLocal[0].id;
-      return `${label} ${activeLocal[0].desc ? "↓" : "↑"}`;
-    }
-    const base =
-      store.sortBy === "side"
-        ? t(locale, "toolbar.sortSide")
-        : t(locale, TABLE_COLUMN_LABEL_KEYS.nameZh);
-    return `${base} ${store.sortDir === "desc" ? "↓" : "↑"}`;
-  });
 </script>
 
 {#snippet dataRows(rows: Row<LedgerFeatures, ModItem>[], isPluginGroup: boolean)}
@@ -638,13 +623,8 @@
       </div>
     {/if}
 
-    <div class="flex shrink-0 items-center gap-2 border-l border-border pl-2.5 text-[0.6875rem] text-muted-foreground">
-      <span class="hidden sm:inline">
-        {t(locale, "table.sortPrefix")} <strong class="font-medium text-foreground">{
-          activeSortLabel
-        }</strong>
-      </span>
-      {#if hasActiveFilters}
+    {#if hasActiveFilters}
+      <div class="flex shrink-0 items-center border-l border-border pl-2.5">
         <Button
           variant="outline"
           size="xs"
@@ -654,8 +634,8 @@
           <RotateCcw class="size-3" aria-hidden="true" />
           <span>{t(locale, "list.resetFilters")}</span>
         </Button>
-      {/if}
-    </div>
+      </div>
+    {/if}
   </div>
 
   <!-- Main Spreadsheet Grid -->
@@ -685,8 +665,12 @@
               {@const colLabel = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : ""}
               <th
                 scope="col"
+                aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined}
                 class={[
-                  "min-h-8 border-r border-border/60 p-0 text-xs font-semibold text-foreground select-none last:border-r-0",
+                  "min-h-8 border-r border-border/60 p-0 text-xs font-semibold select-none last:border-r-0",
+                  sortDir
+                    ? "bg-foreground/[0.08] text-foreground dark:bg-foreground/[0.11]"
+                    : "text-foreground",
                   meta?.widthClass ?? "",
                 ].join(" ")}
               >
@@ -700,17 +684,32 @@
                       <button
                         type="button"
                         onclick={() => handleHeaderSort(header.column)}
-                        class="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 px-2.5 text-left transition-colors hover:bg-accent/70"
+                        class="group flex min-h-8 min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 px-2.5 text-left transition-colors duration-150 ease-out motion-reduce:transition-none hover:bg-foreground/[0.06] dark:hover:bg-foreground/[0.08]"
                       >
-                        <span class="truncate">{colLabel}</span>
+                        <span
+                          class={[
+                            "truncate transition-colors duration-150 ease-out motion-reduce:transition-none",
+                            sortDir
+                              ? "text-foreground"
+                              : "text-muted-foreground group-hover:text-foreground",
+                          ].join(" ")}
+                        >
+                          {colLabel}
+                        </span>
                         <span class="shrink-0">
                           {#if sortDir === "asc"}
-                            <ArrowUp class="size-3.5 text-primary" aria-hidden="true" />
+                            <ArrowUp
+                              class="size-3.5 text-primary transition-transform duration-150 ease-out motion-reduce:transition-none group-hover:-translate-y-0.5"
+                              aria-hidden="true"
+                            />
                           {:else if sortDir === "desc"}
-                            <ArrowDown class="size-3.5 text-primary" aria-hidden="true" />
+                            <ArrowDown
+                              class="size-3.5 text-primary transition-transform duration-150 ease-out motion-reduce:transition-none group-hover:translate-y-0.5"
+                              aria-hidden="true"
+                            />
                           {:else}
                             <ArrowUpDown
-                              class="size-3 text-muted-foreground/70"
+                              class="size-3 text-muted-foreground/60 transition-[color,opacity,transform] duration-150 ease-out motion-reduce:transition-none group-hover:scale-110 group-hover:text-foreground"
                               aria-hidden="true"
                             />
                           {/if}
