@@ -11,6 +11,9 @@ on:
 jobs:
   publish-config:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      checks: read
     steps:
       - uses: actions/checkout@v7
 
@@ -43,6 +46,34 @@ jobs:
             fs.writeFileSync("temp/servers.json", JSON.stringify(JSON.parse(strip(fs.readFileSync("data/servers.jsonc", "utf8")))));
             fs.writeFileSync("temp/overrides.json", JSON.stringify(JSON.parse(strip(fs.readFileSync("data/overrides.jsonc", "utf8")))));
           '
+
+      # New config may need the new Worker schema, so deploy the Worker before exposing it in R2.
+      - name: Wait for Workers Builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deadline=$((SECONDS + 600))
+          while true; do
+            mapfile -t fields < <(gh api "repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?per_page=100" \
+              --jq '[.check_runs[] | select(.name == "Workers Builds: nff-mod-list")] | sort_by(.started_at) | last | [(.status // ""), (.conclusion // ""), (.html_url // "")] | .[]')
+            status=${fields[0]:-}
+            conclusion=${fields[1]:-}
+            url=${fields[2]:-}
+            if [ "$status" = "completed" ]; then
+              if [ "$conclusion" = "success" ]; then
+                echo "Workers Builds succeeded: ${url:-no url}"
+                break
+              fi
+              echo "Workers Builds completed with '${conclusion:-unknown}': ${url:-no url}" >&2
+              exit 1
+            fi
+            if [ "$SECONDS" -ge "$deadline" ]; then
+              echo "Timed out waiting for Workers Builds" >&2
+              exit 1
+            fi
+            echo "Waiting for Workers Builds (${status:-not started})..."
+            sleep 10
+          done
 
       - name: Upload configs to Cloudflare R2
         env:
