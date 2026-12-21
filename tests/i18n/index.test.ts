@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   CANONICAL_CATEGORY_KEYS,
+  ModLocaleCatalogSchema,
+  ServerLocaleCatalogSchema,
   SIDE_FACET_ORDER,
   SideRequirementSchema,
   SUPPORTED_LOCALES,
   type ThemeMode,
+  UiLocaleCatalogSchema,
 } from "../../src/domain/schema.js";
 import {
   DEFAULT_LOCALE,
@@ -15,11 +18,20 @@ import {
   t,
   tp,
   translateCategory,
+  translateModDescription,
+  translateModName,
+  translateServerName,
   translateSideDetail,
   translateSideRequirement,
   translateSideTag,
   translateTheme,
 } from "../../src/i18n/index.js";
+import enMods from "../../src/i18n/locales/en/mods.json" with { type: "json" };
+import enServers from "../../src/i18n/locales/en/servers.json" with { type: "json" };
+import enUi from "../../src/i18n/locales/en/ui.json" with { type: "json" };
+import zhCNMods from "../../src/i18n/locales/zh-CN/mods.json" with { type: "json" };
+import zhCNServers from "../../src/i18n/locales/zh-CN/servers.json" with { type: "json" };
+import zhCNUi from "../../src/i18n/locales/zh-CN/ui.json" with { type: "json" };
 
 function extractPlaceholders(template: string): string[] {
   const matches = template.match(/\{([a-zA-Z0-9_]+)\}/g) ?? [];
@@ -37,11 +49,11 @@ function flattenLocaleMessages(obj: Record<string, Record<string, string>>): Map
 }
 
 describe("i18n locale catalogs", () => {
-  it("keeps identical keys and {placeholders} between en.json and zh-CN.json", () => {
-    const enMap = flattenLocaleMessages(MESSAGES.en);
+  it("keeps identical keys and {placeholders} between en and zh-CN UI catalogs", () => {
+    const enMap = flattenLocaleMessages(enUi);
 
     for (const locale of SUPPORTED_LOCALES) {
-      const targetMap = flattenLocaleMessages(MESSAGES[locale]);
+      const targetMap = flattenLocaleMessages(locale === "en" ? enUi : zhCNUi);
       expect([...targetMap.keys()].sort()).toEqual([...enMap.keys()].sort());
 
       for (const [key, enValue] of enMap.entries()) {
@@ -72,9 +84,79 @@ describe("i18n locale catalogs", () => {
         expect(translateTheme(theme, locale)).toBeTruthy();
       }
     }
-
     expect(translateTheme("auto", "en")).toBe("Follow system");
     expect(translateTheme("auto", "zh-CN")).toBe("跟随系统");
+  });
+});
+
+describe("localized server and mod catalogs", () => {
+  it("validates UI locale catalog shapes", () => {
+    expect(UiLocaleCatalogSchema.parse(enUi)).toBeDefined();
+    expect(UiLocaleCatalogSchema.parse(zhCNUi)).toBeDefined();
+    expect(UiLocaleCatalogSchema.safeParse({ app: { title: 1 } }).success).toBe(false);
+  });
+
+  it("validates dynamic server and mod locale catalog shapes", () => {
+    expect(ServerLocaleCatalogSchema.parse(enServers)).toBeDefined();
+    expect(ServerLocaleCatalogSchema.parse(zhCNServers)).toBeDefined();
+    expect(ModLocaleCatalogSchema.parse(enMods)).toBeDefined();
+    expect(ModLocaleCatalogSchema.parse(zhCNMods)).toBeDefined();
+
+    expect(
+      ModLocaleCatalogSchema.safeParse({ modNames: { bad: 1 }, modDescriptions: {} }).success,
+    ).toBe(false);
+    expect(ServerLocaleCatalogSchema.safeParse({ servers: [] }).success).toBe(false);
+  });
+
+  it("ships seeded server names for both locales", () => {
+    const serverNames: Record<string, string> = {
+      "HI_NeoJournarutics_1.8_Modify": "HI NeoJournarutics 1.8",
+      NCraft: "NCraft",
+      RLC: "RLCraft",
+      "ISG1.3": "ISG 1.3",
+      Thaumaturge: "Thaumaturge",
+    };
+
+    for (const [id, name] of Object.entries(serverNames)) {
+      expect(translateServerName(id, "en")).toBe(name);
+      expect(translateServerName(id, "zh-CN")).toBe(name);
+    }
+  });
+
+  it("ships seeded zh-CN mod names and descriptions", () => {
+    const modNames: Record<string, string> = {
+      jei: "JEI物品管理器",
+      torchmaster: "火炬大师",
+      createcobblestone: "机械动力：圆石生成器",
+      extremesoundmuffler: "极简音效消音器",
+      webdisplays: "网页显示屏（REMASTER）",
+    };
+    const modDescriptions: Record<string, string> = {
+      jei: "经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。",
+      torchmaster: "添加超级火把与恐惧灯，在指定半径内阻止自然刷怪以保护建筑安全。",
+      createcobblestone: "通过机械动力应力高效产出圆石与石材的专用方块，减少传统刷石机卡顿。",
+      extremesoundmuffler: "可按音效类型或区域锚点选择性静音或降低游戏内吵闹的机器与生物声音。",
+      webdisplays: "在游戏内建造可交互的网页浏览器大屏幕，支持多人同步浏览视频与网页。",
+    };
+
+    for (const [id, name] of Object.entries(modNames)) {
+      expect(translateModName(id, "zh-CN")).toBe(name);
+      expect(translateModName(id, "en")).toBeNull();
+    }
+    for (const [id, description] of Object.entries(modDescriptions)) {
+      expect(translateModDescription(id, "zh-CN")).toBe(description);
+      expect(translateModDescription(id, "en")).toBeNull();
+    }
+  });
+
+  it("returns null for missing exact lookup entries without fallback", () => {
+    expect(translateServerName("missing", "en")).toBeNull();
+    expect(translateServerName("missing", "zh-CN")).toBeNull();
+    expect(translateServerName("toString", "en")).toBeNull();
+    expect(translateModName("missing", "en")).toBeNull();
+    expect(translateModName("missing", "zh-CN")).toBeNull();
+    expect(translateModDescription("missing", "en")).toBeNull();
+    expect(translateModDescription("missing", "zh-CN")).toBeNull();
   });
 });
 

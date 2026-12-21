@@ -91,6 +91,30 @@ describe("Data Table View columns", () => {
     expect(zhTable.getRow("same")?.getValue("secondaryName")).toBeUndefined();
   });
 
+  it("uses locale file mod names ahead of catalog fallbacks", () => {
+    const mods: ModItem[] = [
+      makeMod({ id: "jei", modId: "jei", nameEn: "Just Enough Items", nameZh: null }),
+    ];
+
+    const enTable = createTable({
+      features: tableColumnFeatures,
+      columns: createTableColumns(() => "en"),
+      data: mods,
+      getRowId: (row) => row.id,
+    });
+    expect(enTable.getRow("jei")?.getValue("name")).toBe("Just Enough Items");
+    expect(enTable.getRow("jei")?.getValue("secondaryName")).toBe("JEI物品管理器");
+
+    const zhTable = createTable({
+      features: tableColumnFeatures,
+      columns: createTableColumns(() => "zh-CN"),
+      data: mods,
+      getRowId: (row) => row.id,
+    });
+    expect(zhTable.getRow("jei")?.getValue("name")).toBe("JEI物品管理器");
+    expect(zhTable.getRow("jei")?.getValue("secondaryName")).toBe("Just Enough Items");
+  });
+
   it("keeps empty secondaryName rows last on both ascending and descending sort", () => {
     const mods: ModItem[] = [
       makeMod({ id: "missing", nameEn: "Missing", nameZh: null }),

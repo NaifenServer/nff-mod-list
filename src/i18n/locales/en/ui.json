@@ -239,6 +239,7 @@
     "mdColModName": "Mod Name",
     "mdColVersion": "Version",
     "mdColSide": "Side",
+    "mdColDescription": "Description",
     "mdColLinks": "Platform Links",
     "localOnly": "Local only"
   },

@@ -18,6 +18,7 @@ import {
   formatExportText,
   getBestModLink,
   getIndexBucketKey,
+  getModSearchFallbacks,
   getServerLoaders,
   groupEntriesByServer,
   isHybridServer,
@@ -281,19 +282,38 @@ describe("filterAndSortMods & export formatting", () => {
     const txtEn = formatExportText(server, sampleMods);
     expect(txtEn).toContain("测试服 [NeoForge 1.21.1] (4 mods)");
     expect(txtEn).toContain("1. Just Enough Items (JEI物品管理器) — v19.64.0 [Client]");
+    expect(txtEn).toContain("— 查看配方");
     const mdEn = formatExportMarkdown(server, sampleMods);
-    expect(mdEn).toContain("| Mod Name | Version | Side | Platform Links |");
+    expect(mdEn).toContain("| Mod Name | Version | Side | Description | Platform Links |");
     expect(mdEn).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+    expect(mdEn).toContain("| 查看配方 |");
 
     const txtZh = formatExportText(server, sampleMods, "zh-CN");
     expect(txtZh).toContain("1. JEI物品管理器(Just Enough Items)");
     expect(txtZh).toContain("[服务端／客户端]");
+    expect(txtZh).toContain("— 经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。");
+    expect(txtZh).not.toContain("查看配方");
     expect(txtZh).not.toContain("双端");
     const mdZh = formatExportMarkdown(server, sampleMods, "zh-CN");
     expect(mdZh).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+    expect(mdZh).toContain("| 模组名称 | 版本 | 端侧 | 描述 | 平台外链 |");
+    expect(mdZh).toContain("| 经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。 |");
     expect(mdZh).toContain("| 平台外链 |");
     expect(mdZh).toContain("| 服务端／客户端 |");
     expect(mdZh).not.toContain("双端");
+
+    const escapeMod: ModItem = {
+      ...sampleMods[2],
+      id: "s1:raw-desc:1",
+      modId: "raw-desc-mod",
+      filename: "raw-desc.jar",
+      nameEn: "Raw Desc",
+      description: "line | pipe\nnext line",
+    };
+    const mdEscaped = formatExportMarkdown(server, [escapeMod]);
+    expect(mdEscaped).toContain("| line \\| pipe next line |");
+    const txtEscaped = formatExportText(server, [escapeMod]);
+    expect(txtEscaped).toContain("— line | pipe next line");
   });
 });
 
@@ -413,7 +433,6 @@ describe("discoverServerConfigs and server config overrides", () => {
   it("keeps single-loader shorthand for servers without explicit sources", () => {
     const config = {
       id: "Solo",
-      name: "Solo",
       loader: "NeoForge",
       mcVersion: "1.21.1",
       port: null,
@@ -448,7 +467,6 @@ describe("mergeServerCatalog", () => {
     const merged = mergeServerCatalog({
       serverConfig: {
         id: "srv1",
-        name: "测试服",
         loader: "NeoForge",
         mcVersion: "1.21.1",
         port: 25565,
@@ -502,15 +520,22 @@ describe("mergeServerCatalog", () => {
       communityIndex: new Map([["jei", { nameZh: "旧译名", mcmodId: 459 }]]),
       overrides: {
         jei: {
-          nameZh: "JEI物品管理器",
           side: "both_required",
         },
       },
     });
 
-    expect(merged.mods[0]?.nameZh).toBe("JEI物品管理器");
+    expect(merged.mods[0]?.nameZh).toBe("旧译名");
+    expect(merged.mods[0]?.description).toBe("mr desc");
     expect(merged.mods[0]?.side).toBe("both_required");
-    expect(merged.mods[0]?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
+    const mod = merged.mods[0];
+    expect(mod?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
+    if (!mod) return;
+    expect(mod.searchFallbacks).toEqual(buildSearchFallbacks("Just Enough Items", "旧译名", "mod"));
+    expect(getModSearchFallbacks(mod).mcmod).toBe(
+      buildSearchFallbacks("Just Enough Items", "JEI物品管理器").mcmod,
+    );
+    expect(merged.name).toBe("srv1");
   });
 
   it("maps and deduplicates CurseForge categories and resolves community index via cfSlug", () => {
@@ -518,7 +543,6 @@ describe("mergeServerCatalog", () => {
     const merged = mergeServerCatalog({
       serverConfig: {
         id: "srv1",
-        name: "测试服",
         loader: "NeoForge",
         mcVersion: "1.21.1",
         port: 25565,
@@ -663,7 +687,6 @@ describe("mergeServerCatalog", () => {
   it("composes multi-source hybrid servers with plugin defaults, URLs, and exports", () => {
     const validHybrid = ServerConfigEntrySchema.parse({
       id: "ISG1.3",
-      name: "ISG 1.3",
       mcVersion: "1.16.5",
       port: null,
       hidden: false,
@@ -673,9 +696,7 @@ describe("mergeServerCatalog", () => {
       ],
     });
     expect(resolveServerSources(validHybrid)).toHaveLength(2);
-    expect(() =>
-      ServerConfigEntrySchema.parse({ id: "bad", name: "Bad", mcVersion: "1.20.1" }),
-    ).toThrow();
+    expect(() => ServerConfigEntrySchema.parse({ id: "bad", mcVersion: "1.20.1" })).toThrow();
 
     const modSha = "c".repeat(128);
     const pluginSha = "d".repeat(128);
@@ -776,17 +797,20 @@ describe("mergeServerCatalog", () => {
     expect(txtEn).toContain("(2 items)");
     expect(txtEn).toContain("[Mod]");
     expect(txtEn).toContain("[Plugin]");
+    expect(txtEn).toContain("— Essential commands");
     const mdEn = formatExportMarkdown(merged, merged.mods);
-    expect(mdEn).toContain("| Kind | Name |");
+    expect(mdEn).toContain("| Kind | Name | Version | Side | Description | Platform Links |");
     expect(mdEn).toContain("| Plugin |");
+    expect(mdEn).toContain("| Essential commands |");
 
     const txtZh = formatExportText(merged, merged.mods, "zh-CN");
     expect(txtZh).toContain("（共2项）");
     expect(txtZh).toContain("[模组]");
     expect(txtZh).toContain("[插件]");
     const mdZh = formatExportMarkdown(merged, merged.mods, "zh-CN");
-    expect(mdZh).toContain("| 类型 | 名称 |");
+    expect(mdZh).toContain("| 类型 | 名称 | 版本 | 端侧 | 描述 | 平台外链 |");
     expect(mdZh).toContain("| 插件 |");
+    expect(mdZh).toContain("| Essential commands |");
   });
 });
 
@@ -1015,9 +1039,12 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
     const txt = formatCrossServerExportText(pool, "Filters:(Side:Server)", "en");
     expect(txt).toContain("Filter View (3 items) [Filters:(Side:Server)]");
     expect(txt).toContain("[ISG 1.3] [Plugin]");
+    expect(txt).toContain("— Recipes");
 
     const md = formatCrossServerExportMarkdown(pool, "Filters:(Side:Server)", "zh-CN");
     expect(md).toContain("# 筛选视图（共3项）");
     expect(md).toContain("| ISG 1.3 | 插件 |");
+    expect(md).toContain("| 服务器 | 类型 | 名称 | 版本 | 端侧 | 描述 | 平台外链 |");
+    expect(md).toContain("经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。");
   });
 });

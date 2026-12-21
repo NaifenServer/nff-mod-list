@@ -4,7 +4,8 @@
     "src/main.ts",
     "src/worker/index.ts",
     "svelte.config.ts",
-    "scripts/sync-zh-mcmod-index.d.ts"
+    "scripts/sync-zh-mcmod-index.d.ts",
+    "scripts/import-mod-locales.d.ts"
   ],
   "ignoreBinaries": ["actionlint"]
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PublishedCatalog } from "../../../src/domain/schema.js";
+import type { ModItem, PublishedCatalog } from "../../../src/domain/schema.js";
 import {
   collectLatinFontSample,
   FONTS_READY_CLASS,
@@ -103,6 +103,35 @@ describe("collectLatinFontSample", () => {
   it("returns baseline Aa0 for null or empty servers", () => {
     expect(collectLatinFontSample(null)).toBe("Aa0");
     expect(collectLatinFontSample(makeCatalog({ servers: [] }))).toBe("Aa0");
+  });
+
+  it("collects localized server and mod text from locale files", () => {
+    const [base] = makeCatalog().servers;
+    if (!base) throw new Error("missing sample server");
+    const [baseMod] = base.mods;
+    if (!baseMod) throw new Error("missing sample mod");
+    const mod: ModItem = {
+      ...baseMod,
+      modId: "webdisplays",
+      nameEn: "WYP",
+      nameZh: null,
+      description: null,
+      filename: "x.jar",
+      version: "1",
+      categories: [],
+    };
+    const server = {
+      ...base,
+      id: "RLC",
+      name: "Old",
+      loader: "Fabric",
+      loaders: [{ kind: "mod" as const, name: "Fabric" }],
+      mcVersion: "1",
+      mods: [mod],
+    };
+    const sample = collectLatinFontSample(makeCatalog({ servers: [server] }));
+    expect(sample).toContain("L");
+    expect(sample).toContain("M");
   });
 
   it("collects unique non-CJK characters across servers and mods while excluding CJK and whitespace", () => {

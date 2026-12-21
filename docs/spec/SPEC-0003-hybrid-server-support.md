@@ -2,7 +2,7 @@
 
 **Status:** Ready for Implementation
 
-**Related:** [GitHub #3](https://github.com/NaifenServer/nff-mod-list/issues/3), [GLOSSARY.md](../../GLOSSARY.md), [ADR-0006](../adr/ADR-0006-single-inventory-hybrid-server-composition.md), [ADR-0003](../adr/ADR-0003-hybrid-server-composition-and-grouped-display.md), [SPEC-0001](./SPEC-0001-nff-mod-list.md)
+**Related:** [GitHub #3](https://github.com/NaifenServer/nff-mod-list/issues/3), [GLOSSARY.md](../../GLOSSARY.md), [ADR-0006](../adr/ADR-0006-single-inventory-hybrid-server-composition.md), [ADR-0003](../adr/ADR-0003-hybrid-server-composition-and-grouped-display.md), [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md), [SPEC-0001](./SPEC-0001-nff-mod-list.md)
 
 ---
 
@@ -21,14 +21,14 @@ This specification defines how Raw Inventory snapshots are composed into a singl
 
 ### 1.2 Out of Scope
 
-- Server-level exporter metadata such as Minecraft version, port, or server name (those remain `data/servers.jsonc` overlays). The internal per-item `kind` tag is part of the single-inventory export contract.
+- Server-level exporter metadata such as Minecraft version, port, or loader (those remain `data/servers.jsonc` overlays). Server display names are owned by locale `servers.json` keyed by server `id`, not by the overlay; the internal per-item `kind` tag is part of the single-inventory export contract.
 - Breaking `schemaVersion: 1` compatibility for existing cached or published catalogs.
 
 ---
 
 ## 2. Configuration Contract (`data/servers.jsonc`)
 
-`data/servers.jsonc` is validated by `ServerConfigOverrideSchema`, an overlay entry whose every field is optional except `id` (`name`, `loader`, `mcVersion`, `port`, `hidden`, and `sources` are all optional), wrapped by `ServersConfigSchema = z.object({ servers: z.array(ServerConfigOverrideSchema) })`:
+`data/servers.jsonc` is validated by `ServerConfigOverrideSchema`, an overlay entry whose every field is optional except `id` (`loader`, `mcVersion`, `port`, `hidden`, and `sources` are all optional; `name` is not part of the overlay because display names live in locale `servers.json`), wrapped by `ServersConfigSchema = z.object({ servers: z.array(ServerConfigOverrideSchema) })`:
 
 ```ts
 export const ServerSourceSchema = z.object({
@@ -39,7 +39,6 @@ export const ServerSourceSchema = z.object({
 
 export const ServerConfigOverrideSchema = z.object({
   id: z.string().min(1),
-  name: z.string().min(1).optional(),
   loader: z.string().min(1).optional(),
   mcVersion: z.string().min(1).optional(),
   port: z.number().int().nullable().optional(),
@@ -52,16 +51,15 @@ export const ServersConfigSchema = z.object({
 });
 ```
 
-After merging an overlay with discovered server defaults, the resolved internal `ServerConfigEntrySchema` requires `name` and `mcVersion` and either `loader` or `sources`; `port` defaults to `null` and `hidden` defaults to `false`. A present overlay `loader` overrides inherited source loaders, including every slice of a multi-source discovered server, while explicit overlay `sources` replaces the discovered source list including its per-source loaders.
+After merging an overlay with discovered server defaults, the resolved internal `ServerConfigEntrySchema` requires `mcVersion` and either `loader` or `sources`; `port` defaults to `null` and `hidden` defaults to `false`. A present overlay `loader` overrides inherited source loaders, including every slice of a multi-source discovered server, while explicit overlay `sources` replaces the discovered source list including its per-source loaders. The resolved display name comes from locale `servers.json` keyed by server `id` (client-side helper `getServerDisplayName`; fallback chain owned by [SPEC-0001 §3.4](./SPEC-0001-nff-mod-list.md)).
 
 ### 2.1 `ISG 1.3` Migration Example
 
-The current Host exporter scans both `mods/` and `plugins/` into one `raw/ISG1.3.json` snapshot whose items carry `kind: "mod"` or `kind: "plugin"`; keep the overlay minimal and let the Worker derive the Forge + Paper loader slices:
+The current Host exporter scans both `mods/` and `plugins/` into one `raw/ISG1.3.json` snapshot whose items carry `kind: "mod"` or `kind: "plugin"`; keep the overlay minimal and let the Worker derive the Forge + Paper loader slices (localized names `ISG 1.3` live in `src/i18n/locales/<locale>/servers.json` under key `ISG1.3`):
 
 ```jsonc
 {
   "id": "ISG1.3",
-  "name": "ISG 1.3",
   "mcVersion": "1.16.5",
   "port": null,
   "hidden": false
@@ -111,6 +109,7 @@ export const ServerCatalogSchema = z.object({
 });
 ```
 
+- `ServerCatalog.name` stays a fallback display string (derived from discovery/id when no locale entry exists); display-name resolution from locale `servers.json` keyed by server `id` is owned by [SPEC-0001 §3.4](./SPEC-0001-nff-mod-list.md), so server overlays no longer carry `name`.
 - `ServerCatalog.loader` stays a human-readable string (for hybrid servers, joined from unique `loaders` in declared order as `"Forge + Paper"`).
 - `ServerCatalog.loaders` provides structured loader slices (`[{ kind: "mod", name: "Forge" }, { kind: "plugin", name: "Paper" }]`). When `loaders` is absent on legacy payloads, the frontend derives `[{ kind: "mod", name: server.loader }]`.
 - A server is treated as a **Hybrid Server** in the UI when `loaders` contains both `"mod"` and `"plugin"` slices (or when `mods` contains both `"mod"` and `"plugin"` items).
@@ -215,6 +214,7 @@ Whenever a Hybrid Server's runtime kinds require color differentiation:
   - Single-loader `servers.jsonc` entries normalize identically to before.
   - Multi-source `ISG1.3` composition merges `ISG1.3-mods` + `ISG1.3-plugins`, tolerates one missing source, assigns unique IDs, defaults plugin `side` to `server_only`, and uses plugin URLs.
   - A single mixed raw inventory `raw/<id>.json` with per-item `kind` tags derives `mod` and `plugin` slices with per-kind loaders, filters items into the matching slices without duplication, and ignores stale legacy `<id>-mods`/`<id>-plugins` objects when the tagged single inventory exists.
+  - Server display names resolve from locale `servers.json` keyed by server `id` (for example `ISG1.3` -> `ISG 1.3`) per [SPEC-0001 §3.4](./SPEC-0001-nff-mod-list.md); `ServerConfigOverrideSchema` no longer declares a `name` field, and migrated `data/servers.jsonc` entries omit it.
 - **UI & Visual verification:**
   - Sidebar displays one `ISG 1.3` row (`Forge + Paper · 1.16.5`) with neutral colors at rest and smooth blue/purple transition on hover, focus, or active selection.
   - Header badges `Forge` and `Paper` share identical neutral `secondary` styling, distinct from `MC 1.16.5` (`outline`).

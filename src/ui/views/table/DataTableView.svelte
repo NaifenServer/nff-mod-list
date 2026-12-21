@@ -23,7 +23,12 @@
   } from "@tanstack/svelte-table";
   import { onDestroy, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { getModDisplayNames, getServerLoaders } from "../../../domain/catalog.js";
+  import { getServerLoaders } from "../../../domain/catalog.js";
+  import {
+    getModDisplayNames,
+    getServerDisplayName,
+    hasModLocalizedZhName,
+  } from "../../../domain/localize.js";
   import { type ModItem, SIDE_FACET_ORDER, type SideTag } from "../../../domain/schema.js";
   import { t, translateSideTag } from "../../../i18n/index.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
@@ -449,7 +454,7 @@
                 >
                   {names.primary}
                 </span>
-                {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
+                {#if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
                   <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                     {t(locale, "mod.missingZhBadge")}
                   </Badge>
@@ -630,7 +635,9 @@
     <div
       bind:this={gridScrollEl}
       role="region"
-      aria-label={store.activeServer?.name ?? t(locale, "app.title")}
+      aria-label={store.activeServer
+      ? getServerDisplayName(store.activeServer, locale)
+      : t(locale, "app.title")}
       tabindex="0"
       class="min-h-0 flex-1 overflow-auto bg-background"
     >

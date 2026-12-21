@@ -239,6 +239,7 @@
     "mdColModName": "模组名称",
     "mdColVersion": "版本",
     "mdColSide": "端侧",
+    "mdColDescription": "描述",
     "mdColLinks": "平台外链",
     "localOnly": "仅本地"
   },

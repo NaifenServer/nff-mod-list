@@ -6,6 +6,8 @@ status: accepted
 
 Related: [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [SPEC-0001](../spec/SPEC-0001-nff-mod-list.md), [ADR-0001](./ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md)
 
+Partially superseded by [ADR-0007](./ADR-0007-locale-catalog-split-and-external-mod-text-import.md): display text moved out of `data/*.jsonc` into Locale Catalogs, and `data/servers.jsonc` no longer owns server display names; the R2 cache layering, override precedence, and zero-API-call rebuild decisions remain in effect.
+
 Compose the read-only Published Catalog in R2 from three ordered layers — (1) auto-enriched Modrinth/CurseForge hash cache, (2) pre-built sharded Community Index (`index/zh-mcmod/{bucket}.json`), and (3) Git-tracked JSONC configuration (`data/servers.jsonc` and `data/overrides.jsonc`) published by CI — where human-authored overrides always win over automatic enrichment and trigger a zero-API-call catalog rebuild (`POST /api/rebuild`). Lock Side Requirement resolution to `Mod Override` > `Modrinth (client_side + server_side)` > `JAR manifest hints` > `未知端侧`.
 
 ## Considered Options

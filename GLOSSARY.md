@@ -1,6 +1,6 @@
 # nff-mod-list
 
-A multi-server Minecraft mod directory displaying all installed mods across hosted servers with bilingual (`zh-CN` primary, English secondary) names, side requirements, and quick-jump external links.
+A multi-server Minecraft mod directory displaying all installed mods across hosted servers with locale-first display names (`en` base, `zh-CN` Crowdin translation), side requirements, and quick-jump external links.
 
 ## Language
 
@@ -10,7 +10,7 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Host**: The Windows Server machine running one or more managed Minecraft servers. _Avoid_: Server (when referring to the physical or OS machine), box
 
-**Mod**: A distinct Minecraft modification identified across servers, carrying canonical bilingual display names (`zh-CN` primary, English secondary), metadata, and external catalog links. _Avoid_: Plugin (unless explicitly referring to server-only plugin platforms), jar
+**Mod**: A distinct Minecraft modification identified across servers, with display names and descriptions resolved from Locale Catalogs (`en` base, `zh-CN` Crowdin translation) and fallback Published Catalog metadata, plus side requirements and external catalog links. _Avoid_: Plugin (unless explicitly referring to server-only plugin platforms), jar
 
 **Plugin**: A server-side extension installed on a plugin platform (such as Paper, Spigot, or Bukkit) that runs exclusively on the Server and never requires client installation. _Avoid_: Server mod, addon, jar
 
@@ -20,11 +20,13 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Raw Inventory**: The minimal snapshot of installed `.jar` files collected from one server folder on the Host before external metadata lookup. _Avoid_: Dump, export
 
-**Enrichment**: The off-host process of resolving a Raw Inventory into bilingual names, icons, descriptions, categories, Side Requirements, and external links (Modrinth, CurseForge, mcmod.cn). _Avoid_: Scraping, sync
+**Enrichment**: The off-host process of resolving a Raw Inventory into icons, categories, Side Requirements, and external links (Modrinth, CurseForge, mcmod.cn) plus fallback display names and descriptions; Locale Catalogs override display text when present. _Avoid_: Scraping, sync
 
 **Published Catalog**: The enriched, read-only multi-server mod dataset served to the web UI. _Avoid_: Database, manifest
 
-**Mod Override**: A human-authored record specifying canonical names, description, icon, categories, Side Requirement, or external links for a Mod, taking precedence over automatic Enrichment. _Avoid_: Patch, hotfix
+**Mod Override**: A human-authored record in `data/overrides.jsonc` specifying icon, categories, Side Requirement, or external links for a Mod, taking precedence over automatic Enrichment; it does not own display names or descriptions. _Avoid_: Patch, hotfix
+
+**Locale Catalog**: Crowdin-editable per-locale JSON files at `src/i18n/locales/<locale>/{ui,servers,mods}.json` owning static UI strings, Server display names (keyed by server id), and Mod display names/descriptions (keyed by modId for `en` and `zh-CN`); client-side fallback order is owned by `docs/spec/SPEC-0001-nff-mod-list.md` §3.4. _Avoid_: Translation table, dictionary dump
 
 **Community Index**: A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping. _Avoid_: Scraper cache, dump
 

@@ -1,6 +1,10 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
-  import { getModDisplayNames } from "../../../domain/catalog.js";
+  import {
+    getModDisplayNames,
+    getModLocalizedDescription,
+    hasModLocalizedZhName,
+  } from "../../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
   import ModIcon from "../../components/ModIcon.svelte";
@@ -35,6 +39,7 @@
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
+  const description = $derived(getModLocalizedDescription(mod, locale));
 
   function handleRowClick(event: MouseEvent): void {
     if ((event.target as HTMLElement | null)?.closest("a, button")) return;
@@ -84,7 +89,7 @@
               {#if settings.showSecondaryName && names.secondary}
                 <span class="text-xs text-muted-foreground">{names.secondary}</span>
               {/if}
-              {#if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
+              {#if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
                 <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                   {t(locale, "mod.missingZhBadge")}
                 </Badge>
@@ -106,11 +111,11 @@
               <p
                 class={[
                   "max-w-[70ch] text-xs leading-relaxed",
-                  mod.description ? "text-foreground/90" : "text-muted-foreground",
+                  description ? "text-foreground/90" : "text-muted-foreground",
                   settings.descriptionLines === "1-line" ? "line-clamp-1" : "",
                 ].join(" ")}
               >
-                {mod.description ?? t(locale, "table.noDescription")}
+                {description ?? t(locale, "table.noDescription")}
               </p>
             {/if}
 

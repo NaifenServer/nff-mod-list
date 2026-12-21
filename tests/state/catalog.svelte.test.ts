@@ -81,6 +81,23 @@ describe("catalog store terminology migration", () => {
     expect(storage.getItem("nff-view")).toBeNull();
   });
 
+  it("uses localized server display names in the document title", () => {
+    vi.stubGlobal("document", { title: "" });
+
+    const store = createCatalogStore();
+    store.syncDocumentTitle("en", {
+      id: "ISG1.3",
+      name: "stale-server-name",
+      loader: "Forge",
+      mcVersion: "1.16.5",
+      port: null,
+      lastSyncedAt: "2026-12-20T00:00:00.000Z",
+      mods: [],
+    });
+
+    expect(document.title).toBe("ISG 1.3 | NFF Mod Directory");
+  });
+
   it("exports server mods in the caller-supplied override order", async () => {
     const makeMod = (id: string, nameEn: string): ModItem => ({
       id,

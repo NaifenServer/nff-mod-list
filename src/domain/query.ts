@@ -1,5 +1,10 @@
 import { DEFAULT_LOCALE, translateCategory, translateSideTag } from "../i18n/index.js";
 import {
+  getModDisplayNames,
+  getModLocalizedDescription,
+  getServerDisplayName,
+} from "./localize.js";
+import {
   type ActiveSortField,
   CANONICAL_CATEGORY_KEYS,
   COMMAND_CATEGORY_ORDER,
@@ -605,21 +610,44 @@ export function parseSearchQuery(input: string): QueryNode | null {
   return parseQueryPlan(input).filter;
 }
 
+export function getServerNameCandidates(
+  server: Pick<ServerCatalog, "id" | "name">,
+  locale: Locale = DEFAULT_LOCALE,
+): string[] {
+  return [getServerDisplayName(server, locale), server.id];
+}
+
+export function getServerSearchCandidates(
+  server: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">,
+  locale: Locale = DEFAULT_LOCALE,
+): string[] {
+  return [...getServerNameCandidates(server, locale), server.loader, server.mcVersion];
+}
+
+export function getModSearchCandidates(
+  mod: Pick<ModItem, "modId" | "nameEn" | "nameZh" | "description" | "filename" | "categories">,
+  locale: Locale = DEFAULT_LOCALE,
+): string[] {
+  const names = getModDisplayNames(mod, locale);
+  return [
+    names.primary,
+    names.secondary ?? "",
+    getModLocalizedDescription(mod, locale) ?? "",
+    mod.modId,
+    mod.filename,
+    ...mod.categories.flatMap((category) => [
+      category,
+      normalizeCategoryKey(category),
+      translateCategory(category, locale),
+    ]),
+  ];
+}
+
 function matchesText(mod: ModItem, qRaw: string, locale: Locale): boolean {
   const q = qRaw.trim().toLowerCase();
   if (!q) return true;
-  return (
-    (mod.nameZh?.toLowerCase().includes(q) ?? false) ||
-    mod.nameEn.toLowerCase().includes(q) ||
-    mod.modId.toLowerCase().includes(q) ||
-    mod.filename.toLowerCase().includes(q) ||
-    (mod.description?.toLowerCase().includes(q) ?? false) ||
-    mod.categories.some(
-      (c) =>
-        c.toLowerCase().includes(q) ||
-        normalizeCategoryKey(c).toLowerCase().includes(q) ||
-        translateCategory(c, locale).toLowerCase().includes(q),
-    )
+  return getModSearchCandidates(mod, locale).some((candidate) =>
+    candidate.toLowerCase().includes(q),
   );
 }
 
@@ -695,9 +723,9 @@ export function matchesModQuery(
         case "server": {
           const q = node.value.trim().toLowerCase();
           if (context?.server) {
-            const matchesServer =
-              context.server.id.toLowerCase().includes(q) ||
-              context.server.name.toLowerCase().includes(q);
+            const matchesServer = getServerNameCandidates(context.server, locale).some(
+              (candidate) => candidate.toLowerCase().includes(q),
+            );
             if (matchesServer) return true;
           }
           if (resolveSideAlias(node.value) !== null) {
@@ -713,23 +741,28 @@ export function matchesModQuery(
 export function extractServerTargetsFromQuery(
   node: QueryNode,
   servers: readonly ServerCatalog[],
+  locale: Locale = DEFAULT_LOCALE,
 ): ServerCatalog[] {
   const matchedIds = new Set<string>();
+  const namesById = new Map(
+    servers.map((server) => [
+      server.id,
+      getServerNameCandidates(server, locale).map((name) => name.toLowerCase()),
+    ]),
+  );
 
   function visit(cur: QueryNode): void {
     if (cur.type === "field" && cur.field === "server") {
       const q = cur.value.trim().toLowerCase();
       if (!q) return;
-      const exact = servers.find(
-        (srv) => srv.id.toLowerCase() === q || srv.name.toLowerCase() === q,
-      );
+      const exact = servers.find((srv) => namesById.get(srv.id)?.includes(q));
       if (exact) {
         matchedIds.add(exact.id);
         return;
       }
       if (resolveSideAlias(cur.value) === null) {
-        const partial = servers.filter(
-          (srv) => srv.id.toLowerCase().includes(q) || srv.name.toLowerCase().includes(q),
+        const partial = servers.filter((srv) =>
+          namesById.get(srv.id)?.some((name) => name.includes(q)),
         );
         if (partial.length === 1) {
           matchedIds.add(partial[0].id);

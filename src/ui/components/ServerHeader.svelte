@@ -2,6 +2,7 @@
   import { Check, Copy } from "@lucide/svelte";
   import { onDestroy } from "svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
+  import { getServerDisplayName } from "../../domain/localize.js";
   import type { Locale, ServerCatalog } from "../../domain/schema.js";
   import { t, tp } from "../../i18n/index.js";
   import { formatSyncTime } from "../../state/catalog.svelte.js";
@@ -94,7 +95,7 @@
             condensed ? "text-base" : "text-lg",
           ].join(" ")}
         >
-          {server.name}
+          {getServerDisplayName(server, locale)}
         </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary">
