@@ -290,22 +290,34 @@
 {#snippet translatedDescContent()}{
     t(store.locale, "settings.translatedDescHelp")
   }{#if store.settings.translatedDesc === "hover"}{
-      t(store.locale, "settings.translatedDescLockPrefix")
-    }<button
-      type="button"
-      aria-pressed={translatedDescLocked}
-      aria-label={t(store.locale, translatedDescLocked ? "settings.translatedDescUnlockLabel" : "settings.translatedDescLockLabel")}
-      class={[
-        "inline-flex cursor-pointer items-center align-middle transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
+      t(
+        store.locale,
         translatedDescLocked
-          ? "text-sky-700 dark:text-sky-300"
-          : "text-muted-foreground hover:text-foreground",
-      ].join(" ")}
-      onclick={() => (translatedDescLocked = !translatedDescLocked)}
-    >
-      <Bot class="size-4" aria-hidden="true" />
-    </button>{
-      t(store.locale, translatedDescLocked ? "settings.translatedDescUnlockSuffix" : "settings.translatedDescLockSuffix")
+          ? "settings.translatedDescUnlockPrefix"
+          : "settings.translatedDescLockPrefix",
+      )
+    }<span class="relative mx-1 inline-block h-0 w-4 align-middle">
+      <button
+        type="button"
+        aria-pressed={translatedDescLocked}
+        aria-label={t(store.locale, translatedDescLocked ? "settings.translatedDescUnlockLabel" : "settings.translatedDescLockLabel")}
+        class={[
+          "absolute top-1/2 left-0 inline-flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
+          translatedDescLocked
+            ? "text-sky-700 dark:text-sky-300"
+            : "text-muted-foreground hover:text-foreground",
+        ].join(" ")}
+        onclick={() => (translatedDescLocked = !translatedDescLocked)}
+      >
+        <Bot class="size-4" aria-hidden="true" />
+      </button>
+    </span>{
+      t(
+        store.locale,
+        translatedDescLocked
+          ? "settings.translatedDescUnlockSuffix"
+          : "settings.translatedDescLockSuffix",
+      )
     }{/if}{/snippet}
 
 {#snippet modDisplayNamingControls(compact: boolean)}
