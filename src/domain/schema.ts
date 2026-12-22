@@ -648,7 +648,7 @@ export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySche
 export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
 export type MotionMode = z.infer<typeof MotionModeSchema>;
 
-export const TranslatedDescModeSchema = z.enum(["off", "hover"]);
+export const TranslatedDescModeSchema = z.enum(["off", "hover", "always"]);
 export type TranslatedDescMode = z.infer<typeof TranslatedDescModeSchema>;
 
 export const UserSettingsSchema = z.object({

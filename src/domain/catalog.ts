@@ -57,31 +57,26 @@ export function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
   return collator;
 }
 
+export interface ModDescriptionDisplay {
+  original: string;
+  translated: string | null;
+  defaultToTranslated: boolean;
+}
 export function getModDescriptionDisplay(
   mod: Pick<ModItem, "description" | "translatedDescription">,
   locale: Locale = DEFAULT_LOCALE,
   mode: TranslatedDescMode = "hover",
-):
-  | {
-      text: string;
-      tooltip: string;
-      machineTranslated: true;
-    }
-  | {
-      text: string;
-      tooltip: null;
-      machineTranslated: false;
-    }
-  | null {
+): ModDescriptionDisplay | null {
   if (!mod.description) return null;
-  if (locale === "zh-CN" && mode === "hover" && mod.translatedDescription) {
-    return {
-      text: mod.description,
-      tooltip: mod.translatedDescription,
-      machineTranslated: true,
-    };
-  }
-  return { text: mod.description, tooltip: null, machineTranslated: false };
+  const translated =
+    locale === "zh-CN" && mode !== "off" && mod.translatedDescription
+      ? mod.translatedDescription
+      : null;
+  return {
+    original: mod.description,
+    translated,
+    defaultToTranslated: mode === "always" && translated !== null,
+  };
 }
 /** Strip // and /* *\/ JSONC comments while preserving string literals such as https:// URLs. */
 export function stripJsoncComments(source: string): string {

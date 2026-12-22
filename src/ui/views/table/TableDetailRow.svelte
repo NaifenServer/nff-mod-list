@@ -113,13 +113,13 @@
                 class={[
                   "max-w-[70ch] text-xs leading-relaxed",
                   description ? "text-foreground/90" : "text-muted-foreground",
-                  settings.descriptionLines === "1-line" ? "line-clamp-1" : "",
                 ].join(" ")}
               >
                 <ModDescription
                   mod={mod}
                   {locale}
                   mode={settings.translatedDesc}
+                  lines={settings.descriptionLines === "1-line" ? 1 : undefined}
                   fallback={t(locale, "table.noDescription")}
                 />
               </p>

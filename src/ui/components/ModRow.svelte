@@ -74,13 +74,13 @@
       </div>
 
       {#if settings.descriptionLines !== "hidden" && description}
-        <p
-          class={[
-            "max-w-[70ch] text-xs text-muted-foreground",
-            settings.descriptionLines === "1-line" ? "line-clamp-1" : "line-clamp-2",
-          ].join(" ")}
-        >
-          <ModDescription mod={mod} {locale} mode={settings.translatedDesc} />
+        <p class="max-w-[70ch] text-xs text-muted-foreground">
+          <ModDescription
+            mod={mod}
+            {locale}
+            mode={settings.translatedDesc}
+            lines={settings.descriptionLines === "1-line" ? 1 : 2}
+          />
         </p>
       {/if}
 

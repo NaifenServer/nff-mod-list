@@ -50,8 +50,14 @@
     "descHidden": "Hidden",
     "translatedDesc": "Translated mod descriptions",
     "translatedDescHelp": "Show machine-translated descriptions.",
+    "translatedDescLockPrefix": " Click ",
+    "translatedDescLockSuffix": " to lock it.",
+    "translatedDescUnlockSuffix": " again to unlock it.",
+    "translatedDescLockLabel": "Lock machine translations",
+    "translatedDescUnlockLabel": "Unlock machine translations",
     "translatedHover": "On hover",
     "translatedOff": "Off",
+    "translatedAlways": "Always",
     "density": "Row density",
     "densityComfortable": "Comfortable",
     "densityCompact": "Compact",
@@ -219,8 +225,7 @@
     "exportColServer": "Server"
   },
   "mod": {
-    "missingZhBadge": "No zh-CN",
-    "machineTranslatedBadge": "MT · MCIM"
+    "missingZhBadge": "No zh-CN"
   },
   "platform": {
     "mcmod": "MCMOD",

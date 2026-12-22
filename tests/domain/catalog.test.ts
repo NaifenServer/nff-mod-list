@@ -266,7 +266,7 @@ describe("filterAndSortMods & export formatting", () => {
     expect(localizedCatSearchEn.map((m) => m.modId)).toEqual(["lithium"]);
   });
 
-  it("selects hover machine translation only in zh-CN when enabled", () => {
+  it("selects machine translation only in zh-CN and exposes replacement metadata", () => {
     const baseMod = sampleMods[0];
     if (!baseMod) throw new Error("missing sample mod");
     const mod: ModItem = {
@@ -275,19 +275,36 @@ describe("filterAndSortMods & export formatting", () => {
       translatedDescription: "查看合成配方",
     };
     expect(getModDescriptionDisplay(mod, "en", "hover")).toEqual({
-      text: "View recipes",
-      tooltip: null,
-      machineTranslated: false,
+      original: "View recipes",
+      translated: null,
+      defaultToTranslated: false,
+    });
+    expect(getModDescriptionDisplay(mod, "en", "always")).toEqual({
+      original: "View recipes",
+      translated: null,
+      defaultToTranslated: false,
     });
     expect(getModDescriptionDisplay(mod, "zh-CN", "hover")).toEqual({
-      text: "View recipes",
-      tooltip: "查看合成配方",
-      machineTranslated: true,
+      original: "View recipes",
+      translated: "查看合成配方",
+      defaultToTranslated: false,
+    });
+    expect(getModDescriptionDisplay(mod, "zh-CN", "always")).toEqual({
+      original: "View recipes",
+      translated: "查看合成配方",
+      defaultToTranslated: true,
     });
     expect(getModDescriptionDisplay(mod, "zh-CN", "off")).toEqual({
-      text: "View recipes",
-      tooltip: null,
-      machineTranslated: false,
+      original: "View recipes",
+      translated: null,
+      defaultToTranslated: false,
+    });
+    expect(
+      getModDescriptionDisplay({ ...mod, translatedDescription: null }, "zh-CN", "always"),
+    ).toEqual({
+      original: "View recipes",
+      translated: null,
+      defaultToTranslated: false,
     });
     expect(getModDescriptionDisplay({ ...mod, description: null }, "zh-CN", "hover")).toBeNull();
   });
