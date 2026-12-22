@@ -7,6 +7,7 @@
   } from "../../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
+  import ModDescription from "../../components/ModDescription.svelte";
   import ModIcon from "../../components/ModIcon.svelte";
   import PlatformLinks from "../../components/PlatformLinks.svelte";
   import SideBadge from "../../components/SideBadge.svelte";
@@ -115,7 +116,12 @@
                   settings.descriptionLines === "1-line" ? "line-clamp-1" : "",
                 ].join(" ")}
               >
-                {description ?? t(locale, "table.noDescription")}
+                <ModDescription
+                  mod={mod}
+                  {locale}
+                  mode={settings.translatedDesc}
+                  fallback={t(locale, "table.noDescription")}
+                />
               </p>
             {/if}
 

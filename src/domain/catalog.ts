@@ -20,6 +20,7 @@ import {
 import {
   CATEGORY_SLUG_TO_KEY,
   type CachedModRecord,
+  type CachedTranslation,
   type CommunityIndexEntry,
   type EntryKind,
   type Locale,
@@ -38,6 +39,7 @@ import {
   type SideTag,
   type SortDir,
   type SortField,
+  type TranslatedDescMode,
 } from "./schema.js";
 import { getSideTags, resolveSideRequirement } from "./side.js";
 
@@ -55,6 +57,32 @@ export function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
   return collator;
 }
 
+export function getModDescriptionDisplay(
+  mod: Pick<ModItem, "description" | "translatedDescription">,
+  locale: Locale = DEFAULT_LOCALE,
+  mode: TranslatedDescMode = "hover",
+):
+  | {
+      text: string;
+      tooltip: string;
+      machineTranslated: true;
+    }
+  | {
+      text: string;
+      tooltip: null;
+      machineTranslated: false;
+    }
+  | null {
+  if (!mod.description) return null;
+  if (locale === "zh-CN" && mode === "hover" && mod.translatedDescription) {
+    return {
+      text: mod.description,
+      tooltip: mod.translatedDescription,
+      machineTranslated: true,
+    };
+  }
+  return { text: mod.description, tooltip: null, machineTranslated: false };
+}
 /** Strip // and /* *\/ JSONC comments while preserving string literals such as https:// URLs. */
 export function stripJsoncComments(source: string): string {
   let out = "";
@@ -554,6 +582,21 @@ export function formatExportMarkdown(
   return `${header}\n${lines.join("\n")}\n`;
 }
 
+export function normalizeDescription(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+export function isValidatedTranslation(
+  translation: CachedTranslation | null | undefined,
+  currentDescription: string,
+): translation is CachedTranslation {
+  if (!translation) return false;
+  return (
+    normalizeDescription(translation.original) === normalizeDescription(currentDescription) &&
+    normalizeDescription(translation.translated).length > 0
+  );
+}
+
 export interface SourceInventoryInput {
   source: ServerSource;
   rawInventory: RawInventoryRequest;
@@ -629,7 +672,12 @@ export function mergeServerCatalog(input: {
         cached?.curseforge?.summary ??
         raw.jarMeta?.description ??
         null;
-      const description = rawDescription ? rawDescription.replace(/\s+/g, " ").trim() : null;
+      const description = rawDescription ? normalizeDescription(rawDescription) : null;
+      const cachedTranslation = cached?.translation;
+      const translatedDescription =
+        description && isValidatedTranslation(cachedTranslation, description)
+          ? normalizeDescription(cachedTranslation.translated)
+          : null;
 
       const mrUrl =
         override?.links?.modrinth !== undefined
@@ -677,6 +725,7 @@ export function mergeServerCatalog(input: {
         sideDetail: detail,
         iconUrl,
         description: description || null,
+        translatedDescription,
         categories,
         links: {
           modrinth: mrUrl,

@@ -28,6 +28,8 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Locale Catalog**: Crowdin-editable per-locale JSON files at `src/i18n/locales/<locale>/{ui,servers,mods}.json` owning static UI strings, Server display names (keyed by server id), and Mod display names/descriptions (keyed by modId for `en` and `zh-CN`); client-side fallback order is owned by `docs/spec/SPEC-0001-nff-mod-list.md` §3.4. _Avoid_: Translation table, dictionary dump
 
+**Machine Translation**: An optional Simplified Chinese Mod description supplied by MCIM and validated against the original English description. _Avoid_: Human translation, localized description
+
 **Community Index**: A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping. _Avoid_: Scraper cache, dump
 
 **View**: A registered full-page presentation identified by a `PageView` id in `PAGE_VIEWS` (`src/ui/views/registry.ts`) and selected in Settings. _Avoid_: Layout, page layout (retired as View identifiers; reserve layout for visual arrangement)

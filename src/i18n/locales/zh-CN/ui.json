@@ -51,6 +51,7 @@
     "translatedDesc": "机翻模组简介",
     "translatedDescHelp": "显示机器翻译的模组简介。",
     "translatedHover": "光标悬停时",
+    "translatedOff": "关闭",
     "density": "行高",
     "densityComfortable": "宽松",
     "densityCompact": "紧凑",
@@ -218,7 +219,8 @@
     "exportColServer": "服务器"
   },
   "mod": {
-    "missingZhBadge": "无中文名"
+    "missingZhBadge": "无中文名",
+    "machineTranslatedBadge": "机翻 · MCIM"
   },
   "platform": {
     "mcmod": "MC百科",

@@ -51,6 +51,7 @@
     "translatedDesc": "Translated mod descriptions",
     "translatedDescHelp": "Show machine-translated descriptions.",
     "translatedHover": "On hover",
+    "translatedOff": "Off",
     "density": "Row density",
     "densityComfortable": "Comfortable",
     "densityCompact": "Compact",
@@ -218,7 +219,8 @@
     "exportColServer": "Server"
   },
   "mod": {
-    "missingZhBadge": "No zh-CN"
+    "missingZhBadge": "No zh-CN",
+    "machineTranslatedBadge": "MT · MCIM"
   },
   "platform": {
     "mcmod": "MCMOD",

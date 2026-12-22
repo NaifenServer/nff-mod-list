@@ -8,6 +8,7 @@
   import { t, translateCategory } from "../../i18n/index.js";
   import { Badge, badgeVariants } from "../shadcn/badge/index.js";
   import { getModDisplaySettings } from "../shared/modDisplaySettings.js";
+  import ModDescription from "./ModDescription.svelte";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
@@ -79,7 +80,7 @@
             settings.descriptionLines === "1-line" ? "line-clamp-1" : "line-clamp-2",
           ].join(" ")}
         >
-          {description}
+          <ModDescription mod={mod} {locale} mode={settings.translatedDesc} />
         </p>
       {/if}
 

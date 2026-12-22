@@ -39,6 +39,15 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     ).toBe(true);
   });
 
+  it("defaults translated description hover mode on and preserves explicit off", () => {
+    expect(DEFAULT_USER_SETTINGS.translatedDesc).toBe("hover");
+    expect(parseStoredUserSettings("{}").translatedDesc).toBe("hover");
+    expect(parseStoredUserSettings(JSON.stringify({ translatedDesc: "off" })).translatedDesc).toBe(
+      "off",
+    );
+    expect(UserSettingsSchema.safeParse({ translatedDesc: "always" }).success).toBe(false);
+  });
+
   it("falls back to defaults when an enum field has an invalid value", () => {
     expect(parseStoredUserSettings(JSON.stringify({ listDensity: "ultra-tiny" }))).toEqual(
       DEFAULT_USER_SETTINGS,

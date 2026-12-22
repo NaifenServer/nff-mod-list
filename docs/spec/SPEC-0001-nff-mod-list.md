@@ -1,6 +1,6 @@
 # SPEC-0001: nff-mod-list Multi-Server Mod Directory
 
-**Status:** Ready for Implementation **Related:** [GLOSSARY.md](../../GLOSSARY.md), [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [ADR-0001](../adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](../adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md), [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md)
+**Status:** Ready for Implementation **Related:** [GLOSSARY.md](../../GLOSSARY.md), [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [ADR-0001](../adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](../adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md), [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md), [ADR-0008](../adr/ADR-0008-uncached-sync-batch-ceiling-100.md)
 
 ---
 
@@ -16,7 +16,7 @@
 - Per-locale catalog files (`ui.json`, `servers.json`, `mods.json` under `en` and `zh-CN`) owning static UI copy, Server display names keyed by server id, and Mod names/descriptions keyed by modId ([ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md)).
 - Dispatch-only external mod text import workflow for refreshing `en/mods.json` and prefilling missing `zh-CN` mod names ([ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md); commands in `AGENTS.md` §5).
 - Pre-compiled sharded Community Index in R2 (`index/zh-mcmod/*.json`) for zero-scraping `zh-CN` names and `mcmod.cn` links as catalog fallbacks.
-- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and a settings modal centralizing theme (`auto` default), view, and interface language.
+- Svelte 5 + vendored shadcn-svelte frontend (Variant B layout): persistent left sidebar, server header with 1-click port copy, search/sort/filter, side badges (`服务端`, `客户端`, `未知端侧`, with `both_required` rendering both `服务端` and `客户端` badges), 3 quick-jump links (`Modrinth`, `CurseForge`, `MC百科`) with search-URL fallbacks, `导出文本` / `导出Markdown` downloads, and a settings modal centralizing theme (`auto` default), view, interface language, and machine-translated description display (`translatedDesc`: `hover` default / `off`). In `zh-CN`, a machine-translated description shows the original inline with a `机翻 · MCIM` badge and translated tooltip on hover/focus; under `hover: none`, the translation renders inline instead. Text is labeled as MCIM machine translation, never presented as human-authored copy.
 
 ### 1.2 Out of Scope / Deferred
 
@@ -32,7 +32,7 @@
 flowchart LR
     Host["Windows Server Host\nmc-mod-metadata-exporter.exe (Task Scheduler)"] -->|POST /api/sync (Bearer)| Worker["Cloudflare Worker (Free Plan)\nSPA ASSETS + Sync + Catalog API"]
     Worker <-->|Read/Write| R2["Cloudflare R2\nraw/ · cache/ · index/ · config/ · published/"]
-    Worker -->|Batched <= 50 uncached| Upstream["Modrinth API v2\nCurseForge API v1\nMCIM (optional)"]
+    Worker -->|Batched <= 100 uncached| Upstream["Modrinth API v2\nCurseForge API v1\nMCIM (optional)"]
     Repo["GitHub Repo\ndata/servers.jsonc\ndata/overrides.jsonc\nsrc/i18n/locales/<locale>/*.json"] -->|data/*.jsonc push -> R2 config/ + POST /api/rebuild| Worker
     Repo -->|Locale catalog changes -> SPA bundle deploy| Worker
     Crowdin["Crowdin / Import Workflow\nPRs from l10n_main or dispatch"] -->|Locale PRs| Repo
@@ -45,7 +45,7 @@ flowchart LR
 | Key Pattern | Owner | Purpose |
 | --- | --- | --- |
 | `raw/<serverId>.json` | Worker (`POST /api/sync`) | Latest `RawInventory` snapshot and `inventoryHash` per server. |
-| `cache/mods/<sha512>.json` | Worker (`POST /api/sync`) | Immutable per-file enrichment cache (Modrinth/CurseForge/MCIM fields). |
+| `cache/mods/index.json` | Worker (`POST /api/sync`) | Shared per-SHA-512 enrichment cache (Modrinth/CurseForge metadata + validated MCIM translations). |
 | `index/zh-mcmod/<bucket>.json` | GitHub Actions | 16–32 hex/alpha-sharded Community Index (`modId`/`slug` -> `nameZh`, `mcmodId`, `cfSlug`). |
 | `config/servers.json` | GitHub Actions | Optional stripped server overlay compiled from `data/servers.jsonc` (ids, loaders, versions, ports, hidden, sources; no display names). |
 | `config/overrides.json` | GitHub Actions | Stripped mod overlay compiled from `data/overrides.jsonc` (side, categories, links, icon; no display names/descriptions). |
@@ -84,7 +84,9 @@ export const RawInventoryRequestSchema = z.object({
   serverId: z.string().min(1),
   inventoryHash: z.string().min(16), // SHA-256 over sorted (kind, filename, sha512) triples
   scannedAt: z.string().datetime(),
+  translationVersion: z.number().int().optional(), // set to 1 only after every mod's MCIM check completed
   mods: z.array(RawModFileSchema),
+  enrichmentIncomplete: z.boolean().optional(),
 });
 ```
 
@@ -168,6 +170,7 @@ export const ModItemSchema = z.object({
   sideDetail: z.string(),
   iconUrl: z.string().url().nullable(),
   description: z.string().nullable(),
+  translatedDescription: z.string().nullable().optional(),
   categories: z.array(z.string()),
   links: z.object({
     modrinth: z.string().url().nullable(),
@@ -235,13 +238,13 @@ export const PublishedCatalogSchema = z.object({
 
 ### 5.2 Workers Free Plan Budget & Chunking
 
-- **Unchanged inventory fast path:** Compare `request.inventoryHash` against `raw/<serverId>.json`. If equal, return `200 { status: "unchanged" }` (1 R2 read, 0 external calls, `< 2 ms` CPU).
-- **Cold-start / diff chunking:** Identify all `sha512` hashes in `request.mods` missing from `cache/mods/<sha512>.json`. Slice at most **50 uncached mods** per invocation:
-  1. `POST https://api.modrinth.com/v2/version_files` (1 subrequest, custom `User-Agent`).
-  2. `GET https://api.modrinth.com/v2/projects?ids=[...]` for matched project IDs (1 subrequest).
-  3. `POST https://api.curseforge.com/v1/fingerprints/432` for Murmur2 hashes (`x-api-key` secret, 1 subrequest).
-  4. Optional MCIM (`https://mod.mcimirror.top/translate/modrinth` & `/translate/curseforge`) for `zh-CN` descriptions on remaining budget (only if total external subrequests stay `<= 20`, leaving generous margin below Workers Free's 50-subrequest cap).
-- Write newly cached records to R2. If `remaining > 0`, return `202 { status: "partial", processed, remaining }` without publishing incomplete catalog. When `remaining === 0`, write `raw/<serverId>.json`, list R2 `raw/` to discover all server inventories, merge `config/servers.json` as an overlay over discovered servers plus `config/overrides.json`, load only needed `index/zh-mcmod/<bucket>.json` shards, write `published/catalog.json`, and return `200 { status: "updated" }`.
+- **Unchanged inventory fast path:** Compare `request.inventoryHash` against `raw/<serverId>.json`. If equal, `enrichmentIncomplete` is false, and `translationVersion === 1`, return `200 { status: "unchanged" }` (1 R2 read, 0 external calls, `< 2 ms` CPU). A missing `translationVersion` retries incomplete or unvalidated MCIM translations.
+- **Cold-start / diff chunking:** Identify all `sha512` hashes in `request.mods` missing from `cache/mods/index.json`. Slice at most **100 uncached mods** per invocation:
+  1. `POST https://api.modrinth.com/v2/version_files` (1 subrequest per 100 hashes, custom `User-Agent`).
+  2. `GET https://api.modrinth.com/v2/projects?ids=[...]` for matched project IDs (1 subrequest per chunk).
+  3. `POST https://api.curseforge.com/v1/fingerprints/432` for Murmur2 hashes (`x-api-key` secret, 1 subrequest per 50).
+  4. `POST https://mod.mcimirror.top/translate/modrinth` with `{"project_ids":[...]}` and/or `POST https://mod.mcimirror.top/translate/curseforge` with `{"modids":[...]}` (at most 1 each per 100-mod batch; exact `User-Agent: nff-mod-list/0.1.0`). Modrinth project descriptions take precedence; CurseForge summaries are translated only when no Modrinth project exists. Only non-empty `translated` values whose whitespace-normalized `original` equals the current description are cached. MCIM failures are non-blocking: affected records keep `translationChecked: false` and are retried before the inventory fast path accepts them; a previously cached matching translation survives a transient failure.
+- Write newly cached records (`modrinth`, `curseforge`, `translation`, `translationChecked`) to R2. If `remaining > 0`, return `202 { status: "partial", processed, remaining }` without publishing incomplete catalog. When `remaining === 0`, write `raw/<serverId>.json` with `translationVersion: 1` only when every mod has `translationChecked === true`, list R2 `raw/` to discover all server inventories, merge `config/servers.json` as an overlay over discovered servers plus `config/overrides.json`, load only needed `index/zh-mcmod/<bucket>.json` shards, write `published/catalog.json`, and return `200 { status: "updated" }`. `/api/rebuild` makes zero external requests and only composes cached translation fields.
 
 ### 5.3 Precedence & Classification Rules
 
@@ -254,7 +257,7 @@ export const PublishedCatalogSchema = z.object({
      - `client=required` & `server=unsupported` -> `client_only` (`客户端`)
    - `JAR manifest hint` (`fabric.mod.json` `environment`, `mods.toml` `displayTest` / `clientSideOnly`, `plugin.yml`)
    - Fallback -> `unknown` (`未知端侧`)
-2. **Field merge order:** Display names/descriptions resolve client-side from locale catalogs first (fallback contract in §3.4). For metadata fields, `Mod Override` > `R2 Cache (Modrinth / CurseForge / MCIM)` + `Community Index (nameZh, mcmodId)` > `JAR manifest` > `filename`; `Community Index` `nameZh` remains a fallback behind locale catalogs.
+2. **Field merge order:** Display names/descriptions resolve client-side from locale catalogs first (fallback contract in §3.4). For metadata fields, `Mod Override` > `R2 Cache (Modrinth / CurseForge / validated MCIM translation)` + `Community Index (nameZh, mcmodId)` > `JAR manifest` > `filename`; `Community Index` `nameZh` remains a fallback behind locale catalogs.
 3. **Quick-jump links & search fallbacks:** When a direct link is missing (`null`), UI opens:
    - Modrinth: `https://modrinth.com/mods?q=<encodeURIComponent(resolved en name)>`
    - CurseForge: `https://www.curseforge.com/minecraft/search?search=<encodeURIComponent(resolved en name)>`
@@ -289,7 +292,7 @@ Implemented in [App.svelte](../../src/App.svelte), [Sidebar.svelte](../../src/ui
 3. **Search, Sort & Rich Mod List:**
    - Search matches resolved locale display names (primary and secondary), `modId`, `filename`, resolved description, and `categories`.
    - Sort toggles by `名称` (`zh-Hans-CN` collator over resolved display name) and `端侧`.
-   - Each row renders: `40px` icon (with monogram fallback), active-locale resolved primary name (§3.4 fallback + `缺中文名` muted badge when no `zh-CN` name exists), secondary display name when it differs, monospace `v<version>`, clickable `SideBadge` filter buttons, 1–2 line resolved description, clickable category filter badges, original `.jar` filename, and 3 labeled quick-jump buttons (`Modrinth`, `CurseForge`, `MC百科`) styled solid on cached direct links and dashed-muted on search fallbacks. Exports use the same locale-first resolved display names/descriptions.
+   - Each row renders: `40px` icon (with monogram fallback), active-locale resolved primary name (§3.4 fallback + `缺中文名` muted badge when no `zh-CN` name exists), secondary display name when it differs, monospace `v<version>`, clickable `SideBadge` filter buttons, 1–2 line resolved description (MCIM machine-translated tooltip + badge when available in `zh-CN`), clickable category filter badges, original `.jar` filename, and 3 labeled quick-jump buttons (`Modrinth`, `CurseForge`, `MC百科`) styled solid on cached direct links and dashed-muted on search fallbacks. Exports use the same locale-first resolved display names/descriptions.
 4. **Registered Page Views (`PageView`):** `list` (**List View**, default server/filter shell above) and `table` (**Data Table View**, `src/ui/views/table/`) register in `PAGE_VIEWS` and switch in `SettingsModal`; `pixel` remains Coming soon. Data Table View replaces the normal server shell while active filters, sort, and `Mod Display` `UserSettings` still apply, with locale-aware columns (`name`, `secondaryName`), top workbook header (port copy, exports, and native `popover="manual"` column menu), bottom `TableSheetTabs` (including Filter View re-entry when a palette query is active), and bottom `TableStatusBar` (Settings, Command Palette, pluralized counts, and sync time); `TableDetailRow` omits raw `sideDetail`, `modId`, and `loader` metadata. See [DESIGN.md §table](../../DESIGN.md#table--data-table-view-srcuiviewstable) for the locked visual, interaction, and accessibility contract. Filter View (`activeMode === "filter"`) always renders the List View shell regardless of saved `PageView`.
 
 ---
@@ -298,6 +301,6 @@ Implemented in [App.svelte](../../src/App.svelte), [Sidebar.svelte](../../src/ui
 
 1. **Prototype fold-in:** During production implementation, migrate Variant B into `src/ui/` + `src/state/`, remove `PrototypeSwitcher` and `VariantA`/`VariantC` from the main branch (preserving them only on an archival throwaway branch if desired, per `prototype/SKILL.md`).
 2. **Host scanner test (`temp/11.7z`):** Must extract all 10 NeoForge 1.21.1 `.jar` mods accurately (including `[JEI物品管理器]` filename prefix and `neoforge.mods.toml` metadata), compute valid `sha512` + `murmur2`, and silently skip `Photon-Noxy-0.4.49.zip`.
-3. **Worker & enrichment tests:** Verify `inventoryHash` no-op returns in 0 external subrequests; verify 150+ uncached mod cold start chunks into batches `<= 50` mods with `< 20` external subrequests per call; verify `Mod Override` > `Modrinth` > `JAR hint` > `未知端侧` precedence.
+3. **Worker & enrichment tests:** Verify `inventoryHash` no-op returns in 0 external subrequests; verify 150+ uncached mod cold start chunks into batches `<= 100` mods with `< 20` external subrequests per call; verify `Mod Override` > `Modrinth` > `JAR hint` > `未知端侧` precedence.
 4. **Locale catalog tests:** Verify `ui.json` strict `en`/`zh-CN` key and placeholder parity, `servers.json`/`mods.json` shape validation, the `src/domain/localize.ts` fallback chain including missing `zh-CN` entries, and that `pnpm locale:import` refreshes missing/changed `en/mods.json` entries from published catalog values and prefills only missing `zh-CN` `modNames` without overwriting existing `zh-CN` entries.
 5. **UI verification:** Verify light/dark/auto cycling + tooltip, mobile drawer + desktop sidebar, locked 4 side badges, `端口: 25565` copying `"25565"`, `导出文本` / `导出Markdown` downloads, and 0 errors under `pnpm check` + Playwright E2E.

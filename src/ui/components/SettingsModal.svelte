@@ -24,6 +24,7 @@
     type PageView,
     type PlatformLinksVisibility,
     type ThemeMode,
+    type TranslatedDescMode,
   } from "../../domain/schema.js";
   import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
@@ -333,17 +334,30 @@
 
     <SettingsRow
       label={t(store.locale, "settings.translatedDesc")}
-      badge={t(store.locale, "settings.comingSoon")}
       description={t(store.locale, "settings.translatedDescHelp")}
       {compact}
-      dimmed
     >
-      <Select.Root type="single" disabled={true} value="hover">
-        <Select.Trigger size={compact ? "sm" : "default"} class="w-32" disabled>
-          <span>{t(store.locale, "settings.translatedHover")}</span>
+      <Select.Root
+        type="single"
+        value={store.settings.translatedDesc}
+        onValueChange={(v) => store.updateSettings({ translatedDesc: v as TranslatedDescMode })}
+      >
+        <Select.Trigger
+          size={compact ? "sm" : "default"}
+          class="w-32"
+          aria-label={t(store.locale, "settings.translatedDesc")}
+        >
+          <span>
+            {
+              store.settings.translatedDesc === "off"
+              ? t(store.locale, "settings.translatedOff")
+              : t(store.locale, "settings.translatedHover")
+            }
+          </span>
         </Select.Trigger>
         <Select.Content>
           <Select.Item value="hover" label={t(store.locale, "settings.translatedHover")} />
+          <Select.Item value="off" label={t(store.locale, "settings.translatedOff")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>

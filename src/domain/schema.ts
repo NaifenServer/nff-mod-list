@@ -59,6 +59,7 @@ export const ModItemSchema = z.object({
   sideDetail: z.string(),
   iconUrl: z.string().url().nullable(),
   description: z.string().nullable(),
+  translatedDescription: z.string().nullable().optional(),
   categories: z.array(z.string()),
   links: PlatformLinksSchema,
   searchFallbacks: SearchFallbacksSchema,
@@ -473,11 +474,30 @@ export const RawInventoryRequestSchema = z.object({
   serverId: z.string().min(1),
   inventoryHash: z.string().min(16),
   scannedAt: z.string(),
+  translationVersion: z.number().int().optional(),
   mods: z.array(RawModFileSchema),
   enrichmentIncomplete: z.boolean().optional(),
 });
 
 export type RawInventoryRequest = z.infer<typeof RawInventoryRequestSchema>;
+
+export const McimModrinthTranslationSchema = z.object({
+  project_id: z.string().min(1),
+  translated: z.string().trim().min(1),
+  original: z.string().trim().min(1),
+  translated_at: z.string().min(1),
+});
+
+export type McimModrinthTranslation = z.infer<typeof McimModrinthTranslationSchema>;
+
+export const McimCurseForgeTranslationSchema = z.object({
+  modid: z.number().int(),
+  translated: z.string().trim().min(1),
+  original: z.string().trim().min(1),
+  translated_at: z.string().min(1),
+});
+
+export type McimCurseForgeTranslation = z.infer<typeof McimCurseForgeTranslationSchema>;
 
 const ServerConfigFieldsSchema = z.object({
   id: z.string().min(1),
@@ -531,6 +551,14 @@ export const OverridesConfigSchema = z.object({
 
 export type OverridesConfig = z.infer<typeof OverridesConfigSchema>;
 
+export const CachedTranslationSchema = z.object({
+  original: z.string(),
+  translated: z.string(),
+  translatedAt: z.string(),
+});
+
+export type CachedTranslation = z.infer<typeof CachedTranslationSchema>;
+
 export const CachedModRecordSchema = z.object({
   sha512: z.string(),
   murmur2: z.number().int().nonnegative(),
@@ -561,6 +589,8 @@ export const CachedModRecordSchema = z.object({
     .nullable()
     .default(null),
   cfChecked: z.boolean().optional().default(false),
+  translation: CachedTranslationSchema.nullable().optional().default(null),
+  translationChecked: z.boolean().optional().default(false),
   incomplete: z.boolean().optional().default(false),
   cachedAt: z.string(),
 });
@@ -618,12 +648,16 @@ export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySche
 export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
 export type MotionMode = z.infer<typeof MotionModeSchema>;
 
+export const TranslatedDescModeSchema = z.enum(["off", "hover"]);
+export type TranslatedDescMode = z.infer<typeof TranslatedDescModeSchema>;
+
 export const UserSettingsSchema = z.object({
   keyboardShortcuts: z.boolean().default(true),
   motionMode: MotionModeSchema.default("system"),
   showSecondaryName: z.boolean().default(true),
   showMissingZhBadge: z.boolean().default(false),
   descriptionLines: DescriptionLinesSchema.default("2-lines"),
+  translatedDesc: TranslatedDescModeSchema.default("hover"),
   listDensity: ListDensitySchema.default("comfortable"),
   showModIcons: z.boolean().default(true),
   showVersion: z.boolean().default(true),

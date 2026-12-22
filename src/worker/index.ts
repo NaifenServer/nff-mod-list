@@ -100,7 +100,8 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
   if (
     existing &&
     existing.inventoryHash === inventory.inventoryHash &&
-    !existing.enrichmentIncomplete
+    !existing.enrichmentIncomplete &&
+    existing.translationVersion === 1
   ) {
     return jsonResponse({ status: "unchanged", serverId: inventory.serverId }, 200);
   }
@@ -111,14 +112,26 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
   const existingCacheMap = new Map(Object.entries(cacheIndex.records));
 
   const seenSha = new Set<string>();
-  const uncached: typeof inventory.mods = [];
+  const metadataNeeds: typeof inventory.mods = [];
+  const translationNeeds: typeof inventory.mods = [];
   for (const mod of inventory.mods) {
     if (seenSha.has(mod.sha512)) continue;
     seenSha.add(mod.sha512);
-    if (needsModEnrichment(cacheIndex.records[mod.sha512], hasCfKey)) {
-      uncached.push(mod);
+    const cached = cacheIndex.records[mod.sha512];
+    if (needsModEnrichment(cached, hasCfKey)) {
+      metadataNeeds.push(mod);
+    } else if (!cached?.translationChecked) {
+      translationNeeds.push(mod);
     }
   }
+  const uncached =
+    metadataNeeds.length > 0
+      ? metadataNeeds
+      : translationNeeds.sort((a, b) =>
+          (cacheIndex.records[a.sha512]?.cachedAt ?? "").localeCompare(
+            cacheIndex.records[b.sha512]?.cachedAt ?? "",
+          ),
+        );
 
   let hadTransientError = false;
   let failedCount = 0;
@@ -128,6 +141,7 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
       uncachedMods: uncached,
       curseforgeApiKey: env.CURSEFORGE_API_KEY,
       existingCache: existingCacheMap,
+      translationOnly: metadataNeeds.length === 0 && translationNeeds.length > 0,
     });
     hadTransientError = result.hadTransientError;
     failedCount = result.failedCount;
@@ -167,6 +181,9 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
     }
   }
 
+  const translationComplete = inventory.mods.every(
+    (mod) => existingCacheMap.get(mod.sha512)?.translationChecked === true,
+  );
   const storedInventory: RawInventoryRequest = hadTransientError
     ? { ...inventory, enrichmentIncomplete: true }
     : {
@@ -174,6 +191,7 @@ async function handleSync(request: Request, env: WorkerEnv): Promise<Response> {
         inventoryHash: inventory.inventoryHash,
         scannedAt: inventory.scannedAt,
         mods: inventory.mods,
+        ...(translationComplete ? { translationVersion: 1 } : {}),
       };
 
   await env.MOD_CATALOG.put(rawKey, JSON.stringify(storedInventory), {
