@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Bot,
     Check,
     Keyboard,
     Languages,
@@ -17,6 +18,10 @@
   import { onDestroy, tick } from "svelte";
   import {
     SUPPORTED_LOCALES,
+    type CompanionArmModel,
+    type CompanionBehavior,
+    type CompanionSize,
+    type CompanionSkinPreset,
     type DescriptionLines,
     type ListDensity,
     type Locale,
@@ -27,6 +32,9 @@
   } from "../../domain/schema.js";
   import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
+  import { compileAnimationPack, serializeDefaultAnimationPack } from "../companion/animation.js";
+  import { parseUploadedSkinFile } from "../companion/skin.js";
+  import { companionState } from "../companion/state.svelte.js";
   import { Badge } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
   import * as Dialog from "../shadcn/dialog/index.js";
@@ -39,7 +47,7 @@
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
   import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
 
-  type SectionId = "general" | "appearance" | "display" | "shortcuts";
+  type SectionId = "general" | "appearance" | "display" | "companion" | "shortcuts";
   type TransitionPhase = "modal" | "exiting-modal" | "entering-modal" | "dock" | "exiting-dock";
 
   let {
@@ -58,8 +66,107 @@
   let modalReturnedFromDock = $state(false);
   let previewButtonRef = $state<HTMLButtonElement | null>(null);
   let backButtonRef = $state<HTMLButtonElement | null>(null);
+  let skinFileInputRef = $state<HTMLInputElement | null>(null);
+  let animFileInputRef = $state<HTMLInputElement | null>(null);
   let phaseTimer: ReturnType<typeof setTimeout> | undefined;
   const isMac = isMacPlatform();
+
+  const skinPresetLabelKeys: Record<CompanionSkinPreset, MessageKey> = {
+    explorer: "settings.companionPresetExplorer",
+    redstone: "settings.companionPresetRedstone",
+    knight: "settings.companionPresetKnight",
+  };
+
+  const armModelLabelKeys: Record<CompanionArmModel, MessageKey> = {
+    auto: "settings.companionArmsAuto",
+    classic: "settings.companionArmsClassic",
+    slim: "settings.companionArmsSlim",
+  };
+
+  const sizeLabelKeys: Record<CompanionSize, MessageKey> = {
+    small: "settings.companionSizeSmall",
+    medium: "settings.companionSizeMedium",
+    large: "settings.companionSizeLarge",
+    xlarge: "settings.companionSizeXlarge",
+  };
+
+  const behaviorLabelKeys: Record<CompanionBehavior, MessageKey> = {
+    active: "settings.companionBehaviorActive",
+    calm: "settings.companionBehaviorCalm",
+    still: "settings.companionBehaviorStill",
+  };
+
+  async function handleSkinUpload(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    const result = await parseUploadedSkinFile(file);
+    if (!result.ok) {
+      if (result.reason === "too-large") {
+        store.showToast(t(store.locale, "companion.skinErrorTooLarge"), "error");
+      } else if (result.reason === "invalid-dimensions") {
+        store.showToast(
+          t(store.locale, "companion.skinErrorDimensions", {
+            width: result.width ?? 0,
+            height: result.height ?? 0,
+          }),
+          "error",
+        );
+      } else if (result.reason === "not-png") {
+        store.showToast(t(store.locale, "companion.skinErrorNotPng"), "error");
+      } else {
+        store.showToast(t(store.locale, "companion.skinErrorDecode"), "error");
+      }
+      return;
+    }
+    companionState.setCustomSkin(result.dataUrl, result.detectedModel);
+    const modelLabel = t(
+      store.locale,
+      result.detectedModel === "slim"
+        ? "settings.companionArmsSlim"
+        : "settings.companionArmsClassic",
+    );
+    store.showToast(
+      t(store.locale, "companion.skinApplied", { name: file.name, model: modelLabel }),
+    );
+  }
+
+  async function handleAnimUpload(event: Event): Promise<void> {
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = "";
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed: unknown = JSON.parse(text);
+      const imported = compileAnimationPack(parsed);
+      const uniqueClips = new Set(Object.values(imported));
+      if (uniqueClips.size === 0) {
+        store.showToast(t(store.locale, "companion.animErrorInvalid"), "error");
+        return;
+      }
+      companionState.setCustomAnimPack(file.name, imported);
+      store.showToast(
+        t(store.locale, "companion.animLoaded", { name: file.name, count: uniqueClips.size }),
+      );
+    } catch {
+      store.showToast(t(store.locale, "companion.animErrorParse"), "error");
+    }
+  }
+
+  function handleExportAnimPack(): void {
+    const blob = new Blob([serializeDefaultAnimationPack()], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "nff-companion.animation.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    store.showToast(t(store.locale, "companion.animExported"));
+  }
 
   const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
   const languageLabelKeys: Record<Locale, MessageKey> = {
@@ -90,6 +197,12 @@
       label: t(store.locale, "settings.navDisplay"),
       keywords:
         "preview mod display secondary name missing zh description translate machine density row icons version side badges categories jar filenames platform links fallback 预览 副名称 简介 翻译 密度 图标 版本 端侧 分类 文件名 外链",
+    },
+    {
+      id: "companion",
+      label: t(store.locale, "settings.navCompanion"),
+      keywords:
+        "companion pet skin steve alex slim classic size scale shadow emote climb drag cursor scroll animation 桌面伙伴 宠物 皮肤 史蒂夫 艾莉克斯 纤细 经典 尺寸 大小 阴影 表情 攀爬 拖拽 光标 滚动 动画",
     },
     {
       id: "shortcuts",
@@ -530,6 +643,8 @@
                         <Palette class="size-3.5 shrink-0" aria-hidden="true" />
                       {:else if item.id === "display"}
                         <ListFilter class="size-3.5 shrink-0" aria-hidden="true" />
+                      {:else if item.id === "companion"}
+                        <Bot class="size-3.5 shrink-0" aria-hidden="true" />
                       {:else}
                         <Keyboard class="size-3.5 shrink-0" aria-hidden="true" />
                       {/if}
@@ -635,7 +750,10 @@
                     <Button
                       variant="destructive"
                       size="sm"
-                      onclick={() => store.resetSettings()}
+                      onclick={() => {
+                        store.resetSettings();
+                        companionState.reset();
+                      }}
                     >
                       <RotateCcw aria-hidden="true" />
                       <span>{t(store.locale, "settings.resetButton")}</span>
@@ -799,6 +917,362 @@
                   {t(store.locale, "settings.subPlatformLinks")}
                 </h3>
                 {@render modDisplayLinkControls(false)}
+              </section>
+            {:else if activeSection === "companion"}
+              <section class="space-y-2">
+                <h3 class="text-xs font-medium text-foreground">
+                  {t(store.locale, "settings.subCompanionGeneral")}
+                </h3>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionEnabled")}
+                    description={t(store.locale, "settings.companionEnabledHelp")}
+                  >
+                    <Switch
+                      checked={store.settings.companionEnabled}
+                      onCheckedChange={(v) => store.updateSettings({ companionEnabled: v })}
+                      aria-label={t(store.locale, "settings.companionEnabled")}
+                    />
+                  </SettingsRow>
+                </div>
+              </section>
+
+              <section class="space-y-2">
+                <h3 class="text-xs font-medium text-foreground">
+                  {t(store.locale, "settings.subCompanionSkin")}
+                </h3>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionPreset")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Select.Root
+                      type="single"
+                      disabled={!store.settings.companionEnabled}
+                      value={store.settings.companionSkinPreset}
+                      onValueChange={(v) => {
+                        companionState.clearCustomSkin();
+                        store.updateSettings({ companionSkinPreset: v as CompanionSkinPreset });
+                      }}
+                    >
+                      <Select.Trigger
+                        class="w-36"
+                        disabled={!store.settings.companionEnabled}
+                        aria-label={t(store.locale, "settings.companionPreset")}
+                      >
+                        <span>
+                          {t(store.locale, skinPresetLabelKeys[store.settings.companionSkinPreset])}
+                        </span>
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item
+                          value="explorer"
+                          label={t(store.locale, "settings.companionPresetExplorer")}
+                        />
+                        <Select.Item
+                          value="redstone"
+                          label={t(store.locale, "settings.companionPresetRedstone")}
+                        />
+                        <Select.Item
+                          value="knight"
+                          label={t(store.locale, "settings.companionPresetKnight")}
+                        />
+                      </Select.Content>
+                    </Select.Root>
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionCustomSkin")}
+                    description={t(store.locale, "settings.companionCustomSkinHelp")}
+                    badge={companionState.customSkinDataUrl && companionState.detectedArmModel
+                    ? t(
+                        store.locale,
+                        companionState.detectedArmModel === "slim"
+                          ? "settings.companionDetectedSlim"
+                          : "settings.companionDetectedClassic",
+                      )
+                    : undefined}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <div class="flex items-center gap-1.5">
+                      <input
+                        bind:this={skinFileInputRef}
+                        type="file"
+                        accept="image/png"
+                        class="hidden"
+                        onchange={handleSkinUpload}
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!store.settings.companionEnabled}
+                        onclick={() => skinFileInputRef?.click()}
+                      >
+                        {t(store.locale, "settings.companionUploadSkin")}
+                      </Button>
+                      {#if companionState.customSkinDataUrl}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={!store.settings.companionEnabled}
+                          onclick={() => {
+                            companionState.clearCustomSkin();
+                            store.showToast(t(store.locale, "companion.skinReset"));
+                          }}
+                        >
+                          {t(store.locale, "settings.companionResetSkin")}
+                        </Button>
+                      {/if}
+                    </div>
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionArms")}
+                    description={t(store.locale, "settings.companionArmsHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Select.Root
+                      type="single"
+                      disabled={!store.settings.companionEnabled}
+                      value={store.settings.companionArmModel}
+                      onValueChange={(v) =>
+                      store.updateSettings({ companionArmModel: v as CompanionArmModel })}
+                    >
+                      <Select.Trigger
+                        class="w-36"
+                        disabled={!store.settings.companionEnabled}
+                        aria-label={t(store.locale, "settings.companionArms")}
+                      >
+                        <span>
+                          {t(store.locale, armModelLabelKeys[store.settings.companionArmModel])}
+                        </span>
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item
+                          value="auto"
+                          label={t(store.locale, "settings.companionArmsAuto")}
+                        />
+                        <Select.Item
+                          value="classic"
+                          label={t(store.locale, "settings.companionArmsClassic")}
+                        />
+                        <Select.Item
+                          value="slim"
+                          label={t(store.locale, "settings.companionArmsSlim")}
+                        />
+                      </Select.Content>
+                    </Select.Root>
+                  </SettingsRow>
+                </div>
+              </section>
+
+              <section class="space-y-2">
+                <h3 class="text-xs font-medium text-foreground">
+                  {t(store.locale, "settings.subCompanionDisplay")}
+                </h3>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionSize")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Select.Root
+                      type="single"
+                      disabled={!store.settings.companionEnabled}
+                      value={store.settings.companionSize}
+                      onValueChange={(v) =>
+                      store.updateSettings({ companionSize: v as CompanionSize })}
+                    >
+                      <Select.Trigger
+                        class="w-36"
+                        disabled={!store.settings.companionEnabled}
+                        aria-label={t(store.locale, "settings.companionSize")}
+                      >
+                        <span>
+                          {t(store.locale, sizeLabelKeys[store.settings.companionSize])}
+                        </span>
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item
+                          value="small"
+                          label={t(store.locale, "settings.companionSizeSmall")}
+                        />
+                        <Select.Item
+                          value="medium"
+                          label={t(store.locale, "settings.companionSizeMedium")}
+                        />
+                        <Select.Item
+                          value="large"
+                          label={t(store.locale, "settings.companionSizeLarge")}
+                        />
+                        <Select.Item
+                          value="xlarge"
+                          label={t(store.locale, "settings.companionSizeXlarge")}
+                        />
+                      </Select.Content>
+                    </Select.Root>
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionShowEmotes")}
+                    description={t(store.locale, "settings.companionShowEmotesHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Switch
+                      disabled={!store.settings.companionEnabled}
+                      checked={store.settings.companionShowEmotes}
+                      onCheckedChange={(v) => store.updateSettings({ companionShowEmotes: v })}
+                      aria-label={t(store.locale, "settings.companionShowEmotes")}
+                    />
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionShowShadow")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Switch
+                      disabled={!store.settings.companionEnabled}
+                      checked={store.settings.companionShowShadow}
+                      onCheckedChange={(v) => store.updateSettings({ companionShowShadow: v })}
+                      aria-label={t(store.locale, "settings.companionShowShadow")}
+                    />
+                  </SettingsRow>
+                </div>
+              </section>
+
+              <section class="space-y-2">
+                <h3 class="text-xs font-medium text-foreground">
+                  {t(store.locale, "settings.subCompanionBehavior")}
+                </h3>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionBehavior")}
+                    description={t(store.locale, "settings.companionBehaviorHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Select.Root
+                      type="single"
+                      disabled={!store.settings.companionEnabled}
+                      value={store.settings.companionBehavior}
+                      onValueChange={(v) =>
+                      store.updateSettings({ companionBehavior: v as CompanionBehavior })}
+                    >
+                      <Select.Trigger
+                        class="w-40"
+                        disabled={!store.settings.companionEnabled}
+                        aria-label={t(store.locale, "settings.companionBehavior")}
+                      >
+                        <span>
+                          {t(store.locale, behaviorLabelKeys[store.settings.companionBehavior])}
+                        </span>
+                      </Select.Trigger>
+                      <Select.Content>
+                        <Select.Item
+                          value="active"
+                          label={t(store.locale, "settings.companionBehaviorActive")}
+                        />
+                        <Select.Item
+                          value="calm"
+                          label={t(store.locale, "settings.companionBehaviorCalm")}
+                        />
+                        <Select.Item
+                          value="still"
+                          label={t(store.locale, "settings.companionBehaviorStill")}
+                        />
+                      </Select.Content>
+                    </Select.Root>
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionDraggable")}
+                    description={t(store.locale, "settings.companionDraggableHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Switch
+                      disabled={!store.settings.companionEnabled}
+                      checked={store.settings.companionDraggable}
+                      onCheckedChange={(v) => store.updateSettings({ companionDraggable: v })}
+                      aria-label={t(store.locale, "settings.companionDraggable")}
+                    />
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionLookAtCursor")}
+                    description={t(store.locale, "settings.companionLookAtCursorHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Switch
+                      disabled={!store.settings.companionEnabled}
+                      checked={store.settings.companionLookAtCursor}
+                      onCheckedChange={(v) => store.updateSettings({ companionLookAtCursor: v })}
+                      aria-label={t(store.locale, "settings.companionLookAtCursor")}
+                    />
+                  </SettingsRow>
+
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionScrollReact")}
+                    description={t(store.locale, "settings.companionScrollReactHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <Switch
+                      disabled={!store.settings.companionEnabled}
+                      checked={store.settings.companionScrollReact}
+                      onCheckedChange={(v) => store.updateSettings({ companionScrollReact: v })}
+                      aria-label={t(store.locale, "settings.companionScrollReact")}
+                    />
+                  </SettingsRow>
+                </div>
+              </section>
+
+              <section class="space-y-2">
+                <h3 class="text-xs font-medium text-foreground">
+                  {t(store.locale, "settings.subCompanionAnimations")}
+                </h3>
+                <div class="divide-y divide-border rounded-xl border bg-card/50">
+                  <SettingsRow
+                    label={t(store.locale, "settings.companionAnimPack")}
+                    description={t(store.locale, "settings.companionAnimPackHelp")}
+                    dimmed={!store.settings.companionEnabled}
+                  >
+                    <div class="flex items-center gap-1.5">
+                      <input
+                        bind:this={animFileInputRef}
+                        type="file"
+                        accept=".json, application/json"
+                        class="hidden"
+                        onchange={handleAnimUpload}
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!store.settings.companionEnabled}
+                        onclick={() => animFileInputRef?.click()}
+                      >
+                        {t(store.locale, "settings.companionUploadAnim")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!store.settings.companionEnabled}
+                        onclick={handleExportAnimPack}
+                      >
+                        {t(store.locale, "settings.companionExportAnim")}
+                      </Button>
+                      {#if companionState.customAnimClips}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          disabled={!store.settings.companionEnabled}
+                          onclick={() => {
+                            companionState.clearCustomAnimPack();
+                            store.showToast(t(store.locale, "companion.animReset"));
+                          }}
+                        >
+                          {t(store.locale, "settings.companionResetAnim")}
+                        </Button>
+                      {/if}
+                    </div>
+                  </SettingsRow>
+                </div>
               </section>
             {:else if activeSection === "shortcuts"}
               <section class="space-y-2">

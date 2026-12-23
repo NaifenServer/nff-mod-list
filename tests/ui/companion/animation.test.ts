@@ -1,0 +1,113 @@
+import { describe, expect, it } from "vitest";
+import {
+  compileAnimationPack,
+  getDefaultAnimationPack,
+  normalizeBoneName,
+  sampleChannel,
+  serializeDefaultAnimationPack,
+} from "../../../src/ui/companion/animation.js";
+
+describe("companion animation compiler", () => {
+  it("compiles all 13 default clips with full and short keys", () => {
+    const pack = getDefaultAnimationPack();
+    const expected = [
+      "idle",
+      "walk",
+      "sit",
+      "sleep",
+      "wave",
+      "sneak",
+      "mount_wall",
+      "climb",
+      "mantle",
+      "resist_drag",
+      "dragged",
+      "fall",
+      "land",
+    ];
+    for (const key of expected) {
+      expect(pack[key]).toBeDefined();
+      expect(pack[`animation.player.${key}`]).toBe(pack[key]);
+    }
+    expect(JSON.parse(serializeDefaultAnimationPack()).format_version).toBe("1.8.0");
+  });
+
+  it("normalizes bone aliases", () => {
+    expect(normalizeBoneName("left_arm")).toBe("leftArm");
+    expect(normalizeBoneName("rArm")).toBe("rightArm");
+    expect(normalizeBoneName("body")).toBe("torso");
+    expect(normalizeBoneName("left_shin")).toBe("leftLegBend");
+    expect(normalizeBoneName("waist")).toBe("root");
+    expect(normalizeBoneName("unknown_bone")).toBeNull();
+  });
+
+  it("parses Bedrock array, vector, and post keyframes", () => {
+    const pack = compileAnimationPack({
+      animations: {
+        "animation.custom.test": {
+          loop: false,
+          bones: {
+            head: {
+              rotation: [10, 20, 30],
+            },
+            left_arm: {
+              rotation: {
+                "0.0": { vector: [0, 0, 0] },
+                "1.0": { post: [90, 0, 0] },
+              },
+            },
+          },
+        },
+      },
+    });
+    const clip = pack.test;
+    expect(clip).toBeDefined();
+    expect(clip.loop).toBe(false);
+    expect(clip.length).toBe(1.0);
+    expect(clip.bones.head?.rotation).toEqual([{ t: 0, v: [10, 20, 30] }]);
+    expect(clip.bones.leftArm?.rotation).toEqual([
+      { t: 0, v: [0, 0, 0] },
+      { t: 1, v: [90, 0, 0] },
+    ]);
+  });
+
+  it("parses Emotecraft JSON format with tick conversion, radians, and leg bend", () => {
+    const pack = compileAnimationPack({
+      name: "Hop Emote",
+      emote: {
+        degrees: false,
+        isLoop: true,
+        endTick: 40,
+        moves: [
+          {
+            tick: 10,
+            leftLeg: { pitch: Math.PI / 2, bend: Math.PI / 4 },
+            torso: { x: 1, y: 2, z: 3 },
+          },
+        ],
+      },
+    });
+    const clip = pack.hop_emote;
+    expect(clip).toBeDefined();
+    expect(clip.loop).toBe(true);
+    expect(clip.length).toBeCloseTo(2.0);
+    expect(clip.bones.leftLeg?.rotation?.[0]?.t).toBeCloseTo(0.5);
+    expect(clip.bones.leftLeg?.rotation?.[0]?.v[0]).toBeCloseTo(90);
+    expect(clip.bones.leftLegBend?.rotation?.[0]?.v[0]).toBeCloseTo(-45);
+    expect(clip.bones.torso?.position?.[0]?.v).toEqual([1, 2, 3]);
+  });
+
+  it("samples keyframes with clamping and smooth easing", () => {
+    const track = [
+      { t: 0, v: [0, 0, 0] as [number, number, number] },
+      { t: 1, v: [10, 20, 30] as [number, number, number] },
+    ];
+    expect(sampleChannel(track, -1)).toEqual([0, 0, 0]);
+    expect(sampleChannel(track, 2)).toEqual([10, 20, 30]);
+    const mid = sampleChannel(track, 0.5);
+    expect(mid?.[0]).toBeCloseTo(5);
+    expect(mid?.[1]).toBeCloseTo(10);
+    expect(mid?.[2]).toBeCloseTo(15);
+    expect(sampleChannel(null, 0.5)).toBeNull();
+  });
+});

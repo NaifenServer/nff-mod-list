@@ -663,6 +663,7 @@ export function createCatalogStore() {
     setView,
     copyServerPort,
     exportFiltered,
+    showToast,
     dismissToast,
     pauseToast,
     resumeToast,

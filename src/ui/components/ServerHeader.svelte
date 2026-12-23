@@ -80,6 +80,7 @@
 </script>
 
 <div
+  data-companion-surface="ledge"
   class={[
     "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
     condensed ? "py-2.5" : "py-4",

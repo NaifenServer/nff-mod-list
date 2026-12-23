@@ -264,6 +264,18 @@ export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySche
 export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
 export type MotionMode = z.infer<typeof MotionModeSchema>;
 
+export const CompanionSkinPresetSchema = z.enum(["explorer", "redstone", "knight"]);
+export type CompanionSkinPreset = z.infer<typeof CompanionSkinPresetSchema>;
+
+export const CompanionArmModelSchema = z.enum(["auto", "classic", "slim"]);
+export type CompanionArmModel = z.infer<typeof CompanionArmModelSchema>;
+
+export const CompanionSizeSchema = z.enum(["small", "medium", "large", "xlarge"]);
+export type CompanionSize = z.infer<typeof CompanionSizeSchema>;
+
+export const CompanionBehaviorSchema = z.enum(["active", "calm", "still"]);
+export type CompanionBehavior = z.infer<typeof CompanionBehaviorSchema>;
+
 export const UserSettingsSchema = z.object({
   keyboardShortcuts: z.boolean().default(true),
   motionMode: MotionModeSchema.default("system"),
@@ -278,6 +290,16 @@ export const UserSettingsSchema = z.object({
   showFilenames: z.boolean().default(true),
   platformLinksVisibility: PlatformLinksVisibilitySchema.default("hover"),
   showSearchFallbacks: z.boolean().default(true),
+  companionEnabled: z.boolean().default(true),
+  companionSkinPreset: CompanionSkinPresetSchema.default("explorer"),
+  companionArmModel: CompanionArmModelSchema.default("auto"),
+  companionSize: CompanionSizeSchema.default("medium"),
+  companionBehavior: CompanionBehaviorSchema.default("active"),
+  companionDraggable: z.boolean().default(true),
+  companionLookAtCursor: z.boolean().default(true),
+  companionScrollReact: z.boolean().default(true),
+  companionShowEmotes: z.boolean().default(true),
+  companionShowShadow: z.boolean().default(true),
 });
 
 export type UserSettings = z.infer<typeof UserSettingsSchema>;

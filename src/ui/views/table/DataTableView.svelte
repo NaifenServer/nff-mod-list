@@ -395,6 +395,7 @@
     {:else}
       {@const justCollapsed = collapsedRowIds.has(row.id)}
       <tr
+        data-companion-surface="row"
         onclick={(event) => handleRowClick(row.id, event)}
         class={[
           "cursor-pointer transition-colors",
@@ -554,7 +555,10 @@
 
   <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
     <!-- Formula / Filter Toolbar Strip -->
-    <div class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1">
+    <div
+      data-companion-surface="ledge"
+      class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1"
+    >
       <search class="relative flex-1 min-w-[200px]">
         <Search
           class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -629,6 +633,7 @@
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <div
       bind:this={gridScrollEl}
+      data-companion-scroll=""
       role="region"
       aria-label={store.activeServer?.name ?? t(locale, "app.title")}
       tabindex="0"
