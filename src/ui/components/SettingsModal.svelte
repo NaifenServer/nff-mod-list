@@ -16,7 +16,6 @@
   } from "@lucide/svelte";
   import { onDestroy, tick } from "svelte";
   import {
-    SUPPORTED_LOCALES,
     type DescriptionLines,
     type ListDensity,
     type Locale,
@@ -67,6 +66,7 @@
     en: "language.en",
     "zh-CN": "language.zhCN",
   };
+  const languageOptions: readonly Locale[] = ["zh-CN", "en"];
 
   interface NavItem {
     id: SectionId;
@@ -600,7 +600,7 @@
                         <span>{t(store.locale, languageLabelKeys[store.locale])}</span>
                       </Select.Trigger>
                       <Select.Content>
-                        {#each SUPPORTED_LOCALES as lang (lang)}
+                        {#each languageOptions as lang (lang)}
                           <Select.Item
                             value={lang}
                             label={t(store.locale, languageLabelKeys[lang])}
