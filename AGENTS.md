@@ -50,7 +50,7 @@ Rules:
 - `src/ui/shared`: Command palette model/builder (`commandPalette.ts`), query syntax highlighting (`queryHighlight.ts`), platform shortcut detection (`platform.ts`), native Popover tooltips/toggletips (`tooltip.ts`), mod display settings context (`modDisplaySettings.ts`), and gated remote font loading (`fonts.ts`).
 - `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/scripts/`, `tests/state/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` and locale catalog validation.
 - `data`: Git-tracked JSONC optional server overrides (`servers.jsonc`, layered over auto-discovered R2 inventories, no display names) and human-authored mod overrides (`overrides.jsonc`, no display names/descriptions; owns links, icon, categories, and side).
-- `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`), locale text import/merge tooling (`import-mod-locales.js`, backing `pnpm locale:import`), and gitignored local catalog builder (`build-local-catalog.py`).
+- `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`), locale text import/merge tooling (`import-mod-locales.js`, backing `pnpm locale:import`), local dev preview fixture seeder (`scripts/dev/seed-dev-catalog.ts`), and gitignored local catalog builder (`build-local-catalog.py`).
 - `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, R2 publishing workflows, the CI workflow (`ci.yml`), Crowdin sync workflow, and the dispatch-only external mod text import workflow.
 
 Exact repository structure is discoverable through `glob`/`find`; do not maintain a second file tree here.
@@ -91,7 +91,7 @@ All package management, build, lint, and test commands MUST use `pnpm` (Node 26 
 
 ### Local UI & Worker verification
 
-- UI checks use `pnpm dev` (Vite dev server) with local gitignored `public/catalog.json`.
+- UI checks use `pnpm dev` (Vite dev server); `pnpm dev` seeds a deterministic fixture catalog into gitignored `public/catalog.json` before Vite starts.
 - Worker route, R2 cache, or enrichment changes (`/catalog.json`, `/api/*`, `/health`) require Vitest worker tests (`tests/worker/index.test.ts`) and/or `wrangler dev`.
 
 ### Crowdin translation sync
