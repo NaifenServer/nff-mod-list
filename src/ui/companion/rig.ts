@@ -265,7 +265,7 @@ function createArticulatedLeg(
   const baseD = 4 * u; // 16
   const halfH = 6 * u; // 24
 
-  // Thigh base (16x24x16)
+  // Thigh base (16x24x16); omit bottom face so bent knees never expose shoe-sole UV or z-fight with shin
   const thigh = document.createElement("div");
   thigh.className = `mc-part mc-${name}-thigh`;
   thigh.style.width = `${baseW}px`;
@@ -286,6 +286,7 @@ function createArticulatedLeg(
     [uvX + 4, uvY, 4, 4],
     [uvX + 8, uvY, 4, 4],
     false,
+    NO_FACE_BOTTOM,
   );
 
   // Thigh pants overlay (18x25x18 at -1,-1, omits bottom so knee pants flow cleanly into shin)
@@ -312,19 +313,21 @@ function createArticulatedLeg(
   );
   if (thighOvCount > 0) thigh.appendChild(thighOv);
 
-  // Shin base (16x24.5x16 at top: 23.5 -> 0.5px overlap seals hairline knee crack at rest)
+  // Shin base (16x24.3x16 at top: 23.7px -> 0.3px overlap seals static hairline crack).
+  // Hinge at front kneecap (z = +baseD/2 = +8px) so backward knee bends (0..-90deg)
+  // keep shin front-top locked flush to thigh front-bottom with zero gap.
   const shin = document.createElement("div");
   shin.className = `mc-part mc-${name}-shin`;
   shin.style.width = `${baseW}px`;
-  shin.style.height = `${halfH + 0.5}px`;
+  shin.style.height = `${halfH + 0.3}px`;
   shin.style.left = "0px";
-  shin.style.top = `${halfH - 0.5}px`;
-  shin.style.transformOrigin = "50% 0%";
+  shin.style.top = `${halfH - 0.3}px`;
+  shin.style.transformOrigin = `50% 0% ${baseD / 2}px`;
   createLegSubFaces(
     srcCanvas,
     shin,
     baseW,
-    halfH + 0.5,
+    halfH + 0.3,
     baseD,
     uvX,
     uvY,
@@ -333,20 +336,21 @@ function createArticulatedLeg(
     [uvX + 4, uvY + 10, 4, 4],
     [uvX + 8, uvY, 4, 4],
     false,
+    NO_FACE_TOP,
   );
 
-  // Shin pants overlay (18x25.5x18 at -1,-0.5, omits top so knee pants meet cleanly)
+  // Shin pants overlay (18x25.3x18 at -1,-0.3, omits top so knee pants meet cleanly)
   const shinOv = document.createElement("div");
   shinOv.className = `mc-overlay mc-${name}-shin-ov`;
   shinOv.style.width = `${baseW + 2}px`;
-  shinOv.style.height = `${halfH + 1.5}px`;
+  shinOv.style.height = `${halfH + 1.3}px`;
   shinOv.style.left = "-1px";
-  shinOv.style.top = "-0.5px";
+  shinOv.style.top = "-0.3px";
   const shinOvCount = createLegSubFaces(
     srcCanvas,
     shinOv,
     baseW + 2,
-    halfH + 1.5,
+    halfH + 1.3,
     baseD + 2,
     ovX,
     ovY,
