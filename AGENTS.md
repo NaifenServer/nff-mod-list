@@ -75,7 +75,8 @@ All package management, build, lint, and test commands MUST use `pnpm` (Node 26 
 
 ### Quality and tests
 
-- `pnpm lint`: Read-only static check (`biome check .`, `dprint check --allow-no-files`, `actionlint`). `actionlint` must be on `PATH`; a missing binary fails `pnpm lint` and git hooks instead of skipping.
+- `pnpm lint`: Read-only static check (`biome check .`, `dprint check --allow-no-files`, `actionlint`, `pnpm design:lint`). `actionlint` must be on `PATH`; a missing binary fails `pnpm lint` and git hooks instead of skipping.
+- `pnpm design:lint`: Runs `designmd lint DESIGN.md` via the `designmd` binary from the Google `design.md` devDependency to validate `DESIGN.md`.
 - `pnpm fix`: Auto-formats JS/TS/JSON/JSONC/CSS/HTML/Markdown/YAML via Biome and `.svelte` files via dprint.
 - `pnpm typecheck`: Runs `tsc --noEmit` and `svelte-check --tsconfig ./tsconfig.json`.
 - `pnpm dead`: Runs `knip --include dependencies,unlisted,files,binaries` to catch unused files and dependencies.
