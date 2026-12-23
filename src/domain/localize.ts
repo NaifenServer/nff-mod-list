@@ -141,9 +141,9 @@ export function getModLocalizedDescription(
 export function getModDescriptionDisplay(
   mod: ModDescriptionTarget,
   locale: Locale = DEFAULT_LOCALE,
-  mode: TranslatedDescMode = "hover",
+  mode: TranslatedDescMode = "always",
 ): ModDescriptionDisplay | null {
-  // Steps 1 & 2 in requested locale: Crowdin or direct source wins (no MCIM / Bot toggle).
+  // Steps 1 & 2 in requested locale: Crowdin or direct source wins (no MCIM / hover toggle).
   const direct = resolveModDescriptionInLocale(mod, locale, false);
   if (direct) {
     return {

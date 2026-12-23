@@ -1,6 +1,5 @@
 <script lang="ts">
   import {
-    Bot,
     Check,
     Keyboard,
     Languages,
@@ -56,7 +55,6 @@
 
   let activeSection = $state<SectionId>("general");
   let searchQuery = $state("");
-  let translatedDescLocked = $state(false);
   let phase = $state<TransitionPhase>("modal");
   let modalReturnedFromDock = $state(false);
   let previewButtonRef = $state<HTMLButtonElement | null>(null);
@@ -287,39 +285,6 @@
   </svg>
 {/snippet}
 
-{#snippet translatedDescContent()}{
-    t(store.locale, "settings.translatedDescHelp")
-  }{#if store.settings.translatedDesc === "hover"}{
-      t(
-        store.locale,
-        translatedDescLocked
-          ? "settings.translatedDescUnlockPrefix"
-          : "settings.translatedDescLockPrefix",
-      )
-    }<span class="relative mx-1 inline-block h-0 w-4 align-middle">
-      <button
-        type="button"
-        aria-pressed={translatedDescLocked}
-        aria-label={t(store.locale, translatedDescLocked ? "settings.translatedDescUnlockLabel" : "settings.translatedDescLockLabel")}
-        class={[
-          "absolute top-1/2 left-0 inline-flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
-          translatedDescLocked
-            ? "text-sky-700 dark:text-sky-300"
-            : "text-muted-foreground hover:text-foreground",
-        ].join(" ")}
-        onclick={() => (translatedDescLocked = !translatedDescLocked)}
-      >
-        <Bot class="size-4" aria-hidden="true" />
-      </button>
-    </span>{
-      t(
-        store.locale,
-        translatedDescLocked
-          ? "settings.translatedDescUnlockSuffix"
-          : "settings.translatedDescLockSuffix",
-      )
-    }{/if}{/snippet}
-
 {#snippet modDisplayNamingControls(compact: boolean)}
   <div class="divide-y divide-border rounded-xl border bg-card/50">
     <SettingsRow label={t(store.locale, "settings.showSecondaryName")} {compact}>
@@ -369,16 +334,16 @@
 
     <SettingsRow
       label={t(store.locale, "settings.translatedDesc")}
-      descriptionContent={translatedDescContent}
+      description={store.settings.translatedDesc === "hover"
+      ? t(store.locale, "settings.translatedDescHoverHelp")
+      : t(store.locale, "settings.translatedDescHelp")}
       {compact}
     >
       <Select.Root
         type="single"
         value={store.settings.translatedDesc}
         onValueChange={(v) => {
-          const mode = v as TranslatedDescMode;
-          if (mode !== "hover") translatedDescLocked = false;
-          store.updateSettings({ translatedDesc: mode });
+          store.updateSettings({ translatedDesc: v as TranslatedDescMode });
         }}
       >
         <Select.Trigger

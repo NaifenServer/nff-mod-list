@@ -39,9 +39,9 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     ).toBe(true);
   });
 
-  it("defaults translated description hover mode on and preserves explicit off or always", () => {
-    expect(DEFAULT_USER_SETTINGS.translatedDesc).toBe("hover");
-    expect(parseStoredUserSettings("{}").translatedDesc).toBe("hover");
+  it("defaults translated description always mode on and preserves explicit off or always", () => {
+    expect(DEFAULT_USER_SETTINGS.translatedDesc).toBe("always");
+    expect(parseStoredUserSettings("{}").translatedDesc).toBe("always");
     expect(parseStoredUserSettings(JSON.stringify({ translatedDesc: "off" })).translatedDesc).toBe(
       "off",
     );
