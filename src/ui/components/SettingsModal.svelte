@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Bot,
     Check,
     Keyboard,
     Languages,
@@ -24,6 +25,7 @@
     type PageView,
     type PlatformLinksVisibility,
     type ThemeMode,
+    type TranslatedDescMode,
   } from "../../domain/schema.js";
   import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
@@ -54,6 +56,7 @@
 
   let activeSection = $state<SectionId>("general");
   let searchQuery = $state("");
+  let translatedDescLocked = $state(false);
   let phase = $state<TransitionPhase>("modal");
   let modalReturnedFromDock = $state(false);
   let previewButtonRef = $state<HTMLButtonElement | null>(null);
@@ -284,6 +287,39 @@
   </svg>
 {/snippet}
 
+{#snippet translatedDescContent()}{
+    t(store.locale, "settings.translatedDescHelp")
+  }{#if store.settings.translatedDesc === "hover"}{
+      t(
+        store.locale,
+        translatedDescLocked
+          ? "settings.translatedDescUnlockPrefix"
+          : "settings.translatedDescLockPrefix",
+      )
+    }<span class="relative mx-1 inline-block h-0 w-4 align-middle">
+      <button
+        type="button"
+        aria-pressed={translatedDescLocked}
+        aria-label={t(store.locale, translatedDescLocked ? "settings.translatedDescUnlockLabel" : "settings.translatedDescLockLabel")}
+        class={[
+          "absolute top-1/2 left-0 inline-flex size-4 -translate-y-1/2 cursor-pointer items-center justify-center transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none",
+          translatedDescLocked
+            ? "text-sky-700 dark:text-sky-300"
+            : "text-muted-foreground hover:text-foreground",
+        ].join(" ")}
+        onclick={() => (translatedDescLocked = !translatedDescLocked)}
+      >
+        <Bot class="size-4" aria-hidden="true" />
+      </button>
+    </span>{
+      t(
+        store.locale,
+        translatedDescLocked
+          ? "settings.translatedDescUnlockSuffix"
+          : "settings.translatedDescLockSuffix",
+      )
+    }{/if}{/snippet}
+
 {#snippet modDisplayNamingControls(compact: boolean)}
   <div class="divide-y divide-border rounded-xl border bg-card/50">
     <SettingsRow label={t(store.locale, "settings.showSecondaryName")} {compact}>
@@ -333,17 +369,37 @@
 
     <SettingsRow
       label={t(store.locale, "settings.translatedDesc")}
-      badge={t(store.locale, "settings.comingSoon")}
-      description={t(store.locale, "settings.translatedDescHelp")}
+      descriptionContent={translatedDescContent}
       {compact}
-      dimmed
     >
-      <Select.Root type="single" disabled={true} value="hover">
-        <Select.Trigger size={compact ? "sm" : "default"} class="w-32" disabled>
-          <span>{t(store.locale, "settings.translatedHover")}</span>
+      <Select.Root
+        type="single"
+        value={store.settings.translatedDesc}
+        onValueChange={(v) => {
+          const mode = v as TranslatedDescMode;
+          if (mode !== "hover") translatedDescLocked = false;
+          store.updateSettings({ translatedDesc: mode });
+        }}
+      >
+        <Select.Trigger
+          size={compact ? "sm" : "default"}
+          class="w-32"
+          aria-label={t(store.locale, "settings.translatedDesc")}
+        >
+          <span>
+            {
+              store.settings.translatedDesc === "off"
+              ? t(store.locale, "settings.translatedOff")
+              : store.settings.translatedDesc === "always"
+                ? t(store.locale, "settings.translatedAlways")
+                : t(store.locale, "settings.translatedHover")
+            }
+          </span>
         </Select.Trigger>
         <Select.Content>
+          <Select.Item value="off" label={t(store.locale, "settings.translatedOff")} />
           <Select.Item value="hover" label={t(store.locale, "settings.translatedHover")} />
+          <Select.Item value="always" label={t(store.locale, "settings.translatedAlways")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>

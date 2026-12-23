@@ -82,6 +82,7 @@ export function collectLatinFontSample(catalog: PublishedCatalog | null): string
       }
       addNonCjkChars(chars, mod.version);
       addNonCjkChars(chars, mod.description);
+      addNonCjkChars(chars, mod.translatedDescription);
       addNonCjkChars(chars, mod.filename);
       for (const category of mod.categories) {
         addNonCjkChars(chars, category);

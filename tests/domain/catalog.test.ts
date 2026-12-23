@@ -22,7 +22,9 @@ import {
   getServerLoaders,
   groupEntriesByServer,
   isHybridServer,
+  isValidatedTranslation,
   mergeServerCatalog,
+  normalizeDescription,
   parseBracketChinesePrefix,
   resolveServerSources,
   stripJsoncComments,
@@ -314,6 +316,24 @@ describe("filterAndSortMods & export formatting", () => {
     expect(mdEscaped).toContain("| line \\| pipe next line |");
     const txtEscaped = formatExportText(server, [escapeMod]);
     expect(txtEscaped).toContain("— line | pipe next line");
+
+    const mcimMod: ModItem = {
+      ...sampleMods[2],
+      id: "s1:mcim-export:1",
+      modId: "mcim-export-mod",
+      filename: "mcim-export.jar",
+      nameEn: "MCIM Export",
+      description: "English summary",
+      translatedDescription: "机翻中文摘要",
+    };
+    expect(formatExportText(server, [mcimMod], "zh-CN")).toContain("— 机翻中文摘要");
+    expect(formatExportMarkdown(server, [mcimMod], "zh-CN")).toContain("| 机翻中文摘要 |");
+    expect(
+      formatExportText(server, [mcimMod], "zh-CN", { includeMachineTranslation: false }),
+    ).toContain("— English summary");
+    expect(
+      formatExportMarkdown(server, [mcimMod], "zh-CN", { includeMachineTranslation: false }),
+    ).toContain("| English summary |");
   });
 });
 
@@ -512,6 +532,8 @@ describe("mergeServerCatalog", () => {
             },
             curseforge: null,
             cfChecked: false,
+            translation: null,
+            translationChecked: true,
             incomplete: false,
             cachedAt: "2026-12-10T00:00:00Z",
           },
@@ -536,6 +558,126 @@ describe("mergeServerCatalog", () => {
       buildSearchFallbacks("Just Enough Items", "JEI物品管理器").mcmod,
     );
     expect(merged.name).toBe("srv1");
+  });
+
+  it("publishes MCIM translation only when original matches", () => {
+    const sha = "c".repeat(128);
+    const rawInventory = makeInventory("srv1", [
+      makeRawMod({
+        filename: "jei.jar",
+        shaChar: "c",
+        loaderHint: "neoforge",
+        modId: "jei",
+      }),
+    ]);
+    const serverConfig = {
+      id: "srv1",
+      loader: "NeoForge",
+      mcVersion: "1.21.1",
+      port: 25565,
+      hidden: false,
+    };
+    const cache = new Map([
+      [
+        sha,
+        {
+          sha512: sha,
+          murmur2: 111,
+          modrinth: {
+            projectId: "p1",
+            slug: "jei",
+            title: "Just Enough Items",
+            description: "View items and recipes.",
+            iconUrl: null,
+            categories: ["utility"],
+            clientSide: "required",
+            serverSide: "required",
+            versionNumber: "19.0",
+          },
+          curseforge: null,
+          cfChecked: false,
+          incomplete: false,
+          translationChecked: true,
+          translation: {
+            original: "View items and recipes.",
+            translated: "查看物品和配方。",
+            translatedAt: "2026-12-10T00:00:00Z",
+          },
+          cachedAt: "2026-12-10T00:00:00Z",
+        },
+      ],
+    ]);
+
+    const translated = mergeServerCatalog({
+      serverConfig,
+      rawInventory,
+      cacheBySha512: cache,
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(translated.mods[0]?.description).toBe("View items and recipes.");
+    expect(translated.mods[0]?.translatedDescription).toBe("查看物品和配方。");
+
+    const staleCache = new Map([
+      [
+        sha,
+        {
+          ...(() => {
+            const base = cache.get(sha);
+            if (!base) throw new Error("missing cache fixture");
+            return base;
+          })(),
+          translation: {
+            original: "Older upstream text",
+            translated: "过期翻译。",
+            translatedAt: "2026-12-10T00:00:00Z",
+          },
+        },
+      ],
+    ]);
+    const stale = mergeServerCatalog({
+      serverConfig,
+      rawInventory,
+      cacheBySha512: staleCache,
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(stale.mods[0]?.translatedDescription).toBeNull();
+  });
+
+  it("normalizes whitespace and validates cached translations against current descriptions", () => {
+    expect(normalizeDescription("  View\n items\tand  recipes. ")).toBe("View items and recipes.");
+    expect(
+      isValidatedTranslation(
+        {
+          original: "View\nitems and   recipes.",
+          translated: " 查看 物品。 ",
+          translatedAt: "2026-12-10T00:00:00Z",
+        },
+        "View items and recipes.",
+      ),
+    ).toBe(true);
+    expect(
+      isValidatedTranslation(
+        {
+          original: "Different upstream text",
+          translated: "过期翻译。",
+          translatedAt: "2026-12-10T00:00:00Z",
+        },
+        "View items and recipes.",
+      ),
+    ).toBe(false);
+    expect(
+      isValidatedTranslation(
+        {
+          original: "View items and recipes.",
+          translated: "   ",
+          translatedAt: "2026-12-10T00:00:00Z",
+        },
+        "View items and recipes.",
+      ),
+    ).toBe(false);
+    expect(isValidatedTranslation(null, "View items and recipes.")).toBe(false);
   });
 
   it("maps and deduplicates CurseForge categories and resolves community index via cfSlug", () => {
@@ -586,6 +728,8 @@ describe("mergeServerCatalog", () => {
               categories: ["technology", "technology-energy", "library-api"],
             },
             cfChecked: true,
+            translation: null,
+            translationChecked: true,
             incomplete: false,
             cachedAt: "2026-12-10T00:00:00Z",
           },
@@ -771,6 +915,8 @@ describe("mergeServerCatalog", () => {
             },
             curseforge: null,
             cfChecked: false,
+            translation: null,
+            translationChecked: true,
             incomplete: false,
             cachedAt: "2026-12-10T02:00:00Z",
           },

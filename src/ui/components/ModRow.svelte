@@ -1,13 +1,14 @@
 <script lang="ts">
   import {
+    getModDescriptionDisplay,
     getModDisplayNames,
-    getModLocalizedDescription,
     hasModLocalizedZhName,
   } from "../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
   import { t, translateCategory } from "../../i18n/index.js";
   import { Badge, badgeVariants } from "../shadcn/badge/index.js";
   import { getModDisplaySettings } from "../shared/modDisplaySettings.js";
+  import ModDescription from "./ModDescription.svelte";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
@@ -33,7 +34,9 @@
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
-  const description = $derived(getModLocalizedDescription(mod, locale));
+  const hasDescription = $derived(
+    getModDescriptionDisplay(mod, locale, settings.translatedDesc) !== null,
+  );
   const hasMetaRow = $derived(
     (settings.showCategories && mod.categories.length > 0) || settings.showFilenames,
   );
@@ -72,14 +75,14 @@
         {/if}
       </div>
 
-      {#if settings.descriptionLines !== "hidden" && description}
-        <p
-          class={[
-            "max-w-[70ch] text-xs text-muted-foreground",
-            settings.descriptionLines === "1-line" ? "line-clamp-1" : "line-clamp-2",
-          ].join(" ")}
-        >
-          {description}
+      {#if settings.descriptionLines !== "hidden" && hasDescription}
+        <p class="max-w-[70ch] text-xs text-muted-foreground">
+          <ModDescription
+            mod={mod}
+            {locale}
+            mode={settings.translatedDesc}
+            lines={settings.descriptionLines === "1-line" ? 1 : 2}
+          />
         </p>
       {/if}
 

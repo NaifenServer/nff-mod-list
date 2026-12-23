@@ -163,6 +163,7 @@ describe("Cloudflare Worker routes", () => {
         serverId: "s1",
         inventoryHash: "hash-0000000000000001",
         scannedAt: "2026-12-10T00:00:00Z",
+        translationVersion: 1,
         mods: [{ filename: "mod.jar", sizeBytes: 10, sha512: sha, murmur2: 1 }],
       }),
     );
@@ -436,6 +437,603 @@ describe("Cloudflare Worker routes", () => {
     expect(catalog.servers[0]?.mods[499]?.links.curseforge).toBe(
       "https://www.curseforge.com/minecraft/mc-mods/cf-mod-1499",
     );
+  });
+
+  it("fetches batched MCIM translations with registered User-Agent and publishes matching originals", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket, { CURSEFORGE_API_KEY: "cf-test-key" });
+    const mods = makeMods(3);
+    const mcimCalls: Array<{ url: string; ua: string | null; body: unknown }> = [];
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("api.modrinth.com/v2/version_files")) {
+        const body = JSON.parse(String(init?.body)) as { hashes: string[] };
+        const payload: Record<string, { project_id: string; version_number: string }> = {};
+        for (const hash of body.hashes) {
+          if (hash === mods[0].sha512)
+            payload[hash] = { project_id: "project-a", version_number: "1.0.0" };
+          if (hash === mods[2].sha512)
+            payload[hash] = { project_id: "project-b", version_number: "1.0.0" };
+        }
+        return new Response(JSON.stringify(payload), { status: 200 });
+      }
+      if (url.includes("api.modrinth.com/v2/projects")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "project-a",
+              slug: "mod-a",
+              title: "Mod A",
+              description: "Original A",
+              icon_url: null,
+              categories: ["utility"],
+              client_side: "required",
+              server_side: "required",
+            },
+            {
+              id: "project-b",
+              slug: "mod-b",
+              title: "Mod B",
+              description: "Original B",
+              icon_url: null,
+              categories: ["utility"],
+              client_side: "required",
+              server_side: "required",
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url.includes("api.curseforge.com/v1/fingerprints/432")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              exactMatches: [{ id: 555, file: { fileFingerprint: mods[1].murmur2 } }],
+            },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("api.curseforge.com/v1/mods")) {
+        return new Response(
+          JSON.stringify({
+            data: [
+              {
+                id: 555,
+                slug: "cf-mod",
+                name: "CF Mod",
+                summary: "Original CF",
+                links: { websiteUrl: "https://www.curseforge.com/minecraft/mc-mods/cf-mod" },
+                categories: [{ slug: "library-api" }],
+              },
+            ],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url === "https://mod.mcimirror.top/translate/modrinth") {
+        mcimCalls.push({
+          url,
+          ua: new Headers(init?.headers).get("user-agent"),
+          body: JSON.parse(String(init?.body)),
+        });
+        return new Response(
+          JSON.stringify([
+            {
+              project_id: "project-a",
+              translated: "中文简介 A",
+              original: "Original A",
+              translated_at: "2026-12-10T06:00:00Z",
+            },
+            {
+              project_id: "project-b",
+              translated: "过期译文 B",
+              original: "Different upstream text",
+              translated_at: "2026-12-10T06:00:00Z",
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url === "https://mod.mcimirror.top/translate/curseforge") {
+        mcimCalls.push({
+          url,
+          ua: new Headers(init?.headers).get("user-agent"),
+          body: JSON.parse(String(init?.body)),
+        });
+        return new Response(
+          JSON.stringify([
+            {
+              modid: 555,
+              translated: "中文简介 CF",
+              original: "Original CF",
+              translated_at: "2026-12-10T06:00:00Z",
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const resp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "s1",
+          inventoryHash: "hash-mcim-000000000001",
+          scannedAt: "2026-12-10T06:00:00Z",
+          mods,
+        }),
+      }),
+      env,
+    );
+    expect(resp.status).toBe(200);
+    expect(await resp.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+
+    expect(mcimCalls).toEqual([
+      {
+        url: "https://mod.mcimirror.top/translate/modrinth",
+        ua: "nff-mod-list/0.1.0",
+        body: { project_ids: ["project-a", "project-b"] },
+      },
+      {
+        url: "https://mod.mcimirror.top/translate/curseforge",
+        ua: "nff-mod-list/0.1.0",
+        body: { modids: [555] },
+      },
+    ]);
+
+    const catalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        mods: Array<{
+          modId: string;
+          description: string | null;
+          translatedDescription?: string | null;
+        }>;
+      }>;
+    };
+    const cachedCatalogMods = catalog.servers[0]?.mods ?? [];
+    expect(cachedCatalogMods.map((m) => m.modId)).toEqual(["mod0", "mod1", "mod2"]);
+    expect(cachedCatalogMods[0]).toMatchObject({
+      description: "Original A",
+      translatedDescription: "中文简介 A",
+    });
+    expect(cachedCatalogMods[1]).toMatchObject({
+      description: "Original CF",
+      translatedDescription: "中文简介 CF",
+    });
+    expect(cachedCatalogMods[2]).toMatchObject({
+      description: "Original B",
+      translatedDescription: null,
+    });
+
+    const cacheObj = await bucket.get(MOD_CACHE_KEY);
+    const cacheJson = (await cacheObj?.json()) as {
+      records: Record<
+        string,
+        {
+          translation?: { translated: string; original: string } | null;
+          translationChecked?: boolean;
+        }
+      >;
+    };
+    expect(cacheJson.records[mods[0].sha512]).toMatchObject({
+      translation: {
+        original: "Original A",
+        translated: "中文简介 A",
+        translatedAt: "2026-12-10T06:00:00Z",
+      },
+      translationChecked: true,
+    });
+    expect(cacheJson.records[mods[1].sha512]?.translation?.translated).toBe("中文简介 CF");
+    expect(cacheJson.records[mods[2].sha512]).toMatchObject({
+      translation: null,
+      translationChecked: true,
+    });
+    fetchSpy.mockRestore();
+  });
+
+  it("retries MCIM translation on unchanged inventory after failure without blocking sync", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+    const mods = makeMods(1);
+    let mcimHealthy = false;
+    const requestedUrls: string[] = [];
+
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("api.modrinth.com/v2/version_files")) {
+        return new Response(
+          JSON.stringify({
+            [mods[0].sha512]: { project_id: "project-a", version_number: "1.0.0" },
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("api.modrinth.com/v2/projects")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "project-a",
+              slug: "mod-a",
+              title: "Mod A",
+              description: "Original A",
+              icon_url: null,
+              categories: ["utility"],
+              client_side: "required",
+              server_side: "required",
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      if (url === "https://mod.mcimirror.top/translate/modrinth") {
+        if (!mcimHealthy) return new Response("down", { status: 503 });
+        return new Response(
+          JSON.stringify([
+            {
+              project_id: "project-a",
+              translated: "中文简介 A",
+              original: "Original A",
+              translated_at: "2026-12-10T06:00:00Z",
+            },
+          ]),
+          { status: 200 },
+        );
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const payload = JSON.stringify({
+      serverId: "s1",
+      inventoryHash: "hash-mcim-000000000002",
+      scannedAt: "2026-12-10T06:00:00Z",
+      mods,
+    });
+    const sendSync = () =>
+      worker.fetch(
+        new Request("http://localhost/api/sync", {
+          method: "POST",
+          headers: {
+            authorization: "Bearer secret-sync-token",
+            "content-type": "application/json",
+          },
+          body: payload,
+        }),
+        env,
+      );
+
+    const first = await sendSync();
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+
+    const firstCatalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{ mods: Array<{ translatedDescription?: string | null }> }>;
+    };
+    expect(firstCatalog.servers[0]?.mods[0]?.translatedDescription ?? null).toBeNull();
+    const rawAfterFailure = (await (await bucket.get("raw/s1.json"))?.json()) as {
+      translationVersion?: number;
+    };
+    expect(rawAfterFailure.translationVersion).toBeUndefined();
+    const cacheAfterFailure = (await (await bucket.get(MOD_CACHE_KEY))?.json()) as {
+      records: Record<
+        string,
+        {
+          translationChecked?: boolean;
+          modrinth?: { description: string } | null;
+        }
+      >;
+    };
+    expect(cacheAfterFailure.records[mods[0].sha512]?.translationChecked).toBe(false);
+    expect(cacheAfterFailure.records[mods[0].sha512]?.modrinth?.description).toBe("Original A");
+
+    // Retry while MCIM is still down: translation-only retry skips metadata APIs
+    requestedUrls.length = 0;
+    const retryFailed = await sendSync();
+    expect(retryFailed.status).toBe(200);
+    expect(await retryFailed.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+    expect(requestedUrls).toEqual(["https://mod.mcimirror.top/translate/modrinth"]);
+    const rawAfterRetryFailed = (await (await bucket.get("raw/s1.json"))?.json()) as {
+      translationVersion?: number;
+    };
+    expect(rawAfterRetryFailed.translationVersion).toBeUndefined();
+
+    mcimHealthy = true;
+    requestedUrls.length = 0;
+    const recovered = await sendSync();
+    expect(recovered.status).toBe(200);
+    expect(await recovered.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+    expect(requestedUrls).toEqual(["https://mod.mcimirror.top/translate/modrinth"]);
+    expect(requestedUrls.some((url) => url.includes("api.modrinth.com"))).toBe(false);
+    expect(requestedUrls.some((url) => url.includes("api.curseforge.com"))).toBe(false);
+
+    const rawAfterRecovery = (await (await bucket.get("raw/s1.json"))?.json()) as {
+      translationVersion?: number;
+    };
+    expect(rawAfterRecovery.translationVersion).toBe(1);
+
+    const secondCatalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        mods: Array<{ description: string | null; translatedDescription?: string | null }>;
+      }>;
+    };
+    expect(secondCatalog.servers[0]?.mods[0]).toMatchObject({
+      description: "Original A",
+      translatedDescription: "中文简介 A",
+    });
+    const cacheAfterRecovery = (await (await bucket.get(MOD_CACHE_KEY))?.json()) as {
+      records: Record<
+        string,
+        {
+          translationChecked?: boolean;
+          modrinth?: { description: string } | null;
+        }
+      >;
+    };
+    expect(cacheAfterRecovery.records[mods[0].sha512]).toMatchObject({
+      translationChecked: true,
+      modrinth: { description: "Original A" },
+    });
+    fetchSpy.mockRestore();
+  });
+
+  it("preserves cached translation when translation-only MCIM response has no entry", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket, { CURSEFORGE_API_KEY: "cf-test-key" });
+    const mods = makeMods(1);
+    const sha = mods[0].sha512;
+    const inventoryHash = "hash-mcim-000000000003";
+    const scannedAt = "2026-12-10T06:00:00Z";
+    const cachedRecord = {
+      sha512: sha,
+      murmur2: 1000,
+      modrinth: {
+        projectId: "project-a",
+        slug: "mod-a",
+        title: "Mod A",
+        description: "Original A",
+        iconUrl: null,
+        categories: ["utility"],
+        clientSide: "required",
+        serverSide: "required",
+        versionNumber: "1.0.0",
+      },
+      curseforge: null,
+      cfChecked: true,
+      translation: {
+        original: "Original A",
+        translated: "缓存译文 A",
+        translatedAt: "2026-12-10T00:00:00Z",
+      },
+      translationChecked: false,
+      incomplete: false,
+      cachedAt: "2026-12-10T00:00:00Z",
+    };
+    await bucket.put(
+      "raw/s1.json",
+      JSON.stringify({ serverId: "s1", inventoryHash, scannedAt, mods }),
+    );
+    await bucket.put(
+      MOD_CACHE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        updatedAt: "2026-12-10T00:00:00Z",
+        records: { [sha]: cachedRecord },
+      }),
+    );
+
+    const requestedUrls: string[] = [];
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url === "https://mod.mcimirror.top/translate/modrinth") {
+        expect(new Headers(init?.headers).get("user-agent")).toBe("nff-mod-list/0.1.0");
+        expect(JSON.parse(String(init?.body))).toEqual({ project_ids: ["project-a"] });
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const resp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ serverId: "s1", inventoryHash, scannedAt, mods }),
+      }),
+      env,
+    );
+    expect(resp.status).toBe(200);
+    expect(await resp.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+    expect(requestedUrls).toEqual(["https://mod.mcimirror.top/translate/modrinth"]);
+
+    const rawAfter = (await (await bucket.get("raw/s1.json"))?.json()) as {
+      translationVersion?: number;
+    };
+    expect(rawAfter.translationVersion).toBe(1);
+    const cacheAfter = (await (await bucket.get(MOD_CACHE_KEY))?.json()) as {
+      records: Record<
+        string,
+        {
+          modrinth?: { description: string } | null;
+          curseforge?: unknown;
+          translation?: { original: string; translated: string } | null;
+          translationChecked?: boolean;
+        }
+      >;
+    };
+    expect(cacheAfter.records[sha]).toMatchObject({
+      modrinth: { description: "Original A" },
+      curseforge: null,
+      translation: { original: "Original A", translated: "缓存译文 A" },
+      translationChecked: true,
+    });
+    const catalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        mods: Array<{ description: string | null; translatedDescription?: string | null }>;
+      }>;
+    };
+    expect(catalog.servers[0]?.mods[0]).toMatchObject({
+      description: "Original A",
+      translatedDescription: "缓存译文 A",
+    });
+    fetchSpy.mockRestore();
+  });
+
+  it("preserves cached metadata when successful metadata lookups return no match", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket, { CURSEFORGE_API_KEY: "cf-test-key" });
+    const mods = makeMods(1);
+    const sha = mods[0].sha512;
+    const cachedRecord = {
+      sha512: sha,
+      murmur2: 1000,
+      modrinth: {
+        projectId: "project-a",
+        slug: "mod-a",
+        title: "Mod A",
+        description: "Cached mr description",
+        iconUrl: null,
+        categories: ["utility"],
+        clientSide: "required",
+        serverSide: "required",
+        versionNumber: "1.0.0",
+      },
+      curseforge: {
+        modId: 555,
+        slug: "cf-mod",
+        name: "CF Mod",
+        summary: "Cached CF summary",
+        iconUrl: null,
+        websiteUrl: "https://www.curseforge.com/minecraft/mc-mods/cf-mod",
+        categories: ["library"],
+      },
+      cfChecked: false,
+      translation: null,
+      translationChecked: true,
+      incomplete: false,
+      cachedAt: "2026-12-10T00:00:00Z",
+    };
+    await bucket.put(
+      MOD_CACHE_KEY,
+      JSON.stringify({
+        schemaVersion: 1,
+        updatedAt: "2026-12-10T00:00:00Z",
+        records: { [sha]: cachedRecord },
+      }),
+    );
+
+    const requestedUrls: string[] = [];
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      requestedUrls.push(url);
+      if (url.includes("api.modrinth.com/v2/version_files")) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url.includes("api.curseforge.com/v1/fingerprints/432")) {
+        return new Response(JSON.stringify({ data: { exactMatches: [] } }), { status: 200 });
+      }
+      if (url === "https://mod.mcimirror.top/translate/modrinth") {
+        return new Response(JSON.stringify([]), { status: 200 });
+      }
+      return new Response("not found", { status: 404 });
+    });
+
+    const resp = await worker.fetch(
+      new Request("http://localhost/api/sync", {
+        method: "POST",
+        headers: {
+          authorization: "Bearer secret-sync-token",
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({
+          serverId: "s1",
+          inventoryHash: "hash-no-match-000000004",
+          scannedAt: "2026-12-10T07:00:00Z",
+          mods,
+        }),
+      }),
+      env,
+    );
+    expect(resp.status).toBe(200);
+    expect(await resp.json()).toEqual({
+      status: "updated",
+      serverId: "s1",
+      serverCount: 1,
+    });
+    expect(requestedUrls.some((url) => url.includes("/v2/version_files"))).toBe(true);
+    expect(requestedUrls.some((url) => url.includes("/fingerprints/432"))).toBe(true);
+
+    const cacheAfter = (await (await bucket.get(MOD_CACHE_KEY))?.json()) as {
+      records: Record<
+        string,
+        {
+          cfChecked?: boolean;
+          modrinth?: { description: string } | null;
+          curseforge?: { summary: string } | null;
+        }
+      >;
+    };
+    expect(cacheAfter.records[sha]).toMatchObject({
+      cfChecked: true,
+      modrinth: { description: "Cached mr description" },
+      curseforge: { summary: "Cached CF summary" },
+    });
+    const catalog = (await (
+      await worker.fetch(new Request("http://localhost/catalog.json"), env)
+    ).json()) as {
+      servers: Array<{
+        mods: Array<{
+          description: string | null;
+          links: { modrinth: string | null; curseforge: string | null };
+        }>;
+      }>;
+    };
+    expect(catalog.servers[0]?.mods[0]).toMatchObject({
+      description: "Cached mr description",
+      links: {
+        modrinth: "https://modrinth.com/mod/mod-a",
+        curseforge: "https://www.curseforge.com/minecraft/mc-mods/cf-mod",
+      },
+    });
+    fetchSpy.mockRestore();
   });
 
   it("does not permanently cache null on transient upstream error and retries on same inventoryHash", async () => {

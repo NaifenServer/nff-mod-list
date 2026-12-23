@@ -20,6 +20,7 @@ import {
 import {
   CATEGORY_SLUG_TO_KEY,
   type CachedModRecord,
+  type CachedTranslation,
   type CommunityIndexEntry,
   type EntryKind,
   type Locale,
@@ -487,8 +488,19 @@ function formatModTitle(mod: ModItem, locale: Locale): string {
     : `${names.primary} (${names.secondary})`;
 }
 
-function formatExportDescription(mod: ModItem, locale: Locale, markdown = false): string {
-  const description = (getModLocalizedDescription(mod, locale) ?? "").replace(/\s+/g, " ").trim();
+export interface ExportOptions {
+  includeMachineTranslation?: boolean;
+}
+
+function formatExportDescription(
+  mod: ModItem,
+  locale: Locale,
+  markdown = false,
+  options?: ExportOptions,
+): string {
+  const description = (getModLocalizedDescription(mod, locale, options) ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
   return markdown ? description.replace(/\|/g, "\\|") : description;
 }
 
@@ -496,6 +508,7 @@ export function formatExportText(
   server: ServerCatalog,
   mods: readonly ModItem[],
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const hybrid = isHybridServer(server);
   const serverName = getServerDisplayName(server, locale);
@@ -513,7 +526,7 @@ export function formatExportText(
     const kindPrefix = hybrid
       ? `[${t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `
       : "";
-    const description = formatExportDescription(m, locale);
+    const description = formatExportDescription(m, locale, false, options);
     return `${idx + 1}. ${kindPrefix}${formatModTitle(m, locale)} — v${m.version} [${translateSideRequirement(m.side, locale)}]${description ? ` — ${description}` : ""}`;
   });
   return `${header}\n${lines.join("\n")}\n`;
@@ -523,6 +536,7 @@ export function formatExportMarkdown(
   server: ServerCatalog,
   mods: readonly ModItem[],
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const hybrid = isHybridServer(server);
   const serverName = getServerDisplayName(server, locale);
@@ -544,7 +558,7 @@ export function formatExportMarkdown(
       .filter(Boolean)
       .join(" / ");
     const sideLabel = translateSideRequirement(m.side, locale);
-    const description = formatExportDescription(m, locale, true);
+    const description = formatExportDescription(m, locale, true, options);
     if (hybrid) {
       const kindLabel = t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod");
       return `| ${kindLabel} | ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${description} | ${links || localOnly} |`;
@@ -552,6 +566,21 @@ export function formatExportMarkdown(
     return `| ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${description} | ${links || localOnly} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;
+}
+
+export function normalizeDescription(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+export function isValidatedTranslation(
+  translation: CachedTranslation | null | undefined,
+  currentDescription: string,
+): translation is CachedTranslation {
+  if (!translation) return false;
+  return (
+    normalizeDescription(translation.original) === normalizeDescription(currentDescription) &&
+    normalizeDescription(translation.translated).length > 0
+  );
 }
 
 export interface SourceInventoryInput {
@@ -629,7 +658,12 @@ export function mergeServerCatalog(input: {
         cached?.curseforge?.summary ??
         raw.jarMeta?.description ??
         null;
-      const description = rawDescription ? rawDescription.replace(/\s+/g, " ").trim() : null;
+      const description = rawDescription ? normalizeDescription(rawDescription) : null;
+      const cachedTranslation = cached?.translation;
+      const translatedDescription =
+        description && isValidatedTranslation(cachedTranslation, description)
+          ? normalizeDescription(cachedTranslation.translated)
+          : null;
 
       const mrUrl =
         override?.links?.modrinth !== undefined
@@ -677,6 +711,7 @@ export function mergeServerCatalog(input: {
         sideDetail: detail,
         iconUrl,
         description: description || null,
+        translatedDescription,
         categories,
         links: {
           modrinth: mrUrl,
@@ -865,12 +900,13 @@ export function formatCrossServerExportText(
   entries: readonly CrossServerModEntry[],
   paletteQuery: string,
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
   const header = paletteQuery.trim() ? `${baseHeader} [${paletteQuery.trim()}]` : baseHeader;
   const lines = entries.map(({ server, mod }, idx) => {
     const kindPrefix = `[${t(locale, mod.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `;
-    const description = formatExportDescription(mod, locale);
+    const description = formatExportDescription(mod, locale, false, options);
     return `${idx + 1}. [${getServerDisplayName(server, locale)}] ${kindPrefix}${formatModTitle(mod, locale)} — v${mod.version} [${translateSideRequirement(mod.side, locale)}]${description ? ` — ${description}` : ""}`;
   });
   return `${header}\n${lines.join("\n")}\n`;
@@ -880,6 +916,7 @@ export function formatCrossServerExportMarkdown(
   entries: readonly CrossServerModEntry[],
   paletteQuery: string,
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
   const colServer = t(locale, "filterView.exportColServer");
@@ -902,7 +939,7 @@ export function formatCrossServerExportMarkdown(
     ]
       .filter(Boolean)
       .join(" / ");
-    const description = formatExportDescription(mod, locale, true);
+    const description = formatExportDescription(mod, locale, true, options);
     return `| ${getServerDisplayName(server, locale)} | ${kindLabel} | ${formatModTitle(mod, locale)} | \`${mod.version}\` | ${translateSideRequirement(mod.side, locale)} | ${description} | ${links || localOnly} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;

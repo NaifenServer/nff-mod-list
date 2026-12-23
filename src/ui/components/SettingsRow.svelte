@@ -6,6 +6,7 @@
   let {
     label,
     description,
+    descriptionContent,
     badge,
     compact = false,
     dimmed = false,
@@ -13,6 +14,7 @@
   }: {
     label: string;
     description?: string;
+    descriptionContent?: Snippet;
     badge?: string;
     compact?: boolean;
     dimmed?: boolean;
@@ -34,8 +36,14 @@
         <Badge variant="muted">{badge}</Badge>
       {/if}
     </div>
-    {#if description && !compact}
-      <p class="text-[0.6875rem] text-muted-foreground">{description}</p>
+    {#if !compact}
+      {#if descriptionContent}
+        <p class="text-[0.6875rem] text-muted-foreground">
+          {@render descriptionContent()}
+        </p>
+      {:else if description}
+        <p class="text-[0.6875rem] text-muted-foreground">{description}</p>
+      {/if}
     {/if}
   </div>
   <div class="shrink-0">
