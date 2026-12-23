@@ -51,7 +51,7 @@ Rules:
 - `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/state/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` validation (`tests/domain/config.test.ts`).
 - `data`: Git-tracked JSONC optional server overrides (`servers.jsonc`, layered over auto-discovered R2 inventories) and human-authored mod overrides (`overrides.jsonc`).
 - `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`) and gitignored local catalog builder (`build-local-catalog.py`).
-- `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, and R2 publishing workflows.
+- `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, R2 publishing workflows, and the CI workflow (`ci.yml`).
 
 Exact repository structure is discoverable through `glob`/`find`; do not maintain a second file tree here.
 
@@ -75,7 +75,7 @@ All package management, build, lint, and test commands MUST use `pnpm` (Node 26 
 
 ### Quality and tests
 
-- `pnpm lint`: Read-only static check (`biome check .`, `dprint check --allow-no-files`, `actionlint`, `pnpm design:lint`). `actionlint` must be on `PATH`; a missing binary fails `pnpm lint` and git hooks instead of skipping.
+- `pnpm lint`: Read-only static check (`biome check .`, `dprint check --allow-no-files`, `actionlint`, `pnpm design:lint`). `actionlint` must be on `PATH`; a missing binary fails `pnpm lint` and git hooks instead of skipping. CI runs each local check in a separate job in `.github/workflows/ci.yml`: `lint`, `typecheck`, `dead`, `test`, and `build`, each on pull requests, pushes to `main`, and manual dispatch; the `lint` job downloads pinned `actionlint` 1.7.12 and adds it to `PATH` before `pnpm lint`.
 - `pnpm design:lint`: Runs `designmd lint DESIGN.md` via the `designmd` binary from the Google `design.md` devDependency to validate `DESIGN.md`.
 - `pnpm fix`: Auto-formats JS/TS/JSON/JSONC/CSS/HTML/Markdown/YAML via Biome and `.svelte` files via dprint.
 - `pnpm typecheck`: Runs `tsc --noEmit` and `svelte-check --tsconfig ./tsconfig.json`.
