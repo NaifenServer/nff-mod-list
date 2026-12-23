@@ -1,16 +1,4 @@
 {
-  "modNames": {
-    "jei": "JEI物品管理器",
-    "torchmaster": "火炬大师",
-    "createcobblestone": "机械动力：圆石生成器",
-    "extremesoundmuffler": "极简音效消音器",
-    "webdisplays": "网页显示屏（REMASTER）"
-  },
-  "modDescriptions": {
-    "jei": "经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。",
-    "torchmaster": "添加超级火把与恐惧灯，在指定半径内阻止自然刷怪以保护建筑安全。",
-    "createcobblestone": "通过机械动力应力高效产出圆石与石材的专用方块，减少传统刷石机卡顿。",
-    "extremesoundmuffler": "可按音效类型或区域锚点选择性静音或降低游戏内吵闹的机器与生物声音。",
-    "webdisplays": "在游戏内建造可交互的网页浏览器大屏幕，支持多人同步浏览视频与网页。"
-  }
+  "modNames": {},
+  "modDescriptions": {}
 }
