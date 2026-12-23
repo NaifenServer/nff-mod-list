@@ -397,9 +397,9 @@
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="off" label={t(store.locale, "settings.translatedOff")} />
-          <Select.Item value="hover" label={t(store.locale, "settings.translatedHover")} />
           <Select.Item value="always" label={t(store.locale, "settings.translatedAlways")} />
+          <Select.Item value="hover" label={t(store.locale, "settings.translatedHover")} />
+          <Select.Item value="off" label={t(store.locale, "settings.translatedOff")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>
@@ -501,8 +501,8 @@
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="hover" label={t(store.locale, "settings.linksOnHover")} />
           <Select.Item value="always" label={t(store.locale, "settings.linksAlways")} />
+          <Select.Item value="hover" label={t(store.locale, "settings.linksOnHover")} />
           <Select.Item value="hidden" label={t(store.locale, "settings.linksHidden")} />
         </Select.Content>
       </Select.Root>
@@ -819,16 +819,16 @@
                       </Select.Trigger>
                       <Select.Content>
                         <Select.Item
+                          value="standard"
+                          label={t(store.locale, "settings.motionStandard")}
+                        />
+                        <Select.Item
                           value="system"
                           label={t(store.locale, "settings.motionSystem")}
                         />
                         <Select.Item
                           value="reduce"
                           label={t(store.locale, "settings.motionReduce")}
-                        />
-                        <Select.Item
-                          value="standard"
-                          label={t(store.locale, "settings.motionStandard")}
                         />
                       </Select.Content>
                     </Select.Root>
