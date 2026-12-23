@@ -33,9 +33,10 @@ describe("data/*.jsonc configuration", () => {
 
   it("accepts partial manual server overrides applied over auto-discovered servers", () => {
     const config = ServersConfigSchema.parse({
-      servers: [{ id: "auto-server", name: "Renamed", hidden: true }],
+      servers: [{ id: "auto-server", hidden: true }],
     });
     expect(config.servers).toHaveLength(1);
-    expect(config.servers[0]).toMatchObject({ id: "auto-server", name: "Renamed", hidden: true });
+    expect(config.servers[0]).toMatchObject({ id: "auto-server", hidden: true });
+    expect(config.servers[0]).not.toHaveProperty("name");
   });
 });

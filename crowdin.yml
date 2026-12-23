@@ -4,5 +4,9 @@ api_token_env: CROWDIN_PERSONAL_TOKEN
 preserve_hierarchy: true
 
 files:
-  - source: /src/i18n/locales/en.json
-    translation: /src/i18n/locales/%locale%.json
+  - source: /src/i18n/locales/en/ui.json
+    translation: /src/i18n/locales/%locale%/ui.json
+  - source: /src/i18n/locales/en/servers.json
+    translation: /src/i18n/locales/%locale%/servers.json
+  - source: /src/i18n/locales/en/mods.json
+    translation: /src/i18n/locales/%locale%/mods.json

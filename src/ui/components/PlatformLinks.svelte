@@ -1,5 +1,6 @@
 <script lang="ts">
   import { Search } from "@lucide/svelte";
+  import { getModSearchFallbacks } from "../../domain/catalog.js";
   import type { Locale, ModItem } from "../../domain/schema.js";
   import { t } from "../../i18n/index.js";
   import PlatformIcon from "./PlatformIcon.svelte";
@@ -16,12 +17,13 @@
     compact?: boolean;
   } = $props();
 
+  const fallbacks = $derived(getModSearchFallbacks(mod));
   const items = $derived([
     {
       key: "modrinth" as const,
       label: "Modrinth",
       direct: mod.links.modrinth,
-      fallback: mod.searchFallbacks.modrinth,
+      fallback: fallbacks.modrinth,
       accentClass:
         "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:border-emerald-500/60 dark:text-emerald-300",
     },
@@ -29,7 +31,7 @@
       key: "curseforge" as const,
       label: "CurseForge",
       direct: mod.links.curseforge,
-      fallback: mod.searchFallbacks.curseforge,
+      fallback: fallbacks.curseforge,
       accentClass:
         "border-orange-500/35 bg-orange-500/10 text-orange-700 hover:border-orange-500/60 dark:text-orange-300",
     },
@@ -37,7 +39,7 @@
       key: "mcmod" as const,
       label: t(locale, "platform.mcmod"),
       direct: mod.links.mcmod,
-      fallback: mod.searchFallbacks.mcmod,
+      fallback: fallbacks.mcmod,
       accentClass:
         "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/60 dark:text-sky-300",
     },

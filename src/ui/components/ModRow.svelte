@@ -1,5 +1,9 @@
 <script lang="ts">
-  import { getModDisplayNames } from "../../domain/catalog.js";
+  import {
+    getModDisplayNames,
+    getModLocalizedDescription,
+    hasModLocalizedZhName,
+  } from "../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
   import { t, translateCategory } from "../../i18n/index.js";
   import { Badge, badgeVariants } from "../shadcn/badge/index.js";
@@ -29,6 +33,7 @@
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
+  const description = $derived(getModLocalizedDescription(mod, locale));
   const hasMetaRow = $derived(
     (settings.showCategories && mod.categories.length > 0) || settings.showFilenames,
   );
@@ -51,7 +56,7 @@
         </h3>
         {#if settings.showSecondaryName && names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>
-        {:else if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
+        {:else if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
           <Badge variant="muted" class="text-[0.625rem]">{t(locale, "mod.missingZhBadge")}</Badge>
         {/if}
         {#if settings.showVersion}
@@ -67,14 +72,14 @@
         {/if}
       </div>
 
-      {#if settings.descriptionLines !== "hidden" && mod.description}
+      {#if settings.descriptionLines !== "hidden" && description}
         <p
           class={[
             "max-w-[70ch] text-xs text-muted-foreground",
             settings.descriptionLines === "1-line" ? "line-clamp-1" : "line-clamp-2",
           ].join(" ")}
         >
-          {mod.description}
+          {description}
         </p>
       {/if}
 

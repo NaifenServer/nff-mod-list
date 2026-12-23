@@ -154,9 +154,7 @@ describe("Cloudflare Worker routes", () => {
     await bucket.put(
       "config/servers.json",
       JSON.stringify({
-        servers: [
-          { id: "s1", name: "测试服", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 },
-        ],
+        servers: [{ id: "s1", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 }],
       }),
     );
     await bucket.put(
@@ -200,16 +198,14 @@ describe("Cloudflare Worker routes", () => {
     await bucket.put(
       "config/servers.json",
       JSON.stringify({
-        servers: [
-          { id: "s1", name: "测试服", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 },
-        ],
+        servers: [{ id: "s1", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 }],
       }),
     );
     await bucket.put(
       "config/overrides.json",
       JSON.stringify({
         overrides: {
-          mod0: { nameZh: "零号模组", side: "server_only" },
+          mod0: { side: "server_only" },
         },
       }),
     );
@@ -291,7 +287,7 @@ describe("Cloudflare Worker routes", () => {
     expect(catalog.servers[0]?.mods).toHaveLength(130);
     expect(catalog.servers[0]?.mods[0]).toMatchObject({
       modId: "mod0",
-      nameZh: "零号模组",
+      nameZh: null,
       side: "server_only",
     });
 
@@ -330,7 +326,7 @@ describe("Cloudflare Worker routes", () => {
     await bucket.put(
       "config/servers.json",
       JSON.stringify({
-        servers: [{ id: "s1", name: "大服", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 }],
+        servers: [{ id: "s1", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 }],
       }),
     );
 
@@ -449,9 +445,7 @@ describe("Cloudflare Worker routes", () => {
     await bucket.put(
       "config/servers.json",
       JSON.stringify({
-        servers: [
-          { id: "s1", name: "测试服", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 },
-        ],
+        servers: [{ id: "s1", loader: "NeoForge", mcVersion: "1.21.1", port: 25565 }],
       }),
     );
 
@@ -602,7 +596,7 @@ describe("Cloudflare Worker routes", () => {
       "config/servers.json",
       JSON.stringify({
         servers: [
-          { id: "s1", name: "自定义 S1", mcVersion: "1.20.1", port: 25565 },
+          { id: "s1", mcVersion: "1.20.1", port: 25565 },
           { id: "hidden-srv", hidden: true },
         ],
       }),
@@ -690,7 +684,7 @@ describe("Cloudflare Worker routes", () => {
     expect(catAfterSync.servers.map((srv) => srv.id)).toEqual(["s1", "new-auto"]);
     expect(catAfterSync.servers[0]).toMatchObject({
       id: "s1",
-      name: "自定义 S1",
+      name: "s1",
       loader: "Forge",
       loaders: [{ kind: "mod", name: "Forge" }],
       mcVersion: "1.20.1",
@@ -979,7 +973,6 @@ describe("Cloudflare Worker routes", () => {
         servers: [
           {
             id: "ISG1.3",
-            name: "ISG 1.3",
             mcVersion: "1.16.5",
             port: null,
             sources: [

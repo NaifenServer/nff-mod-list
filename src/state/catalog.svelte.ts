@@ -12,6 +12,7 @@ import {
   isHybridServer,
   sortCrossServerEntries,
 } from "../domain/catalog.js";
+import { getServerDisplayName } from "../domain/localize.js";
 import { parseQueryPlan } from "../domain/query.js";
 import {
   DEFAULT_USER_SETTINGS,
@@ -278,7 +279,9 @@ export function createCatalogStore() {
   ): void {
     if (typeof document === "undefined") return;
     const appTitle = t(nextLocale, "app.title");
-    document.title = server ? `${server.name} | ${appTitle}` : appTitle;
+    document.title = server
+      ? `${getServerDisplayName(server, nextLocale)} | ${appTitle}`
+      : appTitle;
   }
 
   function applyLocaleDocument(next: Locale): void {

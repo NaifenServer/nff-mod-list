@@ -1,0 +1,25 @@
+---
+status: accepted
+---
+
+# ADR-0007: Locale Catalog Split and External Mod Text Import
+
+Related: [GLOSSARY.md](../../GLOSSARY.md), [SPEC-0001](../spec/SPEC-0001-nff-mod-list.md), [SPEC-0003](../spec/SPEC-0003-hybrid-server-support.md), [ADR-0001](./ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](./ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md), [ADR-0005](./ADR-0005-auto-discovered-servers-with-manual-overlays.md), [ADR-0006](./ADR-0006-single-inventory-hybrid-server-composition.md)
+
+Split display text out of `data/*.jsonc` into per-locale catalog folders at `src/i18n/locales/<locale>/{ui,servers,mods}.json` for `en` and `zh-CN`: `ui.json` keeps the existing static interface catalog entries (plus new export-description copy), `servers.json` maps server `id` to localized display name, and `mods.json` holds `modNames` and `modDescriptions` maps keyed by `modId`. Existing server names migrate into both `en/servers.json` and `zh-CN/servers.json`, legacy `overrides.jsonc` `nameZh`/`description` text migrates into `zh-CN/mods.json`, and `en/mods.json` starts empty. Client-side resolution lives in `src/domain/localize.ts` with fallback order owned by [SPEC-0001 §3.4](../spec/SPEC-0001-nff-mod-list.md), while `PublishedCatalog` keeps `schemaVersion: 1` and its existing name/description fields as fallback only. Crowdin supplies locale translations and dispatch-only external import refreshes catalog-derived entries. This partially supersedes [ADR-0002](./ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md) for display-text ownership (`nameZh`/`description` move out of `data/overrides.jsonc`) and [ADR-0005](./ADR-0005-auto-discovered-servers-with-manual-overlays.md) for server display-name ownership (`data/servers.jsonc` no longer carries `name`), while preserving their layered R2 cache, override precedence, and auto-discovered server overlay mechanics.
+
+## Considered Options
+
+- **One locale file per locale (`en.json`/`zh-CN.json` holding UI + server + mod text)**: Rejected because static UI strings require strict `en`/`zh-CN` key parity while dynamic server/mod entries are expected to lag during Crowdin sync; separate `ui.json`, `servers.json`, and `mods.json` resources keep strict parity scoped to UI copy, give Crowdin cleaner per-resource context, and avoid merge conflicts between UI work and mod text import.
+- **Worker-resolved catalog (apply locale text during `POST /api/rebuild` and serve localized `PublishedCatalog` fields)**: Rejected because localizing in the Worker adds locale variants/caching to R2 or a locale query axis to `/catalog.json`, couples copy changes to Worker rebuilds and config publishing, and either breaks `schemaVersion: 1` or adds redundant translated fields; client-side catalog resolution allows instant locale switching and keeps catalog payloads locale-neutral.
+- **Scheduled external mod text import (`schedule`/cron workflow)**: Rejected because upstream external names/descriptions change unpredictably, and unattended PRs would create noise, repeat stale updates, and risk overwriting manual `en` or `zh-CN` entries; manual `workflow_dispatch` keeps human review and explicit run timing.
+- **Keep server/mod names in `data/servers.jsonc` and `data/overrides.jsonc`**: Rejected because it mixes translatable display text with operational config, requires R2 config rebuilds for copy changes, and cannot carry per-locale UI/Crowdin workflow cleanly.
+
+## Consequences
+
+- Locale files live in per-locale folders (`src/i18n/locales/<locale>/`); `crowdin.yml` maps each `en` source file to the matching `%locale%` path, and `en/ui.json` remains the `MessageKey` source with strict `ui.json` key/placeholder parity.
+- External import is a dispatch-only PR workflow: no schedule, Crowdin remains the translation pipeline, `en/mods.json` source entries are written/updated from external catalogs, and missing `zh-CN` names are prefilled without overwriting existing `zh-CN` entries. Manual `en/mods.json` edits are a tradeoff: the next dispatch import can overwrite them, so review the import PR diff before merge.
+- No `PublishedCatalog` schema change: `schemaVersion: 1` stays intact, and `ServerCatalog.name`, `ModItem.nameEn`/`nameZh`, and `ModItem.description` remain fallback-only fields when locale catalogs lack entries.
+- Legacy `sha512:`-prefixed text overrides (`nameZh`/`description`) are dropped; non-text file-specific overrides keep the `sha512:<12-char-prefix>` key form alongside `modId` overrides (side, categories, links, icon).
+- Display, search, sort, and exports are locale-first across List View, Data Table View, and Hybrid Server sections, showing the secondary locale name only when it differs; `zh-CN` rows without a localized name still fall back to `en`/catalog text and keep the `缺中文名` indicator.
+- Server display names come from locale `servers.json` keyed by server `id` (fallback order owned by [SPEC-0001 §3.4](../spec/SPEC-0001-nff-mod-list.md)), so `data/servers.jsonc` overlays carry only operational fields and copy changes no longer require R2 config rebuilds.

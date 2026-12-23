@@ -18,7 +18,8 @@
     "verify": "pnpm check && pnpm test && pnpm build",
     "prepare": "lefthook install",
     "index:build": "node scripts/sync-zh-mcmod-index.js",
-    "index:upload": "node scripts/sync-zh-mcmod-index.js --upload"
+    "index:upload": "node scripts/sync-zh-mcmod-index.js --upload",
+    "locale:import": "node scripts/import-mod-locales.js"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

@@ -373,18 +373,110 @@ describe("section drill-down and layer-2 filter choices", () => {
     const modFacetModel = buildPaletteModel(makeContext("Mod:", "en"));
     expect(modFacetModel.mode).toBe("filter-values");
     const twilightItem = modFacetModel.items.find((i) => i.id === "mod:twilight");
-    expect(twilightItem?.primaryText).toBe("暮色森林");
-    expect(twilightItem?.secondaryText).toContain("The Twilight Forest");
+    expect(twilightItem?.primaryText).toBe("The Twilight Forest");
+    expect(twilightItem?.secondaryText).toContain("暮色森林");
     if (twilightItem) {
-      expect(applyTabCompletion("Mod:", twilightItem)).toBe("Filters:(Mod:暮色森林)");
+      expect(applyTabCompletion("Mod:", twilightItem)).toBe('Filters:(Mod:"The Twilight Forest")');
     }
 
     const modSearchModel = buildPaletteModel(makeContext("Twilight", "en"));
     const searchMod = modSearchModel.items.find((i) => i.id === "mod:twilight");
     expect(searchMod).toBeDefined();
     if (searchMod) {
-      expect(applyTabCompletion("Twilight", searchMod)).toBe("暮色森林");
+      expect(applyTabCompletion("Twilight", searchMod)).toBe("The Twilight Forest");
     }
+  });
+
+  it("uses localized server names for filter values and query headings", () => {
+    const baseServer = sampleServers[0];
+    if (!baseServer) throw new Error("missing sample server");
+    const localizedServer: ServerCatalog = {
+      ...baseServer,
+      id: "ISG1.3",
+      name: "stale-server-name",
+    };
+    const valueModel = buildPaletteModel({
+      ...makeContext("Server:", "en"),
+      servers: [localizedServer],
+      activeServer: localizedServer,
+    });
+    expect(valueModel.mode).toBe("filter-values");
+    const item = valueModel.items.find((i) => i.id === "value:server:ISG1.3");
+    expect(item?.primaryText).toBe("ISG 1.3");
+    expect(item?.fillValue).toBe('Filters:(Server:"ISG 1.3")');
+    if (item) {
+      expect(applyTabCompletion("Server:", item)).toBe('Filters:(Server:"ISG 1.3")');
+    }
+
+    const queryModel = buildPaletteModel({
+      ...makeContext('Server:"ISG 1.3"', "en"),
+      servers: [localizedServer],
+      activeServer: localizedServer,
+    });
+    expect(queryModel.mode).toBe("query");
+    expect(queryModel.groups.find((g) => g.id === "mods")?.heading).toContain("ISG 1.3");
+  });
+
+  it("matches localized mod descriptions and renders locale file names", () => {
+    const jei = makeMod({
+      id: "jei",
+      modId: "jei",
+      nameEn: "Just Enough Items",
+      description: null,
+    });
+    const baseServer = sampleServers[0];
+    if (!baseServer) throw new Error("missing sample server");
+    const ctx = {
+      ...makeContext("合成", "zh-CN"),
+      activeServer: { ...baseServer, mods: [jei] },
+    };
+    const model = buildPaletteModel(ctx);
+    expect(model.mode).toBe("search");
+    const item = model.items.find((i) => i.id === "mod:jei");
+    expect(item?.primaryText).toBe("JEI物品管理器");
+    expect(item?.secondaryText).toContain("Just Enough Items");
+  });
+
+  it("matches mod and server facets by resolved locale names, not stale raw fallbacks", () => {
+    const jei = makeMod({
+      id: "jei",
+      modId: "jei",
+      nameZh: "旧JEI名",
+      nameEn: "Just Enough Items",
+    });
+    const baseServer = sampleServers[0];
+    if (!baseServer) throw new Error("missing sample server");
+    const rlcServer: ServerCatalog = {
+      ...baseServer,
+      id: "RLC",
+      name: "Raw RLC",
+      mods: [jei],
+    };
+    const contextFor = (inputValue: string, locale: Locale = "zh-CN") => ({
+      ...makeContext(inputValue, locale),
+      servers: [rlcServer],
+      activeServer: rlcServer,
+    });
+
+    const staleModFacet = buildPaletteModel(contextFor("Mod:旧JEI名"));
+    expect(staleModFacet.mode).toBe("filter-values");
+    expect(staleModFacet.items.some((item) => item.id === "mod:jei")).toBe(false);
+
+    const staleQuotedModFacet = buildPaletteModel(contextFor('Mod:"旧JEI名"'));
+    expect(staleQuotedModFacet.mode).toBe("query");
+    expect(staleQuotedModFacet.matchedModsCount).toBe(0);
+
+    const resolvedModFacet = buildPaletteModel(contextFor("Mod:JEI物品管理器"));
+    expect(resolvedModFacet.mode).toBe("query");
+    expect(resolvedModFacet.matchedModsCount).toBe(1);
+
+    const staleServerFacet = buildPaletteModel(contextFor('Server:"Raw RLC"', "en"));
+    expect(staleServerFacet.mode).toBe("filter-values");
+    expect(staleServerFacet.items.some((item) => item.id === "value:server:RLC")).toBe(false);
+
+    const resolvedServerFacet = buildPaletteModel(contextFor('Server:"RLCraft"', "en"));
+    expect(resolvedServerFacet.mode).toBe("query");
+    expect(resolvedServerFacet.matchedModsCount).toBe(1);
   });
 });
 

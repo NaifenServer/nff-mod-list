@@ -476,4 +476,95 @@ describe("query-driven sorting", () => {
       expect(extractServerTargetsFromQuery(none, sampleServers)).toEqual([]);
     }
   });
+
+  it("matches localized mod names/descriptions and localized server names", () => {
+    const torchmaster = makeMod({
+      id: "torchmaster",
+      modId: "torchmaster",
+      nameZh: "旧译名",
+      nameEn: "Torch Master",
+      description: "legacy description",
+    });
+    const zhNameAst = parseSearchQuery("火炬大师");
+    const zhDescriptionAst = parseSearchQuery("超级火把");
+    expect(zhNameAst).not.toBeNull();
+    expect(zhDescriptionAst).not.toBeNull();
+    if (zhNameAst && zhDescriptionAst) {
+      expect(matchesModQuery(torchmaster, zhNameAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(torchmaster, zhDescriptionAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(torchmaster, zhDescriptionAst, { locale: "en" })).toBe(false);
+    }
+
+    const localizedServer: ServerCatalog = {
+      id: "ISG1.3",
+      name: "Fallback ISG",
+      loader: "Forge",
+      mcVersion: "1.16.5",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [torchmaster],
+    };
+    const serverAst = parseSearchQuery('Server:"ISG 1.3"');
+    expect(serverAst).not.toBeNull();
+    if (serverAst) {
+      expect(
+        matchesModQuery(torchmaster, serverAst, { server: localizedServer, locale: "zh-CN" }),
+      ).toBe(true);
+      expect(
+        extractServerTargetsFromQuery(serverAst, [localizedServer], "zh-CN").map((s) => s.id),
+      ).toEqual(["ISG1.3"]);
+    }
+  });
+
+  it("does not match stale raw mod or server names when locale catalogs resolve them", () => {
+    const jei = makeMod({
+      id: "jei",
+      modId: "jei",
+      nameZh: "旧JEI名",
+      nameEn: "Just Enough Items",
+    });
+    const queries = {
+      staleName: parseSearchQuery("旧JEI名"),
+      resolvedZhName: parseSearchQuery("JEI物品管理器"),
+      resolvedSecondaryName: parseSearchQuery("Just Enough Items"),
+      staleModFacet: parseSearchQuery("Mod:旧JEI名"),
+      resolvedModFacet: parseSearchQuery("Mod:JEI物品管理器"),
+    };
+    for (const ast of Object.values(queries)) expect(ast).not.toBeNull();
+    if (
+      queries.staleName &&
+      queries.resolvedZhName &&
+      queries.resolvedSecondaryName &&
+      queries.staleModFacet &&
+      queries.resolvedModFacet
+    ) {
+      expect(matchesModQuery(jei, queries.staleName, { locale: "zh-CN" })).toBe(false);
+      expect(matchesModQuery(jei, queries.resolvedZhName, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(jei, queries.resolvedSecondaryName, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(jei, queries.staleModFacet, { locale: "zh-CN" })).toBe(false);
+      expect(matchesModQuery(jei, queries.resolvedModFacet, { locale: "zh-CN" })).toBe(true);
+    }
+
+    const rlcServer: ServerCatalog = {
+      id: "RLC",
+      name: "Raw RLC",
+      loader: "Forge",
+      mcVersion: "1.20.1",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [jei],
+    };
+    const staleServer = parseSearchQuery('Server:"Raw RLC"');
+    const resolvedServer = parseSearchQuery('Server:"RLCraft"');
+    expect(staleServer).not.toBeNull();
+    expect(resolvedServer).not.toBeNull();
+    if (staleServer && resolvedServer) {
+      expect(matchesModQuery(jei, staleServer, { server: rlcServer, locale: "en" })).toBe(false);
+      expect(matchesModQuery(jei, resolvedServer, { server: rlcServer, locale: "en" })).toBe(true);
+      expect(extractServerTargetsFromQuery(staleServer, [rlcServer], "en")).toEqual([]);
+      expect(
+        extractServerTargetsFromQuery(resolvedServer, [rlcServer], "en").map((s) => s.id),
+      ).toEqual(["RLC"]);
+    }
+  });
 });
