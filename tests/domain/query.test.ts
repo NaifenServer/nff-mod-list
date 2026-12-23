@@ -567,4 +567,42 @@ describe("query-driven sorting", () => {
       ).toEqual(["RLC"]);
     }
   });
+
+  it("matches both MCIM translation and fallback English description only when Crowdin lacks zh-CN text", () => {
+    const unlocalized = makeMod({
+      id: "unlocalized",
+      modId: "unlocalized-desc-mod",
+      nameEn: "Unlocalized Desc Mod",
+      description: "English fallback summary",
+      translatedDescription: "机翻中文摘要",
+    });
+    const mcimAst = parseSearchQuery("机翻中文摘要");
+    const enAst = parseSearchQuery("English fallback summary");
+    expect(mcimAst).not.toBeNull();
+    expect(enAst).not.toBeNull();
+    if (mcimAst && enAst) {
+      expect(matchesModQuery(unlocalized, mcimAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(unlocalized, enAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(unlocalized, mcimAst, { locale: "en" })).toBe(false);
+    }
+
+    const localized = makeMod({
+      id: "jei",
+      modId: "jei",
+      nameEn: "Just Enough Items",
+      description: "Stale English description",
+      translatedDescription: "不应匹配的机翻",
+    });
+    const crowdinAst = parseSearchQuery("经典物品");
+    const staleRawAst = parseSearchQuery("Stale English description");
+    const suppressedMcimAst = parseSearchQuery("不应匹配的机翻");
+    expect(crowdinAst).not.toBeNull();
+    expect(staleRawAst).not.toBeNull();
+    expect(suppressedMcimAst).not.toBeNull();
+    if (crowdinAst && staleRawAst && suppressedMcimAst) {
+      expect(matchesModQuery(localized, crowdinAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(localized, staleRawAst, { locale: "zh-CN" })).toBe(false);
+      expect(matchesModQuery(localized, suppressedMcimAst, { locale: "zh-CN" })).toBe(false);
+    }
+  });
 });

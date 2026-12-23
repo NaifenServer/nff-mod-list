@@ -1,9 +1,5 @@
 import { DEFAULT_LOCALE, translateCategory, translateSideTag } from "../i18n/index.js";
-import {
-  getModDisplayNames,
-  getModLocalizedDescription,
-  getServerDisplayName,
-} from "./localize.js";
+import { getModDescriptionDisplay, getModDisplayNames, getServerDisplayName } from "./localize.js";
 import {
   type ActiveSortField,
   CANONICAL_CATEGORY_KEYS,
@@ -625,14 +621,25 @@ export function getServerSearchCandidates(
 }
 
 export function getModSearchCandidates(
-  mod: Pick<ModItem, "modId" | "nameEn" | "nameZh" | "description" | "filename" | "categories">,
+  mod: Pick<
+    ModItem,
+    | "modId"
+    | "nameEn"
+    | "nameZh"
+    | "description"
+    | "translatedDescription"
+    | "filename"
+    | "categories"
+  >,
   locale: Locale = DEFAULT_LOCALE,
 ): string[] {
   const names = getModDisplayNames(mod, locale);
+  const descDisplay = getModDescriptionDisplay(mod, locale, "hover");
   return [
     names.primary,
     names.secondary ?? "",
-    getModLocalizedDescription(mod, locale) ?? "",
+    descDisplay?.original ?? "",
+    descDisplay?.translated ?? "",
     mod.modId,
     mod.filename,
     ...mod.categories.flatMap((category) => [

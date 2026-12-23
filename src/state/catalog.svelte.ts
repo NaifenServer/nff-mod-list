@@ -503,13 +503,14 @@ export function createCatalogStore() {
   }
 
   function exportFiltered(format: "markdown" | "text", modsOverride?: readonly ModItem[]): void {
+    const exportOptions = { includeMachineTranslation: settings.translatedDesc !== "off" };
     if (activeMode === "filter") {
       const rows = filterViewResults;
       if (format === "markdown") {
         const filename = "filter-view-mods.md";
         triggerDownload(
           filename,
-          formatCrossServerExportMarkdown(rows, paletteQuery, locale),
+          formatCrossServerExportMarkdown(rows, paletteQuery, locale, exportOptions),
           "text/markdown;charset=utf-8",
         );
         showToast(tp(locale, "toast.exported", rows.length, { filename }));
@@ -518,7 +519,7 @@ export function createCatalogStore() {
       const filename = "filter-view-mods.txt";
       triggerDownload(
         filename,
-        formatCrossServerExportText(rows, paletteQuery, locale),
+        formatCrossServerExportText(rows, paletteQuery, locale, exportOptions),
         "text/plain;charset=utf-8",
       );
       showToast(tp(locale, "toast.exported", rows.length, { filename }));
@@ -532,7 +533,7 @@ export function createCatalogStore() {
       const filename = `${activeServer.id}-mods.md`;
       triggerDownload(
         filename,
-        formatExportMarkdown(activeServer, rows, locale),
+        formatExportMarkdown(activeServer, rows, locale, exportOptions),
         "text/markdown;charset=utf-8",
       );
       showToast(tp(locale, toastKey, rows.length, { filename }));
@@ -542,7 +543,7 @@ export function createCatalogStore() {
     const filename = `${activeServer.id}-mods.txt`;
     triggerDownload(
       filename,
-      formatExportText(activeServer, rows, locale),
+      formatExportText(activeServer, rows, locale, exportOptions),
       "text/plain;charset=utf-8",
     );
     showToast(tp(locale, toastKey, rows.length, { filename }));

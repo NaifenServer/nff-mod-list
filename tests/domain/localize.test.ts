@@ -5,6 +5,7 @@ import {
   getModSearchFallbacks,
 } from "../../src/domain/catalog.js";
 import {
+  getModDescriptionDisplay,
   getModDisplayNames,
   getModLocalizedDescription,
   getModLocalizedName,
@@ -25,7 +26,22 @@ vi.mock("../../src/i18n/index.js", async (importOriginal) => {
       if (modId === "locale-fallback-test") {
         return locale === "zh-CN" ? "解析中文名" : "Resolved EN Name";
       }
+      if (modId === "zh-only-name") {
+        return locale === "zh-CN" ? "仅中文名" : null;
+      }
       return actual.translateModName(modId, locale);
+    },
+    translateModDescription: (modId: string, locale?: Locale) => {
+      if (modId === "desc-both-crowdin") {
+        return locale === "zh-CN" ? "Crowdin 中文简介" : "Crowdin EN description";
+      }
+      if (modId === "desc-en-crowdin") {
+        return locale === "zh-CN" ? null : "Crowdin EN description";
+      }
+      if (modId === "desc-zh-crowdin") {
+        return locale === "zh-CN" ? "Crowdin 中文简介" : null;
+      }
+      return actual.translateModDescription(modId, locale);
     },
   };
 });
@@ -42,13 +58,25 @@ describe("getServerDisplayName", () => {
   });
 });
 
-describe("getModLocalizedName", () => {
-  it("prefers exact locale catalog entry over mod fields", () => {
+describe("getModLocalizedName (4-step precedence)", () => {
+  it("prefers Step 1 Crowdin locale catalog over Step 2 direct source and Step 4 fallback", () => {
     const mod = { modId: "jei", nameEn: "JEI", nameZh: "旧版JEI" };
     expect(getModLocalizedName(mod, "zh-CN")).toBe("JEI物品管理器");
   });
 
-  it("falls back to nameEn when locale catalog and nameZh are missing", () => {
+  it("prefers Step 2 direct source nameZh over Step 4 en catalog entry for zh-CN", () => {
+    expect(
+      getModLocalizedName(
+        { modId: "precedence-test", nameEn: "Raw EN", nameZh: "原始中文" },
+        "zh-CN",
+      ),
+    ).toBe("原始中文");
+  });
+
+  it("uses Step 4 en catalog entry before raw nameEn when zh-CN Steps 1-2 are missing", () => {
+    expect(
+      getModLocalizedName({ modId: "precedence-test", nameEn: "Raw EN", nameZh: null }, "zh-CN"),
+    ).toBe("Catalog EN");
     expect(getModLocalizedName({ modId: "sodium", nameEn: "Sodium", nameZh: null }, "zh-CN")).toBe(
       "Sodium",
     );
@@ -57,19 +85,19 @@ describe("getModLocalizedName", () => {
     );
   });
 
-  it("falls back to nameZh for zh-CN when no catalog entry exists", () => {
+  it("falls back to another language when requested en locale is unavailable", () => {
     expect(
-      getModLocalizedName({ modId: "lithium", nameEn: "Lithium", nameZh: "锂" }, "zh-CN"),
-    ).toBe("锂");
+      getModLocalizedName({ modId: "zh-only-name", nameEn: "   ", nameZh: "旧中文名" }, "en"),
+    ).toBe("仅中文名");
+    expect(
+      getModLocalizedName({ modId: "direct-zh-only", nameEn: "", nameZh: "直接中文名" }, "en"),
+    ).toBe("直接中文名");
   });
 
-  it("prefers an en catalog entry over a differing nameZh for zh-CN", () => {
-    expect(
-      getModLocalizedName(
-        { modId: "precedence-test", nameEn: "Raw EN", nameZh: "原始中文" },
-        "zh-CN",
-      ),
-    ).toBe("Catalog EN");
+  it("falls back to modId when every locale is empty", () => {
+    expect(getModLocalizedName({ modId: "empty-mod", nameEn: "  ", nameZh: null }, "en")).toBe(
+      "empty-mod",
+    );
   });
 });
 
@@ -97,21 +125,228 @@ describe("getModDisplayNames", () => {
   });
 });
 
-describe("getModLocalizedDescription", () => {
-  it("uses exact locale catalog description before raw description", () => {
+describe("getModLocalizedDescription (4-step precedence)", () => {
+  it("prefers Step 1 Crowdin over Step 3 MCIM and Step 4 fallback", () => {
     expect(
-      getModLocalizedDescription({ modId: "jei", description: "Raw description" }, "zh-CN"),
-    ).toBe("经典物品与合成配方查询工具，支持R/U快捷键查看合成与用途。");
+      getModLocalizedDescription(
+        {
+          modId: "desc-both-crowdin",
+          description: "Direct EN description",
+          translatedDescription: "MCIM 中文简介",
+        },
+        "zh-CN",
+      ),
+    ).toBe("Crowdin 中文简介");
+    expect(
+      getModLocalizedDescription(
+        {
+          modId: "desc-both-crowdin",
+          description: "Direct EN description",
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+      ),
+    ).toBe("Crowdin EN description");
   });
 
-  it("falls back to raw description when catalog entries are missing", () => {
-    expect(
-      getModLocalizedDescription({ modId: "lithium", description: "Raw description" }, "zh-CN"),
-    ).toBe("Raw description");
-    expect(getModLocalizedDescription({ modId: "jei", description: "Raw description" }, "en")).toBe(
-      "Raw description",
+  it("uses Step 3 MCIM in zh-CN when Crowdin is missing, unless disabled", () => {
+    const mod = {
+      modId: "desc-en-crowdin",
+      description: "Direct EN description",
+      translatedDescription: "MCIM 中文简介",
+    };
+    expect(getModLocalizedDescription(mod, "zh-CN")).toBe("MCIM 中文简介");
+    expect(getModLocalizedDescription(mod, "zh-CN", { includeMachineTranslation: false })).toBe(
+      "Crowdin EN description",
     );
-    expect(getModLocalizedDescription({ modId: "lithium", description: null }, "en")).toBeNull();
+  });
+
+  it("prefers Step 2 direct EN description over Step 4 zh-CN Crowdin and MCIM", () => {
+    expect(
+      getModLocalizedDescription(
+        {
+          modId: "desc-zh-crowdin",
+          description: "Direct EN description",
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+      ),
+    ).toBe("Direct EN description");
+  });
+
+  it("falls back to zh-CN Crowdin then MCIM when EN has no description", () => {
+    expect(
+      getModLocalizedDescription(
+        {
+          modId: "desc-zh-crowdin",
+          description: null,
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+      ),
+    ).toBe("Crowdin 中文简介");
+    expect(
+      getModLocalizedDescription(
+        {
+          modId: "untranslated-mod",
+          description: null,
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+      ),
+    ).toBe("MCIM 中文简介");
+    expect(
+      getModLocalizedDescription(
+        {
+          modId: "untranslated-mod",
+          description: null,
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+        { includeMachineTranslation: false },
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("getModDescriptionDisplay (4-step precedence)", () => {
+  it("suppresses MCIM toggle when Step 1 Crowdin exists in zh-CN", () => {
+    const mod = {
+      modId: "desc-both-crowdin",
+      description: "Direct EN description",
+      translatedDescription: "MCIM 中文简介",
+    };
+    expect(getModDescriptionDisplay(mod, "zh-CN", "hover")).toEqual({
+      original: "Crowdin 中文简介",
+      translated: null,
+      defaultToTranslated: false,
+    });
+    expect(getModDescriptionDisplay(mod, "zh-CN", "always")).toEqual({
+      original: "Crowdin 中文简介",
+      translated: null,
+      defaultToTranslated: false,
+    });
+  });
+
+  it("pairs Step 3 MCIM with Step 4 fallback (en Crowdin ahead of direct description) in zh-CN", () => {
+    const mod = {
+      modId: "desc-en-crowdin",
+      description: "Direct EN description",
+      translatedDescription: "MCIM 中文简介",
+    };
+    expect(getModDescriptionDisplay(mod, "zh-CN", "hover")).toEqual({
+      original: "Crowdin EN description",
+      translated: "MCIM 中文简介",
+      defaultToTranslated: false,
+    });
+    expect(getModDescriptionDisplay(mod, "zh-CN", "always")).toEqual({
+      original: "Crowdin EN description",
+      translated: "MCIM 中文简介",
+      defaultToTranslated: true,
+    });
+    expect(getModDescriptionDisplay(mod, "zh-CN", "off")).toEqual({
+      original: "Crowdin EN description",
+      translated: null,
+      defaultToTranslated: false,
+    });
+  });
+
+  it("renders static MCIM text when no non-MCIM fallback exists", () => {
+    const mod = {
+      modId: "mcim-only",
+      description: null,
+      translatedDescription: "MCIM 中文简介",
+    };
+    expect(getModDescriptionDisplay(mod, "zh-CN", "hover")).toEqual({
+      original: "MCIM 中文简介",
+      translated: "MCIM 中文简介",
+      defaultToTranslated: true,
+    });
+    expect(getModDescriptionDisplay(mod, "zh-CN", "off")).toBeNull();
+  });
+
+  it("resolves en descriptions through Steps 1 -> 2 -> 4 (Crowdin zh-CN, then MCIM)", () => {
+    expect(
+      getModDescriptionDisplay(
+        {
+          modId: "desc-en-crowdin",
+          description: "Direct EN description",
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+        "always",
+      ),
+    ).toEqual({
+      original: "Crowdin EN description",
+      translated: null,
+      defaultToTranslated: false,
+    });
+    expect(
+      getModDescriptionDisplay(
+        {
+          modId: "desc-zh-crowdin",
+          description: "Direct EN description",
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+        "always",
+      ),
+    ).toEqual({
+      original: "Direct EN description",
+      translated: null,
+      defaultToTranslated: false,
+    });
+    expect(
+      getModDescriptionDisplay(
+        {
+          modId: "desc-zh-crowdin",
+          description: null,
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+        "always",
+      ),
+    ).toEqual({
+      original: "Crowdin 中文简介",
+      translated: null,
+      defaultToTranslated: false,
+    });
+    expect(
+      getModDescriptionDisplay(
+        {
+          modId: "mcim-only",
+          description: null,
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+        "hover",
+      ),
+    ).toEqual({
+      original: "MCIM 中文简介",
+      translated: "MCIM 中文简介",
+      defaultToTranslated: true,
+    });
+    expect(
+      getModDescriptionDisplay(
+        {
+          modId: "mcim-only",
+          description: null,
+          translatedDescription: "MCIM 中文简介",
+        },
+        "en",
+        "off",
+      ),
+    ).toBeNull();
+  });
+
+  it("returns null when no description exists anywhere", () => {
+    expect(
+      getModDescriptionDisplay(
+        { modId: "lithium", description: null, translatedDescription: null },
+        "zh-CN",
+        "hover",
+      ),
+    ).toBeNull();
   });
 });
 

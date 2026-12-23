@@ -39,7 +39,6 @@ import {
   type SideTag,
   type SortDir,
   type SortField,
-  type TranslatedDescMode,
 } from "./schema.js";
 import { getSideTags, resolveSideRequirement } from "./side.js";
 
@@ -57,27 +56,6 @@ export function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
   return collator;
 }
 
-export interface ModDescriptionDisplay {
-  original: string;
-  translated: string | null;
-  defaultToTranslated: boolean;
-}
-export function getModDescriptionDisplay(
-  mod: Pick<ModItem, "description" | "translatedDescription">,
-  locale: Locale = DEFAULT_LOCALE,
-  mode: TranslatedDescMode = "hover",
-): ModDescriptionDisplay | null {
-  if (!mod.description) return null;
-  const translated =
-    locale === "zh-CN" && mode !== "off" && mod.translatedDescription
-      ? mod.translatedDescription
-      : null;
-  return {
-    original: mod.description,
-    translated,
-    defaultToTranslated: mode === "always" && translated !== null,
-  };
-}
 /** Strip // and /* *\/ JSONC comments while preserving string literals such as https:// URLs. */
 export function stripJsoncComments(source: string): string {
   let out = "";
@@ -510,8 +488,19 @@ function formatModTitle(mod: ModItem, locale: Locale): string {
     : `${names.primary} (${names.secondary})`;
 }
 
-function formatExportDescription(mod: ModItem, locale: Locale, markdown = false): string {
-  const description = (getModLocalizedDescription(mod, locale) ?? "").replace(/\s+/g, " ").trim();
+export interface ExportOptions {
+  includeMachineTranslation?: boolean;
+}
+
+function formatExportDescription(
+  mod: ModItem,
+  locale: Locale,
+  markdown = false,
+  options?: ExportOptions,
+): string {
+  const description = (getModLocalizedDescription(mod, locale, options) ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
   return markdown ? description.replace(/\|/g, "\\|") : description;
 }
 
@@ -519,6 +508,7 @@ export function formatExportText(
   server: ServerCatalog,
   mods: readonly ModItem[],
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const hybrid = isHybridServer(server);
   const serverName = getServerDisplayName(server, locale);
@@ -536,7 +526,7 @@ export function formatExportText(
     const kindPrefix = hybrid
       ? `[${t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `
       : "";
-    const description = formatExportDescription(m, locale);
+    const description = formatExportDescription(m, locale, false, options);
     return `${idx + 1}. ${kindPrefix}${formatModTitle(m, locale)} — v${m.version} [${translateSideRequirement(m.side, locale)}]${description ? ` — ${description}` : ""}`;
   });
   return `${header}\n${lines.join("\n")}\n`;
@@ -546,6 +536,7 @@ export function formatExportMarkdown(
   server: ServerCatalog,
   mods: readonly ModItem[],
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const hybrid = isHybridServer(server);
   const serverName = getServerDisplayName(server, locale);
@@ -567,7 +558,7 @@ export function formatExportMarkdown(
       .filter(Boolean)
       .join(" / ");
     const sideLabel = translateSideRequirement(m.side, locale);
-    const description = formatExportDescription(m, locale, true);
+    const description = formatExportDescription(m, locale, true, options);
     if (hybrid) {
       const kindLabel = t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod");
       return `| ${kindLabel} | ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${description} | ${links || localOnly} |`;
@@ -909,12 +900,13 @@ export function formatCrossServerExportText(
   entries: readonly CrossServerModEntry[],
   paletteQuery: string,
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
   const header = paletteQuery.trim() ? `${baseHeader} [${paletteQuery.trim()}]` : baseHeader;
   const lines = entries.map(({ server, mod }, idx) => {
     const kindPrefix = `[${t(locale, mod.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `;
-    const description = formatExportDescription(mod, locale);
+    const description = formatExportDescription(mod, locale, false, options);
     return `${idx + 1}. [${getServerDisplayName(server, locale)}] ${kindPrefix}${formatModTitle(mod, locale)} — v${mod.version} [${translateSideRequirement(mod.side, locale)}]${description ? ` — ${description}` : ""}`;
   });
   return `${header}\n${lines.join("\n")}\n`;
@@ -924,6 +916,7 @@ export function formatCrossServerExportMarkdown(
   entries: readonly CrossServerModEntry[],
   paletteQuery: string,
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
   const colServer = t(locale, "filterView.exportColServer");
@@ -946,7 +939,7 @@ export function formatCrossServerExportMarkdown(
     ]
       .filter(Boolean)
       .join(" / ");
-    const description = formatExportDescription(mod, locale, true);
+    const description = formatExportDescription(mod, locale, true, options);
     return `| ${getServerDisplayName(server, locale)} | ${kindLabel} | ${formatModTitle(mod, locale)} | \`${mod.version}\` | ${translateSideRequirement(mod.side, locale)} | ${description} | ${links || localOnly} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;

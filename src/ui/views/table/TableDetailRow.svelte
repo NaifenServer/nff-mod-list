@@ -1,8 +1,8 @@
 <script lang="ts">
   import { ChevronDown } from "@lucide/svelte";
   import {
+    getModDescriptionDisplay,
     getModDisplayNames,
-    getModLocalizedDescription,
     hasModLocalizedZhName,
   } from "../../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../../domain/schema.js";
@@ -40,7 +40,9 @@
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
-  const description = $derived(getModLocalizedDescription(mod, locale));
+  const hasDescription = $derived(
+    getModDescriptionDisplay(mod, locale, settings.translatedDesc) !== null,
+  );
 
   function handleRowClick(event: MouseEvent): void {
     if ((event.target as HTMLElement | null)?.closest("a, button")) return;
@@ -112,7 +114,7 @@
               <p
                 class={[
                   "max-w-[70ch] text-xs leading-relaxed",
-                  description ? "text-foreground/90" : "text-muted-foreground",
+                  hasDescription ? "text-foreground/90" : "text-muted-foreground",
                 ].join(" ")}
               >
                 <ModDescription

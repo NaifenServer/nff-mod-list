@@ -1,6 +1,6 @@
 # SPEC-0001: nff-mod-list Multi-Server Mod Directory
 
-**Status:** Ready for Implementation **Related:** [GLOSSARY.md](../../GLOSSARY.md), [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [ADR-0001](../adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](../adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md), [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md), [ADR-0008](../adr/ADR-0008-uncached-sync-batch-ceiling-100.md)
+**Status:** Ready for Implementation **Related:** [GLOSSARY.md](../../GLOSSARY.md), [TIX-0001](../tix/TIX-0001-nff-mod-list/map.md), [ADR-0001](../adr/ADR-0001-host-scanner-and-workers-free-chunked-enrichment.md), [ADR-0002](../adr/ADR-0002-layered-r2-cache-git-overrides-and-side-precedence.md), [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md), [ADR-0008](../adr/ADR-0008-uncached-sync-batch-ceiling-100.md), [ADR-0009](../adr/ADR-0009-mcim-machine-translation-enrichment.md)
 
 ---
 
@@ -137,15 +137,16 @@ Locales are `en` (base/source) and `zh-CN` (Crowdin target), each a folder with 
 
 Data migration: server display names moved from `data/servers.jsonc` into both `en/servers.json` and `zh-CN/servers.json`; legacy `overrides.jsonc` `nameZh`/`description` text moved into `zh-CN/mods.json` (`modNames`/`modDescriptions`), and `en/mods.json` starts with empty `modNames`/`modDescriptions` objects. Dynamic `servers.json`/`mods.json` entries may be missing in `zh-CN` during Crowdin lag; resolution falls back without error.
 
-Client-side resolution helpers live in `src/domain/localize.ts` and are the single contract used by `src/domain` composition and client-side UI wiring:
+Client-side resolution helpers live in `src/domain/localize.ts` and are the single contract used by `src/domain` composition and client-side UI wiring. For Mod names and descriptions, resolution proceeds in strict sequence for the requested locale: (1) Crowdin Locale Catalog (`src/i18n/locales/<locale>/mods.json`), (2) directly fetched sources (CurseForge / Modrinth / MCMOD / JAR), (3) MCIM machine translation (`zh-CN` descriptions only, omitted when machine translations are disabled), and (4) fallback locale (`en` first through steps 1–3, then any remaining supported locale through steps 1–3).
 
 - `getServerDisplayName(server, locale?)`: exact active-locale `servers.json` name ?? exact `en` `servers.json` name ?? `server.name` ?? `server.id`.
-- `getModLocalizedName(mod, locale?)`: exact active-locale `modNames` entry, then exact `en` `modNames` entry, then `PublishedCatalog` fallback fields (`mod.nameZh ?? mod.nameEn` when active locale is `zh-CN`; `mod.nameEn` otherwise).
+- `getModLocalizedName(mod, locale?)`: steps 1–2 in requested locale (`mods.json` `modNames`, then `nameEn` for `en` or `nameZh` for `zh-CN`), then step 4 fallback locale (`en` first, then other supported locales through steps 1–2), finally `mod.modId`.
 - `getModDisplayNames(mod, locale?)`: primary from `getModLocalizedName`; secondary from the other locale (`en` when active is `zh-CN`, `zh-CN` otherwise) only when it differs.
-- `getModLocalizedDescription(mod, locale?)`: exact active-locale `modDescriptions` entry ?? (when active locale is not `en`) exact `en` `modDescriptions` entry ?? `mod.description`.
+- `getModLocalizedDescription(mod, locale?, options?)`: steps 1–3 in requested locale (`mods.json` `modDescriptions`, then `description` for `en`, then `translatedDescription` for `zh-CN` unless `includeMachineTranslation: false`), then step 4 fallback locale (`en` first, then other supported locales through steps 1–3).
+- `getModDescriptionDisplay(mod, locale?, mode?)`: returns `{ original, translated, defaultToTranslated }` or `null`. Steps 1–2 in requested locale return `{ original, translated: null, defaultToTranslated: false }` (suppressing MCIM and the `<Bot>` toggle). Step 3 (MCIM, when `mode !== "off"`) pairs the MCIM text with the first non-MCIM step 4 fallback (`defaultToTranslated: mode === "always"`), or renders static MCIM text (`original === translated`, `defaultToTranslated: true`) when no non-MCIM fallback exists. Otherwise falls back to step 4 non-MCIM first, then MCIM in another locale when `mode !== "off"`.
 - `hasModLocalizedZhName(mod)`: Boolean exact `zh-CN` `modNames` entry ?? `mod.nameZh`.
 
-Crowdin mapping and dispatch-only external mod text import rules are owned by [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md); commands and workflow operation live in `AGENTS.md` §5.
+Crowdin mapping and dispatch-only external mod text import rules are owned by [ADR-0007](../adr/ADR-0007-locale-catalog-split-and-external-mod-text-import.md); MCIM translation caching is owned by [ADR-0009](../adr/ADR-0009-mcim-machine-translation-enrichment.md); commands and workflow operation live in `AGENTS.md` §5.
 
 ### 3.5 `PublishedCatalog` (`GET /catalog.json`)
 
@@ -257,7 +258,7 @@ export const PublishedCatalogSchema = z.object({
      - `client=required` & `server=unsupported` -> `client_only` (`客户端`)
    - `JAR manifest hint` (`fabric.mod.json` `environment`, `mods.toml` `displayTest` / `clientSideOnly`, `plugin.yml`)
    - Fallback -> `unknown` (`未知端侧`)
-2. **Field merge order:** Display names/descriptions resolve client-side from locale catalogs first (fallback contract in §3.4). For metadata fields, `Mod Override` > `R2 Cache (Modrinth / CurseForge / validated MCIM translation)` + `Community Index (nameZh, mcmodId)` > `JAR manifest` > `filename`; `Community Index` `nameZh` remains a fallback behind locale catalogs.
+2. **Field merge order:** Display names and descriptions resolve client-side per §3.4 (`Locale Catalog > direct sources > MCIM > fallback locale`). For metadata fields, `Mod Override` > `R2 Cache (Modrinth / CurseForge / validated MCIM translation)` + `Community Index (nameZh, mcmodId)` > `JAR manifest` > `filename`; `Community Index` `nameZh` remains a fallback behind Locale Catalogs, and Crowdin `mods.json` overrides MCIM client-side without replacing `description`.
 3. **Quick-jump links & search fallbacks:** When a direct link is missing (`null`), UI opens:
    - Modrinth: `https://modrinth.com/mods?q=<encodeURIComponent(resolved en name)>`
    - CurseForge: `https://www.curseforge.com/minecraft/search?search=<encodeURIComponent(resolved en name)>`

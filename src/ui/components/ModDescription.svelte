@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Bot } from "@lucide/svelte";
-  import { getModDescriptionDisplay } from "../../domain/catalog.js";
+  import { getModDescriptionDisplay } from "../../domain/localize.js";
   import type { Locale, ModItem, TranslatedDescMode } from "../../domain/schema.js";
 
   let {
@@ -10,7 +10,7 @@
     fallback = "",
     lines,
   }: {
-    mod: Pick<ModItem, "description" | "translatedDescription">;
+    mod: Pick<ModItem, "modId" | "description" | "translatedDescription">;
     locale: Locale;
     mode: TranslatedDescMode;
     fallback?: string;
@@ -42,7 +42,7 @@
 
 {#if display}
   {#if display.translated}
-    {#if mode === "always"}
+    {#if display.defaultToTranslated}
       <span class="flex w-full items-center gap-1.5">
         <span
           class="-my-0.5 -ml-1 inline-flex size-5 shrink-0 items-center justify-center text-sky-700 dark:text-sky-300"
@@ -54,8 +54,7 @@
             class={[
               "desc-original",
               clampClass,
-              "col-start-1 row-start-1",
-              showTranslated ? "invisible" : "visible",
+              "col-start-1 row-start-1 invisible",
             ]}
           >
             {display.original}
@@ -64,8 +63,7 @@
             class={[
               "desc-translated",
               clampClass,
-              "col-start-1 row-start-1",
-              showTranslated ? "visible" : "invisible",
+              "col-start-1 row-start-1 visible",
             ]}
           >
             {display.translated}

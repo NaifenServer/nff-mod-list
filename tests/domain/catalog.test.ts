@@ -18,7 +18,6 @@ import {
   formatExportText,
   getBestModLink,
   getIndexBucketKey,
-  getModDescriptionDisplay,
   getModSearchFallbacks,
   getServerLoaders,
   groupEntriesByServer,
@@ -266,49 +265,6 @@ describe("filterAndSortMods & export formatting", () => {
     expect(localizedCatSearchEn.map((m) => m.modId)).toEqual(["lithium"]);
   });
 
-  it("selects machine translation only in zh-CN and exposes replacement metadata", () => {
-    const baseMod = sampleMods[0];
-    if (!baseMod) throw new Error("missing sample mod");
-    const mod: ModItem = {
-      ...baseMod,
-      description: "View recipes",
-      translatedDescription: "查看合成配方",
-    };
-    expect(getModDescriptionDisplay(mod, "en", "hover")).toEqual({
-      original: "View recipes",
-      translated: null,
-      defaultToTranslated: false,
-    });
-    expect(getModDescriptionDisplay(mod, "en", "always")).toEqual({
-      original: "View recipes",
-      translated: null,
-      defaultToTranslated: false,
-    });
-    expect(getModDescriptionDisplay(mod, "zh-CN", "hover")).toEqual({
-      original: "View recipes",
-      translated: "查看合成配方",
-      defaultToTranslated: false,
-    });
-    expect(getModDescriptionDisplay(mod, "zh-CN", "always")).toEqual({
-      original: "View recipes",
-      translated: "查看合成配方",
-      defaultToTranslated: true,
-    });
-    expect(getModDescriptionDisplay(mod, "zh-CN", "off")).toEqual({
-      original: "View recipes",
-      translated: null,
-      defaultToTranslated: false,
-    });
-    expect(
-      getModDescriptionDisplay({ ...mod, translatedDescription: null }, "zh-CN", "always"),
-    ).toEqual({
-      original: "View recipes",
-      translated: null,
-      defaultToTranslated: false,
-    });
-    expect(getModDescriptionDisplay({ ...mod, description: null }, "zh-CN", "hover")).toBeNull();
-  });
-
   it("extracts bracket Chinese filename prefixes", () => {
     expect(parseBracketChinesePrefix("[JEI物品管理器] jei.jar")).toBe("JEI物品管理器");
     expect(parseBracketChinesePrefix("[1.21.1] jei.jar")).toBeNull();
@@ -360,6 +316,24 @@ describe("filterAndSortMods & export formatting", () => {
     expect(mdEscaped).toContain("| line \\| pipe next line |");
     const txtEscaped = formatExportText(server, [escapeMod]);
     expect(txtEscaped).toContain("— line | pipe next line");
+
+    const mcimMod: ModItem = {
+      ...sampleMods[2],
+      id: "s1:mcim-export:1",
+      modId: "mcim-export-mod",
+      filename: "mcim-export.jar",
+      nameEn: "MCIM Export",
+      description: "English summary",
+      translatedDescription: "机翻中文摘要",
+    };
+    expect(formatExportText(server, [mcimMod], "zh-CN")).toContain("— 机翻中文摘要");
+    expect(formatExportMarkdown(server, [mcimMod], "zh-CN")).toContain("| 机翻中文摘要 |");
+    expect(
+      formatExportText(server, [mcimMod], "zh-CN", { includeMachineTranslation: false }),
+    ).toContain("— English summary");
+    expect(
+      formatExportMarkdown(server, [mcimMod], "zh-CN", { includeMachineTranslation: false }),
+    ).toContain("| English summary |");
   });
 });
 
@@ -586,7 +560,7 @@ describe("mergeServerCatalog", () => {
     expect(merged.name).toBe("srv1");
   });
 
-  it("publishes MCIM translation only when original matches and override description wins", () => {
+  it("publishes MCIM translation only when original matches", () => {
     const sha = "c".repeat(128);
     const rawInventory = makeInventory("srv1", [
       makeRawMod({
@@ -598,7 +572,6 @@ describe("mergeServerCatalog", () => {
     ]);
     const serverConfig = {
       id: "srv1",
-      name: "测试服",
       loader: "NeoForge",
       mcVersion: "1.21.1",
       port: 25565,
@@ -644,16 +617,6 @@ describe("mergeServerCatalog", () => {
     });
     expect(translated.mods[0]?.description).toBe("View items and recipes.");
     expect(translated.mods[0]?.translatedDescription).toBe("查看物品和配方。");
-
-    const overridden = mergeServerCatalog({
-      serverConfig,
-      rawInventory,
-      cacheBySha512: cache,
-      communityIndex: new Map(),
-      overrides: { jei: { description: "人工中文简介。" } },
-    });
-    expect(overridden.mods[0]?.description).toBe("人工中文简介。");
-    expect(overridden.mods[0]?.translatedDescription).toBeNull();
 
     const staleCache = new Map([
       [

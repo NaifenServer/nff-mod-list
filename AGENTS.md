@@ -40,7 +40,7 @@ Rules:
 
 ## 3. Subsystem Map
 
-- `src/domain`: Framework-free Zod v4 schemas (`schema.ts`), side resolution (`side.ts`), structured query parsing/evaluation (`query.ts`), catalog composition/filtering/export (`catalog.ts`), and locale-aware display resolution helpers (`localize.ts`: `getServerDisplayName`, `getModLocalizedName`, `getModDisplayNames`, `getModLocalizedDescription`, `hasModLocalizedZhName`).
+- `src/domain`: Framework-free Zod v4 schemas (`schema.ts`), side resolution (`side.ts`), structured query parsing/evaluation (`query.ts`), catalog composition/filtering/export (`catalog.ts`), and locale-aware display resolution helpers (`localize.ts`: `getServerDisplayName`, `getModLocalizedName`, `getModDisplayNames`, `getModLocalizedDescription`, `getModDescriptionDisplay`, `hasModLocalizedZhName`).
 - `src/i18n`: Framework-free localization module (`index.ts`) composing per-locale catalogs under `src/i18n/locales/<locale>/` (`en` and `zh-CN`, each with `ui.json`, `servers.json`, and `mods.json`).
 - `src/worker`: Cloudflare Worker router (`index.ts`) and chunked R2/upstream enrichment (`enrichment.ts`).
 - `src/state`: Svelte 5 runes catalog store (`catalog.svelte.ts`) managing active server, filters, sorting, theme, view, locale, persisted user settings, and exports.

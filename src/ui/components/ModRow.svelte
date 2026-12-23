@@ -1,7 +1,7 @@
 <script lang="ts">
   import {
+    getModDescriptionDisplay,
     getModDisplayNames,
-    getModLocalizedDescription,
     hasModLocalizedZhName,
   } from "../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
@@ -34,7 +34,9 @@
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
-  const description = $derived(getModLocalizedDescription(mod, locale));
+  const hasDescription = $derived(
+    getModDescriptionDisplay(mod, locale, settings.translatedDesc) !== null,
+  );
   const hasMetaRow = $derived(
     (settings.showCategories && mod.categories.length > 0) || settings.showFilenames,
   );
@@ -73,7 +75,7 @@
         {/if}
       </div>
 
-      {#if settings.descriptionLines !== "hidden" && description}
+      {#if settings.descriptionLines !== "hidden" && hasDescription}
         <p class="max-w-[70ch] text-xs text-muted-foreground">
           <ModDescription
             mod={mod}
