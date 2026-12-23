@@ -14,6 +14,11 @@ import {
 } from "../../src/domain/localize.js";
 import type { Locale, ModItem } from "../../src/domain/schema.js";
 import type * as I18nModule from "../../src/i18n/index.js";
+import {
+  FIXTURE_EN_SERVERS,
+  FIXTURE_ZH_CN_MODS,
+  FIXTURE_ZH_CN_SERVERS,
+} from "../fixtures/i18nCatalogs.js";
 
 vi.mock("../../src/i18n/index.js", async (importOriginal) => {
   const actual = await importOriginal<typeof I18nModule>();
@@ -48,8 +53,12 @@ vi.mock("../../src/i18n/index.js", async (importOriginal) => {
 
 describe("getServerDisplayName", () => {
   it("uses exact locale catalog entry before raw server name", () => {
-    expect(getServerDisplayName({ id: "RLC", name: "Raw RLC" }, "en")).toBe("RLCraft");
-    expect(getServerDisplayName({ id: "RLC", name: "Raw RLC" }, "zh-CN")).toBe("RLCraft");
+    expect(getServerDisplayName({ id: "RLC", name: "Raw RLC" }, "en")).toBe(
+      FIXTURE_EN_SERVERS.servers.RLC,
+    );
+    expect(getServerDisplayName({ id: "RLC", name: "Raw RLC" }, "zh-CN")).toBe(
+      FIXTURE_ZH_CN_SERVERS.servers.RLC,
+    );
   });
 
   it("falls back to raw server name when no catalog entry exists", () => {
@@ -61,7 +70,7 @@ describe("getServerDisplayName", () => {
 describe("getModLocalizedName (4-step precedence)", () => {
   it("prefers Step 1 Crowdin locale catalog over Step 2 direct source and Step 4 fallback", () => {
     const mod = { modId: "jei", nameEn: "JEI", nameZh: "旧版JEI" };
-    expect(getModLocalizedName(mod, "zh-CN")).toBe("JEI物品管理器");
+    expect(getModLocalizedName(mod, "zh-CN")).toBe(FIXTURE_ZH_CN_MODS.modNames.jei);
   });
 
   it("prefers Step 2 direct source nameZh over Step 4 en catalog entry for zh-CN", () => {
@@ -105,12 +114,12 @@ describe("getModDisplayNames", () => {
   it("returns localized primary and distinct secondary names", () => {
     const mod = { modId: "jei", nameEn: "JEI", nameZh: "旧版JEI" };
     expect(getModDisplayNames(mod, "zh-CN")).toEqual({
-      primary: "JEI物品管理器",
+      primary: FIXTURE_ZH_CN_MODS.modNames.jei,
       secondary: "JEI",
     });
     expect(getModDisplayNames(mod, "en")).toEqual({
       primary: "JEI",
-      secondary: "JEI物品管理器",
+      secondary: FIXTURE_ZH_CN_MODS.modNames.jei,
     });
   });
 

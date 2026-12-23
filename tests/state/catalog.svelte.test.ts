@@ -6,6 +6,7 @@ import {
   type UserSettings,
 } from "../../src/domain/schema.js";
 import { createCatalogStore } from "../../src/state/catalog.svelte.js";
+import { FIXTURE_EN_SERVERS, FIXTURE_EN_UI } from "../fixtures/i18nCatalogs.js";
 
 function createStorage(entries: Record<string, string>): Storage {
   const values = new Map(Object.entries(entries));
@@ -95,7 +96,9 @@ describe("catalog store terminology migration", () => {
       mods: [],
     });
 
-    expect(document.title).toBe("ISG 1.3 | NFF Mod Directory");
+    expect(document.title).toBe(
+      `${FIXTURE_EN_SERVERS.servers["ISG1.3"]} | ${FIXTURE_EN_UI.app.title}`,
+    );
   });
 
   it("exports server mods in the caller-supplied override order", async () => {

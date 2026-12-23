@@ -254,7 +254,7 @@ motion:
 - **Tone of voice**: Concise, scannable, and utilitarian. Avoid trailing hints, parenthetical qualifiers, and redundant instructional prose (`Settings`, `Follow system` / `跟随系统`, `Ascending` / `Descending`, concise search placeholders).
 - **Canonical domain terms**: Follow `@GLOSSARY.md` (`Server`, `Hybrid Server`, `Mod`, `Plugin`, `Side Requirement`, `Enrichment`, `Published Catalog`, `Mod Override`, `Locale Catalog`).
 - **Unknown terminology**: Always use `"Unknown"` (`"未知端侧"`), including `resolveSideRequirement` fallback (`detail: "Unknown"`), sidebar help copy (`"Side requirement is unknown."`), and legacy `translateSideDetail` mapping (`"Side unverified"` / `"待确认端侧"` to `t(locale, "side.unknown")`).
-- **Localization parity**: English (`en`) is the base locale and Simplified Chinese (`zh-CN`) is localized in `src/i18n/locales/`; static `ui.json` files must pass strict key and `{placeholders}` parity checks in `tests/i18n/index.test.ts`, while dynamic `servers.json`/`mods.json` entries may be missing in `zh-CN` during Crowdin lag.
+- **Localization parity**: English (`en`) is the base locale and Simplified Chinese (`zh-CN`) is localized in `src/i18n/locales/`; static `ui.json` files must keep strict key and `{placeholders}` parity, while dynamic `servers.json`/`mods.json` entries may be missing in `zh-CN` during Crowdin lag. Vitest locale behavior tests use synthetic fixtures and do not assert live locale files or translated strings.
 - **Versions, counts & timestamps**: Format mod versions as `v{version}`, counts in `tabular-nums`, and sync timestamps inside semantic `<time datetime>`.
 
 ## Components

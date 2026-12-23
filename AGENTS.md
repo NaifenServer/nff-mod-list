@@ -48,7 +48,7 @@ Rules:
 - `src/ui/views`: Page View registry (`PAGE_VIEWS` / `ViewOption` mapping registered `PageView` ids to localized labels and descriptions in `registry.ts`) and full-page View implementations; `table/` holds the Data Table View components and TanStack table columns.
 - `src/ui/shadcn`: Vendored shadcn-svelte shell primitives (`badge`, `button`, `checkbox`, `dialog`, `input`, `select`, `separator`, `switch`, `utils.ts`).
 - `src/ui/shared`: Command palette model/builder (`commandPalette.ts`), query syntax highlighting (`queryHighlight.ts`), platform shortcut detection (`platform.ts`), native Popover tooltips/toggletips (`tooltip.ts`), mod display settings context (`modDisplaySettings.ts`), and gated remote font loading (`fonts.ts`).
-- `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/scripts/`, `tests/state/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` and locale catalog validation.
+- `tests`: Mirrored Vitest test suite (`tests/domain/`, `tests/i18n/`, `tests/scripts/`, `tests/state/`, `tests/ui/shared/`, `tests/worker/`), including live `data/*.jsonc` schema checks and synthetic-fixture locale behavior tests (`tests/fixtures/i18nCatalogs.ts`, mocked in `tests/setup/i18nLocales.ts`).
 - `data`: Git-tracked JSONC optional server overrides (`servers.jsonc`, layered over auto-discovered R2 inventories, no display names) and human-authored mod overrides (`overrides.jsonc`, no display names/descriptions; owns links, icon, categories, and side).
 - `scripts`: Community index builder/uploader (`sync-zh-mcmod-index.js`), locale text import/merge tooling (`import-mod-locales.js`, backing `pnpm locale:import`), local dev preview fixture seeder (`scripts/dev/seed-dev-catalog.ts`), and gitignored local catalog builder (`build-local-catalog.py`).
 - `docs` and `.github`: ADRs, specs, research, tix, issue/PR templates, R2 publishing workflows, the CI workflow (`ci.yml`), Crowdin sync workflow, and the dispatch-only external mod text import workflow.
@@ -87,7 +87,7 @@ All package management, build, lint, and test commands MUST use `pnpm` (Node 26 
 - `pnpm verify`: Full aggregate gate (`pnpm check && pnpm test && pnpm build`).
 - `pnpm index:build` / `pnpm index:upload`: Builds (or builds and uploads to R2) the 16-shard HMCL `zh-mcmod` Community Index.
 - `pnpm locale:import`: Runs `scripts/import-mod-locales.js` to refresh missing/changed `src/i18n/locales/en/mods.json` entries from published catalog values and prefill only missing `zh-CN` mod names without overwriting existing `zh-CN` entries; invoked by the dispatch-only import workflow and runnable locally to review its PR contents.
-- Locale catalog verification: `pnpm test` (`tests/i18n/`, `tests/domain/`, `tests/scripts/`) validates locale JSON shape against `zh-CN`/`en` contracts, import merge behavior, and `data/*.jsonc` live config; run `pnpm biome check <changed-files>` for Markdown style when editing docs.
+- Locale behavior verification: `pnpm test` (`tests/i18n/`, `tests/domain/`) runs `src/i18n/index.ts` against synthetic fixtures in `tests/fixtures/i18nCatalogs.ts` via `tests/setup/i18nLocales.ts`, covering detection, interpolation, lookup, and locale fallback without reading actual `src/i18n/locales/` files; `tests/scripts/` validates import merge behavior and `tests/domain/config.test.ts` validates live `data/*.jsonc`; run `pnpm biome check <changed-files>` for Markdown style when editing docs.
 
 ### Local UI & Worker verification
 
