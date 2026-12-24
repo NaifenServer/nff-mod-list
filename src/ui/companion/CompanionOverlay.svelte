@@ -78,6 +78,7 @@
   let cachedSurfaces: SurfaceSnapshot | null = null;
   let cachedStageRect: DOMRect | null = null;
   let surfacesDirty = true;
+  let scrollSurfacesDirty = false;
   let lastSurfaceScanMs = 0;
   let lastBadgeParticlesVisible = false;
   let lastEmoteVisible = false;
@@ -244,6 +245,7 @@
   }
 
   function handlePointerDown(event: PointerEvent): void {
+    if (reducedMotion) return;
     if (!store.settings.companionDraggable) return;
     if (event.button !== 0 || !stageEl || !actorEl) return;
     event.preventDefault();
@@ -260,7 +262,7 @@
   }
 
   function handlePointerMove(event: PointerEvent): void {
-    if (!stageEl) return;
+    if (reducedMotion || !stageEl) return;
     const sRect = cachedStageRect ?? stageEl.getBoundingClientRect();
     updatePointerDrag(companion, event.clientX - sRect.left, event.clientY - sRect.top);
   }
@@ -462,10 +464,28 @@
     surfacesDirty = true;
     if (!stageEl || !initializedPosition) return;
     clampToStage();
+    syncLoopFn?.();
   });
 
   $effect(() => {
     void store.filteredMods.length;
+    surfacesDirty = true;
+  });
+
+  $effect(() => {
+    const s = store.settings;
+    void s.showModIcons;
+    void s.showSecondaryName;
+    void s.showVersion;
+    void s.showSideBadges;
+    void s.showCategories;
+    void s.showFilenames;
+    void s.listDensity;
+    void s.descriptionLines;
+    void s.translatedDesc;
+    void s.showMissingZhBadge;
+    void s.showSearchFallbacks;
+    void s.platformLinksVisibility;
     surfacesDirty = true;
   });
 
@@ -537,9 +557,14 @@
     window.addEventListener("resize", onWindowResize, { passive: true });
 
     const onGlobalScroll = () => {
-      surfacesDirty = true;
+      scrollSurfacesDirty = true;
     };
     document.addEventListener("scroll", onGlobalScroll, { capture: true, passive: true });
+
+    const onDocumentClick = () => {
+      surfacesDirty = true;
+    };
+    document.addEventListener("click", onDocumentClick, { capture: true });
 
     let resizeObserver: ResizeObserver | null = null;
     if (stageEl && typeof ResizeObserver !== "undefined") {
@@ -559,6 +584,7 @@
       if (!stageEl || isCoarsePointer) return;
       cachedSurfaces = scanSurfaces(stageEl);
       surfacesDirty = false;
+      scrollSurfacesDirty = false;
       stepCompanionPhysics(companion, 0, cachedSurfaces, {
         reducedMotion: true,
         behavior: store.settings.companionBehavior,
@@ -603,10 +629,12 @@
       if (
         !cachedSurfaces ||
         surfacesDirty ||
+        (scrollSurfacesDirty && now - lastSurfaceScanMs >= 120) ||
         (isMovingState(companion.state) && now - lastSurfaceScanMs >= 200)
       ) {
         cachedSurfaces = scanSurfaces(stageEl);
         surfacesDirty = false;
+        scrollSurfacesDirty = false;
         lastSurfaceScanMs = now;
       }
       const tether = stepCompanionPhysics(companion, dt, cachedSurfaces, {
@@ -672,6 +700,7 @@
       window.removeEventListener("pointermove", onWindowPointerMove);
       window.removeEventListener("resize", onWindowResize);
       document.removeEventListener("scroll", onGlobalScroll, { capture: true });
+      document.removeEventListener("click", onDocumentClick, { capture: true });
     };
   });
 
@@ -702,7 +731,7 @@
       bind:this={actorEl}
       class={[
         "companion-actor",
-        store.settings.companionDraggable ? "" : "companion-actor-passthrough",
+        store.settings.companionDraggable && !reducedMotion ? "" : "companion-actor-passthrough",
       ].join(" ")}
       style={`--companion-scale: ${dims.scale};`}
       role="group"

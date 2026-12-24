@@ -356,6 +356,7 @@
               type="button"
               onclick={() => store.toggleCategoryFilter(cat.id)}
               aria-pressed={active}
+              data-companion-target="badge"
               class={[
                 badgeVariants({ variant: active ? "default" : "outline" }),
                 "touch-target-compact gap-1.5 cursor-pointer",

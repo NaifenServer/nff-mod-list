@@ -33,6 +33,7 @@
       type="button"
       onclick={() => onToggleCategory(cat)}
       aria-pressed={active}
+      data-companion-target="badge"
       class={[
         badgeVariants({ variant: active ? "default" : "secondary" }),
         "cursor-pointer font-normal",
@@ -49,6 +50,7 @@
         type="button"
         onclick={() => onToggleCategory(cat)}
         aria-pressed={active}
+        data-companion-target="badge"
         class={[
           badgeVariants({ variant: active ? "default" : "secondary" }),
           "max-w-full truncate cursor-pointer font-normal",
@@ -80,6 +82,7 @@
         type="button"
         onclick={() => onToggleCategory(cat)}
         aria-pressed={active}
+        data-companion-target="badge"
         class={[
           badgeVariants({ variant: active ? "default" : "secondary" }),
           "max-w-[82px] truncate cursor-pointer font-normal",

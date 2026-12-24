@@ -16,7 +16,6 @@ import {
   type CompanionEntity,
   type CompanionState,
   type CompanionStepOptions,
-  type CompanionSurfaceKind,
   clamp,
   createZeroPose,
   GRAVITY,
@@ -140,27 +139,17 @@ function rollStateDuration(next: CompanionState, fallback?: number): number | nu
 function resetAnchorTracking(companion: CompanionEntity): void {
   companion.anchorTracking.trackedEl = null;
   companion.anchorTracking.lastTop = null;
-  companion.anchorTracking.scrollable = false;
   companion.anchorTracking.scrollMoveAccum = 0;
 }
 
-function trackAnchorElement(
-  companion: CompanionEntity,
-  el: AnchorHandle | null,
-  surfaceKind: CompanionSurfaceKind,
-  getScrollClipForElement: SurfaceSnapshot["getScrollClipForElement"],
-): void {
+function trackAnchorElement(companion: CompanionEntity, el: AnchorHandle | null): void {
   companion.anchorTracking.trackedEl = el;
   companion.anchorTracking.lastTop = el?.isConnected ? el.getBoundingClientRect().top : null;
-  companion.anchorTracking.scrollable = Boolean(
-    el && (getScrollClipForElement(el) !== null || surfaceKind === "row"),
-  );
   companion.anchorTracking.scrollMoveAccum = 0;
 }
 
 interface SyncAnchorOptions {
   anchor: AnchorHandle | null;
-  surfaceKind: CompanionSurfaceKind;
   surfaces: SurfaceSnapshot;
   scrollReact: boolean;
   dt: number;
@@ -169,8 +158,7 @@ interface SyncAnchorOptions {
 }
 
 function syncAnchoredSurface(companion: CompanionEntity, opts: SyncAnchorOptions): RectLike | null {
-  const { anchor, surfaceKind, surfaces, scrollReact, dt, accumulateScroll, disconnectDetachVx } =
-    opts;
+  const { anchor, surfaces, scrollReact, dt, accumulateScroll, disconnectDetachVx } = opts;
   if (!anchor?.isConnected) {
     detachToFall(companion, disconnectDetachVx, 0);
     return null;
@@ -185,7 +173,6 @@ function syncAnchoredSurface(companion: CompanionEntity, opts: SyncAnchorOptions
   }
   const platformDy = tracking.lastTop !== null ? r.top - tracking.lastTop : 0;
   tracking.lastTop = r.top;
-  tracking.scrollable = clip !== null || surfaceKind === "row";
 
   if (clip && (r.top < clip.top - 4 || r.top > clip.bottom + 4)) {
     detachToFall(companion, companion.facing * 16, 0);
@@ -267,7 +254,6 @@ export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
     anchorTracking: {
       trackedEl: null,
       lastTop: null,
-      scrollable: false,
       scrollMoveAccum: 0,
     },
     poseBlend: {
@@ -516,7 +502,7 @@ export function startMidClimbUp(
   const grabHandY = getGrabHandOffsetY(actorH);
   const floorY = Math.max(0, surfaces.sRect.height - actorH);
   companion.anchorEl = target.el;
-  trackAnchorElement(companion, target.el, target.kind, surfaces.getScrollClipForElement);
+  trackAnchorElement(companion, target.el);
   companion.surface = target.kind;
   companion.wantClimbEdge = null;
   companion.grabHand = companion.facing === 1 ? "right" : "left";
@@ -691,6 +677,7 @@ export function startClimbFromCurrentEdge(
       borderX = edgeSide === "left" ? companion.x : companion.x + actorW;
     }
   }
+  borderX = clamp(borderX, 0, sRect.width);
 
   const hasWallAbove =
     sourceSurface !== "ledge" ||
@@ -717,10 +704,11 @@ export function startClimbFromCurrentEdge(
   }
 
   const handReach = Math.round(8 * (actorW / ACTOR_W));
+  const maxWallX = Math.max(0, sRect.width - actorW);
   companion.climbWallX =
     edgeSide === "left"
-      ? Math.max(0, borderX - actorW / 2 + handReach)
-      : Math.min(sRect.width - actorW, borderX - actorW / 2 - handReach);
+      ? clamp(borderX - actorW / 2 + handReach, 0, maxWallX)
+      : clamp(borderX - actorW / 2 - handReach, 0, maxWallX);
   companion.climbDir = dir;
   companion.surface = edgeSide === "left" ? "wall-left" : "wall-right";
   companion.anchorEl = null;
@@ -758,13 +746,7 @@ export function walkToEdgeAndClimb(
   if (companion.state === "fall" || companion.state === "dragged") return;
 
   const { sRect } = surfaces;
-  let minX = 4;
-  let maxX = sRect.width - actorW - 4;
-  if (companion.anchorEl) {
-    const r = companion.anchorEl.getBoundingClientRect();
-    minX = r.left - sRect.left + 4;
-    maxX = r.right - sRect.left - actorW - 4;
-  }
+  const { minX, maxX } = getHorizontalBounds(companion, sRect, actorW, 4);
   const distLeft = Math.abs(companion.x - minX);
   const distRight = Math.abs(maxX - companion.x);
   const goLeft = distLeft < distRight;
@@ -891,7 +873,6 @@ export function stepCompanionPhysics(
   if (companion.anchorEl && isAnchoredState(companion.state)) {
     const r = syncAnchoredSurface(companion, {
       anchor: companion.anchorEl,
-      surfaceKind: companion.surface,
       surfaces,
       scrollReact,
       dt,
@@ -994,6 +975,7 @@ export function stepCompanionPhysics(
   if (behavior === "still") {
     if (
       companion.state !== "fall" &&
+      companion.state !== "jump" &&
       companion.state !== "land" &&
       companion.state !== "edge_grab" &&
       companion.state !== "climb_down" &&
@@ -1018,7 +1000,6 @@ export function stepCompanionPhysics(
     if (companion.state === "mantle" && trans.nextAnchor) {
       const r = syncAnchoredSurface(companion, {
         anchor: trans.nextAnchor,
-        surfaceKind: trans.nextSurface,
         surfaces,
         scrollReact,
         dt,
@@ -1040,12 +1021,7 @@ export function stepCompanionPhysics(
         companion.anchorEl = trans.nextAnchor;
         companion.surface = trans.nextSurface;
         companion.facing = trans.nextFacing;
-        trackAnchorElement(
-          companion,
-          companion.anchorEl,
-          companion.surface,
-          getScrollClipForElement,
-        );
+        trackAnchorElement(companion, companion.anchorEl);
         if (behavior === "still") {
           setState(companion, "idle");
         } else {
@@ -1276,7 +1252,6 @@ export function stepCompanionPhysics(
   } else if (companion.state === "edge_grab") {
     const r = syncAnchoredSurface(companion, {
       anchor: companion.anchorEl,
-      surfaceKind: companion.surface,
       surfaces,
       scrollReact,
       dt,
@@ -1326,7 +1301,6 @@ export function stepCompanionPhysics(
   } else if (companion.state === "climb_down") {
     const r = syncAnchoredSurface(companion, {
       anchor: companion.anchorEl,
-      surfaceKind: companion.surface,
       surfaces,
       scrollReact,
       dt,
@@ -1365,7 +1339,7 @@ export function stepCompanionPhysics(
         companion.vx = 0;
         companion.vy = 0;
         companion.anchorEl = trans.nextAnchor;
-        trackAnchorElement(companion, trans.nextAnchor, trans.nextSurface, getScrollClipForElement);
+        trackAnchorElement(companion, trans.nextAnchor);
         companion.surface = trans.nextSurface;
         companion.facing = trans.nextFacing;
         setState(companion, "land");
@@ -1408,7 +1382,7 @@ export function stepCompanionPhysics(
           companion.vx = 0;
           companion.vy = 0;
           companion.anchorEl = l.el;
-          trackAnchorElement(companion, l.el, l.kind, getScrollClipForElement);
+          trackAnchorElement(companion, l.el);
           companion.ignoreLandingEl = null;
           companion.surface = l.kind;
           setState(companion, "land");

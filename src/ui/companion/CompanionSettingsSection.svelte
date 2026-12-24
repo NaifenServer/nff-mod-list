@@ -11,7 +11,12 @@
   import { Button } from "../shadcn/button/index.js";
   import * as Select from "../shadcn/select/index.js";
   import { Switch } from "../shadcn/switch/index.js";
-  import { compileAnimationPack, serializeDefaultAnimationPack } from "./animation.js";
+  import {
+    compileAnimationPack,
+    filterPlayableAnimations,
+    MAX_ANIMATION_FILE_BYTES,
+    serializeDefaultAnimationPack,
+  } from "./animation.js";
   import { parseUploadedSkinFile } from "./skin.js";
   import { companionState } from "./state.svelte.js";
 
@@ -90,10 +95,14 @@
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
+    if (file.size > MAX_ANIMATION_FILE_BYTES) {
+      store.showToast(t(store.locale, "companion.animErrorTooLarge"), "error");
+      return;
+    }
     try {
       const text = await file.text();
       const parsed: unknown = JSON.parse(text);
-      const imported = compileAnimationPack(parsed);
+      const imported = filterPlayableAnimations(compileAnimationPack(parsed));
       const uniqueClips = new Set(Object.values(imported));
       if (uniqueClips.size === 0) {
         store.showToast(t(store.locale, "companion.animErrorInvalid"), "error");

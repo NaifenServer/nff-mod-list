@@ -380,7 +380,8 @@ export function blendPose(companion: CompanionEntity, target: CompanionPose, dt:
       const offsets = createZeroPose();
       const vels = createZeroPose();
       for (const k of keys) {
-        const x0 = from[k] - target[k];
+        const rawX0 = from[k] - target[k];
+        const x0 = Number.isFinite(rawX0) ? rawX0 : 0;
         offsets[k] = x0;
         const delayedByStage =
           (stageMode === "prone_to_sit" && HIP_STAGE_KEYS.has(k)) ||
@@ -389,6 +390,7 @@ export function blendPose(companion: CompanionEntity, target: CompanionPose, dt:
           vels[k] = 0;
         } else {
           let vt = companion.poseVel[k] * duration;
+          if (!Number.isFinite(vt)) vt = 0;
           if (x0 * vt < 0) {
             const limit = 1.5 * Math.abs(x0);
             vt = clamp(vt, -limit, limit);
@@ -398,7 +400,8 @@ export function blendPose(companion: CompanionEntity, target: CompanionPose, dt:
               : Math.min(20, Math.max(4, Math.abs(x0) * 0.3));
             vt = clamp(vt, -maxFollow, maxFollow);
           }
-          vels[k] = vt / duration;
+          const nextVel = vt / duration;
+          vels[k] = Number.isFinite(nextVel) ? nextVel : 0;
         }
       }
       blend.offsets = offsets;
@@ -423,9 +426,11 @@ export function blendPose(companion: CompanionEntity, target: CompanionPose, dt:
           else if (PITCH_STAGE_KEYS.has(k)) uk = clamp((u - 0.22) / 0.78, 0, 1);
         }
         const prev = companion.pose[k];
-        const nextVal = target[k] + evalInertialOffset(offsets[k], vels[k], duration, uk);
+        const candidate = target[k] + evalInertialOffset(offsets[k], vels[k], duration, uk);
+        const nextVal = Number.isFinite(candidate) ? candidate : Number.isFinite(prev) ? prev : 0;
         companion.pose[k] = nextVal;
-        companion.poseVel[k] = dt > 0.0005 ? (nextVal - prev) / dt : 0;
+        const nextVel = dt > 0.0005 ? (nextVal - prev) / dt : 0;
+        companion.poseVel[k] = Number.isFinite(nextVel) ? nextVel : 0;
       }
       return;
     }
@@ -454,8 +459,10 @@ export function blendPose(companion: CompanionEntity, target: CompanionPose, dt:
     ) {
       nextVal = lerp(prev, target[k], yawAlpha);
     }
-    companion.pose[k] = nextVal;
-    companion.poseVel[k] = dt > 0.0005 ? (nextVal - prev) / dt : 0;
+    const safeNextVal = Number.isFinite(nextVal) ? nextVal : Number.isFinite(prev) ? prev : 0;
+    companion.pose[k] = safeNextVal;
+    const nextVel = dt > 0.0005 ? (safeNextVal - prev) / dt : 0;
+    companion.poseVel[k] = Number.isFinite(nextVel) ? nextVel : 0;
   }
 }
 

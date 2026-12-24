@@ -496,6 +496,7 @@ export const UiLocaleCatalogSchema = z
         animExported: z.string(),
         animReset: z.string(),
         animErrorInvalid: z.string(),
+        animErrorTooLarge: z.string(),
         animErrorParse: z.string(),
       })
       .strict(),

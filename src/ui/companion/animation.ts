@@ -1,10 +1,15 @@
 export type Vec3 = [number, number, number];
 
+export const MAX_ANIMATION_FILE_BYTES = 1024 * 1024;
+export const MAX_ANIMATION_CLIPS = 256;
+export const MAX_KEYFRAMES_PER_TRACK = 512;
+
 export type KeyframeLerpMode = "linear" | "smooth" | "catmullrom";
 
 export interface KeyframePoint {
   t: number;
   v: Vec3;
+  pre?: Vec3;
   lerpMode?: KeyframeLerpMode;
 }
 
@@ -37,6 +42,7 @@ export type AnimationPackMap = Record<string, CompiledAnimationClip>;
 interface BedrockKeyframeObject {
   vector?: unknown;
   post?: unknown;
+  pre?: unknown;
   lerp_mode?: KeyframeLerpMode;
 }
 
@@ -48,7 +54,7 @@ interface BedrockBoneDef {
 }
 
 interface BedrockAnimationDef {
-  loop?: boolean;
+  loop?: boolean | "hold_on_last_frame";
   animation_length?: number;
   bones?: Record<string, BedrockBoneDef>;
 }
@@ -64,6 +70,16 @@ function cr(v: Vec3): BedrockKeyframeObject {
 
 function lin(v: Vec3): BedrockKeyframeObject {
   return { vector: v, lerp_mode: "linear" };
+}
+
+function finiteNumber(value: unknown): number {
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function parseVec3(raw: unknown): Vec3 | null {
+  if (!Array.isArray(raw) || raw.length < 3) return null;
+  return [finiteNumber(raw[0]), finiteNumber(raw[1]), finiteNumber(raw[2])];
 }
 
 const CLIP_SIT_2: BedrockAnimationDef = {
@@ -1401,26 +1417,28 @@ export function parseKeyframeChannel(channel: unknown): KeyframePoint[] | null {
   if (!channel) return null;
   if (Array.isArray(channel)) {
     if (channel.length < 3) return null;
-    return [
-      {
-        t: 0,
-        v: [Number(channel[0]) || 0, Number(channel[1]) || 0, Number(channel[2]) || 0],
-      },
-    ];
+    return [{ t: 0, v: parseVec3(channel) ?? [0, 0, 0] }];
   }
   if (typeof channel === "object") {
+    const record = channel as Record<string, unknown>;
     const pts: KeyframePoint[] = [];
-    for (const [k, raw] of Object.entries(channel)) {
+    let scanned = 0;
+    for (const k in record) {
+      if (!Object.hasOwn(record, k)) continue;
+      if (scanned >= MAX_KEYFRAMES_PER_TRACK) break;
+      scanned++;
       const t = Number(k);
       if (!Number.isFinite(t)) continue;
-      let vec: unknown = null;
+      let vec: Vec3 | null = null;
+      let pre: Vec3 | null = null;
       let lerpMode: KeyframeLerpMode | undefined;
+      const raw = record[k];
       if (Array.isArray(raw)) {
-        vec = raw;
+        vec = parseVec3(raw);
       } else if (raw && typeof raw === "object") {
         const kf = raw as BedrockKeyframeObject;
-        if (Array.isArray(kf.vector)) vec = kf.vector;
-        else if (Array.isArray(kf.post)) vec = kf.post;
+        vec = parseVec3(Array.isArray(kf.post) ? kf.post : kf.vector);
+        pre = parseVec3(kf.pre);
         if (
           kf.lerp_mode === "linear" ||
           kf.lerp_mode === "smooth" ||
@@ -1429,11 +1447,9 @@ export function parseKeyframeChannel(channel: unknown): KeyframePoint[] | null {
           lerpMode = kf.lerp_mode;
         }
       }
-      if (Array.isArray(vec) && vec.length >= 3) {
-        const pt: KeyframePoint = {
-          t,
-          v: [Number(vec[0]) || 0, Number(vec[1]) || 0, Number(vec[2]) || 0],
-        };
+      if (vec) {
+        const pt: KeyframePoint = { t, v: vec };
+        if (pre) pt.pre = pre;
         if (lerpMode === "linear") {
           pt.lerpMode = "linear";
         } else if (lerpMode === "catmullrom") {
@@ -1473,11 +1489,14 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
     const bones: Partial<
       Record<CanonicalBoneName, { rotation: KeyframePoint[]; position: KeyframePoint[] }>
     > = {};
-    let maxT = (Number(em.endTick) || 20) / 20;
+    let maxT = (finiteNumber(em.endTick) || 20) / 20;
 
+    let moveCount = 0;
     for (const move of em.moves) {
+      if (moveCount >= MAX_KEYFRAMES_PER_TRACK) break;
+      moveCount++;
       if (!move || typeof move !== "object") continue;
-      const t = (Number(move.tick) || 0) / 20;
+      const t = (finiteNumber(move.tick) || 0) / 20;
       const easing = typeof move.easing === "string" ? move.easing.toUpperCase() : "";
       const isLinear = easing === "LINEAR";
       if (t > maxT) maxT = t;
@@ -1493,9 +1512,9 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
           const pt: KeyframePoint = {
             t,
             v: [
-              (Number(part.pitch) || 0) * degScale,
-              (Number(part.yaw) || 0) * degScale,
-              (Number(part.roll) || 0) * degScale,
+              finiteNumber(finiteNumber(part.pitch) * degScale),
+              finiteNumber(finiteNumber(part.yaw) * degScale),
+              finiteNumber(finiteNumber(part.roll) * degScale),
             ],
           };
           if (isLinear) {
@@ -1506,7 +1525,7 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
         if ("x" in part || "y" in part || "z" in part) {
           const pt: KeyframePoint = {
             t,
-            v: [Number(part.x) || 0, Number(part.y) || 0, Number(part.z) || 0],
+            v: [finiteNumber(part.x), finiteNumber(part.y), finiteNumber(part.z)],
           };
           if (isLinear) {
             pt.lerpMode = "linear";
@@ -1518,7 +1537,7 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
           if (!bones[bendBone]) bones[bendBone] = { rotation: [], position: [] };
           const pt: KeyframePoint = {
             t,
-            v: [-(Number(part.bend) || 0) * degScale, 0, 0],
+            v: [-finiteNumber(finiteNumber(part.bend) * degScale), 0, 0],
           };
           if (isLinear) {
             pt.lerpMode = "linear";
@@ -1555,12 +1574,17 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
       ? (rootObj.animations as Record<string, unknown>)
       : rootObj;
 
-  for (const [rawName, defRaw] of Object.entries(source)) {
+  let scannedDefs = 0;
+  for (const rawName in source) {
+    if (!Object.hasOwn(source, rawName)) continue;
+    if (scannedDefs >= MAX_ANIMATION_CLIPS) break;
+    scannedDefs++;
+    const defRaw = source[rawName];
     if (!defRaw || typeof defRaw !== "object") continue;
     const def = defRaw as BedrockAnimationDef;
     if (!def.bones || typeof def.bones !== "object") continue;
     const bones: Partial<Record<CanonicalBoneName, CompiledBoneTrack>> = {};
-    let maxT = Number(def.animation_length) || 0;
+    let maxT = finiteNumber(def.animation_length);
     for (const [bName, bData] of Object.entries(def.bones)) {
       const norm = normalizeBoneName(bName);
       if (!norm || !bData || typeof bData !== "object") continue;
@@ -1574,7 +1598,7 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
     const clip: CompiledAnimationClip = {
       name: rawName,
       shortKey,
-      loop: def.loop !== false,
+      loop: def.loop === true,
       length: Math.max(0.1, maxT || 1.0),
       bones,
     };
@@ -1619,29 +1643,31 @@ export function sampleChannel(
     const a = track[i];
     const b = track[i + 1];
     if (t >= a.t && t <= b.t) {
+      if (t === b.t) return b.v;
+      const target = b.pre ?? b.v;
       const u = (t - a.t) / Math.max(0.0001, b.t - a.t);
       if (a.lerpMode === "linear") {
         return [
-          a.v[0] + (b.v[0] - a.v[0]) * u,
-          a.v[1] + (b.v[1] - a.v[1]) * u,
-          a.v[2] + (b.v[2] - a.v[2]) * u,
+          a.v[0] + (target[0] - a.v[0]) * u,
+          a.v[1] + (target[1] - a.v[1]) * u,
+          a.v[2] + (target[2] - a.v[2]) * u,
         ];
       }
       if (a.lerpMode === "catmullrom" && track.length >= 3) {
         const lastIdx = track.length - 1;
         const p0 = i > 0 ? track[i - 1].v : loop ? track[lastIdx - 1].v : a.v;
-        const p3 = i + 2 <= lastIdx ? track[i + 2].v : loop ? track[1].v : b.v;
+        const p3 = i + 2 <= lastIdx ? track[i + 2].v : loop ? track[1].v : target;
         return [
-          catmullRom1D(p0[0], a.v[0], b.v[0], p3[0], u),
-          catmullRom1D(p0[1], a.v[1], b.v[1], p3[1], u),
-          catmullRom1D(p0[2], a.v[2], b.v[2], p3[2], u),
+          catmullRom1D(p0[0], a.v[0], target[0], p3[0], u),
+          catmullRom1D(p0[1], a.v[1], target[1], p3[1], u),
+          catmullRom1D(p0[2], a.v[2], target[2], p3[2], u),
         ];
       }
       const e = 0.5 - 0.5 * Math.cos(u * Math.PI);
       return [
-        a.v[0] + (b.v[0] - a.v[0]) * e,
-        a.v[1] + (b.v[1] - a.v[1]) * e,
-        a.v[2] + (b.v[2] - a.v[2]) * e,
+        a.v[0] + (target[0] - a.v[0]) * e,
+        a.v[1] + (target[1] - a.v[1]) * e,
+        a.v[2] + (target[2] - a.v[2]) * e,
       ];
     }
   }
@@ -1655,6 +1681,17 @@ export function getDefaultAnimationPack(): AnimationPackMap {
     cachedDefaultPack = compileAnimationPack(DEFAULT_ANIMATION_PACK);
   }
   return cachedDefaultPack;
+}
+
+export function filterPlayableAnimations(pack: AnimationPackMap): AnimationPackMap {
+  const defaults = getDefaultAnimationPack();
+  const filtered: AnimationPackMap = {};
+  for (const key of Object.keys(pack)) {
+    if (!Object.hasOwn(defaults, key)) continue;
+    const clip = pack[key];
+    if (clip) filtered[key] = clip;
+  }
+  return filtered;
 }
 
 export function serializeDefaultAnimationPack(): string {

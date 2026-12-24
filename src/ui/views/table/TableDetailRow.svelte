@@ -52,6 +52,7 @@
 </script>
 
 <tr
+  data-companion-surface="row"
   onclick={handleRowClick}
   class={[
     "cursor-pointer transition-colors",

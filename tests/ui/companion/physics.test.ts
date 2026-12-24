@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getDefaultAnimationPack } from "../../../src/ui/companion/animation.js";
 import {
   ACTOR_H,
@@ -30,7 +30,9 @@ import {
   startMidClimbDown,
   startMidClimbUp,
   stepCompanionPhysics,
+  walkToEdgeAndClimb,
 } from "../../../src/ui/companion/physics.js";
+import { getHorizontalBounds } from "../../../src/ui/companion/types.js";
 
 function createSurfaces(overrides: Partial<SurfaceSnapshot> = {}): SurfaceSnapshot {
   return {
@@ -63,6 +65,10 @@ function makeAnchor(
 }
 
 describe("companion physics", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it("parks companion calmly on bottom-right floor under reduced motion", () => {
     const pet = createInitialCompanion(100, 100);
     setState(pet, "walk");
@@ -1628,5 +1634,81 @@ describe("companion physics", () => {
     expect(isAirborneState("idle")).toBe(false);
     expect(isMovingState("walk")).toBe(true);
     expect(isMovingState("sit_1")).toBe(false);
+  });
+
+  it("clamps horizontal bounds to the stage when anchor is wider than the stage", () => {
+    const surfaces = createSurfaces();
+    const wideAnchor = makeAnchor(100, 260, 2000, 56);
+    const pet = createInitialCompanion(200, 260 - ACTOR_H);
+    pet.anchorEl = wideAnchor;
+    pet.surface = "row";
+
+    const bounds = getHorizontalBounds(pet, surfaces.sRect, ACTOR_W, 4);
+    expect(bounds).toEqual({ minX: 104, maxX: 800 - ACTOR_W - 4, narrow: false });
+
+    const offStage = createInitialCompanion(200, 260 - ACTOR_H);
+    offStage.anchorEl = makeAnchor(1000, 260, 200, 40);
+    const emptyBounds = getHorizontalBounds(offStage, surfaces.sRect, ACTOR_W, 4);
+    expect(emptyBounds.narrow).toBe(true);
+    expect(emptyBounds.minX).toBe(emptyBounds.maxX);
+    expect(emptyBounds.minX).toBe(surfaces.sRect.width - ACTOR_W - 4);
+  });
+
+  it("walks toward the stage-clamped edge for anchors wider than the stage", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(700, 260 - ACTOR_H);
+    pet.anchorEl = makeAnchor(100, 260, 2000, 56);
+    pet.surface = "row";
+    pet.facing = -1;
+    setState(pet, "idle");
+
+    walkToEdgeAndClimb(pet, surfaces, ACTOR_W);
+    expect(pet.state).toBe("walk");
+    expect(pet.facing).toBe(1);
+    expect(pet.wantClimbEdge).toBe("right");
+  });
+
+  it("clamps climb start border and wall position inside the stage", () => {
+    const surfaces = createSurfaces();
+
+    const rightPet = createInitialCompanion(700, 260 - ACTOR_H);
+    rightPet.anchorEl = makeAnchor(100, 260, 2000, 56);
+    rightPet.surface = "row";
+    startClimbFromCurrentEdge(rightPet, surfaces, "right", 1, null, ACTOR_W, ACTOR_H);
+    expect(rightPet.state).toBe("mount_wall");
+    expect(rightPet.climbWallX).toBe(surfaces.sRect.width - ACTOR_W);
+
+    const leftPet = createInitialCompanion(200, 260 - ACTOR_H);
+    leftPet.surface = "ledge";
+    startClimbFromCurrentEdge(leftPet, surfaces, "left", -1, 2000, ACTOR_W, ACTOR_H);
+    expect(leftPet.state).toBe("mount_wall");
+    expect(leftPet.climbWallX).toBe(surfaces.sRect.width - ACTOR_W);
+
+    const offLeftPet = createInitialCompanion(200, 260 - ACTOR_H);
+    offLeftPet.surface = "ledge";
+    startClimbFromCurrentEdge(offLeftPet, surfaces, "right", 1, -500, ACTOR_W, ACTOR_H);
+    expect(offLeftPet.climbWallX).toBe(0);
+  });
+
+  it("finishes jump and lands on the floor when behavior switches to still mid-air", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(200, 600 - ACTOR_H);
+    pet.surface = "floor";
+    setState(pet, "jump");
+
+    for (let i = 0; i < 5; i++) {
+      stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false, behavior: "active" });
+    }
+    expect(pet.state).toBe("jump");
+    expect(pet.y).toBeLessThan(600 - ACTOR_H);
+
+    for (let i = 0; i < 200 && pet.state !== "idle"; i++) {
+      stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false, behavior: "still" });
+    }
+
+    expect(pet.state).toBe("idle");
+    expect(pet.surface).toBe("floor");
+    expect(pet.y).toBe(600 - ACTOR_H);
+    expect(pet.anchorEl).toBeNull();
   });
 });

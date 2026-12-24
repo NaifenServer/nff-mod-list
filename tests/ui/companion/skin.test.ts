@@ -1,14 +1,21 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CompanionSkinPresetSchema } from "../../../src/domain/schema.js";
 import {
   BUILTIN_SKIN_PRESETS,
+  COMPANION_SKIN_STORAGE_KEY,
+  clearStoredCompanionSkin,
   detectSkinArmModelFromRgba,
   fixOpaqueSkinRgba,
   isPngSignature,
   isValidSkinDimensions,
+  MAX_SKIN_DATA_URL_CHARS,
+  MAX_SKIN_FILE_BYTES,
   parsePngDimensions,
+  parseUploadedSkinFile,
+  readStoredCompanionSkin,
+  saveStoredCompanionSkin,
 } from "../../../src/ui/companion/skin.js";
 
 function makePngHeader(width: number, height: number): Uint8Array {
@@ -37,13 +44,16 @@ describe("companion skin header validation", () => {
     expect(parsePngDimensions(makePngHeader(0, 64))).toBeNull();
   });
 
-  it("accepts legacy 64x32 and square 64*n skins only", () => {
+  it("accepts legacy 64x32 and modern 64x64/128x128 skins only", () => {
     expect(isValidSkinDimensions(64, 64)).toBe(true);
     expect(isValidSkinDimensions(64, 32)).toBe(true);
     expect(isValidSkinDimensions(128, 128)).toBe(true);
     expect(isValidSkinDimensions(32, 32)).toBe(false);
     expect(isValidSkinDimensions(100, 100)).toBe(false);
     expect(isValidSkinDimensions(128, 64)).toBe(false);
+    expect(isValidSkinDimensions(192, 192)).toBe(false);
+    expect(isValidSkinDimensions(256, 256)).toBe(false);
+    expect(isValidSkinDimensions(8192, 8192)).toBe(false);
   });
 });
 
@@ -65,10 +75,11 @@ function fillRegion(
   w: number,
   h: number,
   color: [number, number, number, number],
+  width = 64,
 ): void {
   for (let py = y; py < y + h; py++) {
     for (let px = x; px < x + w; px++) {
-      const idx = (py * 64 + px) * 4;
+      const idx = (py * width + px) * 4;
       data[idx] = color[0];
       data[idx + 1] = color[1];
       data[idx + 2] = color[2];
@@ -87,6 +98,12 @@ describe("companion skin Steve/Alex arm detection", () => {
     const data = makeSkinRgba([80, 120, 200, 255]);
     fillRegion(data, 54, 20, 2, 12, [0, 0, 0, 0]);
     expect(detectSkinArmModelFromRgba(data, 64, 64)).toBe("slim");
+  });
+
+  it("keeps a classic skin classic with a single transparent pixel in a slim region", () => {
+    const data = makeSkinRgba([80, 120, 200, 255]);
+    data[(20 * 64 + 54) * 4 + 3] = 0;
+    expect(detectSkinArmModelFromRgba(data, 64, 64)).toBe("classic");
   });
 
   it("detects solid black and solid white matte unused regions as slim (Alex)", () => {
@@ -126,8 +143,8 @@ describe("companion skin Steve/Alex arm detection", () => {
     expect(detectSkinArmModelFromRgba(hdClassic, 128, 128)).toBe("classic");
 
     const hdSlim = new Uint8ClampedArray(hdClassic);
-    // Transparent pixel inside scaled (54*2, 20*2) = (108, 40)
-    hdSlim[(40 * 128 + 108) * 4 + 3] = 0;
+    // Fully transparent scaled unused arm region [54*2, 20*2, 2*2, 12*2]
+    fillRegion(hdSlim, 54 * 2, 20 * 2, 2 * 2, 12 * 2, [0, 0, 0, 0], 128);
     expect(detectSkinArmModelFromRgba(hdSlim, 128, 128)).toBe("slim");
   });
 });
@@ -159,6 +176,105 @@ describe("companion opaque skin overlay cleanup", () => {
     expect(data[(52 * 64 + 52) * 4 + 3]).toBe(0); // left sleeve
     expect(data[(36 * 64 + 4) * 4 + 3]).toBe(0); // right pants
     expect(data[(52 * 64 + 4) * 4 + 3]).toBe(0); // left pants
+  });
+});
+
+describe("companion skin upload parsing", () => {
+  it("rejects files larger than the size limit", async () => {
+    const file = new File([new Uint8Array(MAX_SKIN_FILE_BYTES + 1)], "huge.png", {
+      type: "image/png",
+    });
+    await expect(parseUploadedSkinFile(file)).resolves.toEqual({ ok: false, reason: "too-large" });
+  });
+
+  it("rejects non-PNG files", async () => {
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "photo.jpg", {
+      type: "image/jpeg",
+    });
+    await expect(parseUploadedSkinFile(file)).resolves.toEqual({ ok: false, reason: "not-png" });
+  });
+
+  it("rejects valid PNG headers with unsupported dimensions", async () => {
+    const file = new File([new Uint8Array(makePngHeader(32, 32))], "small.png", {
+      type: "image/png",
+    });
+    await expect(parseUploadedSkinFile(file)).resolves.toEqual({
+      ok: false,
+      reason: "invalid-dimensions",
+      width: 32,
+      height: 32,
+    });
+  });
+
+  it("returns decode-failed when the image cannot be decoded", async () => {
+    const file = new File([new Uint8Array(makePngHeader(64, 64))], "broken.png", {
+      type: "image/png",
+    });
+    await expect(parseUploadedSkinFile(file)).resolves.toEqual({
+      ok: false,
+      reason: "decode-failed",
+    });
+  });
+});
+
+function createStubbedStorage(initial?: Record<string, string>) {
+  const store = new Map(Object.entries(initial ?? {}));
+  const localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value);
+    },
+    removeItem: (key: string) => {
+      store.delete(key);
+    },
+  };
+  vi.stubGlobal("window", { localStorage });
+  return { store, localStorage };
+}
+
+describe("companion skin localStorage persistence", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("rejects stored non-data-URL values", () => {
+    const { store } = createStubbedStorage({
+      [COMPANION_SKIN_STORAGE_KEY]: "https://example.com/skin.png",
+    });
+    expect(readStoredCompanionSkin()).toBeNull();
+    store.set(COMPANION_SKIN_STORAGE_KEY, "data:image/jpeg;base64,AAAA");
+    expect(readStoredCompanionSkin()).toBeNull();
+  });
+
+  it("rejects stored and saved values above the size limit", () => {
+    const tooLong = `data:image/png;base64,${"A".repeat(MAX_SKIN_DATA_URL_CHARS)}`;
+    expect(tooLong.length).toBeGreaterThan(MAX_SKIN_DATA_URL_CHARS);
+    const { store } = createStubbedStorage({ [COMPANION_SKIN_STORAGE_KEY]: tooLong });
+    expect(readStoredCompanionSkin()).toBeNull();
+    expect(saveStoredCompanionSkin(tooLong)).toBe(false);
+    expect(store.get(COMPANION_SKIN_STORAGE_KEY)).toBe(tooLong);
+  });
+
+  it("saves, reads, and clears a valid data URL", () => {
+    const dataUrl = "data:image/png;base64,AAAA";
+    const { store } = createStubbedStorage();
+    expect(saveStoredCompanionSkin(dataUrl)).toBe(true);
+    expect(store.get(COMPANION_SKIN_STORAGE_KEY)).toBe(dataUrl);
+    expect(readStoredCompanionSkin()).toBe(dataUrl);
+    clearStoredCompanionSkin();
+    expect(store.has(COMPANION_SKIN_STORAGE_KEY)).toBe(false);
+    expect(readStoredCompanionSkin()).toBeNull();
+  });
+
+  it("returns false when localStorage setItem throws", () => {
+    vi.stubGlobal("window", {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => {
+          throw new Error("quota exceeded");
+        },
+        removeItem: () => {},
+      },
+    });
+    expect(saveStoredCompanionSkin("data:image/png;base64,AAAA")).toBe(false);
   });
 });
 

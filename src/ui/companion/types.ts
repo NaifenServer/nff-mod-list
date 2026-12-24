@@ -385,7 +385,6 @@ export interface CompanionDragState {
 export interface AnchorTrackingState {
   trackedEl: AnchorHandle | null;
   lastTop: number | null;
-  scrollable: boolean;
   scrollMoveAccum: number;
 }
 
@@ -512,15 +511,21 @@ export function getHorizontalBounds(
   actorW: number,
   pad: number,
 ): { minX: number; maxX: number; narrow: boolean } {
-  let minX = pad;
-  let maxX = sRect.width - actorW - pad;
+  const stageMinX = pad;
+  const stageMaxX = sRect.width - actorW - pad;
+  let minX = stageMinX;
+  let maxX = stageMaxX;
   if (companion.anchorEl) {
     const r = companion.anchorEl.getBoundingClientRect();
-    minX = r.left - sRect.left + pad;
-    maxX = r.right - sRect.left - actorW - pad;
+    minX = Math.max(stageMinX, r.left - sRect.left + pad);
+    maxX = Math.min(stageMaxX, r.right - sRect.left - actorW - pad);
   }
   if (minX >= maxX) {
-    const center = (minX + maxX) / 2;
+    const center = clamp(
+      (minX + maxX) / 2,
+      Math.min(stageMinX, stageMaxX),
+      Math.max(stageMinX, stageMaxX),
+    );
     return { minX: center, maxX: center, narrow: true };
   }
   return { minX, maxX, narrow: false };

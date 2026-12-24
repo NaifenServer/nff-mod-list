@@ -33,7 +33,7 @@ export function parsePngDimensions(bytes: Uint8Array): { width: number; height: 
 
 export function isValidSkinDimensions(width: number, height: number): boolean {
   const validLegacy = width === 64 && height === 32;
-  const validModern = width === height && width >= 64 && width % 64 === 0;
+  const validModern = (width === 64 || width === 128) && width === height;
   return validLegacy || validModern;
 }
 
@@ -77,10 +77,10 @@ function isRegionTransparent(
   for (let py = y; py < y + h; py++) {
     for (let px = x; px < x + w; px++) {
       const idx = (py * width + px) * 4;
-      if (data[idx + 3] === 0) return true;
+      if (data[idx + 3] !== 0) return false;
     }
   }
-  return false;
+  return true;
 }
 
 function isRegionSolidColor(

@@ -32,7 +32,7 @@
 </script>
 
 <tr bind:this={rowEl} style={`scroll-margin-top: ${theadHeight}px;`}>
-  <td {colspan} style={`top: ${theadHeight}px;`} class="sticky z-10 p-0">
+  <td {colspan} style={`top: ${theadHeight}px;`} class="sticky z-10 p-0" data-companion-sticky="">
     <button
       type="button"
       aria-expanded={!collapsed}
