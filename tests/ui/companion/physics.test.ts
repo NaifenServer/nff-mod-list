@@ -11,12 +11,19 @@ import {
   computePropRenderState,
   computeTargetPose,
   createInitialCompanion,
+  findMidClimbDownTarget,
+  findMidClimbUpTarget,
   getActorDimensions,
   getEmoteDescriptor,
+  getGrabHandOffsetY,
   getNextBehaviorCandidates,
   pickMineTarget,
   type SurfaceSnapshot,
   setState,
+  startClimbFromCurrentEdge,
+  startDirectionalJump,
+  startMidClimbDown,
+  startMidClimbUp,
   stepCompanionPhysics,
 } from "../../../src/ui/companion/physics.js";
 
@@ -1154,6 +1161,396 @@ describe("companion physics", () => {
       expect(pet.recentBehaviors.length).toBeGreaterThan(0);
     } finally {
       vi.restoreAllMocks();
+    }
+  });
+
+  it("climbs off a high container edge without teleporting downward or re-mantling immediately", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.1);
+    try {
+      // Standalone high container: top = 110, standing pet.y = 34.
+      const container = makeAnchor(160, 110, 320, 360);
+      const surfaces = createSurfaces({
+        ledges: [{ el: container, kind: "ledge", left: 160, right: 480, top: 110 }],
+      });
+      const pet = createInitialCompanion(162, 110 - ACTOR_H);
+      pet.anchorEl = container;
+      pet.surface = "ledge";
+
+      startClimbFromCurrentEdge(pet, surfaces, "left", null, null, ACTOR_W, ACTOR_H);
+      expect(pet.state).toBe("mount_wall");
+      expect(pet.climbDir).toBe(1);
+      expect(pet.lastMantleEl).toBe(container);
+      // Should smoothly step down over the top corner, not teleport down by actorH.
+      const expectedCornerY = 110 - Math.round(ACTOR_H * 0.24);
+      expect(pet.transToY).toBe(expectedCornerY);
+
+      let prevY = pet.y;
+      for (let i = 0; i < 60 && pet.state === "mount_wall"; i++) {
+        stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false });
+        expect(pet.y - prevY).toBeLessThan(12);
+        prevY = pet.y;
+      }
+      expect(pet.state).toBe("climb");
+      expect(pet.lastMantleEl).toBe(container);
+
+      // Climbing past the container's top must not immediately re-mantle it.
+      for (let i = 0; i < 40; i++) {
+        stepCompanionPhysics(pet, 0.02, surfaces, { reducedMotion: false });
+        expect(pet.state).toBe("climb");
+      }
+
+      // When an aligned wall/ledge rises above the container edge, climbing UP stays above MIN_CLIMB_Y (8) without teleporting to actorH + 8.
+      const tallContainer = makeAnchor(160, 120, 320, 350);
+      const wallAbove = makeAnchor(160, 20, 320, 100);
+      const alignedSurfaces = createSurfaces({
+        ledges: [
+          { el: tallContainer, kind: "ledge", left: 160, right: 480, top: 120 },
+          { el: wallAbove, kind: "ledge", left: 160, right: 480, top: 20 },
+        ],
+      });
+      const climber = createInitialCompanion(162, 120 - ACTOR_H);
+      climber.anchorEl = tallContainer;
+      climber.surface = "ledge";
+      startClimbFromCurrentEdge(climber, alignedSurfaces, "left", null, null, ACTOR_W, ACTOR_H);
+      expect(climber.state).toBe("mount_wall");
+      expect(climber.climbDir).toBe(-1);
+      expect(climber.transToY).toBe(120 - ACTOR_H);
+
+      prevY = climber.y;
+      for (let i = 0; i < 40 && climber.state === "mount_wall"; i++) {
+        stepCompanionPhysics(climber, 0.016, alignedSurfaces, { reducedMotion: false });
+        expect(Math.abs(climber.y - prevY)).toBeLessThan(12);
+        prevY = climber.y;
+      }
+      expect(climber.state).toBe("climb");
+      // First climb frame at y = 34 must climb smoothly upward, never snap downward to actorH + 8 (84).
+      const yBeforeClimb = climber.y;
+      stepCompanionPhysics(climber, 0.05, alignedSurfaces, { reducedMotion: false });
+      expect(climber.y).toBeLessThanOrEqual(yBeforeClimb);
+      expect(climber.y).toBeLessThan(ACTOR_H);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("rides micro-scrolls and simply falls on scroll down, scroll up, or clip exit without grabbing", () => {
+    let rowTop = 260;
+    let lowerRowTop = 360;
+    const rowEl: AnchorHandle = {
+      isConnected: true,
+      getBoundingClientRect: () => ({
+        left: 120,
+        top: rowTop,
+        right: 480,
+        bottom: rowTop + 44,
+        width: 360,
+        height: 44,
+      }),
+    };
+    const lowerRowEl: AnchorHandle = {
+      isConnected: true,
+      getBoundingClientRect: () => ({
+        left: 120,
+        top: lowerRowTop,
+        right: 480,
+        bottom: lowerRowTop + 44,
+        width: 360,
+        height: 44,
+      }),
+    };
+    const surfaces = createSurfaces({
+      ledges: [
+        { el: rowEl, kind: "row", left: 120, right: 480, top: rowTop },
+        { el: lowerRowEl, kind: "row", left: 120, right: 480, top: lowerRowTop },
+      ],
+      getScrollClipForElement: () => ({ top: 100, bottom: 520 }),
+    });
+
+    // Micro scroll (-4px) rides cleanly in idle.
+    const downPet = createInitialCompanion(220, rowTop - ACTOR_H);
+    downPet.anchorEl = rowEl;
+    downPet.surface = "row";
+    setState(downPet, "idle");
+    stepCompanionPhysics(downPet, 0.016, surfaces, { reducedMotion: false, scrollReact: true });
+    rowTop -= 4;
+    lowerRowTop -= 4;
+    surfaces.ledges[0].top = rowTop;
+    surfaces.ledges[1].top = lowerRowTop;
+    stepCompanionPhysics(downPet, 0.05, surfaces, { reducedMotion: false, scrollReact: true });
+    expect(downPet.state).toBe("idle");
+    expect(downPet.y).toBe(rowTop - ACTOR_H);
+
+    // Scroll down (-20px) detaches directly into fall (never edge_grab) and lands cleanly below.
+    rowTop -= 20;
+    lowerRowTop -= 20;
+    surfaces.ledges[0].top = rowTop;
+    surfaces.ledges[1].top = lowerRowTop;
+    stepCompanionPhysics(downPet, 0.016, surfaces, { reducedMotion: false, scrollReact: true });
+    expect(downPet.state).toBe("fall");
+    for (let i = 0; i < 100 && downPet.state === "fall"; i++) {
+      stepCompanionPhysics(downPet, 0.016, surfaces, { reducedMotion: false, scrollReact: true });
+      expect(downPet.state).not.toBe("edge_grab");
+    }
+    expect(downPet.state).toBe("land");
+
+    // Scroll up (+20px) also detaches directly into fall (never edge_grab).
+    rowTop = 260;
+    lowerRowTop = 360;
+    surfaces.ledges[0].top = rowTop;
+    surfaces.ledges[1].top = lowerRowTop;
+    const upPet = createInitialCompanion(220, rowTop - ACTOR_H);
+    upPet.anchorEl = rowEl;
+    upPet.surface = "row";
+    setState(upPet, "idle");
+    stepCompanionPhysics(upPet, 0.016, surfaces, { reducedMotion: false, scrollReact: true });
+    rowTop += 20;
+    lowerRowTop += 20;
+    surfaces.ledges[0].top = rowTop;
+    surfaces.ledges[1].top = lowerRowTop;
+    stepCompanionPhysics(upPet, 0.016, surfaces, { reducedMotion: false, scrollReact: true });
+    expect(upPet.state).toBe("fall");
+    for (let i = 0; i < 100 && upPet.state === "fall"; i++) {
+      stepCompanionPhysics(upPet, 0.016, surfaces, { reducedMotion: false, scrollReact: true });
+      expect(upPet.state).not.toBe("edge_grab");
+    }
+    expect(upPet.state).toBe("land");
+
+    // scrollReact: false rides through scroll until exiting clip, then falls.
+    rowTop = 260;
+    surfaces.ledges[0].top = rowTop;
+    const calmPet = createInitialCompanion(220, rowTop - ACTOR_H);
+    calmPet.anchorEl = rowEl;
+    calmPet.surface = "row";
+    setState(calmPet, "idle");
+    stepCompanionPhysics(calmPet, 0.016, surfaces, { reducedMotion: false, scrollReact: false });
+    rowTop += 40;
+    stepCompanionPhysics(calmPet, 0.016, surfaces, { reducedMotion: false, scrollReact: false });
+    expect(calmPet.state).toBe("idle");
+    expect(calmPet.y).toBe(rowTop - ACTOR_H);
+    rowTop = 70;
+    stepCompanionPhysics(calmPet, 0.016, surfaces, { reducedMotion: false, scrollReact: false });
+    expect(calmPet.state).toBe("fall");
+    expect(calmPet.vy).toBe(0);
+  });
+
+  it("climbs up in the middle of a row via edge_grab then mantle, and gates mid_climb availability", () => {
+    const upperRow = makeAnchor(120, 190, 360, 44);
+    const lowerRow = makeAnchor(120, 260, 360, 44);
+    const stackedSurfaces = createSurfaces({
+      ledges: [
+        { el: upperRow, kind: "row", left: 120, right: 480, top: 190 },
+        { el: lowerRow, kind: "row", left: 120, right: 480, top: 260 },
+      ],
+    });
+    const pet = createInitialCompanion(260, 260 - ACTOR_H);
+    pet.anchorEl = lowerRow;
+    pet.surface = "row";
+    pet.facing = 1;
+    setState(pet, "idle");
+
+    const upTarget = findMidClimbUpTarget(pet, stackedSurfaces);
+    expect(upTarget?.el).toBe(upperRow);
+    expect(getNextBehaviorCandidates(pet, stackedSurfaces, "active").map((c) => c.id)).toContain(
+      "mid_climb",
+    );
+    expect(getNextBehaviorCandidates(pet, stackedSurfaces, "calm").map((c) => c.id)).not.toContain(
+      "mid_climb",
+    );
+
+    // Single isolated ledge with floor far below (>160px) excludes mid_climb.
+    const loneRow = makeAnchor(120, 260, 360, 44);
+    const loneSurfaces = createSurfaces({
+      ledges: [{ el: loneRow, kind: "row", left: 120, right: 480, top: 260 }],
+    });
+    const lonePet = createInitialCompanion(260, 260 - ACTOR_H);
+    lonePet.anchorEl = loneRow;
+    lonePet.surface = "row";
+    setState(lonePet, "idle");
+    expect(
+      getNextBehaviorCandidates(lonePet, loneSurfaces, "active").map((c) => c.id),
+    ).not.toContain("mid_climb");
+
+    if (!upTarget) throw new Error("expected upTarget");
+    startMidClimbUp(pet, upTarget, stackedSurfaces);
+    expect(pet.state).toBe("edge_grab");
+    expect(pet.anchorEl).toBe(upperRow);
+
+    let sawMantle = false;
+    let reachedUpper = false;
+    for (let i = 0; i < 120; i++) {
+      stepCompanionPhysics(pet, 0.02, stackedSurfaces, { reducedMotion: false, behavior: "still" });
+      if (pet.state === "mantle") sawMantle = true;
+      if (sawMantle && pet.state === "idle") {
+        reachedUpper = true;
+        break;
+      }
+    }
+    expect(sawMantle).toBe(true);
+    expect(reachedUpper).toBe(true);
+    expect(pet.anchorEl).toBe(upperRow);
+    expect(pet.y).toBe(190 - ACTOR_H);
+  });
+
+  it("climbs down in the middle of a row with braced support onto adjacent or distant lower platforms", () => {
+    // Case A: adjacent lower row within arm reach lands directly.
+    const upperRow = makeAnchor(120, 180, 360, 44);
+    const lowerRow = makeAnchor(120, 240, 360, 44);
+    const closeSurfaces = createSurfaces({
+      ledges: [
+        { el: upperRow, kind: "row", left: 120, right: 480, top: 180 },
+        { el: lowerRow, kind: "row", left: 120, right: 480, top: 240 },
+      ],
+    });
+    const pet = createInitialCompanion(260, 180 - ACTOR_H);
+    pet.anchorEl = upperRow;
+    pet.surface = "row";
+    pet.facing = 1;
+    setState(pet, "idle");
+
+    const closeDown = findMidClimbDownTarget(pet, closeSurfaces);
+    expect(closeDown?.el).toBe(lowerRow);
+    if (!closeDown) throw new Error("expected closeDown");
+    startMidClimbDown(pet, closeDown, closeSurfaces);
+    expect(pet.state).toBe("climb_down");
+
+    for (let i = 0; i < 80 && pet.state === "climb_down"; i++) {
+      stepCompanionPhysics(pet, 0.02, closeSurfaces, { reducedMotion: false, behavior: "still" });
+    }
+    expect(pet.state).toBe("land");
+    expect(pet.anchorEl).toBe(lowerRow);
+    expect(pet.y).toBe(240 - ACTOR_H);
+
+    // Case B: distant lower row beyond arm reach buffers down to hang height, then drops gently to land.
+    const farLower = makeAnchor(120, 320, 360, 44);
+    const farSurfaces = createSurfaces({
+      ledges: [
+        { el: upperRow, kind: "row", left: 120, right: 480, top: 180 },
+        { el: farLower, kind: "row", left: 120, right: 480, top: 320 },
+      ],
+    });
+    const farPet = createInitialCompanion(260, 180 - ACTOR_H);
+    farPet.anchorEl = upperRow;
+    farPet.surface = "row";
+    farPet.facing = 1;
+    setState(farPet, "idle");
+
+    const farDown = findMidClimbDownTarget(farPet, farSurfaces);
+    expect(farDown?.el).toBe(farLower);
+    if (!farDown) throw new Error("expected farDown");
+    startMidClimbDown(farPet, farDown, farSurfaces);
+    expect(farPet.state).toBe("climb_down");
+
+    for (let i = 0; i < 80 && farPet.state === "climb_down"; i++) {
+      stepCompanionPhysics(farPet, 0.02, farSurfaces, { reducedMotion: false, behavior: "still" });
+    }
+    expect(farPet.state).toBe("fall");
+    expect(farPet.ignoreLandingEl).toBe(upperRow);
+    expect(farPet.y).toBeCloseTo(180 - getGrabHandOffsetY(ACTOR_H), 1);
+
+    for (let i = 0; i < 80 && farPet.state === "fall"; i++) {
+      stepCompanionPhysics(farPet, 0.02, farSurfaces, { reducedMotion: false, behavior: "still" });
+    }
+    expect(farPet.state).toBe("land");
+    expect(farPet.anchorEl).toBe(farLower);
+    expect(farPet.y).toBe(320 - ACTOR_H);
+  });
+
+  it("jumps up onto a higher row and jumps down onto a lower row", () => {
+    const upperRow = makeAnchor(120, 210, 360, 44);
+    const midRow = makeAnchor(120, 274, 360, 44);
+    const lowerRow = makeAnchor(120, 354, 360, 44);
+    const surfaces = createSurfaces({
+      ledges: [
+        { el: upperRow, kind: "row", left: 120, right: 480, top: 210 },
+        { el: midRow, kind: "row", left: 120, right: 480, top: 274 },
+        { el: lowerRow, kind: "row", left: 120, right: 480, top: 354 },
+      ],
+    });
+
+    // Jump UP from midRow (274) to upperRow (210, 64px higher).
+    const upJumper = createInitialCompanion(260, 274 - ACTOR_H);
+    upJumper.anchorEl = midRow;
+    upJumper.surface = "row";
+    upJumper.facing = 1;
+    setState(upJumper, "idle");
+    startDirectionalJump(upJumper, surfaces, "up");
+    expect(upJumper.state).toBe("jump");
+    expect(upJumper.vy).toBeLessThan(-275);
+    for (let i = 0; i < 120 && (upJumper.state === "jump" || upJumper.state === "fall"); i++) {
+      stepCompanionPhysics(upJumper, 0.016, surfaces, { reducedMotion: false });
+    }
+    expect(upJumper.state).toBe("land");
+    expect(upJumper.anchorEl).toBe(upperRow);
+    expect(upJumper.y).toBe(210 - ACTOR_H);
+
+    // Jump DOWN from midRow (274) to lowerRow (354), passing through midRow via ignoreLandingEl.
+    const downJumper = createInitialCompanion(260, 274 - ACTOR_H);
+    downJumper.anchorEl = midRow;
+    downJumper.surface = "row";
+    downJumper.facing = 1;
+    setState(downJumper, "idle");
+    startDirectionalJump(downJumper, surfaces, "down");
+    expect(downJumper.state).toBe("jump");
+    expect(downJumper.ignoreLandingEl).toBe(midRow);
+    for (let i = 0; i < 120 && (downJumper.state === "jump" || downJumper.state === "fall"); i++) {
+      stepCompanionPhysics(downJumper, 0.016, surfaces, { reducedMotion: false });
+    }
+    expect(downJumper.state).toBe("land");
+    expect(downJumper.anchorEl).toBe(lowerRow);
+    expect(downJumper.y).toBe(354 - ACTOR_H);
+  });
+
+  it("mirrors edge_grab and climb_down poses for left/right hands, applies sway, and blends smoothly", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 200);
+    setState(pet, "edge_grab", { grabHand: "right", grabSwingAngle: 0 });
+    const rightPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+
+    pet.grabHand = "left";
+    const leftPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(rightPose.rArmRx).toBeGreaterThan(150);
+    expect(leftPose.lArmRx).toBeCloseTo(rightPose.rArmRx, 4);
+    expect(leftPose.rArmRx).toBeCloseTo(rightPose.lArmRx, 4);
+    expect(leftPose.bodyRy).toBeCloseTo(-rightPose.bodyRy, 4);
+    expect(leftPose.torsoRz).toBeCloseTo(-rightPose.torsoRz, 4);
+
+    pet.grabSwingAngle = 12;
+    const swayedPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(swayedPose.bodyRz).toBeCloseTo(leftPose.bodyRz + 12, 4);
+
+    // Verify climb_down mirrors left/right hands cleanly.
+    setState(pet, "climb_down", { grabHand: "right" });
+    pet.stateTime = 0.26;
+    const downRight = computeTargetPose(pet, clips, { lookAtCursor: false });
+    pet.grabHand = "left";
+    const downLeft = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(downLeft.lArmRx).toBeCloseTo(downRight.rArmRx, 4);
+    expect(downLeft.rArmRx).toBeCloseTo(downRight.lArmRx, 4);
+    expect(downLeft.bodyRy).toBeCloseTo(-downRight.bodyRy, 4);
+
+    // Verify smooth 60fps transitions across idle/walk/edge_grab/climb_down/fall/mantle.
+    const chain: CompanionState[] = ["idle", "walk", "edge_grab", "climb_down", "fall", "mantle"];
+    const dt = 1 / 60;
+    for (const from of chain) {
+      for (const to of chain) {
+        if (from === to) continue;
+        const p = createInitialCompanion(200, 240);
+        setState(p, from);
+        p.pose = computeTargetPose(p, clips, { lookAtCursor: false });
+        p.transitionFromPose = null;
+        setState(p, to);
+        const target = computeTargetPose(p, clips, { lookAtCursor: false });
+        let prev = { ...p.pose };
+        for (let i = 0; i < 60 && p.transitionFromPose !== null; i++) {
+          blendPose(p, target, dt);
+          expect(Number.isFinite(p.pose.rArmRx)).toBe(true);
+          expect(Number.isFinite(p.pose.lArmRx)).toBe(true);
+          expect(Math.abs(p.pose.rArmRx - prev.rArmRx)).toBeLessThan(40);
+          expect(Math.abs(p.pose.lArmRx - prev.lArmRx)).toBeLessThan(40);
+          prev = { ...p.pose };
+        }
+        expect(p.transitionFromPose).toBeNull();
+      }
     }
   });
 });

@@ -4,6 +4,11 @@ import { type AnimationPackMap, sampleChannel } from "./animation.js";
 export const ACTOR_W = 50;
 export const ACTOR_H = 76;
 export const GRAVITY = 880;
+const MIN_CLIMB_Y = 8;
+
+export function getGrabHandOffsetY(actorH = ACTOR_H): number {
+  return Math.round(9 * (actorH / ACTOR_H));
+}
 
 export const COMPANION_SIZE_SCALE: Record<CompanionSize, number> = {
   small: 0.75,
@@ -31,6 +36,7 @@ export interface CompanionStepOptions {
   actorW?: number;
   actorH?: number;
   lookAtCursor?: boolean;
+  scrollReact?: boolean;
 }
 
 export type CompanionState =
@@ -59,6 +65,8 @@ export type CompanionState =
   | "mount_wall"
   | "climb"
   | "mantle"
+  | "edge_grab"
+  | "climb_down"
   | "resist_drag"
   | "dragged"
   | "fall"
@@ -364,6 +372,14 @@ export interface CompanionEntity {
   recentBehaviors: BehaviorId[];
   checkedSidebarEdge: boolean;
   lastMantleEl: AnchorHandle | null;
+  grabHand: "left" | "right";
+  grabSwingAngle: number;
+  grabSwingVel: number;
+  anchorTrackedEl: AnchorHandle | null;
+  anchorLastTop: number | null;
+  anchorScrollable: boolean;
+  scrollMoveAccum: number;
+  ignoreLandingEl: AnchorHandle | null;
   mineTarget: "grass" | "badge";
   mineTargetX: number;
   mineTargetY: number;
@@ -497,6 +513,14 @@ export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
     recentBehaviors: [],
     checkedSidebarEdge: false,
     lastMantleEl: null,
+    grabHand: "right",
+    grabSwingAngle: 0,
+    grabSwingVel: 0,
+    anchorTrackedEl: null,
+    anchorLastTop: null,
+    anchorScrollable: false,
+    scrollMoveAccum: 0,
+    ignoreLandingEl: null,
     mineTarget: "grass",
     mineTargetX: 0,
     mineTargetY: 0,
@@ -585,7 +609,9 @@ function computeAdaptiveTransitionDuration(
 
   if (next === "land") return clamp(0.08 + intensity * 0.06, 0.08, 0.14);
   if (next === "mount_wall") return clamp(0.14 + intensity * 0.1, 0.14, 0.24);
-  if (next === "mantle") return clamp(0.16 + intensity * 0.1, 0.16, 0.26);
+  if (next === "mantle" || next === "edge_grab" || next === "climb_down") {
+    return clamp(0.16 + intensity * 0.1, 0.16, 0.26);
+  }
   if (REACTIVE_STATES.has(next)) return clamp(0.11 + intensity * 0.14, 0.11, 0.28);
   if (next === "t_bag") return clamp(0.16 + intensity * 0.24, 0.16, 0.44);
   return clamp(0.28 + intensity * 0.3, 0.28, 0.72);
@@ -631,13 +657,23 @@ export function setState(
   pet.state = next;
   pet.stateTime = 0;
   pet.animTime = 0;
-  if (extra) {
-    Object.assign(pet, extra);
-  }
   if (next === "walk") {
     pet.checkedSidebarEdge = false;
   } else if (next === "climb" || next === "mount_wall" || next === "fall") {
     pet.lastMantleEl = null;
+  }
+  if (
+    next === "land" ||
+    next === "climb" ||
+    next === "mount_wall" ||
+    next === "mantle" ||
+    next === "edge_grab" ||
+    next === "climb_down"
+  ) {
+    pet.ignoreLandingEl = null;
+  }
+  if (extra) {
+    Object.assign(pet, extra);
   }
   if (next === "jump") {
     pet.anchorEl = null;
@@ -660,6 +696,7 @@ export type BehaviorId =
   | "idle"
   | "walk"
   | "climb_route"
+  | "mid_climb"
   | "jump"
   | "stand"
   | "sit_1"
@@ -697,6 +734,7 @@ const BEHAVIOR_CATEGORY: Record<BehaviorId, BehaviorCategory> = {
   greet: "social",
   walk: "move",
   climb_route: "move",
+  mid_climb: "move",
   jump: "move",
   crouch: "stealth",
   sneak: "stealth",
@@ -717,6 +755,7 @@ const BEHAVIOR_CATEGORY: Record<BehaviorId, BehaviorCategory> = {
 const LOCOMOTION_BEHAVIORS: ReadonlySet<TransitionSourceId> = new Set([
   "walk",
   "climb_route",
+  "mid_climb",
   "jump",
   "sneak",
   "crawl",
@@ -728,6 +767,7 @@ const BASE_BEHAVIOR_POOL: ReadonlyArray<{ id: BehaviorId; w: number }> = [
   { id: "idle", w: 6 },
   { id: "walk", w: 22 },
   { id: "climb_route", w: 14 },
+  { id: "mid_climb", w: 11 },
   { id: "jump", w: 8 },
   { id: "stand", w: 6 },
   { id: "sit_1", w: 7 },
@@ -786,6 +826,7 @@ const LAND_RULE: TransitionRule = {
     sit_1: 1.2,
     sit_2: 1.2,
     climb_route: 0.9,
+    mid_climb: 0.95,
     jump: 0.35,
     sneak: 0.6,
   },
@@ -796,6 +837,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
     preferred: {
       walk: 1.0,
       climb_route: 1.0,
+      mid_climb: 1.0,
       sit_1: 1.3,
       sit_2: 1.3,
       greet: 1.3,
@@ -814,6 +856,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
     preferred: {
       walk: 1.1,
       climb_route: 1.1,
+      mid_climb: 1.1,
       greet: 1.5,
       nod: 1.5,
       crouch: 1.3,
@@ -840,6 +883,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       sit_1: 1.7,
       sit_2: 1.8,
       climb_route: 1.1,
+      mid_climb: 1.2,
       jump: 1.3,
       greet: 1.5,
       nod: 1.3,
@@ -852,6 +896,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
     },
   },
   climb_route: MANTLE_RULE,
+  mid_climb: MANTLE_RULE,
   jump: LAND_RULE,
   mantle: MANTLE_RULE,
   land: LAND_RULE,
@@ -886,6 +931,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       stand: 1.2,
       idle: 1.1,
       climb_route: 0.9,
+      mid_climb: 0.9,
       doze: 0.5,
     },
   },
@@ -902,6 +948,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       idle: 0.9,
       walk: 0.55,
       climb_route: 0.6,
+      mid_climb: 0.6,
       mine: 0.6,
       craft: 0.6,
       chest: 0.7,
@@ -924,6 +971,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       mine: 0.6,
       craft: 0.6,
       climb_route: 0.5,
+      mid_climb: 0.5,
     },
   },
   shush: {
@@ -940,6 +988,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       walk: 0.65,
       greet: 0.4,
       climb_route: 0.4,
+      mid_climb: 0.4,
       craft: 0.6,
     },
   },
@@ -956,6 +1005,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       idle: 1.0,
       walk: 0.85,
       climb_route: 0.9,
+      mid_climb: 0.9,
       sit_1: 0.5,
       sit_2: 0.4,
       mine: 0.7,
@@ -975,6 +1025,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       "chest",
       "jump",
       "climb_route",
+      "mid_climb",
       "greet",
       "t_bag",
     ],
@@ -990,7 +1041,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
     },
   },
   sit_1: {
-    avoid: ["sit_2", "snooze_2", "crawl", "jump", "t_bag", "climb_route", "sneak"],
+    avoid: ["sit_2", "snooze_2", "crawl", "jump", "t_bag", "climb_route", "mid_climb", "sneak"],
     preferred: {
       snooze_1: 3.6,
       stand: 1.9,
@@ -1020,6 +1071,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       "craft",
       "chest",
       "sleep",
+      "mid_climb",
     ],
     preferred: {
       snooze_2: 3.6,
@@ -1034,7 +1086,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
     },
   },
   doze: {
-    avoid: ["jump", "t_bag", "climb_route", "mine", "crawl", "sneak", "shush"],
+    avoid: ["jump", "t_bag", "climb_route", "mid_climb", "mine", "crawl", "sneak", "shush"],
     preferred: {
       sleep: 3.5,
       sit_1: 2.4,
@@ -1060,6 +1112,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       "t_bag",
       "crawl",
       "climb_route",
+      "mid_climb",
       "mine",
       "craft",
       "chest",
@@ -1087,6 +1140,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       "t_bag",
       "crawl",
       "climb_route",
+      "mid_climb",
       "mine",
       "craft",
       "chest",
@@ -1112,6 +1166,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       "jump",
       "crawl",
       "climb_route",
+      "mid_climb",
       "sneak",
       "shush",
     ],
@@ -1142,6 +1197,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       greet: 1.1,
       walk: 0.8,
       climb_route: 0.85,
+      mid_climb: 0.9,
       t_bag: 0.7,
       sneak: 0.6,
       crouch: 0.7,
@@ -1161,6 +1217,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       sit_2: 1.2,
       walk: 0.8,
       climb_route: 0.8,
+      mid_climb: 0.85,
       t_bag: 0.6,
       sneak: 0.6,
       crouch: 0.7,
@@ -1181,6 +1238,7 @@ const TRANSITION_RULES: Record<TransitionSourceId, TransitionRule> = {
       greet: 1.1,
       walk: 0.85,
       climb_route: 0.85,
+      mid_climb: 0.9,
       t_bag: 0.7,
       shush: 0.7,
       jump: 0.75,
@@ -1203,6 +1261,7 @@ function resolveTransitionSourceId(pet: CompanionEntity): TransitionSourceId {
 
 function resolveCompletedBehaviorId(pet: CompanionEntity): BehaviorId | null {
   if (pet.state === "mantle") return "climb_route";
+  if (pet.state === "climb_down") return "mid_climb";
   if (pet.state === "land") return pet.lastMotion === "jump" ? "jump" : null;
   if (pet.state === "wave") return "greet";
   if (pet.state === "sit") return "sit_2";
@@ -1268,11 +1327,251 @@ export function pickMineTarget(
 
 export function detachToFall(pet: CompanionEntity, vx = 0, vy = -25): void {
   pet.anchorEl = null;
+  pet.anchorTrackedEl = null;
+  pet.anchorLastTop = null;
+  pet.anchorScrollable = false;
+  pet.scrollMoveAccum = 0;
+  pet.ignoreLandingEl = null;
   pet.wantClimbEdge = null;
   pet.surface = "air";
   pet.vx = vx;
   pet.vy = vy;
   setState(pet, "fall");
+}
+
+interface VerticalClimbTarget {
+  el: AnchorHandle | null;
+  kind: "ledge" | "row" | "floor";
+  left: number;
+  right: number;
+  top: number;
+}
+
+export function findMidClimbUpTarget(
+  pet: CompanionEntity,
+  surfaces: SurfaceSnapshot,
+  actorW = ACTOR_W,
+  actorH = ACTOR_H,
+): LedgeSurface | null {
+  const scale = actorH / ACTOR_H;
+  const currBottom = pet.y + actorH;
+  const petCenterX = pet.x + actorW / 2;
+  const minDh = 28 * scale;
+  const maxDh = 125 * scale;
+  let best: LedgeSurface | null = null;
+  let bestDh = Number.POSITIVE_INFINITY;
+  for (const l of surfaces.ledges) {
+    if (l.el === pet.anchorEl) continue;
+    if (petCenterX < l.left + 12 || petCenterX > l.right - 12) continue;
+    if (l.top < actorH + 6) continue;
+    const dh = currBottom - l.top;
+    if (dh < minDh || dh > maxDh) continue;
+    if (dh < bestDh) {
+      bestDh = dh;
+      best = l;
+    }
+  }
+  return best;
+}
+
+export function findMidClimbDownTarget(
+  pet: CompanionEntity,
+  surfaces: SurfaceSnapshot,
+  actorW = ACTOR_W,
+  actorH = ACTOR_H,
+): VerticalClimbTarget | null {
+  if (pet.surface === "floor") return null;
+  const scale = actorH / ACTOR_H;
+  const currBottom = pet.y + actorH;
+  const petCenterX = pet.x + actorW / 2;
+  const minDh = 28 * scale;
+  const maxDh = 160 * scale;
+  let best: VerticalClimbTarget | null = null;
+  let bestDh = Number.POSITIVE_INFINITY;
+  for (const l of surfaces.ledges) {
+    if (l.el === pet.anchorEl) continue;
+    if (petCenterX < l.left + 12 || petCenterX > l.right - 12) continue;
+    const dh = l.top - currBottom;
+    if (dh < minDh || dh > maxDh) continue;
+    if (dh < bestDh) {
+      bestDh = dh;
+      best = { el: l.el, kind: l.kind, left: l.left, right: l.right, top: l.top };
+    }
+  }
+  if (!best) {
+    const floorTop = surfaces.sRect.height;
+    const dh = floorTop - currBottom;
+    if (dh >= minDh && dh <= maxDh) {
+      best = {
+        el: null,
+        kind: "floor",
+        left: 0,
+        right: surfaces.sRect.width,
+        top: floorTop,
+      };
+    }
+  }
+  return best;
+}
+
+export function startMidClimbUp(
+  pet: CompanionEntity,
+  target: LedgeSurface,
+  surfaces: SurfaceSnapshot,
+  actorW = ACTOR_W,
+  actorH = ACTOR_H,
+): void {
+  const grabHandY = getGrabHandOffsetY(actorH);
+  const floorY = Math.max(0, surfaces.sRect.height - actorH);
+  pet.anchorEl = target.el;
+  pet.anchorTrackedEl = target.el;
+  pet.anchorLastTop = target.el.isConnected ? target.el.getBoundingClientRect().top : null;
+  pet.anchorScrollable =
+    surfaces.getScrollClipForElement(target.el) !== null || target.kind === "row";
+  pet.surface = target.kind;
+  pet.wantClimbEdge = null;
+  pet.scrollMoveAccum = 0;
+  pet.grabHand = pet.facing === 1 ? "right" : "left";
+  pet.transFromX = pet.x;
+  pet.transFromY = pet.y;
+  pet.transToX = clamp(
+    pet.x,
+    target.left + 8,
+    Math.max(target.left + 8, target.right - actorW - 8),
+  );
+  pet.transToY = clamp(target.top - grabHandY, 0, floorY);
+  pet.transDuration = clamp(0.18 + Math.abs(pet.transToY - pet.transFromY) / 260, 0.2, 0.36);
+  pet.grabSwingAngle = 0;
+  pet.grabSwingVel = (pet.grabHand === "right" ? 1 : -1) * 95;
+  setState(pet, "edge_grab", { nextDecision: pet.transDuration + 0.26 });
+}
+
+export function startMidClimbDown(
+  pet: CompanionEntity,
+  target: VerticalClimbTarget,
+  surfaces: SurfaceSnapshot,
+  actorW = ACTOR_W,
+  actorH = ACTOR_H,
+): void {
+  if (!pet.anchorEl?.isConnected) return;
+  const grabHandY = getGrabHandOffsetY(actorH);
+  const floorY = Math.max(0, surfaces.sRect.height - actorH);
+  const upperTop = pet.anchorEl.getBoundingClientRect().top - surfaces.sRect.top;
+  pet.wantClimbEdge = null;
+  pet.scrollMoveAccum = 0;
+  pet.grabHand = pet.facing === 1 ? "right" : "left";
+  pet.transFromX = pet.x;
+  pet.transFromY = pet.y;
+  pet.transToX = clamp(
+    pet.x,
+    target.left + 8,
+    Math.max(target.left + 8, target.right - actorW - 8),
+  );
+  const maxBraceY = upperTop - grabHandY;
+  const targetStandY = target.top - actorH;
+  pet.transToY = clamp(Math.min(targetStandY, maxBraceY), 0, floorY);
+  pet.transDuration = clamp(0.38 + Math.abs(pet.transToY - pet.transFromY) / 220, 0.42, 0.62);
+  pet.transNextAnchor = target.el;
+  pet.transNextSurface = target.kind;
+  pet.transNextFacing = pet.grabHand === "right" ? 1 : -1;
+  setState(pet, "climb_down");
+}
+
+export function startDirectionalJump(
+  pet: CompanionEntity,
+  surfaces: SurfaceSnapshot,
+  direction: "up" | "down" | "auto" = "auto",
+  actorW = ACTOR_W,
+  actorH = ACTOR_H,
+): void {
+  const scale = actorH / ACTOR_H;
+  const currBottom = pet.y + actorH;
+  const petCenterX = pet.x + actorW / 2;
+  const minUpDh = 28 * scale;
+  const maxUpDh = 135 * scale;
+  const maxApex = Math.max(24, pet.y - 4);
+
+  let upTarget: LedgeSurface | null = null;
+  let bestUpDh = Number.POSITIVE_INFINITY;
+  for (const l of surfaces.ledges) {
+    if (l.el === pet.anchorEl) continue;
+    if (petCenterX < l.left + 12 || petCenterX > l.right - 12) continue;
+    if (l.top < actorH + 6) continue;
+    const dh = currBottom - l.top;
+    if (dh < minUpDh || dh > maxUpDh) continue;
+    if (dh + 16 * scale > maxApex) continue;
+    if (dh < bestUpDh) {
+      bestUpDh = dh;
+      upTarget = l;
+    }
+  }
+
+  let downTarget: VerticalClimbTarget | null = null;
+  if (pet.surface !== "floor") {
+    const minDownTop = currBottom + 28 * scale;
+    let bestDownTop = Number.POSITIVE_INFINITY;
+    for (const l of surfaces.ledges) {
+      if (l.el === pet.anchorEl) continue;
+      if (petCenterX < l.left + 12 || petCenterX > l.right - 12) continue;
+      if (l.top < minDownTop) continue;
+      if (l.top < bestDownTop) {
+        bestDownTop = l.top;
+        downTarget = { el: l.el, kind: l.kind, left: l.left, right: l.right, top: l.top };
+      }
+    }
+    if (!downTarget && surfaces.sRect.height >= minDownTop) {
+      downTarget = {
+        el: null,
+        kind: "floor",
+        left: 0,
+        right: surfaces.sRect.width,
+        top: surfaces.sRect.height,
+      };
+    }
+  }
+
+  let mode: "up" | "down" | "hop" = "hop";
+  if (direction === "up" && upTarget) {
+    mode = "up";
+  } else if (direction === "down" && downTarget) {
+    mode = "down";
+  } else if (direction === "auto") {
+    if (Math.random() >= 0.2) {
+      if (upTarget && downTarget) {
+        mode = Math.random() < 0.5 ? "up" : "down";
+      } else if (upTarget) {
+        mode = "up";
+      } else if (downTarget) {
+        mode = "down";
+      }
+    }
+  }
+
+  if (mode === "up" && upTarget) {
+    const dh = currBottom - upTarget.top;
+    const apex = dh + 18 * scale;
+    const vy = clamp(-Math.sqrt(2 * GRAVITY * apex), -520, -275);
+    const flightTime = (2 * Math.abs(vy)) / GRAVITY;
+    const minLandX = upTarget.left + 12;
+    const maxLandX = Math.max(minLandX, upTarget.right - actorW - 12);
+    const targetLandX = clamp(pet.x + pet.facing * 24, minLandX, maxLandX);
+    const vx = clamp((targetLandX - pet.x) / Math.max(0.25, flightTime * 0.72), -110, 110);
+    if (Math.abs(vx) > 2) pet.facing = vx >= 0 ? 1 : -1;
+    setState(pet, "jump", { vx, vy, ignoreLandingEl: null });
+    return;
+  }
+
+  if (mode === "down" && downTarget) {
+    const prevAnchor = pet.anchorEl;
+    if (pet.x < 48) pet.facing = 1;
+    else if (pet.x > surfaces.sRect.width - actorW - 48) pet.facing = -1;
+    setState(pet, "jump", { vx: pet.facing * 45, vy: -175, ignoreLandingEl: prevAnchor });
+    return;
+  }
+
+  if (pet.x < 48) pet.facing = 1;
+  else if (pet.x > surfaces.sRect.width - actorW - 48) pet.facing = -1;
+  setState(pet, "jump", { vx: pet.facing * 50, vy: -275, ignoreLandingEl: null });
 }
 
 export function startClimbFromCurrentEdge(
@@ -1285,8 +1584,34 @@ export function startClimbFromCurrentEdge(
   actorH = ACTOR_H,
 ): void {
   const { sRect } = surfaces;
-  const floorY = sRect.height - actorH;
-  const canGoUp = pet.y > actorH + 30;
+  const floorY = Math.max(0, sRect.height - actorH);
+  const sourceAnchor = pet.anchorEl;
+  const sourceSurface = pet.surface;
+  const anchorRect = sourceAnchor?.isConnected ? sourceAnchor.getBoundingClientRect() : null;
+
+  let borderX = explicitBorderX;
+  if (borderX === null) {
+    if (anchorRect) {
+      borderX = edgeSide === "left" ? anchorRect.left - sRect.left : anchorRect.right - sRect.left;
+    } else {
+      borderX = edgeSide === "left" ? pet.x : pet.x + actorW;
+    }
+  }
+
+  const hasWallAbove =
+    sourceSurface !== "ledge" ||
+    borderX <= 20 ||
+    borderX >= sRect.width - 20 ||
+    (surfaces.sidebarEdgeX !== null && Math.abs(borderX - surfaces.sidebarEdgeX) <= 20) ||
+    (anchorRect !== null &&
+      surfaces.ledges.some(
+        (l) =>
+          l.el !== sourceAnchor &&
+          l.top < anchorRect.top - sRect.top - 10 &&
+          Math.abs((edgeSide === "left" ? l.left : l.right) - borderX) <= 20,
+      ));
+
+  const canGoUp = hasWallAbove && pet.y > MIN_CLIMB_Y + 30;
   const canGoDown = pet.y < floorY - 30;
   let dir: 1 | -1;
   if (preferDir !== null) {
@@ -1297,16 +1622,6 @@ export function startClimbFromCurrentEdge(
     dir = canGoUp ? -1 : 1;
   }
 
-  let borderX = explicitBorderX;
-  if (borderX === null) {
-    if (pet.anchorEl) {
-      const r = pet.anchorEl.getBoundingClientRect();
-      borderX = edgeSide === "left" ? r.left - sRect.left : r.right - sRect.left;
-    } else {
-      borderX = edgeSide === "left" ? pet.x : pet.x + actorW;
-    }
-  }
-
   const handReach = Math.round(8 * (actorW / ACTOR_W));
   pet.climbWallX =
     edgeSide === "left"
@@ -1315,15 +1630,24 @@ export function startClimbFromCurrentEdge(
   pet.climbDir = dir;
   pet.surface = edgeSide === "left" ? "wall-left" : "wall-right";
   pet.anchorEl = null;
+  pet.anchorTrackedEl = null;
+  pet.anchorLastTop = null;
+  pet.anchorScrollable = false;
+  pet.scrollMoveAccum = 0;
   pet.wantClimbEdge = null;
   pet.transFromX = pet.x;
   pet.transFromY = pet.y;
   pet.transToX = pet.climbWallX;
-  pet.transToY = pet.y;
-  pet.transDuration = 0.34;
-  pet.transArc = 0;
+  const descendingOffLedge = sourceSurface === "ledge" && anchorRect !== null && dir === 1;
+  pet.transToY = descendingOffLedge
+    ? Math.min(floorY, Math.max(pet.y, anchorRect.top - sRect.top - Math.round(actorH * 0.24)))
+    : pet.y;
+  pet.transDuration = descendingOffLedge ? 0.42 : 0.34;
+  pet.transArc = descendingOffLedge ? 6 : 0;
   pet.transNextState = "climb";
-  setState(pet, "mount_wall");
+  setState(pet, "mount_wall", {
+    lastMantleEl: sourceSurface === "ledge" ? sourceAnchor : null,
+  });
 }
 
 export function walkToEdgeAndClimb(
@@ -1370,7 +1694,19 @@ export function getNextBehaviorCandidates(
   const physicallyValid = BASE_BEHAVIOR_POOL.filter((item) => {
     if (item.id === sourceId) return false;
     if (excludeIds?.includes(item.id)) return false;
-    if (behavior === "calm" && (item.id === "climb_route" || item.id === "jump")) return false;
+    if (
+      behavior === "calm" &&
+      (item.id === "climb_route" || item.id === "mid_climb" || item.id === "jump")
+    ) {
+      return false;
+    }
+    if (
+      item.id === "mid_climb" &&
+      findMidClimbUpTarget(pet, surfaces, actorW, actorH) === null &&
+      findMidClimbDownTarget(pet, surfaces, actorW, actorH) === null
+    ) {
+      return false;
+    }
     // Prevent dangling-leg sits from clipping into the viewport floor.
     if (pet.surface === "floor" && (item.id === "sit_2" || item.id === "snooze_2")) return false;
     if (bounds.narrow && (item.id === "sneak" || item.id === "crawl")) return false;
@@ -1513,13 +1849,24 @@ function pickNextBehavior(
     setState(pet, "walk");
   } else if (choice === "climb_route") {
     walkToEdgeAndClimb(pet, surfaces, actorW);
+  } else if (choice === "mid_climb") {
+    const upTarget = findMidClimbUpTarget(pet, surfaces, actorW, actorH);
+    const downTarget = findMidClimbDownTarget(pet, surfaces, actorW, actorH);
+    if (upTarget && downTarget) {
+      if (Math.random() < 0.5) startMidClimbUp(pet, upTarget, surfaces, actorW, actorH);
+      else startMidClimbDown(pet, downTarget, surfaces, actorW, actorH);
+    } else if (upTarget) {
+      startMidClimbUp(pet, upTarget, surfaces, actorW, actorH);
+    } else if (downTarget) {
+      startMidClimbDown(pet, downTarget, surfaces, actorW, actorH);
+    } else {
+      setState(pet, "idle");
+    }
   } else if (choice === "mine") {
     pickMineTarget(pet, surfaces, actorW, actorH);
     setState(pet, "mine");
   } else if (choice === "jump") {
-    if (pet.x < 48) pet.facing = 1;
-    else if (pet.x > surfaces.sRect.width - actorW - 48) pet.facing = -1;
-    setState(pet, "jump");
+    startDirectionalJump(pet, surfaces, "auto", actorW, actorH);
   } else if (choice === "sneak" || choice === "crawl") {
     const bounds = getHorizontalBounds(pet, surfaces.sRect, actorW, 16);
     if (pet.x > bounds.minX && pet.x < bounds.maxX) {
@@ -1544,11 +1891,19 @@ export function stepCompanionPhysics(
   const actorH = opts.actorH ?? ACTOR_H;
   const behavior: CompanionBehavior = opts.behavior ?? "active";
   const lookAtCursor = opts.lookAtCursor ?? true;
+  const scrollReact = opts.scrollReact ?? true;
   const floorY = Math.max(0, sRect.height - actorH);
   pet.stateTime += dt;
 
   if (opts.reducedMotion) {
     pet.anchorEl = null;
+    pet.anchorTrackedEl = null;
+    pet.anchorLastTop = null;
+    pet.anchorScrollable = false;
+    pet.scrollMoveAccum = 0;
+    pet.ignoreLandingEl = null;
+    pet.grabSwingAngle = 0;
+    pet.grabSwingVel = 0;
     pet.wantClimbEdge = null;
     pet.surface = "floor";
     pet.x = Math.max(12, sRect.width - actorW - 20);
@@ -1579,13 +1934,33 @@ export function stepCompanionPhysics(
       return HIDDEN_TETHER;
     }
     const r = pet.anchorEl.getBoundingClientRect();
-    if (pet.surface === "row") {
-      const clip = getScrollClipForElement(pet.anchorEl);
-      if (clip && (r.top < clip.top || r.top > clip.bottom)) {
-        detachToFall(pet, pet.facing * 25, 0);
+    const clip = getScrollClipForElement(pet.anchorEl);
+    if (pet.anchorTrackedEl !== pet.anchorEl) {
+      pet.anchorTrackedEl = pet.anchorEl;
+      pet.anchorLastTop = r.top;
+      pet.scrollMoveAccum = 0;
+      pet.anchorScrollable = clip !== null || pet.surface === "row";
+    }
+    const platformDy = pet.anchorLastTop !== null ? r.top - pet.anchorLastTop : 0;
+    pet.anchorLastTop = r.top;
+    pet.anchorScrollable = clip !== null || pet.surface === "row";
+
+    if (clip && (r.top < clip.top - 4 || r.top > clip.bottom + 4)) {
+      detachToFall(pet, pet.facing * 16, 0);
+      return HIDDEN_TETHER;
+    }
+
+    if (scrollReact && clip !== null) {
+      pet.scrollMoveAccum =
+        Math.abs(platformDy) >= 0.5
+          ? pet.scrollMoveAccum + Math.abs(platformDy)
+          : Math.max(0, pet.scrollMoveAccum - 42 * dt);
+      if (Math.abs(platformDy) >= 8 || pet.scrollMoveAccum >= 14) {
+        detachToFall(pet, pet.facing * 16, 0);
         return HIDDEN_TETHER;
       }
     }
+
     pet.y = r.top - sRect.top - actorH;
   } else if (pet.surface === "floor" && isAnchoredState(pet.state)) {
     pet.y = floorY;
@@ -1679,7 +2054,13 @@ export function stepCompanionPhysics(
   }
 
   if (behavior === "still") {
-    if (pet.state !== "fall" && pet.state !== "land") {
+    if (
+      pet.state !== "fall" &&
+      pet.state !== "land" &&
+      pet.state !== "edge_grab" &&
+      pet.state !== "climb_down" &&
+      pet.state !== "mantle"
+    ) {
       pet.wantClimbEdge = null;
       if (pet.surface.startsWith("wall")) {
         detachToFall(pet, 0, 0);
@@ -1696,8 +2077,29 @@ export function stepCompanionPhysics(
     const t = Math.min(1, pet.stateTime / Math.max(0.05, pet.transDuration));
     const ease = t * t * (3 - 2 * t);
     let targetY = pet.transToY;
-    if (pet.state === "mantle" && pet.transNextAnchor && pet.transNextAnchor.isConnected) {
-      targetY = pet.transNextAnchor.getBoundingClientRect().top - sRect.top - actorH;
+    if (pet.state === "mantle" && pet.transNextAnchor) {
+      if (!pet.transNextAnchor.isConnected) {
+        detachToFall(pet, pet.facing * 16, 0);
+        return HIDDEN_TETHER;
+      }
+      const r = pet.transNextAnchor.getBoundingClientRect();
+      const clip = getScrollClipForElement(pet.transNextAnchor);
+      if (pet.anchorTrackedEl !== pet.transNextAnchor) {
+        pet.anchorTrackedEl = pet.transNextAnchor;
+        pet.anchorLastTop = r.top;
+        pet.scrollMoveAccum = 0;
+      }
+      const platformDy = pet.anchorLastTop !== null ? r.top - pet.anchorLastTop : 0;
+      pet.anchorLastTop = r.top;
+      if (clip && (r.top < clip.top - 4 || r.top > clip.bottom + 4)) {
+        detachToFall(pet, pet.facing * 16, 0);
+        return HIDDEN_TETHER;
+      }
+      if (scrollReact && clip !== null && Math.abs(platformDy) >= 8) {
+        detachToFall(pet, pet.facing * 16, 0);
+        return HIDDEN_TETHER;
+      }
+      targetY = r.top - sRect.top - actorH;
     }
     pet.x = lerp(pet.transFromX, pet.transToX, ease);
     pet.y = lerp(pet.transFromY, targetY, ease) - Math.sin(t * Math.PI) * pet.transArc;
@@ -1706,15 +2108,23 @@ export function stepCompanionPhysics(
       pet.x = pet.transToX;
       pet.y = targetY;
       if (pet.state === "mount_wall") {
-        setState(pet, "climb");
+        setState(pet, "climb", { lastMantleEl: pet.lastMantleEl });
       } else {
         pet.anchorEl = pet.transNextAnchor;
         pet.surface = pet.transNextSurface;
         pet.facing = pet.transNextFacing;
+        pet.anchorTrackedEl = pet.anchorEl;
+        pet.anchorLastTop = pet.anchorEl?.isConnected
+          ? pet.anchorEl.getBoundingClientRect().top
+          : null;
+        pet.anchorScrollable = Boolean(
+          pet.anchorEl && (getScrollClipForElement(pet.anchorEl) !== null || pet.surface === "row"),
+        );
+        pet.scrollMoveAccum = 0;
         if (behavior === "still") {
           setState(pet, "idle");
         } else {
-          pickNextBehavior(pet, surfaces, behavior, actorW, actorH, ["climb_route"]);
+          pickNextBehavior(pet, surfaces, behavior, actorW, actorH, ["climb_route", "mid_climb"]);
         }
       }
     }
@@ -1906,8 +2316,11 @@ export function stepCompanionPhysics(
       }
     }
 
-    if (pet.y <= actorH + 8) {
-      pet.y = actorH + 8;
+    if (pet.climbDir < 0 && pet.y <= MIN_CLIMB_Y) {
+      pet.y = MIN_CLIMB_Y;
+      pet.climbDir = 1;
+    } else if (pet.y < 0) {
+      pet.y = 0;
       pet.climbDir = 1;
     }
     if (pet.y >= floorY) {
@@ -1923,6 +2336,136 @@ export function stepCompanionPhysics(
       pet.transNextSurface = "floor";
       pet.transNextFacing = wasLeft ? 1 : -1;
       setState(pet, "mantle");
+    }
+  } else if (pet.state === "edge_grab") {
+    if (!pet.anchorEl?.isConnected) {
+      detachToFall(pet, pet.facing * 16, 0);
+      return HIDDEN_TETHER;
+    }
+    const r = pet.anchorEl.getBoundingClientRect();
+    const clip = getScrollClipForElement(pet.anchorEl);
+    if (pet.anchorTrackedEl !== pet.anchorEl) {
+      pet.anchorTrackedEl = pet.anchorEl;
+      pet.anchorLastTop = r.top;
+      pet.anchorScrollable = clip !== null || pet.surface === "row";
+    }
+    const platformDy = pet.anchorLastTop !== null ? r.top - pet.anchorLastTop : 0;
+    pet.anchorLastTop = r.top;
+
+    if (
+      (clip && (r.top < clip.top - 4 || r.top > clip.bottom + 4)) ||
+      (scrollReact && clip !== null && Math.abs(platformDy) >= 8)
+    ) {
+      detachToFall(pet, pet.facing * 16, 0);
+      return HIDDEN_TETHER;
+    }
+
+    const grabHandY = getGrabHandOffsetY(actorH);
+    const liveHangY = clamp(r.top - sRect.top - grabHandY, 0, floorY);
+    const t = clamp(pet.stateTime / Math.max(0.05, pet.transDuration), 0, 1);
+    const ease = t * t * (3 - 2 * t);
+    if (t < 1) {
+      pet.x = lerp(pet.transFromX, pet.transToX, ease);
+      const liftArc = liveHangY < pet.transFromY ? Math.sin(t * Math.PI) * 5 : 0;
+      pet.y = lerp(pet.transFromY, liveHangY, ease) - liftArc;
+    } else {
+      pet.x = pet.transToX;
+      pet.y = liveHangY;
+    }
+
+    const swingAccel = -34 * pet.grabSwingAngle - 5.2 * pet.grabSwingVel;
+    pet.grabSwingVel += swingAccel * dt;
+    pet.grabSwingAngle = clamp(pet.grabSwingAngle + pet.grabSwingVel * dt, -26, 26);
+
+    if (pet.stateTime >= pet.nextDecision) {
+      pet.transFromX = pet.x;
+      pet.transFromY = pet.y;
+      pet.transToX = clamp(
+        pet.x,
+        r.left - sRect.left + 8,
+        Math.max(r.left - sRect.left + 8, r.right - sRect.left - actorW - 8),
+      );
+      pet.transToY = r.top - sRect.top - actorH;
+      pet.transDuration = 0.42;
+      pet.transArc = 5;
+      pet.transNextAnchor = pet.anchorEl;
+      pet.transNextSurface = pet.surface;
+      pet.transNextFacing = pet.grabHand === "right" ? 1 : -1;
+      setState(pet, "mantle");
+      return HIDDEN_TETHER;
+    }
+  } else if (pet.state === "climb_down") {
+    if (!pet.anchorEl?.isConnected) {
+      detachToFall(pet, pet.facing * 16, 0);
+      return HIDDEN_TETHER;
+    }
+    const r = pet.anchorEl.getBoundingClientRect();
+    const clip = getScrollClipForElement(pet.anchorEl);
+    if (pet.anchorTrackedEl !== pet.anchorEl) {
+      pet.anchorTrackedEl = pet.anchorEl;
+      pet.anchorLastTop = r.top;
+      pet.anchorScrollable = clip !== null || pet.surface === "row";
+    }
+    const platformDy = pet.anchorLastTop !== null ? r.top - pet.anchorLastTop : 0;
+    pet.anchorLastTop = r.top;
+
+    if (
+      (clip && (r.top < clip.top - 4 || r.top > clip.bottom + 4)) ||
+      (scrollReact && clip !== null && Math.abs(platformDy) >= 8)
+    ) {
+      detachToFall(pet, pet.facing * 16, 0);
+      return HIDDEN_TETHER;
+    }
+
+    const grabHandY = getGrabHandOffsetY(actorH);
+    const liveUpperTop = r.top - sRect.top;
+    const lowerTargetValid =
+      pet.transNextSurface === "floor" ||
+      Boolean(
+        pet.transNextAnchor?.isConnected &&
+          (() => {
+            const lr = pet.transNextAnchor.getBoundingClientRect();
+            const lClip = getScrollClipForElement(pet.transNextAnchor);
+            return !lClip || (lr.top >= lClip.top - 4 && lr.top <= lClip.bottom + 4);
+          })(),
+      );
+    const liveLowerTop = pet.transNextAnchor?.isConnected
+      ? pet.transNextAnchor.getBoundingClientRect().top - sRect.top
+      : pet.transNextSurface === "floor"
+        ? sRect.height
+        : pet.transToY + actorH;
+    const liveEndY = clamp(Math.min(liveLowerTop - actorH, liveUpperTop - grabHandY), 0, floorY);
+
+    const t = clamp(pet.stateTime / Math.max(0.05, pet.transDuration), 0, 1);
+    const ease = t * t * (3 - 2 * t);
+    pet.x = lerp(pet.transFromX, pet.transToX, ease);
+    pet.y = lerp(pet.transFromY, liveEndY, ease);
+
+    if (t >= 1) {
+      if (lowerTargetValid && Math.abs(pet.y - (liveLowerTop - actorH)) <= 6) {
+        pet.y = clamp(liveLowerTop - actorH, 0, floorY);
+        pet.vx = 0;
+        pet.vy = 0;
+        pet.anchorEl = pet.transNextAnchor;
+        pet.anchorTrackedEl = pet.transNextAnchor;
+        pet.anchorLastTop = pet.transNextAnchor?.isConnected
+          ? pet.transNextAnchor.getBoundingClientRect().top
+          : null;
+        pet.anchorScrollable = Boolean(
+          pet.transNextAnchor &&
+            (getScrollClipForElement(pet.transNextAnchor) !== null ||
+              pet.transNextSurface === "row"),
+        );
+        pet.scrollMoveAccum = 0;
+        pet.surface = pet.transNextSurface;
+        pet.facing = pet.transNextFacing;
+        setState(pet, "land");
+      } else {
+        const upperEl = pet.anchorEl;
+        detachToFall(pet, 0, 15);
+        pet.ignoreLandingEl = upperEl;
+      }
+      return HIDDEN_TETHER;
     }
   } else if (pet.state === "fall") {
     const prevBottom = pet.y + actorH;
@@ -1943,17 +2486,24 @@ export function stepCompanionPhysics(
     const footCenterX = pet.x + actorW / 2;
 
     if (pet.vy > 0) {
+      const footSnapTol = 4;
       for (const l of ledges) {
+        if (l.el === pet.ignoreLandingEl) continue;
         if (
           footCenterX >= l.left + 6 &&
           footCenterX <= l.right - 6 &&
-          prevBottom <= l.top + 12 &&
+          prevBottom <= l.top + footSnapTol &&
           currBottom >= l.top
         ) {
           pet.y = l.top - actorH;
           pet.vx = 0;
           pet.vy = 0;
           pet.anchorEl = l.el;
+          pet.anchorTrackedEl = l.el;
+          pet.anchorLastTop = l.el.isConnected ? l.el.getBoundingClientRect().top : null;
+          pet.anchorScrollable = getScrollClipForElement(l.el) !== null || l.kind === "row";
+          pet.scrollMoveAccum = 0;
+          pet.ignoreLandingEl = null;
           pet.surface = l.kind;
           setState(pet, "land");
           return HIDDEN_TETHER;
@@ -1966,6 +2516,11 @@ export function stepCompanionPhysics(
       pet.vx = 0;
       pet.vy = 0;
       pet.anchorEl = null;
+      pet.anchorTrackedEl = null;
+      pet.anchorLastTop = null;
+      pet.anchorScrollable = false;
+      pet.scrollMoveAccum = 0;
+      pet.ignoreLandingEl = null;
       pet.surface = "floor";
       setState(pet, "land");
     }
@@ -2051,6 +2606,10 @@ export function computeTargetPose(
     target.bodyRy = pet.surface === "wall-left" ? -84 : 84;
   } else if (pet.state === "mantle") {
     target.bodyRy = pet.transNextFacing === 1 ? 32 : -32;
+  } else if (pet.state === "edge_grab") {
+    target.bodyRy = pet.grabHand === "right" ? -18 : 18;
+  } else if (pet.state === "climb_down") {
+    target.bodyRy = pet.grabHand === "right" ? -22 : 22;
   } else if (pet.state === "resist_drag") {
     const pullDx = pet.pointerX - pet.dragStartX;
     target.bodyRy = pet.surface.startsWith("wall")
@@ -2137,6 +2696,43 @@ export function computeTargetPose(
     const rbRot = sampleChannel(clip.bones.rightLegBend?.rotation, sampleT, loop);
     if (lbRot) target.lShinRx = lbRot[0];
     if (rbRot) target.rShinRx = rbRot[0];
+  }
+
+  if (pet.state === "edge_grab" || pet.state === "climb_down") {
+    if (pet.grabHand === "left") {
+      const prevLArmRx = target.lArmRx;
+      const prevLArmRy = target.lArmRy;
+      const prevLArmRz = target.lArmRz;
+      target.lArmRx = target.rArmRx;
+      target.lArmRy = -target.rArmRy;
+      target.lArmRz = -target.rArmRz;
+      target.rArmRx = prevLArmRx;
+      target.rArmRy = -prevLArmRy;
+      target.rArmRz = -prevLArmRz;
+
+      const prevLLegRx = target.lLegRx;
+      const prevLLegRy = target.lLegRy;
+      const prevLLegRz = target.lLegRz;
+      target.lLegRx = target.rLegRx;
+      target.lLegRy = -target.rLegRy;
+      target.lLegRz = -target.rLegRz;
+      target.rLegRx = prevLLegRx;
+      target.rLegRy = -prevLLegRy;
+      target.rLegRz = -prevLLegRz;
+
+      const prevLShinRx = target.lShinRx;
+      target.lShinRx = target.rShinRx;
+      target.rShinRx = prevLShinRx;
+
+      target.bodyRz = -target.bodyRz;
+      target.torsoRy = -target.torsoRy;
+      target.torsoRz = -target.torsoRz;
+      target.headRy = -target.headRy;
+      target.headRz = -target.headRz;
+    }
+    if (pet.state === "edge_grab") {
+      target.bodyRz = clamp(target.bodyRz + pet.grabSwingAngle, -32, 32);
+    }
   }
 
   if (pet.state === "sleep") {

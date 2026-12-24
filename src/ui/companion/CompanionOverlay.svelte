@@ -12,7 +12,7 @@
     detachToFall,
     getActorDimensions,
     getEmoteDescriptor,
-    isAnchoredState,
+    getGrabHandOffsetY,
     type LedgeSurface,
     resetPoseTransition,
     setState,
@@ -83,7 +83,6 @@
   let lastScenePerspectiveOrigin = "";
   let lastTetherVisible = false;
   let syncLoopFn: (() => void) | null = null;
-  const scrollTopByContainer = new WeakMap<Element, number>();
   const pet = createInitialCompanion(310, 120);
 
   const POS_SCALE = RIG_PIXEL_UNIT / 1.75;
@@ -109,16 +108,17 @@
     const scrollClipCache = new Map<Element, { top: number; bottom: number } | null>();
 
     const getScrollClipForEl = (node: Element): { top: number; bottom: number } | null => {
-      const scrollEl = node.closest("[data-companion-scroll]");
+      const scrollEl = node.parentElement?.closest("[data-companion-scroll]");
       if (!scrollEl) return null;
       if (scrollClipCache.has(scrollEl)) return scrollClipCache.get(scrollEl) ?? null;
       const sr = scrollEl.getBoundingClientRect();
       let top = sr.top + 8;
-      const thead = scrollEl.querySelector("thead");
-      if (thead) {
-        const tr = thead.getBoundingClientRect();
-        if (tr.height > 0) {
-          top = Math.max(top, tr.bottom + 4);
+      for (const header of scrollEl.querySelectorAll<HTMLElement>(
+        "thead, [data-companion-sticky]",
+      )) {
+        const hr = header.getBoundingClientRect();
+        if (hr.height > 0 && hr.top <= sr.top + 6) {
+          top = Math.max(top, hr.bottom + 4);
         }
       }
       const result = { top, bottom: sr.bottom - 16 };
@@ -131,6 +131,8 @@
     for (const el of container.querySelectorAll<HTMLElement>('[data-companion-surface="ledge"]')) {
       const r = el.getBoundingClientRect();
       if (r.width < 60 || r.height < 12) continue;
+      const clip = getScrollClipForEl(el);
+      if (clip && (r.top < clip.top || r.top > clip.bottom)) continue;
       const left = r.left - sRect.left;
       const right = r.right - sRect.left;
       const top = r.top - sRect.top;
@@ -254,7 +256,12 @@
     pet.pointerX = event.clientX - sRect.left;
     pet.pointerY = event.clientY - sRect.top;
 
-    if (pet.state === "fall" || pet.state === "land") {
+    if (
+      pet.state === "fall" ||
+      pet.state === "land" ||
+      pet.state === "edge_grab" ||
+      pet.state === "climb_down"
+    ) {
       pet.anchorEl = null;
       pet.surface = "air";
       setState(pet, "dragged");
@@ -420,7 +427,9 @@
         pet.state === "dragged" ||
         pet.state === "climb" ||
         pet.state === "mount_wall" ||
-        pet.state === "mantle";
+        pet.state === "mantle" ||
+        pet.state === "edge_grab" ||
+        pet.state === "climb_down";
       if (airborne) {
         shadowOpacity = "0.14";
         shadowTransform = "translateX(-50%) scale(0.65)";
@@ -487,7 +496,17 @@
     if (!stageEl || !initializedPosition) return;
     const sRect = stageEl.getBoundingClientRect();
     if (pet.anchorEl?.isConnected) {
-      pet.y = pet.anchorEl.getBoundingClientRect().top - sRect.top - dims.actorH;
+      const top = pet.anchorEl.getBoundingClientRect().top - sRect.top;
+      if (pet.state === "edge_grab") {
+        pet.y = Math.max(
+          0,
+          Math.min(Math.max(0, sRect.height - dims.actorH), top - getGrabHandOffsetY(dims.actorH)),
+        );
+      } else if (pet.state === "climb_down") {
+        pet.y = Math.max(0, Math.min(Math.max(0, sRect.height - dims.actorH), pet.y));
+      } else {
+        pet.y = top - dims.actorH;
+      }
     } else if (pet.surface === "floor") {
       pet.y = Math.max(0, sRect.height - dims.actorH);
     }
@@ -577,24 +596,8 @@
     };
     window.addEventListener("resize", onWindowResize, { passive: true });
 
-    const onGlobalScroll = (ev: Event) => {
+    const onGlobalScroll = () => {
       surfacesDirty = true;
-      const target = ev.target;
-      if (!(target instanceof Element)) return;
-      const prevTop = scrollTopByContainer.get(target) ?? target.scrollTop;
-      const dy = target.scrollTop - prevTop;
-      scrollTopByContainer.set(target, target.scrollTop);
-
-      if (!store.settings.companionScrollReact || reducedMotion) return;
-      const restingOnRow = pet.surface === "row" && isAnchoredState(pet.state);
-      if (
-        restingOnRow &&
-        pet.anchorEl instanceof Node &&
-        target.contains(pet.anchorEl) &&
-        Math.abs(dy) > 24
-      ) {
-        detachToFall(pet, (Math.random() - 0.5) * 60, -55);
-      }
     };
     document.addEventListener("scroll", onGlobalScroll, { capture: true, passive: true });
 
@@ -622,6 +625,7 @@
         actorW: dims.actorW,
         actorH: dims.actorH,
         lookAtCursor: false,
+        scrollReact: false,
       });
       const staticPose = computeTargetPose(pet, companionState.activeClips, {
         reducedMotion: true,
@@ -665,7 +669,9 @@
         pet.state === "climb" ||
         pet.state === "fall" ||
         pet.state === "mantle" ||
-        pet.state === "mount_wall";
+        pet.state === "mount_wall" ||
+        pet.state === "edge_grab" ||
+        pet.state === "climb_down";
       if (!cachedSurfaces || surfacesDirty || (moving && now - lastSurfaceScanMs >= 200)) {
         cachedSurfaces = scanSurfaces(stageEl);
         surfacesDirty = false;
@@ -677,6 +683,7 @@
         actorW: dims.actorW,
         actorH: dims.actorH,
         lookAtCursor: store.settings.companionLookAtCursor,
+        scrollReact: store.settings.companionScrollReact,
       });
       if (tetherLineEl) {
         if (tether.visible) {

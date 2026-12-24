@@ -36,6 +36,8 @@ describe("companion animation compiler", () => {
       "mount_wall",
       "climb",
       "mantle",
+      "edge_grab",
+      "climb_down",
       "resist_drag",
       "dragged",
       "fall",
@@ -46,6 +48,14 @@ describe("companion animation compiler", () => {
       expect(pack[`animation.player.${key}`]).toBe(pack[key]);
     }
     expect(pack["t-bag"]).toBe(pack.t_bag);
+    expect(pack["edge-grab"]).toBe(pack.edge_grab);
+    expect(pack.edge_grab.bones.rightArm?.rotation?.[0]?.v[0]).toBeGreaterThan(150);
+    expect(pack["climb-down"]).toBe(pack.climb_down);
+    expect(pack.climb_down.loop).toBe(false);
+    expect(pack.climb_down.bones.rightArm?.rotation?.[0]?.v[0]).toBeLessThan(80);
+    const climbDownEnd = pack.climb_down.bones.rightArm?.rotation?.at(-1)?.v[0] ?? 0;
+    expect(climbDownEnd).toBeGreaterThan(140);
+    expect(pack.climb_down.bones.head?.rotation?.[0]?.v[0]).toBeLessThan(-15);
     expect(pack.jump.loop).toBe(false);
     expect(pack.chest.loop).toBe(false);
     expect(pack.sleep.bones.root?.rotation?.[0]?.v[0]).toBeCloseTo(84);
