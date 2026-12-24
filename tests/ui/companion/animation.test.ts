@@ -145,7 +145,7 @@ describe("companion animation compiler", () => {
 
   it("supports linear lerp_mode segments and correct arm rotateZ abduction signs", () => {
     const linearTrack = [
-      { t: 0, v: [0, 0, 0] as [number, number, number], linear: true },
+      { t: 0, v: [0, 0, 0] as [number, number, number], lerpMode: "linear" as const },
       { t: 1, v: [100, 0, 0] as [number, number, number] },
     ];
     expect(sampleChannel(linearTrack, 0.25)?.[0]).toBeCloseTo(25);

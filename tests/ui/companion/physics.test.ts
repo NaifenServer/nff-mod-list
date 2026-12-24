@@ -5,18 +5,23 @@ import {
   ACTOR_W,
   type AnchorHandle,
   type BehaviorCandidate,
+  beginPointerDrag,
   blendPose,
   type CompanionPose,
   type CompanionState,
+  cancelPointerDrag,
   computePropRenderState,
   computeTargetPose,
   createInitialCompanion,
+  endPointerDrag,
   findMidClimbDownTarget,
   findMidClimbUpTarget,
   getActorDimensions,
   getEmoteDescriptor,
   getGrabHandOffsetY,
   getNextBehaviorCandidates,
+  isAirborneState,
+  isMovingState,
   pickMineTarget,
   type SurfaceSnapshot,
   setState,
@@ -94,18 +99,14 @@ describe("companion physics", () => {
   it("snaps resist_drag into dragged without teleporting", () => {
     const surfaces = createSurfaces();
     const pet = createInitialCompanion(200, 300);
-    pet.dragStartX = pet.x + ACTOR_W / 2;
-    pet.dragStartY = pet.y + ACTOR_H / 2;
-    pet.pointerX = pet.dragStartX + 120;
-    pet.pointerY = pet.dragStartY;
-    setState(pet, "resist_drag");
+    beginPointerDrag(pet, pet.x + ACTOR_W / 2 + 120, pet.y + ACTOR_H / 2, ACTOR_W, ACTOR_H);
 
     stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false });
 
     expect(pet.state).toBe("dragged");
     expect(pet.surface).toBe("air");
-    expect(pet.springX).toBe(0);
-    expect(pet.springY).toBe(0);
+    expect(pet.drag.springX).toBe(0);
+    expect(pet.drag.springY).toBe(0);
     expect(pet.x).toBeGreaterThan(200);
     expect(pet.x).toBeLessThan(205);
   });
@@ -372,11 +373,11 @@ describe("companion physics", () => {
     expect(pet.pose.torsoRx).toBeLessThan(0);
     expect(pet.pose.torsoRx).toBeGreaterThan(tbagDown.torsoRx);
 
-    const tbagDuration = pet.transitionDuration;
+    const tbagDuration = pet.poseBlend.duration;
     for (let i = 0; i < 20; i++) {
       blendPose(pet, tbagDown, 1 / 60);
     }
-    expect(pet.transitionFromPose).toBeNull();
+    expect(pet.poseBlend.fromPose).toBeNull();
     expect(pet.pose.torsoRx).toBeCloseTo(tbagDown.torsoRx, 4);
 
     // Compare against a heavier posture shift (crawl -> sit_2).
@@ -384,7 +385,7 @@ describe("companion physics", () => {
     pet.pose = computeTargetPose(pet, clips, { lookAtCursor: false });
     setState(pet, "sit_2");
     blendPose(pet, computeTargetPose(pet, clips, { lookAtCursor: false }), 1 / 60);
-    expect(tbagDuration).toBeLessThan(pet.transitionDuration);
+    expect(tbagDuration).toBeLessThan(pet.poseBlend.duration);
   });
 
   it("sequences sleep bed slide-in, lying with doze, and wake slide-out", () => {
@@ -523,9 +524,9 @@ describe("companion physics", () => {
 
     // Initialize transition to resolve adaptive duration, then advance past it.
     blendPose(pet, walkStart, 1 / 60);
-    expect(pet.transitionFromPose).not.toBeNull();
-    blendPose(pet, walkStart, pet.transitionDuration);
-    expect(pet.transitionFromPose).toBeNull();
+    expect(pet.poseBlend.fromPose).not.toBeNull();
+    blendPose(pet, walkStart, pet.poseBlend.duration);
+    expect(pet.poseBlend.fromPose).toBeNull();
     expect(pet.pose.lArmRx).toBeCloseTo(walkStart.lArmRx);
     expect(pet.pose.rLegRx).toBeCloseTo(walkStart.rLegRx);
   });
@@ -592,20 +593,20 @@ describe("companion physics", () => {
     const surfaces = createSurfaces();
     const pet = createInitialCompanion(200, 600 - ACTOR_H);
     pet.surface = "floor";
-    pet.springX = 0.02;
-    pet.springVx = 120;
+    pet.drag.springX = 0.02;
+    pet.drag.springVx = 120;
     setState(pet, "idle");
 
     stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false });
-    expect(pet.springX).toBeGreaterThan(0.5);
+    expect(pet.drag.springX).toBeGreaterThan(0.5);
 
-    pet.springX = 0.01;
-    pet.springY = 0;
-    pet.springVx = 0.1;
-    pet.springVy = 0;
+    pet.drag.springX = 0.01;
+    pet.drag.springY = 0;
+    pet.drag.springVx = 0.1;
+    pet.drag.springVy = 0;
     stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false });
-    expect(pet.springX).toBe(0);
-    expect(pet.springVx).toBe(0);
+    expect(pet.drag.springX).toBe(0);
+    expect(pet.drag.springVx).toBe(0);
   });
 
   it("switches directly between animations without forcing return to idle", () => {
@@ -635,14 +636,17 @@ describe("companion physics", () => {
         pet.surface = "ledge";
         if (from === "mantle") {
           setState(pet, "mantle", {
-            transFromX: 240,
-            transFromY: 260 - ACTOR_H,
-            transToX: 260,
-            transToY: 260 - ACTOR_H,
-            transDuration: 0.1,
-            transNextAnchor: anchor,
-            transNextSurface: "ledge",
-            transNextFacing: 1,
+            moveTransition: {
+              ...pet.moveTransition,
+              fromX: 240,
+              fromY: 260 - ACTOR_H,
+              toX: 260,
+              toY: 260 - ACTOR_H,
+              duration: 0.1,
+              nextAnchor: anchor,
+              nextSurface: "ledge",
+              nextFacing: 1,
+            },
           });
         } else {
           setState(pet, from);
@@ -673,10 +677,10 @@ describe("companion physics", () => {
       const pet = createInitialCompanion(200, 300);
       setState(pet, from);
       pet.pose = computeTargetPose(pet, clips, { lookAtCursor: false });
-      pet.transitionFromPose = null;
+      pet.poseBlend.fromPose = null;
       setState(pet, to);
       blendPose(pet, computeTargetPose(pet, clips, { lookAtCursor: false }), 1 / 60);
-      return pet.transitionDuration;
+      return pet.poseBlend.duration;
     };
 
     const idleToStand = measureDuration("idle", "stand");
@@ -699,7 +703,7 @@ describe("companion physics", () => {
 
     // Build real velocity during walk.
     setState(pet, "walk");
-    pet.transitionFromPose = null;
+    pet.poseBlend.fromPose = null;
     pet.stateTime = 0;
     const dt = 1 / 60;
     for (let i = 0; i < 12; i++) {
@@ -729,10 +733,10 @@ describe("companion physics", () => {
     expect(Math.abs(pet.pose.bobY - poseBeforeInterrupt.bobY)).toBeLessThan(3);
 
     // Converge cleanly to sit_1 target without overshoot.
-    for (let i = 0; i < 60 && pet.transitionFromPose !== null; i++) {
+    for (let i = 0; i < 60 && pet.poseBlend.fromPose !== null; i++) {
       blendPose(pet, sit1Target, dt);
     }
-    expect(pet.transitionFromPose).toBeNull();
+    expect(pet.poseBlend.fromPose).toBeNull();
     expect(pet.pose.bobY).toBeCloseTo(sit1Target.bobY, 4);
     expect(pet.pose.lLegRx).toBeCloseTo(sit1Target.lLegRx, 4);
   });
@@ -769,7 +773,7 @@ describe("companion physics", () => {
         pet.nextDecision = 6.0;
         const startPose = computeTargetPose(pet, clips, { lookAtCursor: false });
         pet.pose = { ...startPose };
-        pet.transitionFromPose = null;
+        pet.poseBlend.fromPose = null;
 
         setState(pet, to);
         pet.stateTime = to === "sleep" ? 2.0 : 0.2;
@@ -777,7 +781,7 @@ describe("companion physics", () => {
         const targetPose = computeTargetPose(pet, clips, { lookAtCursor: false });
 
         let prev = { ...pet.pose };
-        for (let frame = 0; frame < 60 && pet.transitionFromPose !== null; frame++) {
+        for (let frame = 0; frame < 60 && pet.poseBlend.fromPose !== null; frame++) {
           blendPose(pet, targetPose, dt);
           for (const k of poseKeys) {
             expect(Number.isFinite(pet.pose[k])).toBe(true);
@@ -796,7 +800,7 @@ describe("companion physics", () => {
           }
           prev = { ...pet.pose };
         }
-        expect(pet.transitionFromPose).toBeNull();
+        expect(pet.poseBlend.fromPose).toBeNull();
         expect(pet.pose.bodyRx).toBeCloseTo(targetPose.bodyRx, 3);
         expect(pet.pose.bobY).toBeCloseTo(targetPose.bobY, 3);
       }
@@ -809,7 +813,7 @@ describe("companion physics", () => {
     pet.facing = 1;
     setState(pet, "crawl");
     pet.pose = computeTargetPose(pet, clips, { lookAtCursor: false });
-    pet.transitionFromPose = null;
+    pet.poseBlend.fromPose = null;
 
     const initialBodyX = pet.pose.bodyX;
     const initialBodyRy = pet.pose.bodyRy;
@@ -1184,7 +1188,7 @@ describe("companion physics", () => {
       expect(pet.lastMantleEl).toBe(container);
       // Should smoothly step down over the top corner, not teleport down by actorH.
       const expectedCornerY = 110 - Math.round(ACTOR_H * 0.24);
-      expect(pet.transToY).toBe(expectedCornerY);
+      expect(pet.moveTransition.toY).toBe(expectedCornerY);
 
       let prevY = pet.y;
       for (let i = 0; i < 60 && pet.state === "mount_wall"; i++) {
@@ -1216,7 +1220,7 @@ describe("companion physics", () => {
       startClimbFromCurrentEdge(climber, alignedSurfaces, "left", null, null, ACTOR_W, ACTOR_H);
       expect(climber.state).toBe("mount_wall");
       expect(climber.climbDir).toBe(-1);
-      expect(climber.transToY).toBe(120 - ACTOR_H);
+      expect(climber.moveTransition.toY).toBe(120 - ACTOR_H);
 
       prevY = climber.y;
       for (let i = 0; i < 40 && climber.state === "mount_wall"; i++) {
@@ -1539,11 +1543,11 @@ describe("companion physics", () => {
         const p = createInitialCompanion(200, 240);
         setState(p, from);
         p.pose = computeTargetPose(p, clips, { lookAtCursor: false });
-        p.transitionFromPose = null;
+        p.poseBlend.fromPose = null;
         setState(p, to);
         const target = computeTargetPose(p, clips, { lookAtCursor: false });
         let prev = { ...p.pose };
-        for (let i = 0; i < 60 && p.transitionFromPose !== null; i++) {
+        for (let i = 0; i < 60 && p.poseBlend.fromPose !== null; i++) {
           blendPose(p, target, dt);
           expect(Number.isFinite(p.pose.rArmRx)).toBe(true);
           expect(Number.isFinite(p.pose.lArmRx)).toBe(true);
@@ -1551,8 +1555,78 @@ describe("companion physics", () => {
           expect(Math.abs(p.pose.lArmRx - prev.lArmRx)).toBeLessThan(40);
           prev = { ...p.pose };
         }
-        expect(p.transitionFromPose).toBeNull();
+        expect(p.poseBlend.fromPose).toBeNull();
       }
     }
+  });
+
+  it("closes horizontal distance within ledge bounds and aims vertically when mining a badge", () => {
+    const clips = getDefaultAnimationPack();
+    const ledgeAnchor = makeAnchor(180, 376, 120, 40);
+    const companion = createInitialCompanion(200, 300);
+    companion.anchorEl = ledgeAnchor;
+    companion.surface = "ledge";
+    const surfaces = createSurfaces({
+      ledges: [{ el: ledgeAnchor, kind: "ledge", left: 180, right: 300, top: 376 }],
+      badges: [{ left: 270, right: 310, top: 295, bottom: 315, centerX: 290, centerY: 305 }],
+    });
+
+    expect(pickMineTarget(companion, surfaces)).toBe("badge");
+    // Steps right into striking reach without leaving ledge right bound (300 - ACTOR_W - 4 = 246).
+    expect(companion.x).toBeGreaterThan(200);
+    expect(companion.x).toBeLessThanOrEqual(300 - ACTOR_W - 4);
+    expect(companion.facing).toBe(1);
+
+    setState(companion, "mine");
+    companion.stateTime = 0.36;
+    const highAim = computeTargetPose(companion, clips, { lookAtCursor: false });
+
+    companion.mineTargetY = 365;
+    const lowAim = computeTargetPose(companion, clips, { lookAtCursor: false });
+
+    expect(highAim.rArmRx).toBeGreaterThan(lowAim.rArmRx);
+    expect(highAim.headRx).toBeGreaterThan(lowAim.headRx);
+    expect(highAim.torsoRx).toBeGreaterThan(lowAim.torsoRx);
+  });
+
+  it("uses themed CSS variables for tether colors and exposes drag and state helpers", () => {
+    const surfaces = createSurfaces();
+    const companion = createInitialCompanion(200, 300);
+    beginPointerDrag(
+      companion,
+      companion.x + ACTOR_W / 2 + 30,
+      companion.y + ACTOR_H / 2,
+      ACTOR_W,
+      ACTOR_H,
+    );
+
+    const lowTether = stepCompanionPhysics(companion, 0.016, surfaces, { reducedMotion: false });
+    expect(lowTether.visible).toBe(true);
+    expect(lowTether.color).toBe("var(--companion-tether)");
+
+    companion.drag.resistTension = 0.85;
+    companion.drag.resistTime = 0.7;
+    const warnTether = stepCompanionPhysics(companion, 0.016, surfaces, { reducedMotion: false });
+    expect(warnTether.visible).toBe(true);
+    expect(warnTether.color).toBe("var(--companion-tether-warn)");
+
+    expect(cancelPointerDrag(companion)).toBe(true);
+    expect(companion.state).toBe("idle");
+    expect(companion.drag.resistTension).toBe(0);
+
+    beginPointerDrag(
+      companion,
+      companion.x + ACTOR_W / 2 + 20,
+      companion.y + ACTOR_H / 2,
+      ACTOR_W,
+      ACTOR_H,
+    );
+    expect(endPointerDrag(companion)).toBe(true);
+    expect(companion.state).toBe("idle");
+
+    expect(isAirborneState("edge_grab")).toBe(true);
+    expect(isAirborneState("idle")).toBe(false);
+    expect(isMovingState("walk")).toBe(true);
+    expect(isMovingState("sit_1")).toBe(false);
   });
 });

@@ -5,19 +5,25 @@
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import {
     type BadgeTarget,
+    beginPointerDrag,
     blendPose,
+    cancelPointerDrag,
     computePropRenderState,
     computeTargetPose,
     createInitialCompanion,
-    detachToFall,
+    detachCompanionOnViewChange,
+    endPointerDrag,
     getActorDimensions,
     getEmoteDescriptor,
-    getGrabHandOffsetY,
+    isAirborneState,
+    isMovingState,
     type LedgeSurface,
+    placeCompanionOnInitialSurface,
     resetPoseTransition,
-    setState,
-    stepCompanionPhysics,
     type SurfaceSnapshot,
+    stepCompanionPhysics,
+    syncCompanionOnResize,
+    updatePointerDrag,
   } from "./physics.js";
   import {
     applyPropRenderState,
@@ -83,7 +89,7 @@
   let lastScenePerspectiveOrigin = "";
   let lastTetherVisible = false;
   let syncLoopFn: (() => void) | null = null;
-  const pet = createInitialCompanion(310, 120);
+  const companion = createInitialCompanion(310, 120);
 
   const POS_SCALE = RIG_PIXEL_UNIT / 1.75;
 
@@ -205,23 +211,19 @@
     };
   }
 
+  function hideTether(): void {
+    if (tetherLineEl && lastTetherVisible) {
+      tetherLineEl.setAttribute("opacity", "0");
+      lastTetherVisible = false;
+    } else if (tetherLineEl) {
+      tetherLineEl.setAttribute("opacity", "0");
+    }
+  }
+
   function clampToStage(): void {
     if (!stageEl) return;
     const { actorW, actorH } = dims;
-    const sRect = stageEl.getBoundingClientRect();
-    const maxX = Math.max(0, sRect.width - actorW);
-    const maxY = Math.max(0, sRect.height - actorH);
-    if (pet.x > maxX) pet.x = maxX;
-    if (pet.x < 0) pet.x = 0;
-    if (pet.y > maxY) {
-      pet.y = maxY;
-      if (pet.surface === "air") {
-        pet.anchorEl = null;
-        pet.surface = "floor";
-        pet.vy = 0;
-      }
-    }
-    if (pet.y < 0) pet.y = 0;
+    syncCompanionOnResize(companion, stageEl.getBoundingClientRect(), actorW, actorH);
   }
 
   function placeOnInitialSurface(): void {
@@ -230,23 +232,15 @@
     const { actorW, actorH } = dims;
     const sRect = stageEl.getBoundingClientRect();
     const scrollEl = stageEl.querySelector<HTMLElement>("[data-companion-scroll]");
-    if (scrollEl) {
-      const r = scrollEl.getBoundingClientRect();
-      const top = r.top - sRect.top;
-      if (top >= actorH + 6 && r.width > 80) {
-        pet.anchorEl = scrollEl;
-        pet.surface = "ledge";
-        pet.x = Math.min(sRect.width - actorW - 8, r.left - sRect.left + Math.min(r.width - actorW - 16, 120));
-        pet.y = top - actorH;
-        setState(pet, reducedMotion || store.settings.companionBehavior === "still" ? "idle" : "walk");
-        return;
-      }
-    }
-    pet.anchorEl = null;
-    pet.surface = "floor";
-    pet.x = Math.max(12, sRect.width - actorW - 20);
-    pet.y = Math.max(0, sRect.height - actorH);
-    setState(pet, reducedMotion || store.settings.companionBehavior === "still" ? "idle" : "walk");
+    placeCompanionOnInitialSurface(
+      companion,
+      sRect,
+      scrollEl,
+      scrollEl?.getBoundingClientRect() ?? null,
+      actorW,
+      actorH,
+      reducedMotion || store.settings.companionBehavior === "still",
+    );
   }
 
   function handlePointerDown(event: PointerEvent): void {
@@ -256,48 +250,24 @@
     actorEl.setPointerCapture(event.pointerId);
     const sRect = stageEl.getBoundingClientRect();
     cachedStageRect = sRect;
-    pet.pointerX = event.clientX - sRect.left;
-    pet.pointerY = event.clientY - sRect.top;
-
-    if (
-      pet.state === "fall" ||
-      pet.state === "land" ||
-      pet.state === "edge_grab" ||
-      pet.state === "climb_down"
-    ) {
-      pet.anchorEl = null;
-      pet.surface = "air";
-      setState(pet, "dragged");
-    } else {
-      pet.dragStartX = pet.x + dims.actorW / 2;
-      pet.dragStartY = pet.y + dims.actorH / 2;
-      pet.springX = 0;
-      pet.springY = 0;
-      pet.springVx = 0;
-      pet.springVy = 0;
-      pet.resistTime = 0;
-      pet.resistTension = 0;
-      setState(pet, "resist_drag");
-    }
+    beginPointerDrag(
+      companion,
+      event.clientX - sRect.left,
+      event.clientY - sRect.top,
+      dims.actorW,
+      dims.actorH,
+    );
   }
 
   function handlePointerMove(event: PointerEvent): void {
     if (!stageEl) return;
-    if (pet.state !== "resist_drag" && pet.state !== "dragged") return;
     const sRect = cachedStageRect ?? stageEl.getBoundingClientRect();
-    pet.pointerX = event.clientX - sRect.left;
-    pet.pointerY = event.clientY - sRect.top;
+    updatePointerDrag(companion, event.clientX - sRect.left, event.clientY - sRect.top);
   }
 
   function handlePointerEnd(event: PointerEvent): void {
-    if (pet.state === "resist_drag") {
-      pet.resistTension = 0;
-      tetherLineEl?.setAttribute("opacity", "0");
-      setState(pet, pet.surface.startsWith("wall") ? "climb" : "idle");
-    } else if (pet.state === "dragged") {
-      const flingVx = Math.max(-420, Math.min(420, pet.dragVx * 0.75));
-      const flingVy = Math.max(-360, Math.min(240, pet.dragVy * 0.75));
-      detachToFall(pet, flingVx, flingVy);
+    if (endPointerDrag(companion)) {
+      hideTether();
     }
     try {
       actorEl?.releasePointerCapture(event.pointerId);
@@ -308,11 +278,11 @@
 
   function applyPoseDom(timeSec: number): void {
     if (!actorEl || !rigEl || !shadowEl || !emoteEl || !emoteBubbleEl || !dozeBubbleEl) return;
-    const drawX = pet.x + pet.springX;
-    const drawY = pet.y + pet.springY;
+    const drawX = companion.x + companion.drag.springX;
+    const drawY = companion.y + companion.drag.springY;
     actorEl.style.transform = `translate3d(${drawX.toFixed(1)}px, ${drawY.toFixed(1)}px, 0)`;
 
-    const p = pet.pose;
+    const p = companion.pose;
     // Display size is 2 CSS px per MC pixel at scale=1 (medium applies COMPANION_BASE_SCALE=1.3)
     const rigScale = (2 * dims.scale) / RIG_PIXEL_UNIT;
     rigEl.style.transform = `scale3d(${rigScale}, ${rigScale}, ${rigScale}) translate3d(${(p.bodyX * POS_SCALE).toFixed(1)}px, ${(p.bobY * POS_SCALE).toFixed(1)}px, ${(p.bodyZ * POS_SCALE).toFixed(1)}px) scaleY(${p.scaleY.toFixed(3)}) rotateZ(${p.bodyRz.toFixed(1)}deg) rotateY(${p.bodyRy.toFixed(1)}deg) rotateX(${p.bodyRx.toFixed(1)}deg)`;
@@ -337,7 +307,7 @@
       rigParts.rShin.style.transform = `rotateX(${p.rShinRx.toFixed(1)}deg)`;
     }
 
-    const propState = computePropRenderState(pet);
+    const propState = computePropRenderState(companion);
     if (sceneEl) {
       const nextOrigin =
         (propState.kind === "grass" ||
@@ -352,7 +322,7 @@
       }
     }
     if (propHandles) {
-      applyPropRenderState(propHandles, propState, rigScale, pet.facing);
+      applyPropRenderState(propHandles, propState, rigScale, companion.facing);
     }
 
     if (badgeParticleHostEl) {
@@ -370,7 +340,7 @@
 
     const lieFactor = Math.min(1, Math.abs(p.bodyRx) / 84);
     if (store.settings.companionShowEmotes) {
-      const emote = getEmoteDescriptor(pet, timeSec);
+      const emote = getEmoteDescriptor(companion, timeSec);
       const isVisible = emote.kind !== "none";
       if (isVisible !== lastEmoteVisible) {
         emoteEl.classList.toggle("visible", isVisible);
@@ -378,11 +348,11 @@
       }
       if (isVisible) {
         const emoteOffsetX =
-          pet.state === "sleep" ? -22 * pet.facing * dims.scale * lieFactor : 0;
+          companion.state === "sleep" ? -22 * companion.facing * dims.scale * lieFactor : 0;
         const emoteOffsetY =
-          pet.state === "sleep"
+          companion.state === "sleep"
             ? 38 * dims.scale * lieFactor
-            : pet.state === "crawl"
+            : companion.state === "crawl"
               ? 42 * dims.scale
               : Math.max(0, p.bobY * 1.15 * dims.scale);
         emoteEl.style.transform = `translate3d(calc(-50% + ${emoteOffsetX.toFixed(1)}px), ${emoteOffsetY.toFixed(1)}px, 0)`;
@@ -424,16 +394,7 @@
     let shadowOpacity = "0";
     let shadowTransform = "translateX(-50%) scale(1)";
     if (store.settings.companionShowShadow) {
-      const airborne =
-        pet.state === "fall" ||
-        pet.state === "jump" ||
-        pet.state === "dragged" ||
-        pet.state === "climb" ||
-        pet.state === "mount_wall" ||
-        pet.state === "mantle" ||
-        pet.state === "edge_grab" ||
-        pet.state === "climb_down";
-      if (airborne) {
+      if (isAirborneState(companion.state)) {
         shadowOpacity = "0.14";
         shadowTransform = "translateX(-50%) scale(0.65)";
       } else {
@@ -500,22 +461,6 @@
     void store.settings.companionSize;
     surfacesDirty = true;
     if (!stageEl || !initializedPosition) return;
-    const sRect = stageEl.getBoundingClientRect();
-    if (pet.anchorEl?.isConnected) {
-      const top = pet.anchorEl.getBoundingClientRect().top - sRect.top;
-      if (pet.state === "edge_grab") {
-        pet.y = Math.max(
-          0,
-          Math.min(Math.max(0, sRect.height - dims.actorH), top - getGrabHandOffsetY(dims.actorH)),
-        );
-      } else if (pet.state === "climb_down") {
-        pet.y = Math.max(0, Math.min(Math.max(0, sRect.height - dims.actorH), pet.y));
-      } else {
-        pet.y = top - dims.actorH;
-      }
-    } else if (pet.surface === "floor") {
-      pet.y = Math.max(0, sRect.height - dims.actorH);
-    }
     clampToStage();
   });
 
@@ -525,14 +470,8 @@
   });
 
   $effect(() => {
-    if (!store.settings.companionDraggable) {
-      if (pet.state === "resist_drag") {
-        pet.resistTension = 0;
-        tetherLineEl?.setAttribute("opacity", "0");
-        setState(pet, pet.surface.startsWith("wall") ? "climb" : "idle");
-      } else if (pet.state === "dragged") {
-        detachToFall(pet, 0, 0);
-      }
+    if (!store.settings.companionDraggable && cancelPointerDrag(companion)) {
+      hideTether();
     }
   });
 
@@ -540,12 +479,7 @@
     const viewKey = `${store.view}:${store.activeMode}:${store.activeServer?.id ?? ""}`;
     if (lastViewKey && viewKey !== lastViewKey) {
       surfacesDirty = true;
-      if (pet.anchorEl) {
-        pet.anchorEl = null;
-        if (pet.surface !== "floor") {
-          detachToFall(pet, 0, -10);
-        }
-      }
+      detachCompanionOnViewChange(companion);
     }
     lastViewKey = viewKey;
   });
@@ -589,8 +523,8 @@
 
     const onWindowPointerMove = (e: PointerEvent) => {
       if (!stageEl || reducedMotion || !cachedStageRect) return;
-      pet.hoverX = e.clientX - cachedStageRect.left;
-      pet.hoverY = e.clientY - cachedStageRect.top;
+      companion.hoverX = e.clientX - cachedStageRect.left;
+      companion.hoverY = e.clientY - cachedStageRect.top;
     };
     window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
 
@@ -625,7 +559,7 @@
       if (!stageEl || isCoarsePointer) return;
       cachedSurfaces = scanSurfaces(stageEl);
       surfacesDirty = false;
-      stepCompanionPhysics(pet, 0, cachedSurfaces, {
+      stepCompanionPhysics(companion, 0, cachedSurfaces, {
         reducedMotion: true,
         behavior: store.settings.companionBehavior,
         actorW: dims.actorW,
@@ -633,16 +567,15 @@
         lookAtCursor: false,
         scrollReact: false,
       });
-      const staticPose = computeTargetPose(pet, companionState.activeClips, {
+      const staticPose = computeTargetPose(companion, companionState.activeClips, {
         reducedMotion: true,
         lookAtCursor: false,
         actorW: dims.actorW,
         actorH: dims.actorH,
       });
-      resetPoseTransition(pet, staticPose);
-      if (tetherLineEl && lastTetherVisible) {
-        tetherLineEl.setAttribute("opacity", "0");
-        lastTetherVisible = false;
+      resetPoseTransition(companion, staticPose);
+      if (lastTetherVisible) {
+        hideTether();
       }
       applyPoseDom(0);
     }
@@ -667,23 +600,16 @@
       lastTs = now;
 
       placeOnInitialSurface();
-      const moving =
-        pet.state === "walk" ||
-        pet.state === "sneak" ||
-        pet.state === "crawl" ||
-        pet.state === "jump" ||
-        pet.state === "climb" ||
-        pet.state === "fall" ||
-        pet.state === "mantle" ||
-        pet.state === "mount_wall" ||
-        pet.state === "edge_grab" ||
-        pet.state === "climb_down";
-      if (!cachedSurfaces || surfacesDirty || (moving && now - lastSurfaceScanMs >= 200)) {
+      if (
+        !cachedSurfaces ||
+        surfacesDirty ||
+        (isMovingState(companion.state) && now - lastSurfaceScanMs >= 200)
+      ) {
         cachedSurfaces = scanSurfaces(stageEl);
         surfacesDirty = false;
         lastSurfaceScanMs = now;
       }
-      const tether = stepCompanionPhysics(pet, dt, cachedSurfaces, {
+      const tether = stepCompanionPhysics(companion, dt, cachedSurfaces, {
         reducedMotion: false,
         behavior: store.settings.companionBehavior,
         actorW: dims.actorW,
@@ -701,17 +627,16 @@
           tetherLineEl.setAttribute("opacity", String(tether.opacity));
           lastTetherVisible = true;
         } else if (lastTetherVisible) {
-          tetherLineEl.setAttribute("opacity", "0");
-          lastTetherVisible = false;
+          hideTether();
         }
       }
-      const target = computeTargetPose(pet, companionState.activeClips, {
+      const target = computeTargetPose(companion, companionState.activeClips, {
         reducedMotion: false,
         lookAtCursor: store.settings.companionLookAtCursor,
         actorW: dims.actorW,
         actorH: dims.actorH,
       });
-      blendPose(pet, target, dt);
+      blendPose(companion, target, dt);
       applyPoseDom(now / 1000);
 
       rafId = requestAnimationFrame(loop);
@@ -763,7 +688,7 @@
       y1="0"
       x2="0"
       y2="0"
-      stroke="#10b981"
+      stroke="var(--companion-tether)"
       stroke-width="2"
       stroke-dasharray="3 3"
       stroke-linecap="round"
@@ -791,6 +716,7 @@
         type="button"
         class="companion-dismiss"
         aria-label={t(store.locale, "companion.hide")}
+        data-tooltip={t(store.locale, "companion.hide")}
         onpointerdown={(e) => e.stopPropagation()}
         onclick={() => store.updateSettings({ companionEnabled: false })}
       >

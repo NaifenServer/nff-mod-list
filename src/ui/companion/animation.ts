@@ -5,7 +5,6 @@ export type KeyframeLerpMode = "linear" | "smooth" | "catmullrom";
 export interface KeyframePoint {
   t: number;
   v: Vec3;
-  linear?: boolean;
   lerpMode?: KeyframeLerpMode;
 }
 
@@ -1436,7 +1435,6 @@ export function parseKeyframeChannel(channel: unknown): KeyframePoint[] | null {
           v: [Number(vec[0]) || 0, Number(vec[1]) || 0, Number(vec[2]) || 0],
         };
         if (lerpMode === "linear") {
-          pt.linear = true;
           pt.lerpMode = "linear";
         } else if (lerpMode === "catmullrom") {
           pt.lerpMode = "catmullrom";
@@ -1501,7 +1499,6 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
             ],
           };
           if (isLinear) {
-            pt.linear = true;
             pt.lerpMode = "linear";
           }
           entry.rotation.push(pt);
@@ -1512,7 +1509,6 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
             v: [Number(part.x) || 0, Number(part.y) || 0, Number(part.z) || 0],
           };
           if (isLinear) {
-            pt.linear = true;
             pt.lerpMode = "linear";
           }
           entry.position.push(pt);
@@ -1525,7 +1521,6 @@ export function compileAnimationPack(json: unknown): AnimationPackMap {
             v: [-(Number(part.bend) || 0) * degScale, 0, 0],
           };
           if (isLinear) {
-            pt.linear = true;
             pt.lerpMode = "linear";
           }
           bones[bendBone]?.rotation.push(pt);
@@ -1625,8 +1620,7 @@ export function sampleChannel(
     const b = track[i + 1];
     if (t >= a.t && t <= b.t) {
       const u = (t - a.t) / Math.max(0.0001, b.t - a.t);
-      const isLinear = a.linear || a.lerpMode === "linear";
-      if (isLinear) {
+      if (a.lerpMode === "linear") {
         return [
           a.v[0] + (b.v[0] - a.v[0]) * u,
           a.v[1] + (b.v[1] - a.v[1]) * u,

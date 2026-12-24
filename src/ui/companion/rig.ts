@@ -43,6 +43,43 @@ export interface RigParts {
 const NO_FACE_BOTTOM: ReadonlySet<FaceName> = new Set(["bottom"]);
 const NO_FACE_TOP: ReadonlySet<FaceName> = new Set(["top"]);
 
+function appendShadedBoxFaces(
+  target: HTMLElement,
+  srcCanvas: HTMLCanvasElement,
+  boxW: number,
+  boxH: number,
+  boxD: number,
+  uvByFace: Record<FaceName, [number, number, number, number]>,
+  isOverlay: boolean,
+  omitFaces?: ReadonlySet<FaceName>,
+): number {
+  let appended = 0;
+  for (const f of getBoxFaceGeometries(boxW, boxH, boxD)) {
+    if (omitFaces?.has(f.face)) continue;
+    const uv = uvByFace[f.face];
+    const url = sliceShadedFaceUV(
+      srcCanvas,
+      uv[0],
+      uv[1],
+      uv[2],
+      uv[3],
+      FACE_BRIGHTNESS[f.face],
+      isOverlay,
+    );
+    if (!url) continue;
+
+    const el = document.createElement("div");
+    el.className = "mc-face";
+    el.style.width = `${f.fw}px`;
+    el.style.height = `${f.fh}px`;
+    el.style.transform = f.tf;
+    el.style.backgroundImage = `url(${url})`;
+    target.appendChild(el);
+    appended++;
+  }
+  return appended;
+}
+
 function createBoxPart(srcCanvas: HTMLCanvasElement, spec: BoxPartSpec): HTMLDivElement | null {
   const {
     name,
@@ -80,30 +117,16 @@ function createBoxPart(srcCanvas: HTMLCanvasElement, spec: BoxPartSpec): HTMLDiv
     bottom: [uvX + d + w, uvY, w, d],
   };
 
-  let appended = 0;
-  for (const f of getBoxFaceGeometries(boxW, boxH, boxD)) {
-    if (omitFaces?.has(f.face)) continue;
-    const uv = uvByFace[f.face];
-    const url = sliceShadedFaceUV(
-      srcCanvas,
-      uv[0],
-      uv[1],
-      uv[2],
-      uv[3],
-      FACE_BRIGHTNESS[f.face],
-      isOverlay,
-    );
-    if (!url) continue;
-
-    const el = document.createElement("div");
-    el.className = "mc-face";
-    el.style.width = `${f.fw}px`;
-    el.style.height = `${f.fh}px`;
-    el.style.transform = f.tf;
-    el.style.backgroundImage = `url(${url})`;
-    part.appendChild(el);
-    appended++;
-  }
+  const appended = appendShadedBoxFaces(
+    part,
+    srcCanvas,
+    boxW,
+    boxH,
+    boxD,
+    uvByFace,
+    isOverlay,
+    omitFaces,
+  );
 
   if (isOverlay && appended === 0) return null;
   return part;
@@ -149,31 +172,7 @@ function createLegSubFaces(srcCanvas: HTMLCanvasElement, spec: LegSubFaceSpec): 
     bottom: bottomUv,
   };
 
-  let appended = 0;
-  for (const f of getBoxFaceGeometries(boxW, boxH, boxD)) {
-    if (omitFaces?.has(f.face)) continue;
-    const uv = uvByFace[f.face];
-    const url = sliceShadedFaceUV(
-      srcCanvas,
-      uv[0],
-      uv[1],
-      uv[2],
-      uv[3],
-      FACE_BRIGHTNESS[f.face],
-      isOverlay,
-    );
-    if (!url) continue;
-
-    const el = document.createElement("div");
-    el.className = "mc-face";
-    el.style.width = `${f.fw}px`;
-    el.style.height = `${f.fh}px`;
-    el.style.transform = f.tf;
-    el.style.backgroundImage = `url(${url})`;
-    target.appendChild(el);
-    appended++;
-  }
-  return appended;
+  return appendShadedBoxFaces(target, srcCanvas, boxW, boxH, boxD, uvByFace, isOverlay, omitFaces);
 }
 
 function createArticulatedLeg(
