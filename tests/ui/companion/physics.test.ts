@@ -4,6 +4,7 @@ import {
   ACTOR_H,
   ACTOR_W,
   type AnchorHandle,
+  type BehaviorCandidate,
   blendPose,
   type CompanionPose,
   type CompanionState,
@@ -12,6 +13,7 @@ import {
   createInitialCompanion,
   getActorDimensions,
   getEmoteDescriptor,
+  getNextBehaviorCandidates,
   pickMineTarget,
   type SurfaceSnapshot,
   setState,
@@ -844,5 +846,314 @@ describe("companion physics", () => {
     const doneFade = computePropRenderState(pet);
     expect(doneFade.kind).toBe("none");
     expect(doneFade.appear).toBe(0);
+  });
+
+  it("blocks awkward immediate animation pairings", () => {
+    const anchor = makeAnchor(100, 260, 400, 120);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+    });
+    const avoided: Partial<Record<CompanionState, string[]>> = {
+      sleep: [
+        "doze",
+        "snooze_1",
+        "snooze_2",
+        "t_bag",
+        "jump",
+        "crawl",
+        "climb_route",
+        "sneak",
+        "shush",
+      ],
+      crawl: [
+        "sleep",
+        "doze",
+        "snooze_1",
+        "snooze_2",
+        "sit_2",
+        "mine",
+        "craft",
+        "chest",
+        "jump",
+        "climb_route",
+        "greet",
+        "t_bag",
+      ],
+      sit_1: ["sit_2", "snooze_2", "crawl", "jump", "t_bag", "climb_route", "sneak"],
+      sit_2: [
+        "sit_1",
+        "snooze_1",
+        "crawl",
+        "jump",
+        "t_bag",
+        "sneak",
+        "shush",
+        "mine",
+        "craft",
+        "chest",
+        "sleep",
+      ],
+      snooze_1: [
+        "sit_2",
+        "snooze_2",
+        "doze",
+        "jump",
+        "t_bag",
+        "crawl",
+        "climb_route",
+        "mine",
+        "craft",
+        "chest",
+        "sneak",
+        "shush",
+      ],
+      snooze_2: [
+        "sit_1",
+        "snooze_1",
+        "doze",
+        "sleep",
+        "jump",
+        "t_bag",
+        "crawl",
+        "climb_route",
+        "mine",
+        "craft",
+        "chest",
+        "sneak",
+        "shush",
+        "crouch",
+      ],
+      t_bag: ["sleep", "doze", "snooze_1", "snooze_2", "crawl"],
+      walk: ["snooze_1", "snooze_2", "sleep", "doze"],
+      mine: ["sleep", "snooze_1", "snooze_2", "doze", "crawl", "shush"],
+      craft: ["sleep", "snooze_1", "snooze_2", "doze", "crawl", "shush"],
+    };
+
+    for (const [source, blocked] of Object.entries(avoided) as Array<[CompanionState, string[]]>) {
+      const pet = createInitialCompanion(260, 260 - ACTOR_H);
+      pet.anchorEl = anchor;
+      pet.surface = "ledge";
+      setState(pet, source);
+      const ids = getNextBehaviorCandidates(pet, surfaces, "active").map((c) => c.id);
+      for (const bad of blocked) {
+        expect(ids).not.toContain(bad);
+      }
+    }
+  });
+
+  it("favors natural follow-up chains over awkward alternatives", () => {
+    const anchor = makeAnchor(100, 260, 400, 120);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+    });
+    const weightOf = (candidates: BehaviorCandidate[], id: string): number =>
+      candidates.find((c) => c.id === id)?.weight ?? 0;
+
+    const from = (state: CompanionState): BehaviorCandidate[] => {
+      const pet = createInitialCompanion(260, 260 - ACTOR_H);
+      pet.anchorEl = anchor;
+      pet.surface = "ledge";
+      setState(pet, state);
+      return getNextBehaviorCandidates(pet, surfaces, "active");
+    };
+
+    const afterSit1 = from("sit_1");
+    expect(weightOf(afterSit1, "snooze_1")).toBeGreaterThan(weightOf(afterSit1, "mine"));
+    expect(weightOf(afterSit1, "snooze_1")).toBeGreaterThan(weightOf(afterSit1, "shush"));
+
+    const afterSit2 = from("sit_2");
+    expect(weightOf(afterSit2, "snooze_2")).toBeGreaterThan(weightOf(afterSit2, "crouch"));
+    expect(weightOf(afterSit2, "snooze_2")).toBeGreaterThan(weightOf(afterSit2, "climb_route"));
+
+    const afterCrouch = from("crouch");
+    expect(weightOf(afterCrouch, "sneak")).toBeGreaterThan(weightOf(afterCrouch, "greet"));
+    expect(weightOf(afterCrouch, "shush")).toBeGreaterThan(weightOf(afterCrouch, "craft"));
+
+    const afterCrawl = from("crawl");
+    expect(weightOf(afterCrawl, "crouch")).toBeGreaterThan(weightOf(afterCrawl, "walk"));
+    expect(weightOf(afterCrawl, "sneak")).toBeGreaterThan(weightOf(afterCrawl, "nod"));
+
+    const afterDoze = from("doze");
+    expect(weightOf(afterDoze, "sleep")).toBeGreaterThan(weightOf(afterDoze, "walk"));
+    expect(weightOf(afterDoze, "sleep")).toBeGreaterThan(weightOf(afterDoze, "craft"));
+
+    const afterMine = from("mine");
+    expect(weightOf(afterMine, "craft")).toBeGreaterThan(weightOf(afterMine, "t_bag"));
+    expect(weightOf(afterMine, "chest")).toBeGreaterThan(weightOf(afterMine, "crouch"));
+
+    const afterSleep = from("sleep");
+    expect(weightOf(afterSleep, "stand")).toBeGreaterThan(weightOf(afterSleep, "crouch"));
+    expect(weightOf(afterSleep, "idle")).toBeGreaterThan(weightOf(afterSleep, "mine"));
+    expect(weightOf(afterSleep, "greet")).toBeGreaterThan(weightOf(afterSleep, "crouch"));
+  });
+
+  it("applies history anti-ping-pong, sleep fatigue, work streak cooldown, and stationary boost", () => {
+    const anchor = makeAnchor(100, 260, 400, 120);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+    });
+    const weightOf = (candidates: BehaviorCandidate[], id: string): number =>
+      candidates.find((c) => c.id === id)?.weight ?? 0;
+
+    // Anti-ping-pong damping after repeating sit_1 -> snooze_1 -> sit_1.
+    const freshSit1 = createInitialCompanion(260, 260 - ACTOR_H);
+    freshSit1.anchorEl = anchor;
+    freshSit1.surface = "ledge";
+    setState(freshSit1, "sit_1");
+    const repeatSit1 = createInitialCompanion(260, 260 - ACTOR_H);
+    repeatSit1.anchorEl = anchor;
+    repeatSit1.surface = "ledge";
+    repeatSit1.recentBehaviors = ["sit_1", "snooze_1", "sit_1"];
+    setState(repeatSit1, "sit_1");
+    expect(
+      weightOf(getNextBehaviorCandidates(repeatSit1, surfaces, "active"), "snooze_1"),
+    ).toBeLessThan(weightOf(getNextBehaviorCandidates(freshSit1, surfaces, "active"), "snooze_1"));
+
+    // Sleep fatigue after recent full sleep.
+    const freshStand = createInitialCompanion(260, 260 - ACTOR_H);
+    freshStand.anchorEl = anchor;
+    freshStand.surface = "ledge";
+    setState(freshStand, "stand");
+    const restedStand = createInitialCompanion(260, 260 - ACTOR_H);
+    restedStand.anchorEl = anchor;
+    restedStand.surface = "ledge";
+    restedStand.recentBehaviors = ["sleep", "stand"];
+    setState(restedStand, "stand");
+    expect(
+      weightOf(getNextBehaviorCandidates(restedStand, surfaces, "active"), "sleep"),
+    ).toBeLessThan(weightOf(getNextBehaviorCandidates(freshStand, surfaces, "active"), "sleep"));
+
+    // Work-streak damping inside craft after mine.
+    const freshCraft = createInitialCompanion(260, 260 - ACTOR_H);
+    freshCraft.anchorEl = anchor;
+    freshCraft.surface = "ledge";
+    setState(freshCraft, "craft");
+    const streakCraft = createInitialCompanion(260, 260 - ACTOR_H);
+    streakCraft.anchorEl = anchor;
+    streakCraft.surface = "ledge";
+    streakCraft.recentBehaviors = ["mine"];
+    setState(streakCraft, "craft");
+    const freshCraftCandidates = getNextBehaviorCandidates(freshCraft, surfaces, "active");
+    const streakCraftCandidates = getNextBehaviorCandidates(streakCraft, surfaces, "active");
+    expect(weightOf(streakCraftCandidates, "chest")).toBeLessThan(
+      weightOf(freshCraftCandidates, "chest"),
+    );
+    expect(weightOf(streakCraftCandidates, "walk")).toBeGreaterThan(
+      weightOf(freshCraftCandidates, "walk"),
+    );
+
+    // Stationary-streak movement boost.
+    const stillStand = createInitialCompanion(260, 260 - ACTOR_H);
+    stillStand.anchorEl = anchor;
+    stillStand.surface = "ledge";
+    stillStand.recentBehaviors = ["idle", "nod", "greet"];
+    setState(stillStand, "stand");
+    expect(
+      weightOf(getNextBehaviorCandidates(stillStand, surfaces, "active"), "walk"),
+    ).toBeGreaterThan(weightOf(getNextBehaviorCandidates(freshStand, surfaces, "active"), "walk"));
+  });
+
+  it("weights behaviors by badge/surface context and keeps a safe fallback", () => {
+    const anchor = makeAnchor(100, 260, 400, 120);
+    const ledgeSurfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+    });
+    const badgeSurfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+      badges: [{ left: 290, right: 330, top: 210, bottom: 230, centerX: 310, centerY: 220 }],
+    });
+    const weightOf = (candidates: BehaviorCandidate[], id: string): number =>
+      candidates.find((c) => c.id === id)?.weight ?? 0;
+
+    const walker = createInitialCompanion(260, 260 - ACTOR_H);
+    walker.anchorEl = anchor;
+    walker.surface = "ledge";
+    setState(walker, "walk");
+    expect(
+      weightOf(getNextBehaviorCandidates(walker, badgeSurfaces, "active"), "mine"),
+    ).toBeCloseTo(
+      weightOf(getNextBehaviorCandidates(walker, ledgeSurfaces, "active"), "mine") * 1.8,
+      5,
+    );
+
+    const idleLedge = createInitialCompanion(260, 260 - ACTOR_H);
+    idleLedge.anchorEl = anchor;
+    idleLedge.surface = "ledge";
+    setState(idleLedge, "idle");
+    const ledgeCandidates = getNextBehaviorCandidates(idleLedge, ledgeSurfaces, "active");
+    expect(weightOf(ledgeCandidates, "sit_2")).toBeGreaterThan(weightOf(ledgeCandidates, "sit_1"));
+
+    const floorSurfaces = createSurfaces();
+    const idleFloor = createInitialCompanion(260, 600 - ACTOR_H);
+    idleFloor.surface = "floor";
+    setState(idleFloor, "idle");
+    const floorIds = getNextBehaviorCandidates(idleFloor, floorSurfaces, "active").map((c) => c.id);
+    expect(floorIds).not.toContain("sit_2");
+    expect(floorIds).not.toContain("snooze_2");
+
+    // Tight constraints: calm + floor + narrow anchor + aggressive excludeIds.
+    const narrowAnchor = makeAnchor(100, 260, 40, 120);
+    const narrowSurfaces = createSurfaces({
+      ledges: [{ el: narrowAnchor, kind: "ledge", left: 100, right: 140, top: 260 }],
+    });
+    const constrained = createInitialCompanion(95, 600 - ACTOR_H);
+    constrained.anchorEl = narrowAnchor;
+    constrained.surface = "floor";
+    setState(constrained, "crawl");
+    const fallback = getNextBehaviorCandidates(
+      constrained,
+      narrowSurfaces,
+      "calm",
+      ACTOR_W,
+      ACTOR_H,
+      ["crouch", "sneak", "shush", "sit_1", "stand", "idle", "walk", "nod"],
+    );
+    expect(fallback.length).toBeGreaterThan(0);
+    expect(fallback.every((c) => c.weight > 0)).toBe(true);
+  });
+
+  it("records bounded recentBehaviors and avoids blocked transitions during live stepping", () => {
+    const anchor = makeAnchor(100, 260, 400, 120);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+    });
+    const pet = createInitialCompanion(260, 260 - ACTOR_H);
+    pet.anchorEl = anchor;
+    pet.surface = "ledge";
+    setState(pet, "idle");
+
+    let rngStep = 0;
+    vi.spyOn(Math, "random").mockImplementation(() => {
+      rngStep = (rngStep + 0.37) % 1;
+      return rngStep;
+    });
+
+    try {
+      for (let i = 0; i < 12; i++) {
+        const beforeCandidates = getNextBehaviorCandidates(pet, surfaces, "active");
+        const allowedIds = new Set(beforeCandidates.map((c) => c.id));
+        if (pet.state === "jump" || pet.state === "fall" || pet.state === "land") {
+          for (
+            let f = 0;
+            f < 100 && (pet.state === "jump" || pet.state === "fall" || pet.state === "land");
+            f++
+          ) {
+            stepCompanionPhysics(pet, 0.02, surfaces, { reducedMotion: false, behavior: "active" });
+          }
+          continue;
+        }
+        pet.nextDecision = 0.05;
+        pet.stateTime = 0.1;
+        stepCompanionPhysics(pet, 0.02, surfaces, { reducedMotion: false, behavior: "active" });
+        const picked = pet.lastMotion;
+        if (allowedIds.size > 0 && pet.state !== "mount_wall" && pet.state !== "climb") {
+          expect(allowedIds.has(picked as BehaviorCandidate["id"])).toBe(true);
+        }
+        expect(pet.recentBehaviors.length).toBeLessThanOrEqual(5);
+      }
+      expect(pet.recentBehaviors.length).toBeGreaterThan(0);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
