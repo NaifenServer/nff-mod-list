@@ -30,7 +30,7 @@
     updateParticlePool,
   } from "./props.js";
   import { buildRigDom, RIG_PIXEL_UNIT, type RigParts } from "./rig.js";
-  import { buildProceduralSkin, loadSkinCanvasFromDataUrl } from "./skin.js";
+  import { BUILTIN_SKIN_PRESETS, loadSkinCanvasFromUrl } from "./skin.js";
   import { companionState } from "./state.svelte.js";
 
   let {
@@ -98,7 +98,10 @@
   const resolvedSlimArms = $derived.by(() => {
     if (store.settings.companionArmModel === "slim") return true;
     if (store.settings.companionArmModel === "classic") return false;
-    return companionState.customSkinDataUrl ? companionState.detectedArmModel === "slim" : false;
+    if (companionState.customSkinDataUrl) {
+      return companionState.detectedArmModel === "slim";
+    }
+    return BUILTIN_SKIN_PRESETS[store.settings.companionSkinPreset].armModel === "slim";
   });
 
   function scanSurfaces(container: HTMLElement): SurfaceSnapshot {
@@ -310,7 +313,7 @@
     actorEl.style.transform = `translate3d(${drawX.toFixed(1)}px, ${drawY.toFixed(1)}px, 0)`;
 
     const p = pet.pose;
-    // Display size is 2 CSS px per MC pixel at medium (scale=1); internal rig is RIG_PIXEL_UNIT (4px/MC px)
+    // Display size is 2 CSS px per MC pixel at scale=1 (medium applies COMPANION_BASE_SCALE=1.3)
     const rigScale = (2 * dims.scale) / RIG_PIXEL_UNIT;
     rigEl.style.transform = `scale3d(${rigScale}, ${rigScale}, ${rigScale}) translate3d(${(p.bodyX * POS_SCALE).toFixed(1)}px, ${(p.bobY * POS_SCALE).toFixed(1)}px, ${(p.bodyZ * POS_SCALE).toFixed(1)}px) scaleY(${p.scaleY.toFixed(3)}) rotateZ(${p.bodyRz.toFixed(1)}deg) rotateY(${p.bodyRy.toFixed(1)}deg) rotateX(${p.bodyRx.toFixed(1)}deg)`;
     if (rigParts) {
@@ -477,17 +480,20 @@
     if (!targetRigEl || isCoarsePointer) return;
 
     const seq = ++skinRequestSeq;
-    if (customUrl) {
-      void loadSkinCanvasFromDataUrl(customUrl).then((loaded) => {
-        if (seq !== skinRequestSeq || !rigEl) return;
-        const resolved = loaded?.canvas ?? buildProceduralSkin(preset);
-        rigParts = buildRigDom(rigEl, resolved, slimArms);
-        if (propHandles) attachHandheldProp(rigParts.rHandMount, propHandles);
-      });
-    } else {
-      rigParts = buildRigDom(targetRigEl, buildProceduralSkin(preset), slimArms);
+    const presetUrl = BUILTIN_SKIN_PRESETS[preset].url;
+
+    const applySkin = async () => {
+      let loaded = customUrl ? await loadSkinCanvasFromUrl(customUrl) : null;
+      if (!loaded) {
+        loaded = await loadSkinCanvasFromUrl(presetUrl);
+      }
+      if (seq !== skinRequestSeq || !rigEl || !loaded) return;
+      rigParts = buildRigDom(rigEl, loaded.canvas, slimArms);
       if (propHandles) attachHandheldProp(rigParts.rHandMount, propHandles);
-    }
+      applyPoseDom(performance.now() / 1000);
+    };
+
+    void applySkin();
   });
 
   $effect(() => {

@@ -147,10 +147,12 @@ describe("companion physics", () => {
   });
 
   it("scales actor dimensions and ledge landing height for large size", () => {
+    expect(getActorDimensions("small")).toEqual({ scale: 0.975, actorW: 49, actorH: 74 });
+    expect(getActorDimensions("medium")).toEqual({ scale: 1.3, actorW: 65, actorH: 99 });
+    expect(getActorDimensions("large")).toEqual({ scale: 1.625, actorW: 81, actorH: 124 });
+    expect(getActorDimensions("xlarge")).toEqual({ scale: 1.95, actorW: 98, actorH: 148 });
+
     const dims = getActorDimensions("large");
-    expect(dims.scale).toBe(1.25);
-    expect(dims.actorW).toBe(63);
-    expect(dims.actorH).toBe(95);
 
     const anchor = makeAnchor(100, 300, 300, 200);
     const surfaces = createSurfaces({

@@ -21,9 +21,9 @@
   let animFileInputRef = $state<HTMLInputElement | null>(null);
 
   const skinPresetLabelKeys: Record<CompanionSkinPreset, MessageKey> = {
-    explorer: "settings.companionPresetExplorer",
-    redstone: "settings.companionPresetRedstone",
-    knight: "settings.companionPresetKnight",
+    naifen: "settings.companionPresetNaifen",
+    steve: "settings.companionPresetSteve",
+    alex: "settings.companionPresetAlex",
   };
 
   const armModelLabelKeys: Record<CompanionArmModel, MessageKey> = {
@@ -168,15 +168,9 @@
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item
-            value="explorer"
-            label={t(store.locale, "settings.companionPresetExplorer")}
-          />
-          <Select.Item
-            value="redstone"
-            label={t(store.locale, "settings.companionPresetRedstone")}
-          />
-          <Select.Item value="knight" label={t(store.locale, "settings.companionPresetKnight")} />
+          <Select.Item value="naifen" label={t(store.locale, "settings.companionPresetNaifen")} />
+          <Select.Item value="steve" label={t(store.locale, "settings.companionPresetSteve")} />
+          <Select.Item value="alex" label={t(store.locale, "settings.companionPresetAlex")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>

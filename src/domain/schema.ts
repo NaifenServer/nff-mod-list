@@ -264,7 +264,7 @@ export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySche
 export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
 export type MotionMode = z.infer<typeof MotionModeSchema>;
 
-export const CompanionSkinPresetSchema = z.enum(["explorer", "redstone", "knight"]);
+export const CompanionSkinPresetSchema = z.enum(["naifen", "steve", "alex"]);
 export type CompanionSkinPreset = z.infer<typeof CompanionSkinPresetSchema>;
 
 export const CompanionArmModelSchema = z.enum(["auto", "classic", "slim"]);
@@ -291,7 +291,7 @@ export const UserSettingsSchema = z.object({
   platformLinksVisibility: PlatformLinksVisibilitySchema.default("hover"),
   showSearchFallbacks: z.boolean().default(true),
   companionEnabled: z.boolean().default(true),
-  companionSkinPreset: CompanionSkinPresetSchema.default("explorer"),
+  companionSkinPreset: CompanionSkinPresetSchema.default("naifen"),
   companionArmModel: CompanionArmModelSchema.default("auto"),
   companionSize: CompanionSizeSchema.default("medium"),
   companionBehavior: CompanionBehaviorSchema.default("active"),

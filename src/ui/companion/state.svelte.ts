@@ -2,7 +2,7 @@ import { type AnimationPackMap, getDefaultAnimationPack } from "./animation.js";
 import {
   clearStoredCompanionSkin,
   type DetectedArmModel,
-  loadSkinCanvasFromDataUrl,
+  loadSkinCanvasFromUrl,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
 } from "./skin.js";
@@ -23,7 +23,7 @@ function createCompanionState() {
     customSkinDataUrl = stored;
     detectedArmModel = null;
     if (stored) {
-      void loadSkinCanvasFromDataUrl(stored).then((loaded) => {
+      void loadSkinCanvasFromUrl(stored).then((loaded) => {
         if (customSkinDataUrl === stored && loaded) {
           detectedArmModel = loaded.detectedModel;
         }

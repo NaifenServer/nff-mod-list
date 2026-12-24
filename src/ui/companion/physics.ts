@@ -10,6 +10,8 @@ export function getGrabHandOffsetY(actorH = ACTOR_H): number {
   return Math.round(9 * (actorH / ACTOR_H));
 }
 
+export const COMPANION_BASE_SCALE = 1.3;
+
 export const COMPANION_SIZE_SCALE: Record<CompanionSize, number> = {
   small: 0.75,
   medium: 1,
@@ -22,7 +24,7 @@ export function getActorDimensions(size: CompanionSize): {
   actorW: number;
   actorH: number;
 } {
-  const scale = COMPANION_SIZE_SCALE[size];
+  const scale = Math.round(COMPANION_BASE_SCALE * COMPANION_SIZE_SCALE[size] * 1000) / 1000;
   return {
     scale,
     actorW: Math.round(ACTOR_W * scale),

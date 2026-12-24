@@ -1,5 +1,8 @@
 import type { CompanionSkinPreset } from "../../domain/schema.js";
 import { shadeImageDataRgb } from "./box3d.js";
+import alexSkinUrl from "./skins/alex.png";
+import naifenSkinUrl from "./skins/naifen.png";
+import steveSkinUrl from "./skins/steve.png";
 
 export const COMPANION_SKIN_STORAGE_KEY = "nff-companion-skin";
 export const MAX_SKIN_FILE_BYTES = 1024 * 1024;
@@ -252,139 +255,16 @@ export function normalizeSkinToSquareCanvas(
   return { canvas, detectedModel };
 }
 
-interface SkinPalette {
-  skin: string;
-  skinDark: string;
-  hair: string;
-  eye: string;
-  shirt: string;
-  shirtTrim: string;
-  pants: string;
-  boots: string;
-  hat: string;
+export interface BuiltinSkinMeta {
+  url: string;
+  armModel: DetectedArmModel;
 }
 
-const SKIN_PALETTES: Record<CompanionSkinPreset, SkinPalette> = {
-  explorer: {
-    skin: "#f0c29e",
-    skinDark: "#d9a47e",
-    hair: "#4a3222",
-    eye: "#2563eb",
-    shirt: "#16a34a",
-    shirtTrim: "#15803d",
-    pants: "#334155",
-    boots: "#573b26",
-    hat: "#0f766e",
-  },
-  redstone: {
-    skin: "#f3c9a6",
-    skinDark: "#d8a882",
-    hair: "#1f2937",
-    eye: "#ef4444",
-    shirt: "#dc2626",
-    shirtTrim: "#991b1b",
-    pants: "#27272a",
-    boots: "#18181b",
-    hat: "#b91c1c",
-  },
-  knight: {
-    skin: "#c4b5fd",
-    skinDark: "#a78bfa",
-    hair: "#1e1b4b",
-    eye: "#e879f9",
-    shirt: "#312e81",
-    shirtTrim: "#4f46e5",
-    pants: "#1e1b4b",
-    boots: "#0f172a",
-    hat: "#4338ca",
-  },
+export const BUILTIN_SKIN_PRESETS: Record<CompanionSkinPreset, BuiltinSkinMeta> = {
+  naifen: { url: naifenSkinUrl, armModel: "classic" },
+  steve: { url: steveSkinUrl, armModel: "classic" },
+  alex: { url: alexSkinUrl, armModel: "slim" },
 };
-
-export function buildProceduralSkin(preset: CompanionSkinPreset): HTMLCanvasElement {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const ctx = c.getContext("2d");
-  if (!ctx) return c;
-
-  const p = SKIN_PALETTES[preset];
-
-  const fillBoxUV = (
-    ox: number,
-    oy: number,
-    w: number,
-    h: number,
-    d: number,
-    color: string,
-    shade?: string,
-  ): void => {
-    ctx.fillStyle = color;
-    ctx.fillRect(ox + d, oy, w, d); // top
-    ctx.fillRect(ox + d + w, oy, w, d); // bottom
-    ctx.fillRect(ox, oy + d, d, h); // right
-    ctx.fillRect(ox + d, oy + d, w, h); // front
-    ctx.fillRect(ox + d + w, oy + d, d, h); // left
-    ctx.fillRect(ox + d * 2 + w, oy + d, w, h); // back
-    if (shade) {
-      ctx.fillStyle = shade;
-      ctx.fillRect(ox + d, oy + d + h - 2, w, 2);
-      ctx.fillRect(ox + d * 2 + w, oy + d + h - 2, w, 2);
-    }
-  };
-
-  // Head (8x8x8 at 0,0)
-  fillBoxUV(0, 0, 8, 8, 8, p.skin, p.skinDark);
-  // Hair cap on head
-  ctx.fillStyle = p.hair;
-  ctx.fillRect(8, 0, 8, 8); // top
-  ctx.fillRect(8, 8, 8, 2); // front bangs
-  ctx.fillRect(0, 8, 8, 4); // right side hair
-  ctx.fillRect(16, 8, 8, 4); // left side hair
-  ctx.fillRect(24, 8, 8, 6); // back hair
-  // Eyes & mouth on front face (8,8 -> 16,16)
-  ctx.fillStyle = "#ffffff";
-  ctx.fillRect(9, 11, 2, 2);
-  ctx.fillRect(13, 11, 2, 2);
-  ctx.fillStyle = p.eye;
-  ctx.fillRect(10, 11, 1, 2);
-  ctx.fillRect(13, 11, 1, 2);
-  ctx.fillStyle = p.skinDark;
-  ctx.fillRect(11, 14, 2, 1);
-
-  // Hat overlay headband (32,0)
-  ctx.fillStyle = p.hat;
-  ctx.fillRect(40, 8, 8, 2);
-  ctx.fillRect(32, 8, 8, 2);
-  ctx.fillRect(48, 8, 8, 2);
-  ctx.fillRect(56, 8, 8, 2);
-  ctx.fillStyle = "#facc15";
-  ctx.fillRect(43, 8, 2, 2);
-
-  // Torso (8x12x4 at 16,16)
-  fillBoxUV(16, 16, 8, 12, 4, p.shirt, p.shirtTrim);
-  ctx.fillStyle = p.shirtTrim;
-  ctx.fillRect(22, 20, 4, 3); // chest badge
-  ctx.fillStyle = "#facc15";
-  ctx.fillRect(23, 21, 2, 1);
-
-  // Right Arm (4x12x4 at 40,16) & Left Arm (4x12x4 at 32,48)
-  fillBoxUV(40, 16, 4, 12, 4, p.shirt, p.skin);
-  fillBoxUV(32, 48, 4, 12, 4, p.shirt, p.skin);
-  // Hands
-  ctx.fillStyle = p.skin;
-  ctx.fillRect(40, 28, 16, 4);
-  ctx.fillRect(32, 60, 16, 4);
-
-  // Right Leg (4x12x4 at 0,16) & Left Leg (4x12x4 at 16,48)
-  fillBoxUV(0, 16, 4, 12, 4, p.pants, p.boots);
-  fillBoxUV(16, 48, 4, 12, 4, p.pants, p.boots);
-  // Boots
-  ctx.fillStyle = p.boots;
-  ctx.fillRect(0, 29, 16, 3);
-  ctx.fillRect(16, 61, 16, 3);
-
-  return c;
-}
 
 export function sliceShadedFaceUV(
   srcCanvas: HTMLCanvasElement,
@@ -477,8 +357,8 @@ export async function parseUploadedSkinFile(file: File): Promise<SkinUploadResul
   }
 }
 
-export function loadSkinCanvasFromDataUrl(
-  dataUrl: string,
+export function loadSkinCanvasFromUrl(
+  url: string,
 ): Promise<{ canvas: HTMLCanvasElement; detectedModel: DetectedArmModel } | null> {
   return new Promise((resolve) => {
     const img = new Image();
@@ -487,7 +367,7 @@ export function loadSkinCanvasFromDataUrl(
       resolve(normalized);
     };
     img.onerror = () => resolve(null);
-    img.src = dataUrl;
+    img.src = url;
   });
 }
 

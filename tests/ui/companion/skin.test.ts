@@ -1,5 +1,9 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { CompanionSkinPresetSchema } from "../../../src/domain/schema.js";
 import {
+  BUILTIN_SKIN_PRESETS,
   detectSkinArmModelFromRgba,
   fixOpaqueSkinRgba,
   isPngSignature,
@@ -155,5 +159,32 @@ describe("companion opaque skin overlay cleanup", () => {
     expect(data[(52 * 64 + 52) * 4 + 3]).toBe(0); // left sleeve
     expect(data[(36 * 64 + 4) * 4 + 3]).toBe(0); // right pants
     expect(data[(52 * 64 + 4) * 4 + 3]).toBe(0); // left pants
+  });
+});
+
+describe("built-in companion skin presets", () => {
+  it("registers metadata and arm models for all schema presets", () => {
+    expect(Object.keys(BUILTIN_SKIN_PRESETS).sort()).toEqual(
+      [...CompanionSkinPresetSchema.options].sort(),
+    );
+    expect(BUILTIN_SKIN_PRESETS.naifen.armModel).toBe("classic");
+    expect(BUILTIN_SKIN_PRESETS.steve.armModel).toBe("classic");
+    expect(BUILTIN_SKIN_PRESETS.alex.armModel).toBe("slim");
+
+    for (const preset of CompanionSkinPresetSchema.options) {
+      expect(BUILTIN_SKIN_PRESETS[preset].url.length).toBeGreaterThan(0);
+    }
+  });
+
+  it("ships valid 64x64 PNG files for every built-in skin", () => {
+    for (const preset of CompanionSkinPresetSchema.options) {
+      const filePath = resolve(process.cwd(), "src/ui/companion/skins", `${preset}.png`);
+      const bytes = new Uint8Array(readFileSync(filePath));
+      expect(isPngSignature(bytes), `${preset}.png signature`).toBe(true);
+      expect(parsePngDimensions(bytes), `${preset}.png dimensions`).toEqual({
+        width: 64,
+        height: 64,
+      });
+    }
   });
 });

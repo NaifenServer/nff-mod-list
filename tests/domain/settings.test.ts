@@ -55,7 +55,7 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
 
   it("defaults companion settings and falls back on invalid enums", () => {
     expect(DEFAULT_USER_SETTINGS.companionEnabled).toBe(true);
-    expect(DEFAULT_USER_SETTINGS.companionSkinPreset).toBe("explorer");
+    expect(DEFAULT_USER_SETTINGS.companionSkinPreset).toBe("naifen");
     expect(DEFAULT_USER_SETTINGS.companionArmModel).toBe("auto");
     expect(DEFAULT_USER_SETTINGS.companionSize).toBe("medium");
     expect(DEFAULT_USER_SETTINGS.companionBehavior).toBe("active");
@@ -68,7 +68,7 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     const parsed = parseStoredUserSettings(
       JSON.stringify({
         companionEnabled: false,
-        companionSkinPreset: "redstone",
+        companionSkinPreset: "alex",
         companionArmModel: "slim",
         companionSize: "large",
         companionBehavior: "calm",
@@ -80,7 +80,7 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
       }),
     );
     expect(parsed.companionEnabled).toBe(false);
-    expect(parsed.companionSkinPreset).toBe("redstone");
+    expect(parsed.companionSkinPreset).toBe("alex");
     expect(parsed.companionArmModel).toBe("slim");
     expect(parsed.companionSize).toBe("large");
     expect(parsed.companionBehavior).toBe("calm");
@@ -91,6 +91,9 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     expect(parsed.companionShowShadow).toBe(false);
 
     expect(parseStoredUserSettings(JSON.stringify({ companionSkinPreset: "creeper" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+    expect(parseStoredUserSettings(JSON.stringify({ companionSkinPreset: "explorer" }))).toEqual(
       DEFAULT_USER_SETTINGS,
     );
     expect(parseStoredUserSettings(JSON.stringify({ companionArmModel: "wide" }))).toEqual(
