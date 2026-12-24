@@ -6,6 +6,7 @@ import {
   TABLE_COLUMN_LABEL_KEYS,
   tableColumnFeatures,
 } from "../../../../src/ui/views/table/columns.js";
+import { FIXTURE_EN_MODS, FIXTURE_ZH_CN_MODS } from "../../../fixtures/i18nCatalogs.js";
 
 function makeMod(overrides: Partial<ModItem> & { id: string; nameEn: string }): ModItem {
   return {
@@ -91,6 +92,36 @@ describe("Data Table View columns", () => {
     expect(zhTable.getRow("same")?.getValue("secondaryName")).toBeUndefined();
   });
 
+  it("uses locale file mod names ahead of catalog fallbacks", () => {
+    const fallbackEnName = "Just Enough Items";
+    const zhLocaleName = FIXTURE_ZH_CN_MODS.modNames.jei ?? "";
+    const mods: ModItem[] = [
+      makeMod({ id: "jei", modId: "jei", nameEn: fallbackEnName, nameZh: null }),
+    ];
+
+    const enTable = createTable({
+      features: tableColumnFeatures,
+      columns: createTableColumns(() => "en"),
+      data: mods,
+      getRowId: (row) => row.id,
+    });
+    expect(enTable.getRow("jei")?.getValue("name")).toBe(
+      FIXTURE_EN_MODS.modNames.jei ?? fallbackEnName,
+    );
+    expect(enTable.getRow("jei")?.getValue("secondaryName")).toBe(zhLocaleName);
+
+    const zhTable = createTable({
+      features: tableColumnFeatures,
+      columns: createTableColumns(() => "zh-CN"),
+      data: mods,
+      getRowId: (row) => row.id,
+    });
+    expect(zhTable.getRow("jei")?.getValue("name")).toBe(zhLocaleName);
+    expect(zhTable.getRow("jei")?.getValue("secondaryName")).toBe(
+      FIXTURE_EN_MODS.modNames.jei ?? fallbackEnName,
+    );
+  });
+
   it("keeps empty secondaryName rows last on both ascending and descending sort", () => {
     const mods: ModItem[] = [
       makeMod({ id: "missing", nameEn: "Missing", nameZh: null }),
@@ -112,21 +143,40 @@ describe("Data Table View columns", () => {
     const mods: ModItem[] = [
       makeMod({ id: "none", nameEn: "Zeta", categories: [] }),
       makeMod({ id: "util-b", nameEn: "Broom", categories: ["utility"] }),
+      makeMod({ id: "misc", nameEn: "Misc", categories: ["misc"] }),
       makeMod({ id: "tech", nameEn: "Engine", categories: ["technology"] }),
       makeMod({ id: "util-a", nameEn: "Apple", categories: ["utility"] }),
     ];
 
+    // en fixture labels start `en:` so they sort before the untranslated `misc`;
+    // zh-CN fixture labels start `zh-CN:` so `misc` sorts before them.
     expect(getSortedIds(mods, "en", [{ id: "categories", desc: false }])).toEqual([
+      "tech",
+      "util-a",
+      "util-b",
+      "misc",
+      "none",
+    ]);
+    expect(getSortedIds(mods, "en", [{ id: "categories", desc: true }])).toEqual([
+      "misc",
+      "util-b",
+      "util-a",
+      "tech",
+      "none",
+    ]);
+
+    expect(getSortedIds(mods, "zh-CN", [{ id: "categories", desc: false }])).toEqual([
+      "misc",
       "tech",
       "util-a",
       "util-b",
       "none",
     ]);
-
-    expect(getSortedIds(mods, "en", [{ id: "categories", desc: true }])).toEqual([
+    expect(getSortedIds(mods, "zh-CN", [{ id: "categories", desc: true }])).toEqual([
       "util-b",
       "util-a",
       "tech",
+      "misc",
       "none",
     ]);
   });

@@ -17,6 +17,7 @@
     groupEntriesByServer,
     isHybridServer,
   } from "../../domain/catalog.js";
+  import { getServerDisplayName } from "../../domain/localize.js";
   import { t } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import { Button } from "../shadcn/button/index.js";
@@ -199,7 +200,9 @@
             {:else}
               <ChevronDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
             {/if}
-            <h3 class="truncate text-sm font-semibold text-foreground">{group.server.name}</h3>
+            <h3 class="truncate text-sm font-semibold text-foreground">
+              {getServerDisplayName(group.server, store.locale)}
+            </h3>
             <span class="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
               <LoaderIcon name={group.server.loader} size="xs" />
               <span class="truncate">{group.server.loader} · MC {group.server.mcVersion}</span>

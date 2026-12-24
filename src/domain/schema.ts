@@ -59,6 +59,7 @@ export const ModItemSchema = z.object({
   sideDetail: z.string(),
   iconUrl: z.string().url().nullable(),
   description: z.string().nullable(),
+  translatedDescription: z.string().nullable().optional(),
   categories: z.array(z.string()),
   links: PlatformLinksSchema,
   searchFallbacks: SearchFallbacksSchema,
@@ -86,6 +87,435 @@ export const PublishedCatalogSchema = z.object({
 });
 
 export type PublishedCatalog = z.infer<typeof PublishedCatalogSchema>;
+
+export const UiLocaleCatalogSchema = z
+  .object({
+    app: z
+      .object({
+        title: z.string(),
+        loading: z.string(),
+        loadFailed: z.string(),
+        loadErrorFallback: z.string(),
+      })
+      .strict(),
+    sidebar: z
+      .object({
+        toggle: z.string(),
+        servers: z.string(),
+        side: z.string(),
+        clear: z.string(),
+        all: z.string(),
+        categories: z.string(),
+        modCategories: z.string(),
+        sideHelpLabel: z.string(),
+        sideHelpServer: z.string(),
+        sideHelpClient: z.string(),
+        sideHelpUnknown: z.string(),
+      })
+      .strict(),
+    settings: z
+      .object({
+        open: z.string(),
+        title: z.string(),
+        description: z.string(),
+        language: z.string(),
+        close: z.string(),
+        searchPlaceholder: z.string(),
+        searchEmpty: z.string(),
+        groupSettings: z.string(),
+        navGeneral: z.string(),
+        navAppearance: z.string(),
+        navDisplay: z.string(),
+        navShortcuts: z.string(),
+        subLanguage: z.string(),
+        subFeatures: z.string(),
+        subReset: z.string(),
+        subTheme: z.string(),
+        subView: z.string(),
+        subMotion: z.string(),
+        subNamingDesc: z.string(),
+        subRowElements: z.string(),
+        subPlatformLinks: z.string(),
+        subKeybindingsGlobal: z.string(),
+        subKeybindingsPalette: z.string(),
+        showSecondaryName: z.string(),
+        showMissingZhBadge: z.string(),
+        descriptionLines: z.string(),
+        descTwoLines: z.string(),
+        descOneLine: z.string(),
+        descHidden: z.string(),
+        translatedDesc: z.string(),
+        translatedDescHelp: z.string(),
+        translatedDescHoverHelp: z.string(),
+        translatedHover: z.string(),
+        translatedOff: z.string(),
+        translatedAlways: z.string(),
+        density: z.string(),
+        densityComfortable: z.string(),
+        densityCompact: z.string(),
+        showModIcons: z.string(),
+        showVersion: z.string(),
+        showSideBadges: z.string(),
+        showCategories: z.string(),
+        showFilenames: z.string(),
+        platformLinks: z.string(),
+        linksOnHover: z.string(),
+        linksAlways: z.string(),
+        linksHidden: z.string(),
+        showSearchFallbacks: z.string(),
+        showSearchFallbacksHelp: z.string(),
+        motionMode: z.string(),
+        motionSystem: z.string(),
+        motionReduce: z.string(),
+        motionStandard: z.string(),
+        shortcuts: z.string(),
+        showShortcuts: z.string(),
+        shortcutPalette: z.string(),
+        shortcutSearch: z.string(),
+        shortcutEsc: z.string(),
+        shortcutHintColon: z.string(),
+        shortcutTabFill: z.string(),
+        shortcutArrows: z.string(),
+        shortcutEnter: z.string(),
+        resetTitle: z.string(),
+        resetDesc: z.string(),
+        resetButton: z.string(),
+        comingSoon: z.string(),
+        preview: z.string(),
+        back: z.string(),
+        navCompanion: z.string(),
+        subCompanionGeneral: z.string(),
+        subCompanionSkin: z.string(),
+        subCompanionDisplay: z.string(),
+        subCompanionBehavior: z.string(),
+        subCompanionAnimations: z.string(),
+        companionEnabled: z.string(),
+        companionEnabledHelp: z.string(),
+        companionPreset: z.string(),
+        companionPresetNaifen: z.string(),
+        companionPresetSteve: z.string(),
+        companionPresetAlex: z.string(),
+        companionArms: z.string(),
+        companionArmsHelp: z.string(),
+        companionArmsAuto: z.string(),
+        companionArmsClassic: z.string(),
+        companionArmsSlim: z.string(),
+        companionDetectedClassic: z.string(),
+        companionDetectedSlim: z.string(),
+        companionSize: z.string(),
+        companionSizeSmall: z.string(),
+        companionSizeMedium: z.string(),
+        companionSizeLarge: z.string(),
+        companionSizeXlarge: z.string(),
+        companionShowEmotes: z.string(),
+        companionShowEmotesHelp: z.string(),
+        companionShowShadow: z.string(),
+        companionBehavior: z.string(),
+        companionBehaviorHelp: z.string(),
+        companionBehaviorActive: z.string(),
+        companionBehaviorCalm: z.string(),
+        companionBehaviorStill: z.string(),
+        companionDraggable: z.string(),
+        companionDraggableHelp: z.string(),
+        companionLookAtCursor: z.string(),
+        companionLookAtCursorHelp: z.string(),
+        companionScrollReact: z.string(),
+        companionScrollReactHelp: z.string(),
+        companionCustomSkin: z.string(),
+        companionCustomSkinHelp: z.string(),
+        companionUploadSkin: z.string(),
+        companionResetSkin: z.string(),
+        companionAnimPack: z.string(),
+        companionAnimPackHelp: z.string(),
+        companionUploadAnim: z.string(),
+        companionExportAnim: z.string(),
+        companionResetAnim: z.string(),
+      })
+      .strict(),
+    view: z
+      .object({
+        listLabel: z.string(),
+        listDesc: z.string(),
+        tableLabel: z.string(),
+        tableDesc: z.string(),
+        pixelLabel: z.string(),
+        pixelDesc: z.string(),
+      })
+      .strict(),
+    table: z
+      .object({
+        columnsButton: z.string(),
+        showColumnsTitle: z.string(),
+        showAllColumns: z.string(),
+        colIcon: z.string(),
+        colName: z.string(),
+        colSecondaryName: z.string(),
+        colVersion: z.string(),
+        colSide: z.string(),
+        colCategories: z.string(),
+        colFilename: z.string(),
+        colLinks: z.string(),
+        filterColumn: z.string(),
+        filterSideTitle: z.string(),
+        filterCategoryTitle: z.string(),
+        filterCategoryPlaceholder: z.string(),
+        filterMultiHint: z.string(),
+        clearSelected: z.string(),
+        noFilterMatches: z.string(),
+        expandCategories: z.string(),
+        collapseCategories: z.string(),
+        shownMods_one: z.string(),
+        shownMods_other: z.string(),
+        shownHybrid: z.string(),
+        hybridModsCount_one: z.string(),
+        hybridModsCount_other: z.string(),
+        hybridPluginsCount_one: z.string(),
+        hybridPluginsCount_other: z.string(),
+        noDescription: z.string(),
+        uncategorized: z.string(),
+        sheetTabsAriaLabel: z.string(),
+      })
+      .strict(),
+    language: z
+      .object({
+        en: z.string(),
+        zhCN: z.string(),
+      })
+      .strict(),
+    header: z
+      .object({
+        singleSummary_one: z.string(),
+        singleSummary_other: z.string(),
+        hybridSummary: z.string(),
+        modsCount_one: z.string(),
+        modsCount_other: z.string(),
+        pluginsCount_one: z.string(),
+        pluginsCount_other: z.string(),
+        lastSynced: z.string(),
+        portLabel: z.string(),
+        copyPortTooltip: z.string(),
+        copyPortAria: z.string(),
+        portCopiedTooltip: z.string(),
+      })
+      .strict(),
+    toolbar: z
+      .object({
+        searchLabel: z.string(),
+        searchLabelHybrid: z.string(),
+        searchPlaceholder: z.string(),
+        searchPlaceholderHybrid: z.string(),
+        clearSearch: z.string(),
+        modsJump: z.string(),
+        pluginsJump: z.string(),
+        showingCount: z.string(),
+        reset: z.string(),
+        sortName: z.string(),
+        sortSide: z.string(),
+        sortAscHint: z.string(),
+        sortDescHint: z.string(),
+      })
+      .strict(),
+    list: z
+      .object({
+        emptyMods: z.string(),
+        emptyHybrid: z.string(),
+        resetFilters: z.string(),
+        modsSection: z.string(),
+        pluginsSection: z.string(),
+        serverOnlyNote: z.string(),
+      })
+      .strict(),
+    palette: z
+      .object({
+        title: z.string(),
+        description: z.string(),
+        inputPlaceholder: z.string(),
+        empty: z.string(),
+        booleanHint: z.string(),
+        actions: z.string(),
+        sorts: z.string(),
+        filters: z.string(),
+        facetServer: z.string(),
+        facetCategory: z.string(),
+        sortAsc: z.string(),
+        sortDesc: z.string(),
+        sortCurrent: z.string(),
+        sortBy: z.string(),
+        sortDirection: z.string(),
+        cycleTheme: z.string(),
+        allMods: z.string(),
+        allPlugins: z.string(),
+        searchSuffix: z.string(),
+        applyQuery: z.string(),
+        query: z.string(),
+        matchesHeading: z.string(),
+        crossServerMatchesHeading: z.string(),
+        modsHeading: z.string(),
+        hintNavigate: z.string(),
+        hintFill: z.string(),
+        hintRun: z.string(),
+        hintOpen: z.string(),
+        hintSort: z.string(),
+        hintFilter: z.string(),
+        hintOpenLink: z.string(),
+        hintApply: z.string(),
+        hintBack: z.string(),
+        hintExit: z.string(),
+      })
+      .strict(),
+    filterView: z
+      .object({
+        title: z.string(),
+        clear: z.string(),
+        noQuery: z.string(),
+        searchPlaceholder: z.string(),
+        openServer: z.string(),
+        collapseAll: z.string(),
+        expandAll: z.string(),
+        emptyTitle: z.string(),
+        emptyHint: z.string(),
+        editQuery: z.string(),
+        exportHeader_one: z.string(),
+        exportHeader_other: z.string(),
+        exportColServer: z.string(),
+      })
+      .strict(),
+    mod: z
+      .object({
+        missingZhBadge: z.string(),
+      })
+      .strict(),
+    platform: z
+      .object({
+        mcmod: z.string(),
+        openTooltip: z.string(),
+        searchTooltip: z.string(),
+      })
+      .strict(),
+    export: z
+      .object({
+        textButton: z.string(),
+        markdownButton: z.string(),
+        textHeaderMods_one: z.string(),
+        textHeaderMods_other: z.string(),
+        textHeaderHybrid_one: z.string(),
+        textHeaderHybrid_other: z.string(),
+        kindMod: z.string(),
+        kindPlugin: z.string(),
+        mdColKind: z.string(),
+        mdColName: z.string(),
+        mdColModName: z.string(),
+        mdColVersion: z.string(),
+        mdColSide: z.string(),
+        mdColDescription: z.string(),
+        mdColLinks: z.string(),
+        localOnly: z.string(),
+      })
+      .strict(),
+    toast: z
+      .object({
+        portCopied: z.string(),
+        clipboardUnavailable: z.string(),
+        exported_one: z.string(),
+        exported_other: z.string(),
+        exportedMods_one: z.string(),
+        exportedMods_other: z.string(),
+        dismiss: z.string(),
+      })
+      .strict(),
+    theme: z
+      .object({
+        auto: z.string(),
+        light: z.string(),
+        dark: z.string(),
+      })
+      .strict(),
+    side: z
+      .object({
+        server: z.string(),
+        client: z.string(),
+        unknown: z.string(),
+      })
+      .strict(),
+    sideRequirement: z
+      .object({
+        both_required: z.string(),
+        server_only: z.string(),
+        client_optional: z.string(),
+        client_only: z.string(),
+        unknown: z.string(),
+      })
+      .strict(),
+    sideDetail: z
+      .object({
+        manualOverride: z.string(),
+        jarMetadata: z.string(),
+        pluginServerOnly: z.string(),
+        pluginLoaderServerOnly: z.string(),
+      })
+      .strict(),
+    category: z
+      .object({
+        technology: z.string(),
+        utility: z.string(),
+        library: z.string(),
+        mobs: z.string(),
+        optimization: z.string(),
+        storage: z.string(),
+        magic: z.string(),
+        adventure: z.string(),
+        worldgen: z.string(),
+        decoration: z.string(),
+        food: z.string(),
+        equipment: z.string(),
+        management: z.string(),
+        social: z.string(),
+        "game-mechanics": z.string(),
+        cursed: z.string(),
+        economy: z.string(),
+        minigame: z.string(),
+        transportation: z.string(),
+        addons: z.string(),
+      })
+      .strict(),
+    companion: z
+      .object({
+        ariaLabel: z.string(),
+        hide: z.string(),
+        emoteGreet: z.string(),
+        emoteShush: z.string(),
+        skinApplied: z.string(),
+        skinSaveFailed: z.string(),
+        skinReset: z.string(),
+        skinErrorNotPng: z.string(),
+        skinErrorTooLarge: z.string(),
+        skinErrorDimensions: z.string(),
+        skinErrorDecode: z.string(),
+        animLoaded_one: z.string(),
+        animLoaded_other: z.string(),
+        animExported: z.string(),
+        animReset: z.string(),
+        animErrorInvalid: z.string(),
+        animErrorParse: z.string(),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type UiLocaleCatalog = z.infer<typeof UiLocaleCatalogSchema>;
+
+export const ServerLocaleCatalogSchema = z.object({
+  servers: z.record(z.string(), z.string()),
+});
+
+export type ServerLocaleCatalog = z.infer<typeof ServerLocaleCatalogSchema>;
+
+export const ModLocaleCatalogSchema = z.object({
+  modNames: z.record(z.string(), z.string()),
+  modDescriptions: z.record(z.string(), z.string()),
+});
+
+export type ModLocaleCatalog = z.infer<typeof ModLocaleCatalogSchema>;
 
 export const RawJarMetaSchema = z.object({
   loaderHint: z
@@ -115,15 +545,33 @@ export const RawInventoryRequestSchema = z.object({
   serverId: z.string().min(1),
   inventoryHash: z.string().min(16),
   scannedAt: z.string(),
+  translationVersion: z.number().int().optional(),
   mods: z.array(RawModFileSchema),
   enrichmentIncomplete: z.boolean().optional(),
 });
 
 export type RawInventoryRequest = z.infer<typeof RawInventoryRequestSchema>;
 
+export const McimModrinthTranslationSchema = z.object({
+  project_id: z.string().min(1),
+  translated: z.string().trim().min(1),
+  original: z.string().trim().min(1),
+  translated_at: z.string().min(1),
+});
+
+export type McimModrinthTranslation = z.infer<typeof McimModrinthTranslationSchema>;
+
+export const McimCurseForgeTranslationSchema = z.object({
+  modid: z.number().int(),
+  translated: z.string().trim().min(1),
+  original: z.string().trim().min(1),
+  translated_at: z.string().min(1),
+});
+
+export type McimCurseForgeTranslation = z.infer<typeof McimCurseForgeTranslationSchema>;
+
 const ServerConfigFieldsSchema = z.object({
   id: z.string().min(1),
-  name: z.string().min(1),
   loader: z.string().min(1).optional(),
   mcVersion: z.string().min(1),
   port: z.number().int().nullable(),
@@ -154,9 +602,6 @@ export const ServersConfigSchema = z.object({
 export type ServersConfig = z.infer<typeof ServersConfigSchema>;
 
 export const ModOverrideSchema = z.object({
-  nameZh: z.string().nullable().optional(),
-  nameEn: z.string().optional(),
-  description: z.string().nullable().optional(),
   iconUrl: z.string().url().nullable().optional(),
   categories: z.array(z.string()).optional(),
   side: SideRequirementSchema.optional(),
@@ -176,6 +621,14 @@ export const OverridesConfigSchema = z.object({
 });
 
 export type OverridesConfig = z.infer<typeof OverridesConfigSchema>;
+
+export const CachedTranslationSchema = z.object({
+  original: z.string(),
+  translated: z.string(),
+  translatedAt: z.string(),
+});
+
+export type CachedTranslation = z.infer<typeof CachedTranslationSchema>;
 
 export const CachedModRecordSchema = z.object({
   sha512: z.string(),
@@ -207,6 +660,8 @@ export const CachedModRecordSchema = z.object({
     .nullable()
     .default(null),
   cfChecked: z.boolean().optional().default(false),
+  translation: CachedTranslationSchema.nullable().optional().default(null),
+  translationChecked: z.boolean().optional().default(false),
   incomplete: z.boolean().optional().default(false),
   cachedAt: z.string(),
 });
@@ -276,12 +731,16 @@ export type CompanionSize = z.infer<typeof CompanionSizeSchema>;
 export const CompanionBehaviorSchema = z.enum(["active", "calm", "still"]);
 export type CompanionBehavior = z.infer<typeof CompanionBehaviorSchema>;
 
+export const TranslatedDescModeSchema = z.enum(["off", "hover", "always"]);
+export type TranslatedDescMode = z.infer<typeof TranslatedDescModeSchema>;
+
 export const UserSettingsSchema = z.object({
   keyboardShortcuts: z.boolean().default(true),
   motionMode: MotionModeSchema.default("system"),
   showSecondaryName: z.boolean().default(true),
   showMissingZhBadge: z.boolean().default(false),
   descriptionLines: DescriptionLinesSchema.default("2-lines"),
+  translatedDesc: TranslatedDescModeSchema.default("always"),
   listDensity: ListDensitySchema.default("comfortable"),
   showModIcons: z.boolean().default(true),
   showVersion: z.boolean().default(true),

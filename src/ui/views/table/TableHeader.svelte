@@ -4,6 +4,7 @@
   import type { Column } from "@tanstack/svelte-table";
   import { onDestroy, tick } from "svelte";
   import { getServerLoaders } from "../../../domain/catalog.js";
+  import { getServerDisplayName } from "../../../domain/localize.js";
   import type { Locale, ModItem, ServerCatalog } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
   import LoaderIcon from "../../components/LoaderIcon.svelte";
@@ -151,7 +152,7 @@
       <span class="h-4 w-px shrink-0 bg-border"></span>
       <div class="flex min-w-0 items-center gap-1.5">
         <h1 class="truncate text-xs font-semibold text-foreground">
-          {server.name}
+          {getServerDisplayName(server, locale)}
         </h1>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary" class="hidden sm:inline-flex">

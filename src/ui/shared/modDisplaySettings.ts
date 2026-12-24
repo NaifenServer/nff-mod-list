@@ -14,6 +14,7 @@ export type ModDisplaySettings = Pick<
   | "showFilenames"
   | "platformLinksVisibility"
   | "showSearchFallbacks"
+  | "translatedDesc"
 >;
 
 export const DEFAULT_MOD_DISPLAY_SETTINGS: ModDisplaySettings = DEFAULT_USER_SETTINGS;

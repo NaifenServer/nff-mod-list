@@ -5,10 +5,22 @@ import {
   translateCategory,
   translateSideRequirement,
 } from "../i18n/index.js";
-import { matchesModQuery, parseQueryPlan } from "./query.js";
+import {
+  getModDisplayNames,
+  getModLocalizedDescription,
+  getModLocalizedName,
+  getServerDisplayName,
+} from "./localize.js";
+import {
+  getModSearchCandidates,
+  getServerSearchCandidates,
+  matchesModQuery,
+  parseQueryPlan,
+} from "./query.js";
 import {
   CATEGORY_SLUG_TO_KEY,
   type CachedModRecord,
+  type CachedTranslation,
   type CommunityIndexEntry,
   type EntryKind,
   type Locale,
@@ -42,22 +54,6 @@ export function getCollator(locale: Locale = DEFAULT_LOCALE): Intl.Collator {
     collators.set(locale, collator);
   }
   return collator;
-}
-
-export function getModDisplayNames(
-  mod: Pick<ModItem, "nameEn" | "nameZh">,
-  locale: Locale = DEFAULT_LOCALE,
-): { primary: string; secondary: string | null } {
-  if (locale === "zh-CN") {
-    return {
-      primary: mod.nameZh ?? mod.nameEn,
-      secondary: mod.nameZh && mod.nameZh !== mod.nameEn ? mod.nameEn : null,
-    };
-  }
-  return {
-    primary: mod.nameEn,
-    secondary: mod.nameZh && mod.nameZh !== mod.nameEn ? mod.nameZh : null,
-  };
 }
 
 /** Strip // and /* *\/ JSONC comments while preserving string literals such as https:// URLs. */
@@ -263,7 +259,6 @@ export function discoverServerConfigs(
     if (sources.length === 0) continue;
     servers.push({
       id,
-      name: id,
       mcVersion: "Unknown",
       port: null,
       hidden: false,
@@ -301,7 +296,6 @@ export function applyServerConfigOverrides(
 
     merged.push({
       id: override.id,
-      name: override.name ?? base?.name ?? override.id,
       mcVersion: override.mcVersion ?? base?.mcVersion ?? "Unknown",
       port: override.port !== undefined ? override.port : (base?.port ?? null),
       hidden: override.hidden !== undefined ? override.hidden : (base?.hidden ?? false),
@@ -351,6 +345,16 @@ export function buildSearchFallbacks(
     curseforge: `https://www.curseforge.com/minecraft/search?search=${qEn}`,
     mcmod: `https://search.mcmod.cn/s?key=${qZh}`,
   };
+}
+
+export function getModSearchFallbacks(
+  mod: Pick<ModItem, "modId" | "nameEn" | "nameZh" | "kind">,
+): SearchFallbacks {
+  return buildSearchFallbacks(
+    getModLocalizedName(mod, "en"),
+    getModLocalizedName(mod, "zh-CN"),
+    mod.kind,
+  );
 }
 
 /** Deterministic 16-bucket FNV-1a hex shard for `index/zh-mcmod/<bucket>.json`. */
@@ -477,24 +481,43 @@ export function computeAvailableCategories(
 }
 
 function formatModTitle(mod: ModItem, locale: Locale): string {
-  if (locale === "zh-CN") {
-    return mod.nameZh ? `${mod.nameZh}(${mod.nameEn})` : mod.nameEn;
-  }
-  return mod.nameZh && mod.nameZh !== mod.nameEn ? `${mod.nameEn} (${mod.nameZh})` : mod.nameEn;
+  const names = getModDisplayNames(mod, locale);
+  if (!names.secondary) return names.primary;
+  return locale === "zh-CN"
+    ? `${names.primary}(${names.secondary})`
+    : `${names.primary} (${names.secondary})`;
+}
+
+export interface ExportOptions {
+  includeMachineTranslation?: boolean;
+}
+
+function formatExportDescription(
+  mod: ModItem,
+  locale: Locale,
+  markdown = false,
+  options?: ExportOptions,
+): string {
+  const description = (getModLocalizedDescription(mod, locale, options) ?? "")
+    .replace(/\s+/g, " ")
+    .trim();
+  return markdown ? description.replace(/\|/g, "\\|") : description;
 }
 
 export function formatExportText(
   server: ServerCatalog,
   mods: readonly ModItem[],
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const hybrid = isHybridServer(server);
+  const serverName = getServerDisplayName(server, locale);
   const header = tp(
     locale,
     hybrid ? "export.textHeaderHybrid" : "export.textHeaderMods",
     mods.length,
     {
-      serverName: server.name,
+      serverName,
       loader: server.loader,
       mcVersion: server.mcVersion,
     },
@@ -503,7 +526,8 @@ export function formatExportText(
     const kindPrefix = hybrid
       ? `[${t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `
       : "";
-    return `${idx + 1}. ${kindPrefix}${formatModTitle(m, locale)} — v${m.version} [${translateSideRequirement(m.side, locale)}]`;
+    const description = formatExportDescription(m, locale, false, options);
+    return `${idx + 1}. ${kindPrefix}${formatModTitle(m, locale)} — v${m.version} [${translateSideRequirement(m.side, locale)}]${description ? ` — ${description}` : ""}`;
   });
   return `${header}\n${lines.join("\n")}\n`;
 }
@@ -512,14 +536,17 @@ export function formatExportMarkdown(
   server: ServerCatalog,
   mods: readonly ModItem[],
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const hybrid = isHybridServer(server);
+  const serverName = getServerDisplayName(server, locale);
   const colVersion = t(locale, "export.mdColVersion");
   const colSide = t(locale, "export.mdColSide");
+  const colDescription = t(locale, "export.mdColDescription");
   const colLinks = t(locale, "export.mdColLinks");
   const header = hybrid
-    ? `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| ${t(locale, "export.mdColKind")} | ${t(locale, "export.mdColName")} | ${colVersion} | ${colSide} | ${colLinks} |\n| --- | --- | --- | --- | --- |`
-    : `# ${server.name}(${server.loader} ${server.mcVersion})\n\n| ${t(locale, "export.mdColModName")} | ${colVersion} | ${colSide} | ${colLinks} |\n| --- | --- | --- | --- |`;
+    ? `# ${serverName}(${server.loader} ${server.mcVersion})\n\n| ${t(locale, "export.mdColKind")} | ${t(locale, "export.mdColName")} | ${colVersion} | ${colSide} | ${colDescription} | ${colLinks} |\n| --- | --- | --- | --- | --- | --- |`
+    : `# ${serverName}(${server.loader} ${server.mcVersion})\n\n| ${t(locale, "export.mdColModName")} | ${colVersion} | ${colSide} | ${colDescription} | ${colLinks} |\n| --- | --- | --- | --- | --- |`;
   const mcmodLabel = t(locale, "platform.mcmod");
   const localOnly = t(locale, "export.localOnly");
   const lines = mods.map((m) => {
@@ -531,13 +558,29 @@ export function formatExportMarkdown(
       .filter(Boolean)
       .join(" / ");
     const sideLabel = translateSideRequirement(m.side, locale);
+    const description = formatExportDescription(m, locale, true, options);
     if (hybrid) {
       const kindLabel = t(locale, m.kind === "plugin" ? "export.kindPlugin" : "export.kindMod");
-      return `| ${kindLabel} | ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${links || localOnly} |`;
+      return `| ${kindLabel} | ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${description} | ${links || localOnly} |`;
     }
-    return `| ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${links || localOnly} |`;
+    return `| ${formatModTitle(m, locale)} | \`${m.version}\` | ${sideLabel} | ${description} | ${links || localOnly} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;
+}
+
+export function normalizeDescription(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+export function isValidatedTranslation(
+  translation: CachedTranslation | null | undefined,
+  currentDescription: string,
+): translation is CachedTranslation {
+  if (!translation) return false;
+  return (
+    normalizeDescription(translation.original) === normalizeDescription(currentDescription) &&
+    normalizeDescription(translation.translated).length > 0
+  );
 }
 
 export interface SourceInventoryInput {
@@ -583,17 +626,13 @@ export function mergeServerCatalog(input: {
           : undefined);
 
       const nameEn = (
-        override?.nameEn ??
         cached?.modrinth?.title ??
         cached?.curseforge?.name ??
         raw.jarMeta?.displayName ??
         modId
       ).trim();
 
-      const nameZh =
-        override?.nameZh !== undefined
-          ? override.nameZh
-          : (indexHit?.nameZh ?? parseBracketChinesePrefix(raw.filename) ?? null);
+      const nameZh = indexHit?.nameZh ?? parseBracketChinesePrefix(raw.filename) ?? null;
 
       const version = (raw.jarMeta?.version ?? cached?.modrinth?.versionNumber ?? "unknown").trim();
 
@@ -615,13 +654,16 @@ export function mergeServerCatalog(input: {
         : [...new Set(rawCategories.map((c) => CATEGORY_SLUG_TO_KEY[c.toLowerCase()] ?? c))];
 
       const rawDescription =
-        override?.description !== undefined
-          ? override.description
-          : (cached?.modrinth?.description ??
-            cached?.curseforge?.summary ??
-            raw.jarMeta?.description ??
-            null);
-      const description = rawDescription ? rawDescription.replace(/\s+/g, " ").trim() : null;
+        cached?.modrinth?.description ??
+        cached?.curseforge?.summary ??
+        raw.jarMeta?.description ??
+        null;
+      const description = rawDescription ? normalizeDescription(rawDescription) : null;
+      const cachedTranslation = cached?.translation;
+      const translatedDescription =
+        description && isValidatedTranslation(cachedTranslation, description)
+          ? normalizeDescription(cachedTranslation.translated)
+          : null;
 
       const mrUrl =
         override?.links?.modrinth !== undefined
@@ -669,6 +711,7 @@ export function mergeServerCatalog(input: {
         sideDetail: detail,
         iconUrl,
         description: description || null,
+        translatedDescription,
         categories,
         links: {
           modrinth: mrUrl,
@@ -698,7 +741,7 @@ export function mergeServerCatalog(input: {
 
   return {
     id: input.serverConfig.id,
-    name: input.serverConfig.name,
+    name: input.serverConfig.id,
     loader: [...new Set(loaders.map((l) => l.name))].join(" + "),
     loaders,
     mcVersion: input.serverConfig.mcVersion,
@@ -725,7 +768,7 @@ export function getBestModLink(
   if (mod.links.mcmod) {
     return { label: t(locale, "platform.mcmod"), url: mod.links.mcmod, direct: true };
   }
-  return { label: "Modrinth", url: mod.searchFallbacks.modrinth, direct: false };
+  return { label: "Modrinth", url: getModSearchFallbacks(mod).modrinth, direct: false };
 }
 
 export interface CrossServerModEntry {
@@ -792,16 +835,8 @@ export function filterCrossServerEntries(
       return true;
     }
     const haystack = [
-      mod.nameZh ?? "",
-      mod.nameEn,
-      mod.modId,
-      mod.filename,
-      mod.description ?? "",
-      server.name,
-      server.id,
-      server.loader,
-      server.mcVersion,
-      ...mod.categories.flatMap((c) => [c, normalizeCategoryKey(c), translateCategory(c, locale)]),
+      ...getModSearchCandidates(mod, locale),
+      ...getServerSearchCandidates(server, locale),
     ]
       .join(" ")
       .toLowerCase();
@@ -822,7 +857,12 @@ export function sortCrossServerEntries(
   return [...entries].sort((a, b) => {
     const modDiff = compareMods(a.mod, b.mod, sortBy, dir, collator, locale);
     if (modDiff !== 0) return modDiff;
-    return collator.compare(a.server.name, b.server.name) * dir;
+    return (
+      collator.compare(
+        getServerDisplayName(a.server, locale),
+        getServerDisplayName(b.server, locale),
+      ) * dir
+    );
   });
 }
 
@@ -860,12 +900,14 @@ export function formatCrossServerExportText(
   entries: readonly CrossServerModEntry[],
   paletteQuery: string,
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
   const header = paletteQuery.trim() ? `${baseHeader} [${paletteQuery.trim()}]` : baseHeader;
   const lines = entries.map(({ server, mod }, idx) => {
     const kindPrefix = `[${t(locale, mod.kind === "plugin" ? "export.kindPlugin" : "export.kindMod")}] `;
-    return `${idx + 1}. [${server.name}] ${kindPrefix}${formatModTitle(mod, locale)} — v${mod.version} [${translateSideRequirement(mod.side, locale)}]`;
+    const description = formatExportDescription(mod, locale, false, options);
+    return `${idx + 1}. [${getServerDisplayName(server, locale)}] ${kindPrefix}${formatModTitle(mod, locale)} — v${mod.version} [${translateSideRequirement(mod.side, locale)}]${description ? ` — ${description}` : ""}`;
   });
   return `${header}\n${lines.join("\n")}\n`;
 }
@@ -874,6 +916,7 @@ export function formatCrossServerExportMarkdown(
   entries: readonly CrossServerModEntry[],
   paletteQuery: string,
   locale: Locale = DEFAULT_LOCALE,
+  options?: ExportOptions,
 ): string {
   const baseHeader = tp(locale, "filterView.exportHeader", entries.length);
   const colServer = t(locale, "filterView.exportColServer");
@@ -881,9 +924,10 @@ export function formatCrossServerExportMarkdown(
   const colName = t(locale, "export.mdColName");
   const colVersion = t(locale, "export.mdColVersion");
   const colSide = t(locale, "export.mdColSide");
+  const colDescription = t(locale, "export.mdColDescription");
   const colLinks = t(locale, "export.mdColLinks");
   const queryLine = paletteQuery.trim() ? `\n\n> \`${paletteQuery.trim()}\`` : "";
-  const header = `# ${baseHeader}${queryLine}\n\n| ${colServer} | ${colKind} | ${colName} | ${colVersion} | ${colSide} | ${colLinks} |\n| --- | --- | --- | --- | --- | --- |`;
+  const header = `# ${baseHeader}${queryLine}\n\n| ${colServer} | ${colKind} | ${colName} | ${colVersion} | ${colSide} | ${colDescription} | ${colLinks} |\n| --- | --- | --- | --- | --- | --- | --- |`;
   const mcmodLabel = t(locale, "platform.mcmod");
   const localOnly = t(locale, "export.localOnly");
   const lines = entries.map(({ server, mod }) => {
@@ -895,7 +939,8 @@ export function formatCrossServerExportMarkdown(
     ]
       .filter(Boolean)
       .join(" / ");
-    return `| ${server.name} | ${kindLabel} | ${formatModTitle(mod, locale)} | \`${mod.version}\` | ${translateSideRequirement(mod.side, locale)} | ${links || localOnly} |`;
+    const description = formatExportDescription(mod, locale, true, options);
+    return `| ${getServerDisplayName(server, locale)} | ${kindLabel} | ${formatModTitle(mod, locale)} | \`${mod.version}\` | ${translateSideRequirement(mod.side, locale)} | ${description} | ${links || localOnly} |`;
   });
   return `${header}\n${lines.join("\n")}\n`;
 }

@@ -1,4 +1,9 @@
-import type { PublishedCatalog } from "../../domain/schema.js";
+import {
+  getModLocalizedDescription,
+  getModLocalizedName,
+  getServerDisplayName,
+} from "../../domain/localize.js";
+import { type PublishedCatalog, SUPPORTED_LOCALES } from "../../domain/schema.js";
 
 export const FONTS_READY_CLASS = "fonts-ready";
 
@@ -60,6 +65,9 @@ export function collectLatinFontSample(catalog: PublishedCatalog | null): string
   const chars = new Set<string>(["A", "a", "0"]);
   for (const server of catalog?.servers ?? []) {
     addNonCjkChars(chars, server.name);
+    for (const locale of SUPPORTED_LOCALES) {
+      addNonCjkChars(chars, getServerDisplayName(server, locale));
+    }
     addNonCjkChars(chars, server.loader);
     addNonCjkChars(chars, server.mcVersion);
     for (const loader of server.loaders ?? []) {
@@ -68,8 +76,13 @@ export function collectLatinFontSample(catalog: PublishedCatalog | null): string
     for (const mod of server.mods) {
       addNonCjkChars(chars, mod.nameZh);
       addNonCjkChars(chars, mod.nameEn);
+      for (const locale of SUPPORTED_LOCALES) {
+        addNonCjkChars(chars, getModLocalizedName(mod, locale));
+        addNonCjkChars(chars, getModLocalizedDescription(mod, locale));
+      }
       addNonCjkChars(chars, mod.version);
       addNonCjkChars(chars, mod.description);
+      addNonCjkChars(chars, mod.translatedDescription);
       addNonCjkChars(chars, mod.filename);
       for (const category of mod.categories) {
         addNonCjkChars(chars, category);

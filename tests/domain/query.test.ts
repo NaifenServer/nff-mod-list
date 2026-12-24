@@ -14,6 +14,13 @@ import {
   resolveSortField,
 } from "../../src/domain/query.js";
 import type { ModItem, ServerCatalog } from "../../src/domain/schema.js";
+import {
+  FIXTURE_EN_SERVERS,
+  FIXTURE_ZH_CN_MODS,
+  FIXTURE_ZH_CN_SERVERS,
+} from "../fixtures/i18nCatalogs.js";
+
+const plainFixtureText = (value: string): string => value.slice(value.indexOf(":") + 1);
 
 function makeMod(overrides: Partial<ModItem> & { id: string; nameEn: string }): ModItem {
   const { id, nameEn, ...rest } = overrides;
@@ -54,7 +61,7 @@ const sampleMods: ModItem[] = [
   }),
   makeMod({
     id: "jei",
-    nameZh: "JEI物品管理器",
+    nameZh: "旧JEI名",
     nameEn: "Just Enough Items",
     side: "client_optional",
     categories: ["实用工具"],
@@ -80,7 +87,7 @@ const sampleMods: ModItem[] = [
 const sampleServers: ServerCatalog[] = [
   {
     id: "isg",
-    name: "ISG 1.3",
+    name: "Fallback ISG",
     loader: "Forge + Paper",
     mcVersion: "1.16.5",
     port: null,
@@ -192,7 +199,7 @@ describe("structured search query parsing and matching", () => {
   });
 
   it("extracts target server from Server:<name> without treating Server:服务端 as a server switch", () => {
-    const serverAst = parseSearchQuery('Server:"ISG 1.3" AND Category:冒险');
+    const serverAst = parseSearchQuery('Server:"Fallback ISG" AND Category:冒险');
     expect(serverAst).not.toBeNull();
     if (serverAst) {
       expect(extractServerTargetsFromQuery(serverAst, sampleServers).map((s) => s.id)).toEqual([
@@ -208,19 +215,19 @@ describe("structured search query parsing and matching", () => {
   });
 
   it("excludes negated Server clauses and preserves union targets in extractServerTargetsFromQuery", () => {
-    const negatedOnly = parseSearchQuery('NOT Server:"ISG 1.3"');
+    const negatedOnly = parseSearchQuery('NOT Server:"Fallback ISG"');
     expect(negatedOnly).not.toBeNull();
     if (negatedOnly) {
       expect(extractServerTargetsFromQuery(negatedOnly, sampleServers)).toEqual([]);
     }
 
-    const mixed = parseSearchQuery('Server:"ISG 1.3" AND NOT Server:NCraft');
+    const mixed = parseSearchQuery('Server:"Fallback ISG" AND NOT Server:NCraft');
     expect(mixed).not.toBeNull();
     if (mixed) {
       expect(extractServerTargetsFromQuery(mixed, sampleServers).map((s) => s.id)).toEqual(["isg"]);
     }
 
-    const union = parseSearchQuery('Server:"ISG 1.3" OR Server:NCraft');
+    const union = parseSearchQuery('Server:"Fallback ISG" OR Server:NCraft');
     expect(union).not.toBeNull();
     if (union) {
       expect(extractServerTargetsFromQuery(union, sampleServers).map((s) => s.id)).toEqual([
@@ -453,7 +460,7 @@ describe("query-driven sorting", () => {
   });
 
   it("extracts one or multiple Server targets from a query AST", () => {
-    const multi = parseSearchQuery('Filters:(Server:"ISG 1.3" OR Server:NCraft)');
+    const multi = parseSearchQuery('Filters:(Server:"Fallback ISG" OR Server:NCraft)');
     expect(multi).not.toBeNull();
     if (multi) {
       expect(extractServerTargetsFromQuery(multi, sampleServers).map((s) => s.id)).toEqual([
@@ -474,6 +481,138 @@ describe("query-driven sorting", () => {
     expect(none).not.toBeNull();
     if (none) {
       expect(extractServerTargetsFromQuery(none, sampleServers)).toEqual([]);
+    }
+  });
+
+  it("matches localized mod names/descriptions and localized server names", () => {
+    const torchmaster = makeMod({
+      id: "torchmaster",
+      modId: "torchmaster",
+      nameZh: "旧译名",
+      nameEn: "Torch Master",
+      description: "legacy description",
+    });
+    const zhNameAst = parseSearchQuery(plainFixtureText(FIXTURE_ZH_CN_MODS.modNames.torchmaster));
+    const zhDescriptionAst = parseSearchQuery(
+      plainFixtureText(FIXTURE_ZH_CN_MODS.modDescriptions.torchmaster),
+    );
+    expect(zhNameAst).not.toBeNull();
+    expect(zhDescriptionAst).not.toBeNull();
+    if (zhNameAst && zhDescriptionAst) {
+      expect(matchesModQuery(torchmaster, zhNameAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(torchmaster, zhDescriptionAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(torchmaster, zhDescriptionAst, { locale: "en" })).toBe(false);
+    }
+
+    const localizedServer: ServerCatalog = {
+      id: "ISG1.3",
+      name: "Fallback ISG",
+      loader: "Forge",
+      mcVersion: "1.16.5",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [torchmaster],
+    };
+    const serverAst = parseSearchQuery(`Server:"${FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"]}"`);
+    expect(serverAst).not.toBeNull();
+    if (serverAst) {
+      expect(
+        matchesModQuery(torchmaster, serverAst, { server: localizedServer, locale: "zh-CN" }),
+      ).toBe(true);
+      expect(
+        extractServerTargetsFromQuery(serverAst, [localizedServer], "zh-CN").map((s) => s.id),
+      ).toEqual(["ISG1.3"]);
+    }
+  });
+
+  it("does not match stale raw mod or server names when locale catalogs resolve them", () => {
+    const jei = makeMod({
+      id: "jei",
+      modId: "jei",
+      nameZh: "旧JEI名",
+      nameEn: "Just Enough Items",
+    });
+    const jeiZhName = FIXTURE_ZH_CN_MODS.modNames.jei;
+    const queries = {
+      staleName: parseSearchQuery("旧JEI名"),
+      resolvedZhName: parseSearchQuery(plainFixtureText(jeiZhName)),
+      resolvedSecondaryName: parseSearchQuery("Just Enough Items"),
+      staleModFacet: parseSearchQuery("Mod:旧JEI名"),
+      resolvedModFacet: parseSearchQuery(`Mod:"${jeiZhName}"`),
+    };
+    for (const ast of Object.values(queries)) expect(ast).not.toBeNull();
+    if (
+      queries.staleName &&
+      queries.resolvedZhName &&
+      queries.resolvedSecondaryName &&
+      queries.staleModFacet &&
+      queries.resolvedModFacet
+    ) {
+      expect(matchesModQuery(jei, queries.staleName, { locale: "zh-CN" })).toBe(false);
+      expect(matchesModQuery(jei, queries.resolvedZhName, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(jei, queries.resolvedSecondaryName, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(jei, queries.staleModFacet, { locale: "zh-CN" })).toBe(false);
+      expect(matchesModQuery(jei, queries.resolvedModFacet, { locale: "zh-CN" })).toBe(true);
+    }
+
+    const rlcServer: ServerCatalog = {
+      id: "RLC",
+      name: "Raw RLC",
+      loader: "Forge",
+      mcVersion: "1.20.1",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [jei],
+    };
+    const staleServer = parseSearchQuery('Server:"Raw RLC"');
+    const resolvedServer = parseSearchQuery(`Server:"${FIXTURE_EN_SERVERS.servers.RLC}"`);
+    expect(staleServer).not.toBeNull();
+    expect(resolvedServer).not.toBeNull();
+    if (staleServer && resolvedServer) {
+      expect(matchesModQuery(jei, staleServer, { server: rlcServer, locale: "en" })).toBe(false);
+      expect(matchesModQuery(jei, resolvedServer, { server: rlcServer, locale: "en" })).toBe(true);
+      expect(extractServerTargetsFromQuery(staleServer, [rlcServer], "en")).toEqual([]);
+      expect(
+        extractServerTargetsFromQuery(resolvedServer, [rlcServer], "en").map((s) => s.id),
+      ).toEqual(["RLC"]);
+    }
+  });
+
+  it("matches both MCIM translation and fallback English description only when Crowdin lacks zh-CN text", () => {
+    const unlocalized = makeMod({
+      id: "unlocalized",
+      modId: "unlocalized-desc-mod",
+      nameEn: "Unlocalized Desc Mod",
+      description: "English fallback summary",
+      translatedDescription: "机翻中文摘要",
+    });
+    const mcimAst = parseSearchQuery("机翻中文摘要");
+    const enAst = parseSearchQuery("English fallback summary");
+    expect(mcimAst).not.toBeNull();
+    expect(enAst).not.toBeNull();
+    if (mcimAst && enAst) {
+      expect(matchesModQuery(unlocalized, mcimAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(unlocalized, enAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(unlocalized, mcimAst, { locale: "en" })).toBe(false);
+    }
+
+    const localized = makeMod({
+      id: "jei",
+      modId: "jei",
+      nameEn: "Just Enough Items",
+      description: "Stale English description",
+      translatedDescription: "不应匹配的机翻",
+    });
+    const crowdinAst = parseSearchQuery(plainFixtureText(FIXTURE_ZH_CN_MODS.modDescriptions.jei));
+    const staleRawAst = parseSearchQuery("Stale English description");
+    const suppressedMcimAst = parseSearchQuery("不应匹配的机翻");
+    expect(crowdinAst).not.toBeNull();
+    expect(staleRawAst).not.toBeNull();
+    expect(suppressedMcimAst).not.toBeNull();
+    if (crowdinAst && staleRawAst && suppressedMcimAst) {
+      expect(matchesModQuery(localized, crowdinAst, { locale: "zh-CN" })).toBe(true);
+      expect(matchesModQuery(localized, staleRawAst, { locale: "zh-CN" })).toBe(false);
+      expect(matchesModQuery(localized, suppressedMcimAst, { locale: "zh-CN" })).toBe(false);
     }
   });
 });

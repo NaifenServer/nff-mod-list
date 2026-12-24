@@ -17,7 +17,6 @@
   } from "@lucide/svelte";
   import { onDestroy, tick } from "svelte";
   import {
-    SUPPORTED_LOCALES,
     type DescriptionLines,
     type ListDensity,
     type Locale,
@@ -25,6 +24,7 @@
     type PageView,
     type PlatformLinksVisibility,
     type ThemeMode,
+    type TranslatedDescMode,
   } from "../../domain/schema.js";
   import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
@@ -69,6 +69,7 @@
     en: "language.en",
     "zh-CN": "language.zhCN",
   };
+  const languageOptions: readonly Locale[] = ["zh-CN", "en"];
 
   interface NavItem {
     id: SectionId;
@@ -342,17 +343,37 @@
 
     <SettingsRow
       label={t(store.locale, "settings.translatedDesc")}
-      badge={t(store.locale, "settings.comingSoon")}
-      description={t(store.locale, "settings.translatedDescHelp")}
+      description={store.settings.translatedDesc === "hover"
+      ? t(store.locale, "settings.translatedDescHoverHelp")
+      : t(store.locale, "settings.translatedDescHelp")}
       {compact}
-      dimmed
     >
-      <Select.Root type="single" disabled={true} value="hover">
-        <Select.Trigger size={compact ? "sm" : "default"} class="w-32" disabled>
-          <span>{t(store.locale, "settings.translatedHover")}</span>
+      <Select.Root
+        type="single"
+        value={store.settings.translatedDesc}
+        onValueChange={(v) => {
+          store.updateSettings({ translatedDesc: v as TranslatedDescMode });
+        }}
+      >
+        <Select.Trigger
+          size={compact ? "sm" : "default"}
+          class="w-32"
+          aria-label={t(store.locale, "settings.translatedDesc")}
+        >
+          <span>
+            {
+              store.settings.translatedDesc === "off"
+              ? t(store.locale, "settings.translatedOff")
+              : store.settings.translatedDesc === "always"
+                ? t(store.locale, "settings.translatedAlways")
+                : t(store.locale, "settings.translatedHover")
+            }
+          </span>
         </Select.Trigger>
         <Select.Content>
+          <Select.Item value="always" label={t(store.locale, "settings.translatedAlways")} />
           <Select.Item value="hover" label={t(store.locale, "settings.translatedHover")} />
+          <Select.Item value="off" label={t(store.locale, "settings.translatedOff")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>
@@ -454,8 +475,8 @@
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="hover" label={t(store.locale, "settings.linksOnHover")} />
           <Select.Item value="always" label={t(store.locale, "settings.linksAlways")} />
+          <Select.Item value="hover" label={t(store.locale, "settings.linksOnHover")} />
           <Select.Item value="hidden" label={t(store.locale, "settings.linksHidden")} />
         </Select.Content>
       </Select.Root>
@@ -590,7 +611,7 @@
                         <span>{t(store.locale, languageLabelKeys[store.locale])}</span>
                       </Select.Trigger>
                       <Select.Content>
-                        {#each SUPPORTED_LOCALES as lang (lang)}
+                        {#each languageOptions as lang (lang)}
                           <Select.Item
                             value={lang}
                             label={t(store.locale, languageLabelKeys[lang])}
@@ -777,16 +798,16 @@
                       </Select.Trigger>
                       <Select.Content>
                         <Select.Item
+                          value="standard"
+                          label={t(store.locale, "settings.motionStandard")}
+                        />
+                        <Select.Item
                           value="system"
                           label={t(store.locale, "settings.motionSystem")}
                         />
                         <Select.Item
                           value="reduce"
                           label={t(store.locale, "settings.motionReduce")}
-                        />
-                        <Select.Item
-                          value="standard"
-                          label={t(store.locale, "settings.motionStandard")}
                         />
                       </Select.Content>
                     </Select.Root>

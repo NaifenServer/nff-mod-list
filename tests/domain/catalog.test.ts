@@ -18,10 +18,13 @@ import {
   formatExportText,
   getBestModLink,
   getIndexBucketKey,
+  getModSearchFallbacks,
   getServerLoaders,
   groupEntriesByServer,
   isHybridServer,
+  isValidatedTranslation,
   mergeServerCatalog,
+  normalizeDescription,
   parseBracketChinesePrefix,
   resolveServerSources,
   stripJsoncComments,
@@ -34,6 +37,13 @@ import {
   ServerConfigEntrySchema,
 } from "../../src/domain/schema.js";
 import { getSideTags, resolveSideRequirement } from "../../src/domain/side.js";
+import {
+  FIXTURE_EN_SERVERS,
+  FIXTURE_EN_UI,
+  FIXTURE_ZH_CN_MODS,
+  FIXTURE_ZH_CN_SERVERS,
+  FIXTURE_ZH_CN_UI,
+} from "../fixtures/i18nCatalogs.js";
 
 function makeRawMod(options: {
   filename: string;
@@ -130,10 +140,10 @@ describe("filterAndSortMods & export formatting", () => {
     {
       id: "s1:jei:1",
       modId: "jei",
-      filename: "[JEI物品管理器] jei.jar",
+      filename: "[旧JEI名] jei.jar",
       source: "server",
       kind: "mod",
-      nameZh: "JEI物品管理器",
+      nameZh: "旧JEI名",
       nameEn: "Just Enough Items",
       version: "19.64.0",
       side: "client_optional",
@@ -146,7 +156,7 @@ describe("filterAndSortMods & export formatting", () => {
         curseforge: null,
         mcmod: "https://www.mcmod.cn/class/459.html",
       },
-      searchFallbacks: buildSearchFallbacks("Just Enough Items", "JEI物品管理器"),
+      searchFallbacks: buildSearchFallbacks("Just Enough Items", "旧JEI名"),
     },
     {
       id: "s1:lithium:1",
@@ -263,7 +273,7 @@ describe("filterAndSortMods & export formatting", () => {
   });
 
   it("extracts bracket Chinese filename prefixes", () => {
-    expect(parseBracketChinesePrefix("[JEI物品管理器] jei.jar")).toBe("JEI物品管理器");
+    expect(parseBracketChinesePrefix("[测试模组] jei.jar")).toBe("测试模组");
     expect(parseBracketChinesePrefix("[1.21.1] jei.jar")).toBeNull();
   });
 
@@ -279,21 +289,69 @@ describe("filterAndSortMods & export formatting", () => {
     };
 
     const txtEn = formatExportText(server, sampleMods);
-    expect(txtEn).toContain("测试服 [NeoForge 1.21.1] (4 mods)");
-    expect(txtEn).toContain("1. Just Enough Items (JEI物品管理器) — v19.64.0 [Client]");
+    const enTextHeader = FIXTURE_EN_UI.export.textHeaderMods_other
+      .replace("{serverName}", "测试服")
+      .replace("{loader}", "NeoForge")
+      .replace("{mcVersion}", "1.21.1")
+      .replace("{count}", "4");
+    expect(txtEn).toContain(enTextHeader);
+    expect(txtEn).toContain(
+      `1. Just Enough Items (${FIXTURE_ZH_CN_MODS.modNames.jei}) — v19.64.0 [${FIXTURE_EN_UI.sideRequirement.client_optional}]`,
+    );
+    expect(txtEn).toContain("— 查看配方");
     const mdEn = formatExportMarkdown(server, sampleMods);
-    expect(mdEn).toContain("| Mod Name | Version | Side | Platform Links |");
+    expect(mdEn).toContain(
+      `| ${FIXTURE_EN_UI.export.mdColModName} | ${FIXTURE_EN_UI.export.mdColVersion} | ${FIXTURE_EN_UI.export.mdColSide} | ${FIXTURE_EN_UI.export.mdColDescription} | ${FIXTURE_EN_UI.export.mdColLinks} |`,
+    );
     expect(mdEn).toContain("[Modrinth](https://modrinth.com/mod/jei)");
+    expect(mdEn).toContain("| 查看配方 |");
 
     const txtZh = formatExportText(server, sampleMods, "zh-CN");
-    expect(txtZh).toContain("1. JEI物品管理器(Just Enough Items)");
-    expect(txtZh).toContain("[服务端／客户端]");
-    expect(txtZh).not.toContain("双端");
+    expect(txtZh).toContain(`1. ${FIXTURE_ZH_CN_MODS.modNames.jei}(Just Enough Items)`);
+    expect(txtZh).toContain(`[${FIXTURE_ZH_CN_UI.sideRequirement.both_required}]`);
+    expect(txtZh).toContain(`— ${FIXTURE_ZH_CN_MODS.modDescriptions.jei}`);
+    expect(txtZh).not.toContain("查看配方");
+    expect(txtZh).not.toContain(FIXTURE_EN_UI.sideRequirement.both_required);
     const mdZh = formatExportMarkdown(server, sampleMods, "zh-CN");
     expect(mdZh).toContain("[Modrinth](https://modrinth.com/mod/jei)");
-    expect(mdZh).toContain("| 平台外链 |");
-    expect(mdZh).toContain("| 服务端／客户端 |");
-    expect(mdZh).not.toContain("双端");
+    expect(mdZh).toContain(
+      `| ${FIXTURE_ZH_CN_UI.export.mdColModName} | ${FIXTURE_ZH_CN_UI.export.mdColVersion} | ${FIXTURE_ZH_CN_UI.export.mdColSide} | ${FIXTURE_ZH_CN_UI.export.mdColDescription} | ${FIXTURE_ZH_CN_UI.export.mdColLinks} |`,
+    );
+    expect(mdZh).toContain(`| ${FIXTURE_ZH_CN_MODS.modDescriptions.jei} |`);
+    expect(mdZh).toContain(`| ${FIXTURE_ZH_CN_UI.export.mdColLinks} |`);
+    expect(mdZh).toContain(`| ${FIXTURE_ZH_CN_UI.sideRequirement.both_required} |`);
+    expect(mdZh).not.toContain(FIXTURE_EN_UI.sideRequirement.both_required);
+
+    const escapeMod: ModItem = {
+      ...sampleMods[2],
+      id: "s1:raw-desc:1",
+      modId: "raw-desc-mod",
+      filename: "raw-desc.jar",
+      nameEn: "Raw Desc",
+      description: "line | pipe\nnext line",
+    };
+    const mdEscaped = formatExportMarkdown(server, [escapeMod]);
+    expect(mdEscaped).toContain("| line \\| pipe next line |");
+    const txtEscaped = formatExportText(server, [escapeMod]);
+    expect(txtEscaped).toContain("— line | pipe next line");
+
+    const mcimMod: ModItem = {
+      ...sampleMods[2],
+      id: "s1:mcim-export:1",
+      modId: "mcim-export-mod",
+      filename: "mcim-export.jar",
+      nameEn: "MCIM Export",
+      description: "English summary",
+      translatedDescription: "机翻中文摘要",
+    };
+    expect(formatExportText(server, [mcimMod], "zh-CN")).toContain("— 机翻中文摘要");
+    expect(formatExportMarkdown(server, [mcimMod], "zh-CN")).toContain("| 机翻中文摘要 |");
+    expect(
+      formatExportText(server, [mcimMod], "zh-CN", { includeMachineTranslation: false }),
+    ).toContain("— English summary");
+    expect(
+      formatExportMarkdown(server, [mcimMod], "zh-CN", { includeMachineTranslation: false }),
+    ).toContain("| English summary |");
   });
 });
 
@@ -413,7 +471,6 @@ describe("discoverServerConfigs and server config overrides", () => {
   it("keeps single-loader shorthand for servers without explicit sources", () => {
     const config = {
       id: "Solo",
-      name: "Solo",
       loader: "NeoForge",
       mcVersion: "1.21.1",
       port: null,
@@ -448,7 +505,6 @@ describe("mergeServerCatalog", () => {
     const merged = mergeServerCatalog({
       serverConfig: {
         id: "srv1",
-        name: "测试服",
         loader: "NeoForge",
         mcVersion: "1.21.1",
         port: 25565,
@@ -494,6 +550,8 @@ describe("mergeServerCatalog", () => {
             },
             curseforge: null,
             cfChecked: false,
+            translation: null,
+            translationChecked: true,
             incomplete: false,
             cachedAt: "2026-12-10T00:00:00Z",
           },
@@ -502,15 +560,142 @@ describe("mergeServerCatalog", () => {
       communityIndex: new Map([["jei", { nameZh: "旧译名", mcmodId: 459 }]]),
       overrides: {
         jei: {
-          nameZh: "JEI物品管理器",
           side: "both_required",
         },
       },
     });
 
-    expect(merged.mods[0]?.nameZh).toBe("JEI物品管理器");
+    expect(merged.mods[0]?.nameZh).toBe("旧译名");
+    expect(merged.mods[0]?.description).toBe("mr desc");
     expect(merged.mods[0]?.side).toBe("both_required");
-    expect(merged.mods[0]?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
+    const mod = merged.mods[0];
+    expect(mod?.links.mcmod).toBe("https://www.mcmod.cn/class/459.html");
+    if (!mod) return;
+    expect(mod.searchFallbacks).toEqual(buildSearchFallbacks("Just Enough Items", "旧译名", "mod"));
+    expect(getModSearchFallbacks(mod).mcmod).toBe(
+      buildSearchFallbacks("Just Enough Items", FIXTURE_ZH_CN_MODS.modNames.jei).mcmod,
+    );
+    expect(merged.name).toBe("srv1");
+  });
+
+  it("publishes MCIM translation only when original matches", () => {
+    const sha = "c".repeat(128);
+    const rawInventory = makeInventory("srv1", [
+      makeRawMod({
+        filename: "jei.jar",
+        shaChar: "c",
+        loaderHint: "neoforge",
+        modId: "jei",
+      }),
+    ]);
+    const serverConfig = {
+      id: "srv1",
+      loader: "NeoForge",
+      mcVersion: "1.21.1",
+      port: 25565,
+      hidden: false,
+    };
+    const cache = new Map([
+      [
+        sha,
+        {
+          sha512: sha,
+          murmur2: 111,
+          modrinth: {
+            projectId: "p1",
+            slug: "jei",
+            title: "Just Enough Items",
+            description: "View items and recipes.",
+            iconUrl: null,
+            categories: ["utility"],
+            clientSide: "required",
+            serverSide: "required",
+            versionNumber: "19.0",
+          },
+          curseforge: null,
+          cfChecked: false,
+          incomplete: false,
+          translationChecked: true,
+          translation: {
+            original: "View items and recipes.",
+            translated: "查看物品和配方。",
+            translatedAt: "2026-12-10T00:00:00Z",
+          },
+          cachedAt: "2026-12-10T00:00:00Z",
+        },
+      ],
+    ]);
+
+    const translated = mergeServerCatalog({
+      serverConfig,
+      rawInventory,
+      cacheBySha512: cache,
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(translated.mods[0]?.description).toBe("View items and recipes.");
+    expect(translated.mods[0]?.translatedDescription).toBe("查看物品和配方。");
+
+    const staleCache = new Map([
+      [
+        sha,
+        {
+          ...(() => {
+            const base = cache.get(sha);
+            if (!base) throw new Error("missing cache fixture");
+            return base;
+          })(),
+          translation: {
+            original: "Older upstream text",
+            translated: "过期翻译。",
+            translatedAt: "2026-12-10T00:00:00Z",
+          },
+        },
+      ],
+    ]);
+    const stale = mergeServerCatalog({
+      serverConfig,
+      rawInventory,
+      cacheBySha512: staleCache,
+      communityIndex: new Map(),
+      overrides: {},
+    });
+    expect(stale.mods[0]?.translatedDescription).toBeNull();
+  });
+
+  it("normalizes whitespace and validates cached translations against current descriptions", () => {
+    expect(normalizeDescription("  View\n items\tand  recipes. ")).toBe("View items and recipes.");
+    expect(
+      isValidatedTranslation(
+        {
+          original: "View\nitems and   recipes.",
+          translated: " 查看 物品。 ",
+          translatedAt: "2026-12-10T00:00:00Z",
+        },
+        "View items and recipes.",
+      ),
+    ).toBe(true);
+    expect(
+      isValidatedTranslation(
+        {
+          original: "Different upstream text",
+          translated: "过期翻译。",
+          translatedAt: "2026-12-10T00:00:00Z",
+        },
+        "View items and recipes.",
+      ),
+    ).toBe(false);
+    expect(
+      isValidatedTranslation(
+        {
+          original: "View items and recipes.",
+          translated: "   ",
+          translatedAt: "2026-12-10T00:00:00Z",
+        },
+        "View items and recipes.",
+      ),
+    ).toBe(false);
+    expect(isValidatedTranslation(null, "View items and recipes.")).toBe(false);
   });
 
   it("maps and deduplicates CurseForge categories and resolves community index via cfSlug", () => {
@@ -518,7 +703,6 @@ describe("mergeServerCatalog", () => {
     const merged = mergeServerCatalog({
       serverConfig: {
         id: "srv1",
-        name: "测试服",
         loader: "NeoForge",
         mcVersion: "1.21.1",
         port: 25565,
@@ -562,6 +746,8 @@ describe("mergeServerCatalog", () => {
               categories: ["technology", "technology-energy", "library-api"],
             },
             cfChecked: true,
+            translation: null,
+            translationChecked: true,
             incomplete: false,
             cachedAt: "2026-12-10T00:00:00Z",
           },
@@ -663,7 +849,6 @@ describe("mergeServerCatalog", () => {
   it("composes multi-source hybrid servers with plugin defaults, URLs, and exports", () => {
     const validHybrid = ServerConfigEntrySchema.parse({
       id: "ISG1.3",
-      name: "ISG 1.3",
       mcVersion: "1.16.5",
       port: null,
       hidden: false,
@@ -673,9 +858,7 @@ describe("mergeServerCatalog", () => {
       ],
     });
     expect(resolveServerSources(validHybrid)).toHaveLength(2);
-    expect(() =>
-      ServerConfigEntrySchema.parse({ id: "bad", name: "Bad", mcVersion: "1.20.1" }),
-    ).toThrow();
+    expect(() => ServerConfigEntrySchema.parse({ id: "bad", mcVersion: "1.20.1" })).toThrow();
 
     const modSha = "c".repeat(128);
     const pluginSha = "d".repeat(128);
@@ -750,6 +933,8 @@ describe("mergeServerCatalog", () => {
             },
             curseforge: null,
             cfChecked: false,
+            translation: null,
+            translationChecked: true,
             incomplete: false,
             cachedAt: "2026-12-10T02:00:00Z",
           },
@@ -773,20 +958,37 @@ describe("mergeServerCatalog", () => {
     expect(plugin?.searchFallbacks.modrinth).toBe("https://modrinth.com/plugins?q=EssentialsX");
 
     const txtEn = formatExportText(merged, merged.mods);
-    expect(txtEn).toContain("(2 items)");
-    expect(txtEn).toContain("[Mod]");
-    expect(txtEn).toContain("[Plugin]");
+    const enHybridHeader = FIXTURE_EN_UI.export.textHeaderHybrid_other
+      .replace("{serverName}", FIXTURE_EN_SERVERS.servers["ISG1.3"])
+      .replace("{loader}", merged.loader)
+      .replace("{mcVersion}", merged.mcVersion)
+      .replace("{count}", "2");
+    expect(txtEn).toContain(enHybridHeader);
+    expect(txtEn).toContain(`[${FIXTURE_EN_UI.export.kindMod}]`);
+    expect(txtEn).toContain(`[${FIXTURE_EN_UI.export.kindPlugin}]`);
+    expect(txtEn).toContain("— Essential commands");
     const mdEn = formatExportMarkdown(merged, merged.mods);
-    expect(mdEn).toContain("| Kind | Name |");
-    expect(mdEn).toContain("| Plugin |");
+    expect(mdEn).toContain(
+      `| ${FIXTURE_EN_UI.export.mdColKind} | ${FIXTURE_EN_UI.export.mdColName} | ${FIXTURE_EN_UI.export.mdColVersion} | ${FIXTURE_EN_UI.export.mdColSide} | ${FIXTURE_EN_UI.export.mdColDescription} | ${FIXTURE_EN_UI.export.mdColLinks} |`,
+    );
+    expect(mdEn).toContain(`| ${FIXTURE_EN_UI.export.kindPlugin} |`);
+    expect(mdEn).toContain("| Essential commands |");
 
     const txtZh = formatExportText(merged, merged.mods, "zh-CN");
-    expect(txtZh).toContain("（共2项）");
-    expect(txtZh).toContain("[模组]");
-    expect(txtZh).toContain("[插件]");
+    const zhHybridHeader = FIXTURE_ZH_CN_UI.export.textHeaderHybrid_other
+      .replace("{serverName}", FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"])
+      .replace("{loader}", merged.loader)
+      .replace("{mcVersion}", merged.mcVersion)
+      .replace("{count}", "2");
+    expect(txtZh).toContain(zhHybridHeader);
+    expect(txtZh).toContain(`[${FIXTURE_ZH_CN_UI.export.kindMod}]`);
+    expect(txtZh).toContain(`[${FIXTURE_ZH_CN_UI.export.kindPlugin}]`);
     const mdZh = formatExportMarkdown(merged, merged.mods, "zh-CN");
-    expect(mdZh).toContain("| 类型 | 名称 |");
-    expect(mdZh).toContain("| 插件 |");
+    expect(mdZh).toContain(
+      `| ${FIXTURE_ZH_CN_UI.export.mdColKind} | ${FIXTURE_ZH_CN_UI.export.mdColName} | ${FIXTURE_ZH_CN_UI.export.mdColVersion} | ${FIXTURE_ZH_CN_UI.export.mdColSide} | ${FIXTURE_ZH_CN_UI.export.mdColDescription} | ${FIXTURE_ZH_CN_UI.export.mdColLinks} |`,
+    );
+    expect(mdZh).toContain(`| ${FIXTURE_ZH_CN_UI.export.kindPlugin} |`);
+    expect(mdZh).toContain("| Essential commands |");
   });
 });
 
@@ -797,7 +999,7 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
       "260,applied-energistics-2,ae2,应用能源2,Applied Energistics 2,AE2,appliedenergistics2;ae2",
       "2230,tweakeroo,tweakeroo,Tweakeroo,,,tweakeroo",
       '6601,,unsuspicious-stew",Unsuspicious Stew (Reloaded),,,unsuspicious-stew',
-      "459,jei,jei,JEI物品管理器,Just Enough Items,JEI,jei;JEI",
+      "459,jei,jei,测试JEI名,Just Enough Items,JEI,jei;JEI",
       "9999,jei-fake,jei-fake,假JEI,,,jei",
       "12345,,some-mod,没有中文名,,,minecraft",
     ].join("\n");
@@ -834,7 +1036,7 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
     const jeiEntry = shards[getIndexBucketKey("jei")]?.jei;
     expect(jeiEntry).toEqual({
       mcmodId: 459,
-      nameZh: "JEI物品管理器",
+      nameZh: "测试JEI名",
       cfSlug: "jei",
       mrSlug: "jei",
     });
@@ -908,8 +1110,8 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
 
   it("evaluates, filters, groups, and exports cross-server Filter View entries", () => {
     const serverA: ServerCatalog = {
-      id: "isg",
-      name: "ISG 1.3",
+      id: "ISG1.3",
+      name: "Fallback ISG",
       loader: "Forge + Paper",
       loaders: [
         { kind: "mod", name: "Forge" },
@@ -926,7 +1128,7 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
           source: "server",
           kind: "mod",
           loader: "Forge",
-          nameZh: "JEI物品管理器",
+          nameZh: "旧JEI名",
           nameEn: "Just Enough Items",
           version: "7.8.0",
           side: "client_optional",
@@ -935,7 +1137,7 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
           description: "Recipes",
           categories: ["实用工具"],
           links: { modrinth: "https://modrinth.com/mod/jei", curseforge: null, mcmod: null },
-          searchFallbacks: buildSearchFallbacks("Just Enough Items", "JEI物品管理器"),
+          searchFallbacks: buildSearchFallbacks("Just Enough Items", "旧JEI名"),
         },
         {
           id: "isg:plugin:ess:1",
@@ -973,7 +1175,7 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
           source: "server",
           kind: "mod",
           loader: "NeoForge",
-          nameZh: "JEI物品管理器",
+          nameZh: "旧JEI名",
           nameEn: "Just Enough Items",
           version: "19.0.0",
           side: "client_optional",
@@ -982,14 +1184,14 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
           description: "Recipes",
           categories: ["实用工具"],
           links: { modrinth: null, curseforge: null, mcmod: null },
-          searchFallbacks: buildSearchFallbacks("Just Enough Items", "JEI物品管理器"),
+          searchFallbacks: buildSearchFallbacks("Just Enough Items", "旧JEI名"),
         },
       ],
     };
 
     const pool = evaluateCrossServerQuery(
       [serverA, serverB],
-      'Filters:(Server:"ISG 1.3" OR Server:NFF机械服)',
+      `Filters:(Server:"${FIXTURE_EN_SERVERS.servers["ISG1.3"]}" OR Server:NFF机械服)`,
     );
     expect(pool).toHaveLength(3);
 
@@ -1009,15 +1211,28 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
     expect(filtered).toHaveLength(2);
 
     const groups = groupEntriesByServer(filtered, [serverA, serverB], "name", "asc", "en");
-    expect(groups.map((g) => g.server.id)).toEqual(["isg", "nff"]);
+    expect(groups.map((g) => g.server.id)).toEqual(["ISG1.3", "nff"]);
     expect(groups.map((g) => g.entries.length)).toEqual([1, 1]);
 
     const txt = formatCrossServerExportText(pool, "Filters:(Side:Server)", "en");
-    expect(txt).toContain("Filter View (3 items) [Filters:(Side:Server)]");
-    expect(txt).toContain("[ISG 1.3] [Plugin]");
+    expect(txt).toContain(
+      `${FIXTURE_EN_UI.filterView.exportHeader_other.replace("{count}", "3")} [Filters:(Side:Server)]`,
+    );
+    expect(txt).toContain(
+      `[${FIXTURE_EN_SERVERS.servers["ISG1.3"]}] [${FIXTURE_EN_UI.export.kindPlugin}]`,
+    );
+    expect(txt).toContain("— Recipes");
 
     const md = formatCrossServerExportMarkdown(pool, "Filters:(Side:Server)", "zh-CN");
-    expect(md).toContain("# 筛选视图（共3项）");
-    expect(md).toContain("| ISG 1.3 | 插件 |");
+    expect(md).toContain(
+      `# ${FIXTURE_ZH_CN_UI.filterView.exportHeader_other.replace("{count}", "3")}`,
+    );
+    expect(md).toContain(
+      `| ${FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"]} | ${FIXTURE_ZH_CN_UI.export.kindPlugin} |`,
+    );
+    expect(md).toContain(
+      `| ${FIXTURE_ZH_CN_UI.filterView.exportColServer} | ${FIXTURE_ZH_CN_UI.export.mdColKind} | ${FIXTURE_ZH_CN_UI.export.mdColName} | ${FIXTURE_ZH_CN_UI.export.mdColVersion} | ${FIXTURE_ZH_CN_UI.export.mdColSide} | ${FIXTURE_ZH_CN_UI.export.mdColDescription} | ${FIXTURE_ZH_CN_UI.export.mdColLinks} |`,
+    );
+    expect(md).toContain(`| ${FIXTURE_ZH_CN_MODS.modDescriptions.jei} |`);
   });
 });

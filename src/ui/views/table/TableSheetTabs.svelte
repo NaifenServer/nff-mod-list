@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Filter, X } from "@lucide/svelte";
   import { getServerLoaders } from "../../../domain/catalog.js";
+  import { getServerDisplayName } from "../../../domain/localize.js";
   import type { Locale, ServerCatalog } from "../../../domain/schema.js";
   import { t } from "../../../i18n/index.js";
   import LoaderIcon from "../../components/LoaderIcon.svelte";
@@ -77,7 +78,7 @@
               : "border-transparent bg-transparent font-normal text-muted-foreground hover:bg-background/60 hover:text-foreground",
           ].join(" ")}
         >
-          <span>{server.name}</span>
+          <span>{getServerDisplayName(server, locale)}</span>
           <span
             class={[
               "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[0.625rem]",

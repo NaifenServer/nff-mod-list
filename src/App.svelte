@@ -42,6 +42,8 @@
   let lastActiveServerId = "";
   let toastEl = $state<HTMLDivElement | null>(null);
   let stageEl = $state<HTMLDivElement | null>(null);
+  let previousLocale = "";
+  let localeFadeReady = false;
 
   function handleWindowKeydown(event: KeyboardEvent): void {
     const target = event.target as HTMLElement | null;
@@ -105,6 +107,31 @@
 
   $effect(() => {
     store.syncDocumentTitle(store.locale, store.activeServer);
+  });
+
+  $effect(() => {
+    const locale = store.locale;
+    if (!localeFadeReady) {
+      if (!store.loading) {
+        localeFadeReady = true;
+        previousLocale = locale;
+      }
+      return;
+    }
+    if (locale === previousLocale) return;
+    previousLocale = locale;
+    if (typeof document === "undefined") return;
+    const motion = document.documentElement.dataset.motion;
+    const reduce =
+      motion === "reduce" ||
+      (motion !== "standard" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!reduce) {
+      document.body.animate([{ opacity: 0.78 }, { opacity: 1 }], {
+        duration: 150,
+        easing: "ease-out",
+      });
+    }
   });
 
   $effect(() => {

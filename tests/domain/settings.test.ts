@@ -39,6 +39,19 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     ).toBe(true);
   });
 
+  it("defaults translated description always mode on and preserves explicit off or always", () => {
+    expect(DEFAULT_USER_SETTINGS.translatedDesc).toBe("always");
+    expect(parseStoredUserSettings("{}").translatedDesc).toBe("always");
+    expect(parseStoredUserSettings(JSON.stringify({ translatedDesc: "off" })).translatedDesc).toBe(
+      "off",
+    );
+    expect(
+      parseStoredUserSettings(JSON.stringify({ translatedDesc: "always" })).translatedDesc,
+    ).toBe("always");
+    expect(UserSettingsSchema.safeParse({ translatedDesc: "always" }).success).toBe(true);
+    expect(UserSettingsSchema.safeParse({ translatedDesc: "sometimes" }).success).toBe(false);
+  });
+
   it("falls back to defaults when an enum field has an invalid value", () => {
     expect(parseStoredUserSettings(JSON.stringify({ listDensity: "ultra-tiny" }))).toEqual(
       DEFAULT_USER_SETTINGS,

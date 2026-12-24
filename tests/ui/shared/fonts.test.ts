@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-import type { PublishedCatalog } from "../../../src/domain/schema.js";
+import type { ModItem, PublishedCatalog } from "../../../src/domain/schema.js";
 import {
   collectLatinFontSample,
   FONTS_READY_CLASS,
   preloadRemoteFonts,
 } from "../../../src/ui/shared/fonts.js";
+import {
+  FIXTURE_EN_SERVERS,
+  FIXTURE_ZH_CN_MODS,
+  FIXTURE_ZH_CN_SERVERS,
+} from "../../fixtures/i18nCatalogs.js";
 
 function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
   return {
@@ -105,13 +110,61 @@ describe("collectLatinFontSample", () => {
     expect(collectLatinFontSample(makeCatalog({ servers: [] }))).toBe("Aa0");
   });
 
+  it("collects localized server and mod text from locale files", () => {
+    const [base] = makeCatalog().servers;
+    if (!base) throw new Error("missing sample server");
+    const [baseMod] = base.mods;
+    if (!baseMod) throw new Error("missing sample mod");
+    const mod: ModItem = {
+      ...baseMod,
+      modId: "webdisplays",
+      nameEn: "WYP",
+      nameZh: null,
+      description: null,
+      filename: "x.jar",
+      version: "1",
+      categories: [],
+    };
+    const server = {
+      ...base,
+      id: "RLC",
+      name: "Old",
+      loader: "Fabric",
+      loaders: [{ kind: "mod" as const, name: "Fabric" }],
+      mcVersion: "1",
+      mods: [mod],
+    };
+    const sample = collectLatinFontSample(makeCatalog({ servers: [server] }));
+    const localizedTexts = [
+      FIXTURE_EN_SERVERS.servers.RLC ?? "",
+      FIXTURE_ZH_CN_SERVERS.servers.RLC ?? "",
+      FIXTURE_ZH_CN_MODS.modNames.webdisplays ?? "",
+      FIXTURE_ZH_CN_MODS.modDescriptions.webdisplays ?? "",
+    ];
+    for (const ch of new Set(localizedTexts.join(""))) {
+      expect(sample).toContain(ch);
+    }
+  });
+
   it("collects unique non-CJK characters across servers and mods while excluding CJK and whitespace", () => {
+    const [base] = makeCatalog().servers;
+    if (!base) throw new Error("missing sample server");
+    const [baseMod] = base.mods;
+    if (!baseMod) throw new Error("missing sample mod");
     const sample = collectLatinFontSample(makeCatalog());
     expect(sample.startsWith("Aa0")).toBe(true);
     for (const ch of ["é", "ö", "Ω", "™", "—", "b", "g", "-"]) {
       expect(sample).toContain(ch);
     }
-    for (const excluded of ["应", "用", "能", "源", "叶", "。", "，", " "]) {
+    const excludedChars = new Set(
+      [
+        ...(baseMod.nameZh ?? ""),
+        ...(baseMod.description ?? ""),
+        ...baseMod.categories.flatMap((category) => [...category]),
+        " ",
+      ].filter((ch) => /\p{Script=Han}/u.test(ch) || /\s/.test(ch)),
+    );
+    for (const excluded of excludedChars) {
       expect(sample).not.toContain(excluded);
     }
     expect(new Set(sample).size).toBe([...sample].length);

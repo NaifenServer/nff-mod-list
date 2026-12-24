@@ -7,7 +7,8 @@ import {
   type SortFn,
   tableFeatures,
 } from "@tanstack/svelte-table";
-import { getCollator, getModDisplayNames } from "../../../domain/catalog.js";
+import { getCollator } from "../../../domain/catalog.js";
+import { getModDisplayNames } from "../../../domain/localize.js";
 import type { Locale, ModItem, SortField } from "../../../domain/schema.js";
 import { type MessageKey, translateCategory } from "../../../i18n/index.js";
 import ModIcon from "../../components/ModIcon.svelte";

@@ -6,6 +6,7 @@ import {
   type UserSettings,
 } from "../../src/domain/schema.js";
 import { createCatalogStore } from "../../src/state/catalog.svelte.js";
+import { FIXTURE_EN_SERVERS, FIXTURE_EN_UI } from "../fixtures/i18nCatalogs.js";
 
 function createStorage(entries: Record<string, string>): Storage {
   const values = new Map(Object.entries(entries));
@@ -79,6 +80,25 @@ describe("catalog store terminology migration", () => {
     reloaded.resetSettings();
     expect(reloaded.view).toBe("list");
     expect(storage.getItem("nff-view")).toBeNull();
+  });
+
+  it("uses localized server display names in the document title", () => {
+    vi.stubGlobal("document", { title: "" });
+
+    const store = createCatalogStore();
+    store.syncDocumentTitle("en", {
+      id: "ISG1.3",
+      name: "stale-server-name",
+      loader: "Forge",
+      mcVersion: "1.16.5",
+      port: null,
+      lastSyncedAt: "2026-12-20T00:00:00.000Z",
+      mods: [],
+    });
+
+    expect(document.title).toBe(
+      `${FIXTURE_EN_SERVERS.servers["ISG1.3"]} | ${FIXTURE_EN_UI.app.title}`,
+    );
   });
 
   it("exports server mods in the caller-supplied override order", async () => {

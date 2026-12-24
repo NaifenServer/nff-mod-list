@@ -6,12 +6,16 @@ import {
   getBestModLink,
   sortCrossServerEntries,
 } from "../../domain/catalog.js";
+import { getModDisplayNames, getServerDisplayName } from "../../domain/localize.js";
 import {
   COMMAND_CATEGORY_ALIAS_LIST,
   extractServerTargetsFromQuery,
   FIELD_ALIAS_LIST,
   findFirstColonIndex,
   findQuerySections,
+  getModSearchCandidates,
+  getServerNameCandidates,
+  getServerSearchCandidates,
   hasStructuredPredicates,
   parseQueryPlan,
   parseSearchQuery,
@@ -797,21 +801,26 @@ function buildFilterValueItems(
 
   if (facet === "server") {
     return ctx.servers
-      .filter((srv) => matchesSearchTerms(valueTerm, [srv.name, srv.id, srv.loader, srv.mcVersion]))
+      .filter((srv) => matchesSearchTerms(valueTerm, getServerSearchCandidates(srv, locale)))
       .map((srv) => {
-        const nextQuery = makeNextQuery(srv.name);
+        const displayName = getServerDisplayName(srv, locale);
+        const nextQuery = makeNextQuery(displayName);
         return {
           id: `value:server:${srv.id}`,
           groupId: "filter-values",
           kind: "filter-value" as const,
-          queryTarget: { kind: "filter-value" as const, facet: "server" as const, value: srv.name },
-          primaryText: srv.name,
+          queryTarget: {
+            kind: "filter-value" as const,
+            facet: "server" as const,
+            value: displayName,
+          },
+          primaryText: displayName,
           secondaryText: `${srv.loader} / MC ${srv.mcVersion}`,
           trailingText: String(srv.mods.length),
           active: ctx.activeServer?.id === srv.id,
           iconKey: "server" as const,
           fillRule: "facet-value" as const,
-          fillValue: srv.name,
+          fillValue: displayName,
           execute: { type: "fill" as const, nextInput: nextQuery },
         };
       });
@@ -890,15 +899,7 @@ function buildFilterValueItems(
   }
 
   const matchedMods = mods
-    .filter((m) =>
-      matchesSearchTerms(valueTerm, [
-        m.nameZh ?? "",
-        m.nameEn,
-        m.modId,
-        m.filename,
-        ...m.categories,
-      ]),
-    )
+    .filter((m) => matchesSearchTerms(valueTerm, getModSearchCandidates(m, locale)))
     .slice(0, 40);
 
   for (const mod of matchedMods) {
@@ -918,8 +919,9 @@ function buildFilterValueItems(
 
 function buildModItem(mod: ModItem, groupId: string, locale: Locale): PaletteItem {
   const best = getBestModLink(mod, locale);
-  const primary = mod.nameZh ?? mod.nameEn;
-  const secondary = mod.nameZh ? `${mod.nameEn} · v${mod.version}` : `v${mod.version}`;
+  const names = getModDisplayNames(mod, locale);
+  const primary = names.primary;
+  const secondary = names.secondary ? `${names.secondary} · v${mod.version}` : `v${mod.version}`;
   return {
     id: `mod:${mod.id}`,
     groupId,
@@ -949,7 +951,9 @@ function isResolvedFacetValue(
   }
   if (facet === "server") {
     if (resolveSideAlias(text) !== null) return true;
-    return ctx.servers.some((s) => s.name.toLowerCase() === q || s.id.toLowerCase() === q);
+    return ctx.servers.some((s) =>
+      getServerNameCandidates(s, ctx.locale).some((name) => name.toLowerCase() === q),
+    );
   }
   if (facet === "category") {
     const normalized = normalizeCategoryKey(text);
@@ -967,12 +971,14 @@ function isResolvedFacetValue(
     const mods = (ctx.activeServer?.mods ?? []).filter((m) =>
       targetKind === "plugin" ? m.kind === "plugin" : m.kind !== "plugin",
     );
-    return mods.some(
-      (m) =>
-        m.nameZh?.toLowerCase() === q ||
-        m.nameEn.toLowerCase() === q ||
-        m.modId.toLowerCase() === q,
-    );
+    return mods.some((m) => {
+      const names = getModDisplayNames(m, ctx.locale);
+      return (
+        names.primary.toLowerCase() === q ||
+        names.secondary?.toLowerCase() === q ||
+        m.modId.toLowerCase() === q
+      );
+    });
   }
   return false;
 }
@@ -990,7 +996,9 @@ function hasFacetValueCandidate(
     );
   }
   if (facet === "server") {
-    return ctx.servers.some((s) => matchesSearchTerms(text, [s.name, s.id, s.loader, s.mcVersion]));
+    return ctx.servers.some((s) =>
+      matchesSearchTerms(text, getServerSearchCandidates(s, ctx.locale)),
+    );
   }
   if (facet === "category") {
     return ctx.availableCategories.some((c) => matchesSearchTerms(text, [c.label, c.id]));
@@ -999,14 +1007,12 @@ function hasFacetValueCandidate(
   const mods = (ctx.activeServer?.mods ?? []).filter((m) =>
     targetKind === "plugin" ? m.kind === "plugin" : m.kind !== "plugin",
   );
-  return mods.some((m) =>
-    matchesSearchTerms(text, [m.nameZh ?? "", m.nameEn, m.modId, m.filename, ...m.categories]),
-  );
+  return mods.some((m) => matchesSearchTerms(text, getModSearchCandidates(m, ctx.locale)));
 }
 
 function withEffectiveServerContext(ctx: PaletteContextInput): PaletteContextInput {
   const filter = parseQueryPlan(ctx.inputValue).filter;
-  const targets = filter ? extractServerTargetsFromQuery(filter, ctx.servers) : [];
+  const targets = filter ? extractServerTargetsFromQuery(filter, ctx.servers, ctx.locale) : [];
   if (targets.length === 0) return ctx;
   if (targets.length === 1) {
     const target = targets[0];
@@ -1033,7 +1039,7 @@ function withEffectiveServerContext(ctx: PaletteContextInput): PaletteContextInp
     activeServer: {
       ...targets[0],
       id: targets.map((srv) => srv.id).join("+"),
-      name: targets.map((srv) => srv.name).join(" + "),
+      name: targets.map((srv) => getServerDisplayName(srv, ctx.locale)).join(" + "),
       mods: pooledMods,
     },
     availableCategories: computeAvailableCategories(pooledMods, ctx.locale),
@@ -1313,8 +1319,11 @@ function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): Pale
   const matchesHeading = multiServer
     ? t(locale, "palette.crossServerMatchesHeading", { count: sorted.length })
     : t(locale, "palette.matchesHeading", {
-        server:
-          uniqueServers[0]?.name ?? ctx.activeServer?.name ?? t(locale, "palette.facetServer"),
+        server: uniqueServers[0]
+          ? getServerDisplayName(uniqueServers[0], locale)
+          : ctx.activeServer
+            ? getServerDisplayName(ctx.activeServer, locale)
+            : t(locale, "palette.facetServer"),
         count: sorted.length,
       });
 
@@ -1344,13 +1353,14 @@ function buildQueryPreviewModel(ctx: PaletteContextInput, plan: QueryPlan): Pale
             heading: matchesHeading,
             items: sorted.slice(0, 40).map((entry) => {
               const item = buildModItem(entry.mod, "mods", locale);
+              const serverName = getServerDisplayName(entry.server, locale);
               return {
                 ...item,
                 id: `mod:${entry.server.id}:${entry.mod.id}`,
                 secondaryText: multiServer
                   ? item.secondaryText
-                    ? `${entry.server.name} · ${item.secondaryText}`
-                    : entry.server.name
+                    ? `${serverName} · ${item.secondaryText}`
+                    : serverName
                   : item.secondaryText,
               };
             }),
@@ -1633,15 +1643,15 @@ function buildPaletteModelBase(inputCtx: PaletteContextInput): PaletteModelResul
   }
 
   const mods = (ctx.activeServer?.mods ?? [])
-    .filter((m) =>
-      matchesSearchTerms(trimmed, [m.nameZh ?? "", m.nameEn, m.modId, m.filename, ...m.categories]),
-    )
+    .filter((m) => matchesSearchTerms(trimmed, getModSearchCandidates(m, locale)))
     .slice(0, 30);
 
   if (mods.length > 0) {
     groups.push({
       id: "mods",
-      heading: t(locale, "palette.modsHeading", { server: ctx.activeServer?.name ?? "" }),
+      heading: t(locale, "palette.modsHeading", {
+        server: ctx.activeServer ? getServerDisplayName(ctx.activeServer, locale) : "",
+      }),
       items: mods.map((m) => buildModItem(m, "mods", locale)),
     });
   }

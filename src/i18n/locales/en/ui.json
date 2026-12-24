@@ -50,7 +50,10 @@
     "descHidden": "Hidden",
     "translatedDesc": "Translated mod descriptions",
     "translatedDescHelp": "Show machine-translated descriptions.",
+    "translatedDescHoverHelp": "Hover a description to show the translation. Click to lock it; click again to unlock it.",
     "translatedHover": "On hover",
+    "translatedOff": "Off",
+    "translatedAlways": "Always",
     "density": "Row density",
     "densityComfortable": "Comfortable",
     "densityCompact": "Compact",
@@ -305,6 +308,7 @@
     "mdColModName": "Mod Name",
     "mdColVersion": "Version",
     "mdColSide": "Side",
+    "mdColDescription": "Description",
     "mdColLinks": "Platform Links",
     "localOnly": "Local only"
   },

@@ -1,9 +1,14 @@
 <script lang="ts">
-  import { getModDisplayNames } from "../../domain/catalog.js";
+  import {
+    getModDescriptionDisplay,
+    getModDisplayNames,
+    hasModLocalizedZhName,
+  } from "../../domain/localize.js";
   import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
   import { t, translateCategory } from "../../i18n/index.js";
   import { Badge, badgeVariants } from "../shadcn/badge/index.js";
   import { getModDisplaySettings } from "../shared/modDisplaySettings.js";
+  import ModDescription from "./ModDescription.svelte";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
   import SideBadge from "./SideBadge.svelte";
@@ -29,6 +34,9 @@
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
   const names = $derived(getModDisplayNames(mod, locale));
+  const hasDescription = $derived(
+    getModDescriptionDisplay(mod, locale, settings.translatedDesc) !== null,
+  );
   const hasMetaRow = $derived(
     (settings.showCategories && mod.categories.length > 0) || settings.showFilenames,
   );
@@ -52,7 +60,7 @@
         </h3>
         {#if settings.showSecondaryName && names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>
-        {:else if settings.showMissingZhBadge && locale === "zh-CN" && !mod.nameZh}
+        {:else if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
           <Badge variant="muted" class="text-[0.625rem]">{t(locale, "mod.missingZhBadge")}</Badge>
         {/if}
         {#if settings.showVersion}
@@ -68,14 +76,14 @@
         {/if}
       </div>
 
-      {#if settings.descriptionLines !== "hidden" && mod.description}
-        <p
-          class={[
-            "max-w-[70ch] text-xs text-muted-foreground",
-            settings.descriptionLines === "1-line" ? "line-clamp-1" : "line-clamp-2",
-          ].join(" ")}
-        >
-          {mod.description}
+      {#if settings.descriptionLines !== "hidden" && hasDescription}
+        <p class="max-w-[70ch] text-xs text-muted-foreground">
+          <ModDescription
+            mod={mod}
+            {locale}
+            mode={settings.translatedDesc}
+            lines={settings.descriptionLines === "1-line" ? 1 : 2}
+          />
         </p>
       {/if}
 

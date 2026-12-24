@@ -1,6 +1,7 @@
 <script lang="ts">
   import { CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
+  import { getServerDisplayName } from "../../domain/localize.js";
   import { SIDE_FACET_ORDER } from "../../domain/schema.js";
   import { t, translateSideTag } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
@@ -157,7 +158,9 @@
               ].join(" ")}
             >
               <div class="flex items-center justify-between gap-2">
-                <span class="truncate text-xs font-medium">{srv.name}</span>
+                <span class="truncate text-xs font-medium">{
+                  getServerDisplayName(srv, store.locale)
+                }</span>
                 <span class="font-mono text-[0.6875rem] text-muted-foreground">
                   {inFilterView ? `${filterMatchCount}/${srv.mods.length}` : srv.mods.length}
                 </span>

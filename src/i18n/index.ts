@@ -1,23 +1,46 @@
 import {
   type CanonicalCategoryKey,
   type Locale,
+  type ModLocaleCatalog,
+  ModLocaleCatalogSchema,
   normalizeCategoryKey,
+  type ServerLocaleCatalog,
+  ServerLocaleCatalogSchema,
   type SideRequirement,
   type SideTag,
   type ThemeMode,
+  UiLocaleCatalogSchema,
 } from "../domain/schema.js";
-import en from "./locales/en.json" with { type: "json" };
-import zhCN from "./locales/zh-CN.json" with { type: "json" };
+import enMods from "./locales/en/mods.json" with { type: "json" };
+import enServers from "./locales/en/servers.json" with { type: "json" };
+import enUi from "./locales/en/ui.json" with { type: "json" };
+import zhCNMods from "./locales/zh-CN/mods.json" with { type: "json" };
+import zhCNServers from "./locales/zh-CN/servers.json" with { type: "json" };
+import zhCNUi from "./locales/zh-CN/ui.json" with { type: "json" };
 
 export const DEFAULT_LOCALE: Locale = "en";
 export const LOCALE_STORAGE_KEY = "nff-locale";
 
-export type MessageCatalog = typeof en;
+const enUiMessages = UiLocaleCatalogSchema.parse(enUi);
+const en = {
+  ...enUiMessages,
+  ...ServerLocaleCatalogSchema.parse(enServers),
+  ...ModLocaleCatalogSchema.parse(enMods),
+};
+const zhCN = {
+  ...UiLocaleCatalogSchema.parse(zhCNUi),
+  ...ServerLocaleCatalogSchema.parse(zhCNServers),
+  ...ModLocaleCatalogSchema.parse(zhCNMods),
+};
 
-const MESSAGES: Record<Locale, MessageCatalog> = {
+export type MessageCatalog = typeof enUiMessages;
+
+const MESSAGES: Record<Locale, MessageCatalog & ServerLocaleCatalog & ModLocaleCatalog> = {
   en,
   "zh-CN": zhCN,
 };
+
+type DynamicSection = "servers" | "modNames" | "modDescriptions";
 
 type SectionName = keyof MessageCatalog;
 
@@ -192,6 +215,30 @@ export function formatSyncTime(iso: string, locale: Locale = DEFAULT_LOCALE): st
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+
+function lookupDynamic(locale: Locale, section: DynamicSection, id: string): string | null {
+  const map = MESSAGES[locale][section];
+  const value = map[id];
+  return typeof value === "string" && value.trim().length > 0 ? value : null;
+}
+
+export function translateServerName(
+  serverId: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string | null {
+  return lookupDynamic(locale, "servers", serverId);
+}
+
+export function translateModName(modId: string, locale: Locale = DEFAULT_LOCALE): string | null {
+  return lookupDynamic(locale, "modNames", modId);
+}
+
+export function translateModDescription(
+  modId: string,
+  locale: Locale = DEFAULT_LOCALE,
+): string | null {
+  return lookupDynamic(locale, "modDescriptions", modId);
 }
 
 export { MESSAGES };
