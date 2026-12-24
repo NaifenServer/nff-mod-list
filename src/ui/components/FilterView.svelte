@@ -79,7 +79,7 @@
 </script>
 
 <!-- Top Bar: Active Command Palette Query + Separate In-View Search & Controls -->
-<div class="shrink-0 space-y-2.5">
+<div data-companion-surface="ledge" class="shrink-0 space-y-2.5">
   <div class="flex flex-wrap items-center gap-2">
     <div class="min-w-[240px] flex-1">
       <FilterQueryBar
@@ -169,7 +169,7 @@
     </div>
   </div>
 {:else}
-  <div class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
+  <div data-companion-scroll="" class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
     {#each groups as group (group.server.id)}
       {@const collapsed = !!collapsedServers[group.server.id]}
       {@const modEntries = group.entries.filter((e) => e.mod.kind !== "plugin")}
@@ -179,7 +179,10 @@
       {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? t(store.locale, "export.kindMod")}
       {@const pluginLoader =
       loaders.find((l) => l.kind === "plugin")?.name ?? t(store.locale, "export.kindPlugin")}
-      <section class="rounded-xl border bg-card shadow-xs overflow-hidden">
+      <section
+        data-companion-surface="ledge"
+        class="rounded-xl border bg-card shadow-xs overflow-hidden"
+      >
         <div
           class={[
             "flex items-center justify-between gap-3 px-4 py-2.5",

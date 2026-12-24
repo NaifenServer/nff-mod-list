@@ -70,6 +70,7 @@
 <!-- Left Persistent Sidebar -->
 <aside
   id="sidebar-panel"
+  data-companion-surface="wall"
   class={[
     "w-full lg:w-68 lg:shrink-0 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r bg-card/60 flex flex-col justify-between p-4 gap-5",
     mobileDrawerOpen ? "max-h-[55vh] overflow-y-auto" : "hidden lg:flex",
@@ -355,6 +356,7 @@
               type="button"
               onclick={() => store.toggleCategoryFilter(cat.id)}
               aria-pressed={active}
+              data-companion-target="badge"
               class={[
                 badgeVariants({ variant: active ? "default" : "outline" }),
                 "touch-target-compact gap-1.5 cursor-pointer",

@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    Bot,
     Check,
     Keyboard,
     Languages,
@@ -27,6 +28,8 @@
   } from "../../domain/schema.js";
   import { t, translateTheme, type MessageKey } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
+  import CompanionSettingsSection from "../companion/CompanionSettingsSection.svelte";
+  import { companionState } from "../companion/state.svelte.js";
   import { Badge } from "../shadcn/badge/index.js";
   import { Button } from "../shadcn/button/index.js";
   import * as Dialog from "../shadcn/dialog/index.js";
@@ -39,7 +42,7 @@
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
   import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
 
-  type SectionId = "general" | "appearance" | "display" | "shortcuts";
+  type SectionId = "general" | "appearance" | "display" | "companion" | "shortcuts";
   type TransitionPhase = "modal" | "exiting-modal" | "entering-modal" | "dock" | "exiting-dock";
 
   let {
@@ -91,6 +94,12 @@
       label: t(store.locale, "settings.navDisplay"),
       keywords:
         "preview mod display secondary name missing zh description translate machine density row icons version side badges categories jar filenames platform links fallback 预览 副名称 简介 翻译 密度 图标 版本 端侧 分类 文件名 外链",
+    },
+    {
+      id: "companion",
+      label: t(store.locale, "settings.navCompanion"),
+      keywords:
+        "companion pet skin steve alex slim classic size scale shadow emote climb drag cursor scroll animation 桌面伙伴 宠物 皮肤 史蒂夫 艾莉克斯 纤细 经典 尺寸 大小 阴影 表情 攀爬 拖拽 光标 滚动 动画 naifen 奶粉",
     },
     {
       id: "shortcuts",
@@ -551,6 +560,8 @@
                         <Palette class="size-3.5 shrink-0" aria-hidden="true" />
                       {:else if item.id === "display"}
                         <ListFilter class="size-3.5 shrink-0" aria-hidden="true" />
+                      {:else if item.id === "companion"}
+                        <Bot class="size-3.5 shrink-0" aria-hidden="true" />
                       {:else}
                         <Keyboard class="size-3.5 shrink-0" aria-hidden="true" />
                       {/if}
@@ -656,7 +667,10 @@
                     <Button
                       variant="destructive"
                       size="sm"
-                      onclick={() => store.resetSettings()}
+                      onclick={() => {
+                        store.resetSettings();
+                        companionState.reset();
+                      }}
                     >
                       <RotateCcw aria-hidden="true" />
                       <span>{t(store.locale, "settings.resetButton")}</span>
@@ -821,6 +835,8 @@
                 </h3>
                 {@render modDisplayLinkControls(false)}
               </section>
+            {:else if activeSection === "companion"}
+              <CompanionSettingsSection {store} />
             {:else if activeSection === "shortcuts"}
               <section class="space-y-2">
                 <h3 class="text-xs font-medium text-foreground">

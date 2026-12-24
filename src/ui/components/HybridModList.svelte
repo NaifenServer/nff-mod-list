@@ -83,6 +83,8 @@
 {:else}
   <div
     bind:this={scrollContainer}
+    data-companion-surface="ledge"
+    data-companion-scroll=""
     onscroll={handleScroll}
     class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >
@@ -90,6 +92,7 @@
       <section bind:this={modSectionEl}>
         <button
           type="button"
+          data-companion-sticky=""
           aria-expanded={!modsCollapsed}
           onclick={() => (modsCollapsed = !modsCollapsed)}
           class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
@@ -145,6 +148,7 @@
       <section bind:this={pluginSectionEl} class={mods.length > 0 ? "border-t" : ""}>
         <button
           type="button"
+          data-companion-sticky=""
           aria-expanded={!pluginsCollapsed}
           onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
           class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"

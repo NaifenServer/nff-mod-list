@@ -43,6 +43,7 @@
 </script>
 
 <article
+  data-companion-surface="row"
   class={[
     "group flex flex-col transition-colors duration-150 hover:bg-muted/40 has-focus-visible:bg-muted/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between",
     settings.listDensity === "compact" ? "gap-2 px-4 py-2.5" : "gap-3 p-4",
@@ -94,6 +95,7 @@
               {#if onToggleCategory}
                 <button
                   type="button"
+                  data-companion-target="badge"
                   onclick={() => onToggleCategory(cat)}
                   aria-pressed={active}
                   class={[

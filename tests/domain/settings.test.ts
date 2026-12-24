@@ -65,4 +65,58 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     expect(isPageView("table")).toBe(true);
     expect(isPageView("pixel")).toBe(false);
   });
+
+  it("defaults companion settings and falls back on invalid enums", () => {
+    expect(DEFAULT_USER_SETTINGS.companionEnabled).toBe(true);
+    expect(DEFAULT_USER_SETTINGS.companionSkinPreset).toBe("naifen");
+    expect(DEFAULT_USER_SETTINGS.companionArmModel).toBe("auto");
+    expect(DEFAULT_USER_SETTINGS.companionSize).toBe("medium");
+    expect(DEFAULT_USER_SETTINGS.companionBehavior).toBe("active");
+    expect(DEFAULT_USER_SETTINGS.companionDraggable).toBe(true);
+    expect(DEFAULT_USER_SETTINGS.companionLookAtCursor).toBe(true);
+    expect(DEFAULT_USER_SETTINGS.companionScrollReact).toBe(true);
+    expect(DEFAULT_USER_SETTINGS.companionShowEmotes).toBe(true);
+    expect(DEFAULT_USER_SETTINGS.companionShowShadow).toBe(true);
+
+    const parsed = parseStoredUserSettings(
+      JSON.stringify({
+        companionEnabled: false,
+        companionSkinPreset: "alex",
+        companionArmModel: "slim",
+        companionSize: "large",
+        companionBehavior: "calm",
+        companionDraggable: false,
+        companionLookAtCursor: false,
+        companionScrollReact: false,
+        companionShowEmotes: false,
+        companionShowShadow: false,
+      }),
+    );
+    expect(parsed.companionEnabled).toBe(false);
+    expect(parsed.companionSkinPreset).toBe("alex");
+    expect(parsed.companionArmModel).toBe("slim");
+    expect(parsed.companionSize).toBe("large");
+    expect(parsed.companionBehavior).toBe("calm");
+    expect(parsed.companionDraggable).toBe(false);
+    expect(parsed.companionLookAtCursor).toBe(false);
+    expect(parsed.companionScrollReact).toBe(false);
+    expect(parsed.companionShowEmotes).toBe(false);
+    expect(parsed.companionShowShadow).toBe(false);
+
+    expect(parseStoredUserSettings(JSON.stringify({ companionSkinPreset: "creeper" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+    expect(parseStoredUserSettings(JSON.stringify({ companionSkinPreset: "explorer" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+    expect(parseStoredUserSettings(JSON.stringify({ companionArmModel: "wide" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+    expect(parseStoredUserSettings(JSON.stringify({ companionSize: "huge" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+    expect(parseStoredUserSettings(JSON.stringify({ companionBehavior: "hyper" }))).toEqual(
+      DEFAULT_USER_SETTINGS,
+    );
+  });
 });

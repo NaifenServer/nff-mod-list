@@ -30,6 +30,7 @@
 </script>
 
 <nav
+  data-companion-surface="ledge"
   aria-label={t(locale, "table.sheetTabsAriaLabel")}
   class="flex min-h-9 shrink-0 items-end overflow-x-auto border-t border-border bg-muted/60 px-2 pt-1"
 >

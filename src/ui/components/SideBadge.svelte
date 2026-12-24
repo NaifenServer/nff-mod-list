@@ -39,6 +39,7 @@
       {@const active = activeSides.includes(tag)}
       <button
         type="button"
+        data-companion-target="badge"
         onclick={() => onToggleSide(tag)}
         aria-pressed={active}
         class={[

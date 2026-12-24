@@ -96,6 +96,8 @@
 {:else}
   <div
     bind:this={listElement}
+    data-companion-surface="ledge"
+    data-companion-scroll=""
     onscroll={handleScroll}
     class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >

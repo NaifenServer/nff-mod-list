@@ -13,6 +13,8 @@
   import { t } from "./i18n/index.js";
   import { createCatalogStore } from "./state/catalog.svelte.js";
   import CommandPalette from "./ui/components/CommandPalette.svelte";
+  import CompanionOverlay from "./ui/companion/CompanionOverlay.svelte";
+  import { companionState } from "./ui/companion/state.svelte.js";
   import FilterView from "./ui/components/FilterView.svelte";
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
@@ -39,6 +41,7 @@
   let headerCondensed = $state(false);
   let lastActiveServerId = "";
   let toastEl = $state<HTMLDivElement | null>(null);
+  let stageEl = $state<HTMLDivElement | null>(null);
   let previousLocale = "";
   let localeFadeReady = false;
 
@@ -154,6 +157,7 @@
     const cleanupTheme = store.initTheme();
     store.initView();
     store.initSettings();
+    companionState.init();
     void store.load().then(() => {
       if (store.catalog) {
         void preloadRemoteFonts(store.catalog);
@@ -184,8 +188,9 @@
     ].join(" ")}
   >
     <div
+      bind:this={stageEl}
       class={[
-        "overflow-hidden flex flex-col lg:flex-row motion-reduce:transition-none",
+        "relative overflow-hidden flex flex-col lg:flex-row motion-reduce:transition-none",
         previewDockOpen
           ? "h-[calc(66dvh-12px)] mx-2.5 mt-2.5 rounded-xl border bg-background shadow-sm transition-[height,margin,border-radius,box-shadow] duration-350 ease-[cubic-bezier(0.16,1,0.3,1)]"
           : "h-dvh transition-[height,margin,border-radius,box-shadow] duration-260 ease-out",
@@ -230,7 +235,10 @@
             />
 
             <!-- Search + Quick-Jump + Sort Toolbar -->
-            <div class="shrink-0 flex flex-wrap items-center justify-between gap-2.5">
+            <div
+              data-companion-surface="ledge"
+              class="shrink-0 flex flex-wrap items-center justify-between gap-2.5"
+            >
               <search class="relative flex-1 min-w-[220px]">
                 <Search
                   class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
@@ -349,6 +357,10 @@
             {/if}
           {/if}
         </main>
+      {/if}
+
+      {#if store.settings.companionEnabled}
+        <CompanionOverlay {stageEl} {store} {previewDockOpen} />
       {/if}
     </div>
   </div>

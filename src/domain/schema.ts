@@ -183,6 +183,53 @@ export const UiLocaleCatalogSchema = z
         comingSoon: z.string(),
         preview: z.string(),
         back: z.string(),
+        navCompanion: z.string(),
+        subCompanionGeneral: z.string(),
+        subCompanionSkin: z.string(),
+        subCompanionDisplay: z.string(),
+        subCompanionBehavior: z.string(),
+        subCompanionAnimations: z.string(),
+        companionEnabled: z.string(),
+        companionEnabledHelp: z.string(),
+        companionPreset: z.string(),
+        companionPresetNaifen: z.string(),
+        companionPresetSteve: z.string(),
+        companionPresetAlex: z.string(),
+        companionArms: z.string(),
+        companionArmsHelp: z.string(),
+        companionArmsAuto: z.string(),
+        companionArmsClassic: z.string(),
+        companionArmsSlim: z.string(),
+        companionDetectedClassic: z.string(),
+        companionDetectedSlim: z.string(),
+        companionSize: z.string(),
+        companionSizeSmall: z.string(),
+        companionSizeMedium: z.string(),
+        companionSizeLarge: z.string(),
+        companionSizeXlarge: z.string(),
+        companionShowEmotes: z.string(),
+        companionShowEmotesHelp: z.string(),
+        companionShowShadow: z.string(),
+        companionBehavior: z.string(),
+        companionBehaviorHelp: z.string(),
+        companionBehaviorActive: z.string(),
+        companionBehaviorCalm: z.string(),
+        companionBehaviorStill: z.string(),
+        companionDraggable: z.string(),
+        companionDraggableHelp: z.string(),
+        companionLookAtCursor: z.string(),
+        companionLookAtCursorHelp: z.string(),
+        companionScrollReact: z.string(),
+        companionScrollReactHelp: z.string(),
+        companionCustomSkin: z.string(),
+        companionCustomSkinHelp: z.string(),
+        companionUploadSkin: z.string(),
+        companionResetSkin: z.string(),
+        companionAnimPack: z.string(),
+        companionAnimPackHelp: z.string(),
+        companionUploadAnim: z.string(),
+        companionExportAnim: z.string(),
+        companionResetAnim: z.string(),
       })
       .strict(),
     view: z
@@ -431,6 +478,28 @@ export const UiLocaleCatalogSchema = z
         addons: z.string(),
       })
       .strict(),
+    companion: z
+      .object({
+        ariaLabel: z.string(),
+        hide: z.string(),
+        emoteGreet: z.string(),
+        emoteShush: z.string(),
+        skinApplied: z.string(),
+        skinSaveFailed: z.string(),
+        skinReset: z.string(),
+        skinErrorNotPng: z.string(),
+        skinErrorTooLarge: z.string(),
+        skinErrorDimensions: z.string(),
+        skinErrorDecode: z.string(),
+        animLoaded_one: z.string(),
+        animLoaded_other: z.string(),
+        animExported: z.string(),
+        animReset: z.string(),
+        animErrorInvalid: z.string(),
+        animErrorTooLarge: z.string(),
+        animErrorParse: z.string(),
+      })
+      .strict(),
   })
   .strict();
 
@@ -651,6 +720,18 @@ export type PlatformLinksVisibility = z.infer<typeof PlatformLinksVisibilitySche
 export const MotionModeSchema = z.enum(["system", "reduce", "standard"]);
 export type MotionMode = z.infer<typeof MotionModeSchema>;
 
+export const CompanionSkinPresetSchema = z.enum(["naifen", "steve", "alex"]);
+export type CompanionSkinPreset = z.infer<typeof CompanionSkinPresetSchema>;
+
+export const CompanionArmModelSchema = z.enum(["auto", "classic", "slim"]);
+export type CompanionArmModel = z.infer<typeof CompanionArmModelSchema>;
+
+export const CompanionSizeSchema = z.enum(["small", "medium", "large", "xlarge"]);
+export type CompanionSize = z.infer<typeof CompanionSizeSchema>;
+
+export const CompanionBehaviorSchema = z.enum(["active", "calm", "still"]);
+export type CompanionBehavior = z.infer<typeof CompanionBehaviorSchema>;
+
 export const TranslatedDescModeSchema = z.enum(["off", "hover", "always"]);
 export type TranslatedDescMode = z.infer<typeof TranslatedDescModeSchema>;
 
@@ -669,6 +750,16 @@ export const UserSettingsSchema = z.object({
   showFilenames: z.boolean().default(true),
   platformLinksVisibility: PlatformLinksVisibilitySchema.default("hover"),
   showSearchFallbacks: z.boolean().default(true),
+  companionEnabled: z.boolean().default(true),
+  companionSkinPreset: CompanionSkinPresetSchema.default("naifen"),
+  companionArmModel: CompanionArmModelSchema.default("auto"),
+  companionSize: CompanionSizeSchema.default("medium"),
+  companionBehavior: CompanionBehaviorSchema.default("active"),
+  companionDraggable: z.boolean().default(true),
+  companionLookAtCursor: z.boolean().default(true),
+  companionScrollReact: z.boolean().default(true),
+  companionShowEmotes: z.boolean().default(true),
+  companionShowShadow: z.boolean().default(true),
 });
 
 export type UserSettings = z.infer<typeof UserSettingsSchema>;

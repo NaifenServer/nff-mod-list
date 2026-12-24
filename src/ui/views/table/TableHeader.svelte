@@ -139,7 +139,10 @@
   });
 </script>
 
-<header class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1">
+<header
+  data-companion-surface="ledge"
+  class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1"
+>
   <div class="flex min-w-0 items-center gap-2.5">
     <div class="flex shrink-0 items-center font-semibold text-foreground">
       <span class="text-xs tracking-tight">{t(locale, "app.title")}</span>
