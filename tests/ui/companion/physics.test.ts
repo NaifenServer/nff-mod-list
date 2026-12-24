@@ -4,9 +4,14 @@ import {
   ACTOR_H,
   ACTOR_W,
   type AnchorHandle,
+  blendPose,
+  computePropRenderState,
   computeTargetPose,
   createInitialCompanion,
   getActorDimensions,
+  getEmoteDescriptor,
+  getEmoteText,
+  pickMineTarget,
   type SurfaceSnapshot,
   setState,
   stepCompanionPhysics,
@@ -222,5 +227,214 @@ describe("companion physics", () => {
     const poseWithoutLook = computeTargetPose(pet, clips, { lookAtCursor: false });
     const poseWithLook = computeTargetPose(pet, clips, { lookAtCursor: true });
     expect(poseWithoutLook.headRy).not.toBe(poseWithLook.headRy);
+  });
+
+  it("distinguishes sit_1 (legs held forward) from sit_2 (legs hanging down)", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+
+    setState(pet, "sit_1");
+    const sit1 = computeTargetPose(pet, clips, { lookAtCursor: false });
+    setState(pet, "sit_2");
+    const sit2 = computeTargetPose(pet, clips, { lookAtCursor: false });
+
+    expect(sit1.lLegRx).toBeGreaterThan(70);
+    expect(sit2.lLegRx).toBeGreaterThan(80);
+    expect(Math.abs(sit1.lShinRx)).toBeLessThan(35);
+    expect(sit2.lShinRx).toBeLessThan(-60);
+  });
+
+  it("keeps nod head animation independent from cursor look-at", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+    pet.hoverX = pet.x + 120;
+    pet.hoverY = pet.y - 40;
+    setState(pet, "nod");
+    pet.stateTime = 0.25;
+
+    const pose = computeTargetPose(pet, clips, { lookAtCursor: true });
+    expect(pose.headRx).toBeLessThan(-20);
+    expect(pose.headRy).toBe(0);
+  });
+
+  it("jumps upward under gravity, falls, and lands back on floor", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(200, 600 - ACTOR_H);
+    pet.surface = "floor";
+    pet.facing = 1;
+    setState(pet, "jump");
+
+    expect(pet.surface).toBe("air");
+    expect(pet.vy).toBeLessThan(0);
+
+    stepCompanionPhysics(pet, 0.08, surfaces, { reducedMotion: false });
+    expect(pet.y).toBeLessThan(600 - ACTOR_H);
+
+    for (let i = 0; i < 80 && pet.state === "jump"; i++) {
+      stepCompanionPhysics(pet, 0.02, surfaces, { reducedMotion: false });
+    }
+    expect(pet.state).toBe("fall");
+
+    for (let i = 0; i < 80 && pet.state === "fall"; i++) {
+      stepCompanionPhysics(pet, 0.02, surfaces, { reducedMotion: false });
+    }
+    expect(pet.state).toBe("land");
+    expect(pet.surface).toBe("floor");
+  });
+
+  it("emits hi! bubble for greet, shush! bubble for shush, and looping 3-Z doze count", () => {
+    const pet = createInitialCompanion(200, 300);
+
+    setState(pet, "greet");
+    expect(getEmoteDescriptor(pet, 0)).toEqual({ kind: "bubble", text: "hi!" });
+    expect(getEmoteText(pet, 0)).toBe("hi!");
+
+    setState(pet, "shush");
+    expect(getEmoteDescriptor(pet, 0)).toEqual({ kind: "bubble", text: "shush!" });
+
+    setState(pet, "doze");
+    expect(getEmoteDescriptor(pet, 0.1)).toEqual({ kind: "doze", count: 1 });
+    expect(getEmoteDescriptor(pet, 0.7)).toEqual({ kind: "doze", count: 2 });
+    expect(getEmoteDescriptor(pet, 1.3)).toEqual({ kind: "doze", count: 3 });
+    expect(getEmoteDescriptor(pet, 1.9)).toEqual({ kind: "doze", count: 1 });
+
+    setState(pet, "snooze_1");
+    expect(getEmoteDescriptor(pet, 0.7)).toEqual({ kind: "doze", count: 2 });
+    setState(pet, "snooze_2");
+    expect(getEmoteDescriptor(pet, 1.3)).toEqual({ kind: "doze", count: 3 });
+  });
+
+  it("wakes from doze when cursor hovers nearby", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(200, 600 - ACTOR_H);
+    pet.hoverX = pet.x + ACTOR_W / 2 + 10;
+    pet.hoverY = pet.y + 14;
+    setState(pet, "doze");
+
+    stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false, lookAtCursor: true });
+    expect(pet.state).toBe("idle");
+  });
+
+  it("sneaks and crawls slowly while reversing at surface edges without falling", () => {
+    const anchor = makeAnchor(100, 260, 200, 120);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 300, top: 260 }],
+    });
+    const pet = createInitialCompanion(103, 260 - ACTOR_H);
+    pet.anchorEl = anchor;
+    pet.surface = "ledge";
+    pet.facing = -1;
+    setState(pet, "sneak");
+
+    stepCompanionPhysics(pet, 0.3, surfaces, { reducedMotion: false });
+    expect(pet.state).toBe("sneak");
+    expect(pet.facing).toBe(1);
+    expect(pet.anchorEl).toBe(anchor);
+
+    pet.x = 103;
+    pet.facing = -1;
+    setState(pet, "crawl");
+    stepCompanionPhysics(pet, 0.3, surfaces, { reducedMotion: false });
+    expect(pet.state).toBe("crawl");
+    expect(pet.facing).toBe(1);
+    expect(pet.anchorEl).toBe(anchor);
+  });
+
+  it("uses snappy blend for t_bag and stand/crouch poses match expectations", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+
+    setState(pet, "stand");
+    const standPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(standPose.torsoRx).toBe(0);
+
+    setState(pet, "crouch");
+    const crouchPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(crouchPose.torsoRx).toBeLessThan(-20);
+    expect(crouchPose.bobY).toBeGreaterThan(3);
+
+    setState(pet, "t_bag");
+    pet.stateTime = 0.18;
+    const tbagDown = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(tbagDown.torsoRx).toBeLessThan(-20);
+    blendPose(pet, tbagDown, 0.05);
+    expect(pet.pose.torsoRx).toBeLessThan(-15);
+  });
+
+  it("sequences sleep bed slide-in, lying with doze, and wake slide-out", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+    setState(pet, "sleep", { nextDecision: 6.0 });
+
+    pet.stateTime = 0.2;
+    const slideInProp = computePropRenderState(pet, 0.2);
+    const slideInPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(slideInProp.kind).toBe("bed");
+    expect(slideInProp.appear).toBeGreaterThan(0);
+    expect(slideInProp.appear).toBeLessThan(1);
+    expect(slideInPose.bodyRx).toBe(0);
+    expect(getEmoteDescriptor(pet, 0.2)).toEqual({ kind: "none" });
+
+    pet.stateTime = 2.0;
+    const sleepingProp = computePropRenderState(pet, 2.0);
+    const sleepingPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(sleepingProp.kind).toBe("bed");
+    expect(sleepingProp.appear).toBe(1);
+    expect(sleepingPose.bodyRx).toBeCloseTo(84);
+    expect(getEmoteDescriptor(pet, 0.7)).toEqual({ kind: "doze", count: 2 });
+
+    pet.stateTime = 5.9;
+    const wakeProp = computePropRenderState(pet, 5.9);
+    expect(wakeProp.kind).toBe("bed");
+    expect(wakeProp.appear).toBeLessThan(0.5);
+  });
+
+  it("targets nearby badge when mining or falls back to grass block with crack stages", () => {
+    const pet = createInitialCompanion(200, 300);
+    const surfacesWithBadge = createSurfaces({
+      badges: [{ left: 280, right: 320, top: 320, bottom: 340, centerX: 300, centerY: 330 }],
+    });
+    expect(pickMineTarget(pet, surfacesWithBadge)).toBe("badge");
+    expect(pet.facing).toBe(1);
+
+    setState(pet, "mine");
+    pet.stateTime = 0.3;
+    const badgeProp = computePropRenderState(pet, 0.3);
+    expect(badgeProp.handheld).toBe("diamond_pickaxe");
+    expect(badgeProp.kind).toBe("none");
+    expect(badgeProp.particleTheme).toBe("badge");
+
+    const surfacesNoBadge = createSurfaces({ badges: [] });
+    expect(pickMineTarget(pet, surfacesNoBadge)).toBe("grass");
+    setState(pet, "mine");
+    pet.nextDecision = 4.0;
+    pet.stateTime = 0.5;
+    expect(computePropRenderState(pet, 0.5).kind).toBe("grass");
+    expect(computePropRenderState(pet, 0.5).crackStage).toBe(0);
+    pet.stateTime = 3.5;
+    expect(computePropRenderState(pet, 3.5).crackStage).toBe(3);
+  });
+
+  it("animates workbench craft prop and chest lid open/dive/close sequence", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+
+    setState(pet, "craft");
+    pet.stateTime = 1.0;
+    const craftProp = computePropRenderState(pet, 1.0);
+    expect(craftProp.kind).toBe("workbench");
+    expect(craftProp.particleTheme).toBe("wood");
+
+    setState(pet, "chest");
+    pet.stateTime = 0.2;
+    expect(computePropRenderState(pet, 0.2).chestLidDeg).toBe(0);
+
+    pet.stateTime = 2.0;
+    expect(computePropRenderState(pet, 2.0).chestLidDeg).toBeCloseTo(-102);
+    const divePose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    expect(divePose.torsoRx).toBeLessThan(-60);
+
+    pet.stateTime = 4.0;
+    expect(computePropRenderState(pet, 4.0).chestLidDeg).toBe(0);
   });
 });

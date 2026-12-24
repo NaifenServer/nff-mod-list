@@ -4,18 +4,27 @@
   import { t } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
   import {
+    type BadgeTarget,
     blendPose,
+    computePropRenderState,
     computeTargetPose,
     createInitialCompanion,
     detachToFall,
     getActorDimensions,
-    getEmoteText,
+    getEmoteDescriptor,
+    isAnchoredState,
     type LedgeSurface,
     setState,
     stepCompanionPhysics,
     type SurfaceSnapshot,
     type WallSurface,
   } from "./physics.js";
+  import {
+    applyPropRenderState,
+    attachHandheldProp,
+    createPropRig,
+    type PropRigHandles,
+  } from "./props.js";
   import { buildRigDom, RIG_PIXEL_UNIT, type RigParts } from "./rig.js";
   import { buildProceduralSkin, loadSkinCanvasFromDataUrl } from "./skin.js";
   import { companionState } from "./state.svelte.js";
@@ -34,11 +43,25 @@
   let osPrefersReducedMotion = $state(false);
   let actorEl = $state<HTMLDivElement | null>(null);
   let rigEl = $state<HTMLDivElement | null>(null);
+  let propStageEl = $state<HTMLDivElement | null>(null);
+  let badgeParticleHostEl = $state<HTMLDivElement | null>(null);
   let shadowEl = $state<HTMLDivElement | null>(null);
   let emoteEl = $state<HTMLDivElement | null>(null);
+  let emoteBubbleEl = $state<HTMLSpanElement | null>(null);
+  let dozeBubbleEl = $state<HTMLSpanElement | null>(null);
   let tetherLineEl = $state<SVGLineElement | null>(null);
 
   let rigParts: RigParts | null = null;
+  let propHandles: PropRigHandles | null = null;
+  let badgeParticles: HTMLDivElement[] = [];
+  const BADGE_PARTICLE_VECTORS: ReadonlyArray<[number, number]> = [
+    [-14, -22],
+    [12, -26],
+    [-6, -30],
+    [18, -16],
+    [2, -20],
+  ];
+  const BADGE_PARTICLE_COLORS = ["#22d3ee", "#facc15", "#e2e8f0", "#38bdf8", "#a5f3fc"] as const;
   let skinRequestSeq = 0;
   let lastViewKey = "";
   let initializedPosition = false;
@@ -160,10 +183,36 @@
       bottom: sRect.height - actorH,
     });
 
+    const badges: BadgeTarget[] = [];
+    for (const el of container.querySelectorAll<HTMLElement>(
+      '[data-slot="badge"], [data-companion-target="badge"]',
+    )) {
+      const r = el.getBoundingClientRect();
+      if (r.width < 12 || r.height < 10) continue;
+      const clip = getScrollClipForEl(el);
+      if (clip && (r.bottom < clip.top || r.top > clip.bottom)) continue;
+      if (r.bottom < sRect.top || r.top > sRect.bottom || r.right < sRect.left || r.left > sRect.right) {
+        continue;
+      }
+      const left = r.left - sRect.left;
+      const right = r.right - sRect.left;
+      const top = r.top - sRect.top;
+      const bottom = r.bottom - sRect.top;
+      badges.push({
+        left,
+        right,
+        top,
+        bottom,
+        centerX: (left + right) / 2,
+        centerY: (top + bottom) / 2,
+      });
+    }
+
     return {
       sRect,
       ledges,
       walls,
+      badges,
       sidebarEdgeX,
       getScrollClipForElement: (anchor) => {
         if (anchor instanceof Element) return getScrollClipForEl(anchor);
@@ -272,7 +321,7 @@
   }
 
   function applyPoseDom(timeSec: number): void {
-    if (!actorEl || !rigEl || !shadowEl || !emoteEl) return;
+    if (!actorEl || !rigEl || !shadowEl || !emoteEl || !emoteBubbleEl || !dozeBubbleEl) return;
     const drawX = pet.x + pet.springX;
     const drawY = pet.y + pet.springY;
     actorEl.style.transform = `translate3d(${drawX.toFixed(1)}px, ${drawY.toFixed(1)}px, 0)`;
@@ -280,7 +329,7 @@
     const p = pet.pose;
     // Display size is 2 CSS px per MC pixel at medium (scale=1); internal rig is RIG_PIXEL_UNIT (4px/MC px)
     const rigScale = (2 * dims.scale) / RIG_PIXEL_UNIT;
-    rigEl.style.transform = `scale3d(${rigScale}, ${rigScale}, ${rigScale}) translateY(${(p.bobY * POS_SCALE).toFixed(1)}px) scaleY(${p.scaleY.toFixed(3)}) rotateX(${p.bodyRx.toFixed(1)}deg) rotateY(${p.bodyRy.toFixed(1)}deg) rotateZ(${p.bodyRz.toFixed(1)}deg)`;
+    rigEl.style.transform = `scale3d(${rigScale}, ${rigScale}, ${rigScale}) translate3d(${(p.bodyX * POS_SCALE).toFixed(1)}px, ${(p.bobY * POS_SCALE).toFixed(1)}px, ${(p.bodyZ * POS_SCALE).toFixed(1)}px) scaleY(${p.scaleY.toFixed(3)}) rotateZ(${p.bodyRz.toFixed(1)}deg) rotateY(${p.bodyRy.toFixed(1)}deg) rotateX(${p.bodyRx.toFixed(1)}deg)`;
     if (rigParts) {
       rigParts.head.style.transform = `translate3d(0, ${(p.headY * POS_SCALE).toFixed(1)}px, ${(p.headZ * POS_SCALE).toFixed(1)}px) rotateX(${p.headRx.toFixed(1)}deg) rotateY(${p.headRy.toFixed(1)}deg)`;
       rigParts.torso.style.transform = `translateY(${(p.torsoY * POS_SCALE).toFixed(1)}px) rotateX(${p.torsoRx.toFixed(1)}deg)`;
@@ -292,10 +341,43 @@
       rigParts.rShin.style.transform = `rotateX(${p.rShinRx.toFixed(1)}deg)`;
     }
 
-    const emoteText = store.settings.companionShowEmotes ? getEmoteText(pet, timeSec) : "";
-    if (emoteText) {
-      emoteEl.textContent = emoteText;
-      emoteEl.classList.add("visible");
+    const propState = computePropRenderState(pet, timeSec);
+    if (propHandles) {
+      applyPropRenderState(propHandles, propState, rigScale, pet.facing);
+    }
+
+    if (badgeParticleHostEl) {
+      if (propState.particleTheme === "badge" && propState.particlePhase > 0.02) {
+        badgeParticleHostEl.style.display = "block";
+        badgeParticleHostEl.style.transform = `translate3d(${propState.badgeParticleX.toFixed(1)}px, ${propState.badgeParticleY.toFixed(1)}px, 0)`;
+        const phase = propState.particlePhase;
+        for (let i = 0; i < badgeParticles.length; i++) {
+          const [vx, vy] = BADGE_PARTICLE_VECTORS[i];
+          const el = badgeParticles[i];
+          el.style.backgroundColor = BADGE_PARTICLE_COLORS[i % BADGE_PARTICLE_COLORS.length];
+          el.style.opacity = Math.max(0, 1 - phase * 1.15).toFixed(2);
+          el.style.transform = `translate3d(${(vx * phase).toFixed(1)}px, ${(vy * phase + 20 * phase * phase).toFixed(1)}px, 0)`;
+        }
+      } else {
+        badgeParticleHostEl.style.display = "none";
+      }
+    }
+
+    if (store.settings.companionShowEmotes) {
+      const emote = getEmoteDescriptor(pet, timeSec);
+      if (emote.kind === "bubble") {
+        emoteBubbleEl.textContent = emote.text;
+        emoteBubbleEl.style.display = "inline-flex";
+        dozeBubbleEl.style.display = "none";
+        emoteEl.classList.add("visible");
+      } else if (emote.kind === "doze") {
+        emoteBubbleEl.style.display = "none";
+        dozeBubbleEl.style.display = "inline-flex";
+        dozeBubbleEl.dataset.count = String(emote.count);
+        emoteEl.classList.add("visible");
+      } else {
+        emoteEl.classList.remove("visible");
+      }
     } else {
       emoteEl.classList.remove("visible");
     }
@@ -305,16 +387,42 @@
     } else {
       const airborne =
         pet.state === "fall" ||
+        pet.state === "jump" ||
         pet.state === "dragged" ||
         pet.state === "climb" ||
         pet.state === "mount_wall" ||
         pet.state === "mantle";
+      const horizontal = pet.state === "sleep" || pet.state === "crawl";
       shadowEl.style.opacity = airborne ? "0.14" : "1";
       shadowEl.style.transform = airborne
         ? "translateX(-50%) scale(0.65)"
-        : "translateX(-50%) scale(1)";
+        : horizontal
+          ? "translateX(-50%) scaleX(1.65)"
+          : "translateX(-50%) scale(1)";
     }
   }
+
+  $effect(() => {
+    const host = propStageEl;
+    if (!host || isCoarsePointer) return;
+    propHandles = createPropRig(host);
+    if (rigParts) {
+      attachHandheldProp(rigParts.rHandMount, propHandles);
+    }
+  });
+
+  $effect(() => {
+    const host = badgeParticleHostEl;
+    if (!host || isCoarsePointer) return;
+    host.replaceChildren();
+    badgeParticles = BADGE_PARTICLE_VECTORS.map(() => {
+      const el = document.createElement("div");
+      el.className = "companion-particle";
+      el.style.opacity = "0";
+      host.appendChild(el);
+      return el;
+    });
+  });
 
   $effect(() => {
     const targetRigEl = rigEl;
@@ -329,9 +437,11 @@
         if (seq !== skinRequestSeq || !rigEl) return;
         const resolved = loaded?.canvas ?? buildProceduralSkin(preset);
         rigParts = buildRigDom(rigEl, resolved, slimArms);
+        if (propHandles) attachHandheldProp(rigParts.rHandMount, propHandles);
       });
     } else {
       rigParts = buildRigDom(targetRigEl, buildProceduralSkin(preset), slimArms);
+      if (propHandles) attachHandheldProp(rigParts.rHandMount, propHandles);
     }
   });
 
@@ -421,14 +531,7 @@
       scrollTopByContainer.set(target, target.scrollTop);
 
       if (!store.settings.companionScrollReact) return;
-      const restingOnRow =
-        pet.surface === "row" &&
-        (pet.state === "walk" ||
-          pet.state === "idle" ||
-          pet.state === "sit" ||
-          pet.state === "sleep" ||
-          pet.state === "wave" ||
-          pet.state === "sneak");
+      const restingOnRow = pet.surface === "row" && isAnchoredState(pet.state);
       if (
         restingOnRow &&
         pet.anchorEl instanceof Node &&
@@ -460,6 +563,9 @@
         placeOnInitialSurface();
         const moving =
           pet.state === "walk" ||
+          pet.state === "sneak" ||
+          pet.state === "crawl" ||
+          pet.state === "jump" ||
           pet.state === "climb" ||
           pet.state === "fall" ||
           pet.state === "mantle" ||
@@ -533,6 +639,7 @@
   </svg>
 
   <div class="companion-overlay-root">
+    <div bind:this={badgeParticleHostEl} class="companion-badge-particles" aria-hidden="true"></div>
     <div
       bind:this={actorEl}
       class={[
@@ -556,9 +663,17 @@
       >
         <X class="size-2.5" aria-hidden="true" />
       </button>
-      <div bind:this={emoteEl} class="companion-emote" aria-hidden="true"></div>
+      <div bind:this={emoteEl} class="companion-emote" aria-hidden="true">
+        <span bind:this={emoteBubbleEl} class="companion-emote-bubble"></span>
+        <span bind:this={dozeBubbleEl} class="companion-doze-bubble" data-count="1">
+          <span class="companion-z companion-z-1">z</span>
+          <span class="companion-z companion-z-2">Z</span>
+          <span class="companion-z companion-z-3">Z</span>
+        </span>
+      </div>
       <div bind:this={shadowEl} class="companion-ground-shadow" aria-hidden="true"></div>
       <div class="mc-scene" aria-hidden="true">
+        <div bind:this={propStageEl} class="mc-prop-stage"></div>
         <div bind:this={rigEl} class="mc-rig"></div>
       </div>
     </div>

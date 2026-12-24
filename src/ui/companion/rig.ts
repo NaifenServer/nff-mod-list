@@ -42,6 +42,7 @@ export interface RigParts {
   head: HTMLDivElement;
   torso: HTMLDivElement;
   rArm: HTMLDivElement;
+  rHandMount: HTMLDivElement;
   lArm: HTMLDivElement;
   rLeg: HTMLDivElement;
   rShin: HTMLDivElement;
@@ -471,6 +472,15 @@ export function buildRigDom(
   });
   if (rArm && rSleeve) rArm.appendChild(rSleeve);
 
+  const rHandMount = document.createElement("div");
+  rHandMount.className = "mc-hand-mount";
+  rHandMount.style.position = "absolute";
+  rHandMount.style.left = `${Math.round((armW * u) / 2 - 4)}px`;
+  rHandMount.style.top = "38px";
+  rHandMount.style.transformStyle = "preserve-3d";
+  rHandMount.style.pointerEvents = "none";
+  if (rArm) rArm.appendChild(rHandMount);
+
   // Left Arm (16/12 x 48 x 16) + Sleeve outer layer (+1px each side)
   const lArm = createBoxPart(skinCanvas, {
     name: "larm",
@@ -517,6 +527,7 @@ export function buildRigDom(
     head: head as HTMLDivElement,
     torso: torso as HTMLDivElement,
     rArm: rArm as HTMLDivElement,
+    rHandMount,
     lArm: lArm as HTMLDivElement,
     rLeg: rLegObj.thigh,
     rShin: rLegObj.shin,

@@ -8,15 +8,31 @@ import {
 } from "../../../src/ui/companion/animation.js";
 
 describe("companion animation compiler", () => {
-  it("compiles all 13 default clips with full and short keys", () => {
+  it("compiles all default clips with full, short, and hyphenated keys", () => {
     const pack = getDefaultAnimationPack();
     const expected = [
       "idle",
+      "stand",
       "walk",
       "sit",
-      "sleep",
+      "sit_1",
+      "sit_2",
+      "nod",
+      "crouch",
+      "jump",
       "wave",
+      "greet",
+      "doze",
       "sneak",
+      "t_bag",
+      "shush",
+      "snooze_1",
+      "snooze_2",
+      "sleep",
+      "crawl",
+      "mine",
+      "craft",
+      "chest",
       "mount_wall",
       "climb",
       "mantle",
@@ -29,6 +45,12 @@ describe("companion animation compiler", () => {
       expect(pack[key]).toBeDefined();
       expect(pack[`animation.player.${key}`]).toBe(pack[key]);
     }
+    expect(pack["t-bag"]).toBe(pack.t_bag);
+    expect(pack.jump.loop).toBe(false);
+    expect(pack.chest.loop).toBe(false);
+    expect(pack.sleep.bones.root?.rotation?.[0]?.v[0]).toBeCloseTo(84);
+    expect(pack.sneak.bones.leftLeg?.rotation?.length).toBeGreaterThanOrEqual(2);
+    expect(pack.sneak.bones.torso?.rotation?.[0]?.v[0]).toBeLessThan(0);
     expect(JSON.parse(serializeDefaultAnimationPack()).format_version).toBe("1.8.0");
   });
 
