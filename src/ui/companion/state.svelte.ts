@@ -11,7 +11,6 @@ function createCompanionState() {
   let customSkinDataUrl = $state<string | null>(null);
   let detectedArmModel = $state<DetectedArmModel | null>(null);
   let customAnimClips = $state<AnimationPackMap | null>(null);
-  let customAnimName = $state<string | null>(null);
 
   const activeClips = $derived<AnimationPackMap>(
     customAnimClips
@@ -44,13 +43,11 @@ function createCompanionState() {
     clearStoredCompanionSkin();
   }
 
-  function setCustomAnimPack(name: string, clips: AnimationPackMap): void {
-    customAnimName = name;
+  function setCustomAnimPack(clips: AnimationPackMap): void {
     customAnimClips = clips;
   }
 
   function clearCustomAnimPack(): void {
-    customAnimName = null;
     customAnimClips = null;
   }
 
@@ -68,9 +65,6 @@ function createCompanionState() {
     },
     get customAnimClips() {
       return customAnimClips;
-    },
-    get customAnimName() {
-      return customAnimName;
     },
     get activeClips() {
       return activeClips;

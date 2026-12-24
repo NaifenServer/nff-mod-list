@@ -125,6 +125,91 @@ const LOOK_AT_CURSOR_STATES: ReadonlySet<CompanionState> = new Set([
   "crouch",
 ]);
 
+const SNAPPY_STATES: ReadonlySet<CompanionState> = new Set([
+  "resist_drag",
+  "dragged",
+  "fall",
+  "jump",
+  "t_bag",
+  "mine",
+]);
+
+const LOCOMOTION_STATES: ReadonlySet<CompanionState> = new Set(["walk", "sneak", "crawl"]);
+
+const STATE_BASE_YAW: Partial<Record<CompanionState, number>> = {
+  idle: 24,
+  stand: 24,
+  sit: 20,
+  sit_1: 20,
+  sit_2: 20,
+  snooze_1: 20,
+  snooze_2: 20,
+  nod: 18,
+  wave: 0,
+  greet: 0,
+  shush: 0,
+  crouch: 32,
+  t_bag: 32,
+  sneak: 48,
+  doze: 16,
+  crawl: 78,
+  mine: 54,
+  craft: 54,
+  chest: 64,
+  sleep: 24,
+};
+
+function rollStateDuration(next: CompanionState, fallback?: number): number | null {
+  switch (next) {
+    case "walk":
+      return 1.6 + Math.random() * 2.8;
+    case "idle":
+      return fallback ?? 1.4 + Math.random() * 2.8;
+    case "stand":
+      return fallback ?? 1.8 + Math.random() * 2.0;
+    case "sit":
+    case "sit_1":
+    case "sit_2":
+      return 2.8 + Math.random() * 4.2;
+    case "nod":
+      return 1.6 + Math.random() * 1.0;
+    case "crouch":
+      return 2.0 + Math.random() * 2.2;
+    case "jump":
+      return 0.8;
+    case "doze":
+      return 3.2 + Math.random() * 2.6;
+    case "snooze_1":
+    case "snooze_2":
+      return 4.2 + Math.random() * 3.2;
+    case "sleep":
+      return fallback ?? 6.2 + Math.random() * 3.0;
+    case "wave":
+    case "greet":
+      return 1.8 + Math.random() * 0.9;
+    case "sneak":
+      return 2.0 + Math.random() * 1.8;
+    case "t_bag":
+      return 1.4 + Math.random() * 0.9;
+    case "shush":
+      return 2.0 + Math.random() * 0.9;
+    case "crawl":
+      return 2.4 + Math.random() * 2.0;
+    case "mine":
+      return 3.6 + Math.random() * 1.4;
+    case "craft":
+      return 4.2 + Math.random() * 1.4;
+    case "chest":
+      return 4.2;
+    case "climb":
+      return 1.6 + Math.random() * 2.6;
+    case "land":
+      return 0.28;
+    default:
+      return null;
+  }
+}
+
 export function isAnchoredState(state: CompanionState): boolean {
   return ANCHORED_STATES.has(state);
 }
@@ -166,19 +251,9 @@ export interface LedgeSurface {
   top: number;
 }
 
-export interface WallSurface {
-  el: AnchorHandle;
-  side: "wall-left" | "wall-right";
-  x: number;
-  edgeX: number;
-  top: number;
-  bottom: number;
-}
-
 export interface SurfaceSnapshot {
   sRect: RectLike;
   ledges: LedgeSurface[];
-  walls: WallSurface[];
   badges?: BadgeTarget[];
   sidebarEdgeX: number | null;
   getScrollClipForElement: (el: AnchorHandle) => { top: number; bottom: number } | null;
@@ -194,17 +269,26 @@ export interface CompanionPose {
   scaleY: number;
   headRx: number;
   headRy: number;
+  headRz: number;
   headY: number;
   headZ: number;
   torsoRx: number;
+  torsoRy: number;
+  torsoRz: number;
   torsoY: number;
   lArmRx: number;
   rArmRx: number;
+  lArmRy: number;
+  rArmRy: number;
   lArmRz: number;
   rArmRz: number;
   armY: number;
   lLegRx: number;
   rLegRx: number;
+  lLegRy: number;
+  rLegRy: number;
+  lLegRz: number;
+  rLegRz: number;
   lShinRx: number;
   rShinRx: number;
 }
@@ -212,6 +296,7 @@ export interface CompanionPose {
 export interface CompanionEntity {
   state: CompanionState;
   stateTime: number;
+  animTime: number;
   nextDecision: number;
   x: number;
   y: number;
@@ -247,12 +332,15 @@ export interface CompanionEntity {
   resistTension: number;
   dragVx: number;
   dragVy: number;
-  lastPointerX: number;
-  lastPointerY: number;
   lastMotion: string;
+  checkedSidebarEdge: boolean;
+  lastMantleEl: AnchorHandle | null;
   mineTarget: "grass" | "badge";
   mineTargetX: number;
   mineTargetY: number;
+  transitionFromPose: CompanionPose | null;
+  transitionElapsed: number;
+  transitionDuration: number;
   pose: CompanionPose;
 }
 
@@ -284,6 +372,7 @@ export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
   return {
     state: "idle",
     stateTime: 0,
+    animTime: 0,
     nextDecision: 2.0,
     x,
     y,
@@ -319,12 +408,15 @@ export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
     resistTension: 0,
     dragVx: 0,
     dragVy: 0,
-    lastPointerX: 0,
-    lastPointerY: 0,
     lastMotion: "idle",
+    checkedSidebarEdge: false,
+    lastMantleEl: null,
     mineTarget: "grass",
     mineTargetX: 0,
     mineTargetY: 0,
+    transitionFromPose: null,
+    transitionElapsed: 0,
+    transitionDuration: 0.18,
     pose: {
       bodyX: 0,
       bodyZ: 0,
@@ -335,17 +427,26 @@ export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
       scaleY: 1,
       headRx: 0,
       headRy: 0,
+      headRz: 0,
       headY: 0,
       headZ: 0,
       torsoRx: 0,
+      torsoRy: 0,
+      torsoRz: 0,
       torsoY: 0,
       lArmRx: 0,
       rArmRx: 0,
+      lArmRy: 0,
+      rArmRy: 0,
       lArmRz: 0,
       rArmRz: 0,
       armY: 0,
       lLegRx: 0,
       rLegRx: 0,
+      lLegRy: 0,
+      rLegRy: 0,
+      lLegRz: 0,
+      rLegRz: 0,
       lShinRx: 0,
       rShinRx: 0,
     },
@@ -361,63 +462,61 @@ function smoothstep(t: number): number {
   return c * c * (3 - 2 * c);
 }
 
+function getHorizontalBounds(
+  pet: CompanionEntity,
+  sRect: RectLike,
+  actorW: number,
+  pad: number,
+): { minX: number; maxX: number; narrow: boolean } {
+  let minX = pad;
+  let maxX = sRect.width - actorW - pad;
+  if (pet.anchorEl) {
+    const r = pet.anchorEl.getBoundingClientRect();
+    minX = r.left - sRect.left + pad;
+    maxX = r.right - sRect.left - actorW - pad;
+  }
+  if (minX >= maxX) {
+    const center = (minX + maxX) / 2;
+    return { minX: center, maxX: center, narrow: true };
+  }
+  return { minX, maxX, narrow: false };
+}
+
 export function setState(
   pet: CompanionEntity,
   next: CompanionState,
   extra?: Partial<CompanionEntity>,
 ): void {
+  if (next !== pet.state) {
+    pet.transitionFromPose = { ...pet.pose };
+    pet.transitionElapsed = 0;
+    pet.transitionDuration = SNAPPY_STATES.has(next) ? 0.08 : 0.18;
+  }
   pet.state = next;
   pet.stateTime = 0;
+  pet.animTime = 0;
   if (extra) {
     Object.assign(pet, extra);
   }
   if (next === "walk") {
-    pet.nextDecision = 1.6 + Math.random() * 2.8;
-  } else if (next === "idle") {
-    pet.nextDecision = extra?.nextDecision ?? 1.4 + Math.random() * 2.8;
-  } else if (next === "stand") {
-    pet.nextDecision = extra?.nextDecision ?? 1.8 + Math.random() * 2.0;
-  } else if (next === "sit" || next === "sit_1" || next === "sit_2") {
-    pet.nextDecision = 2.8 + Math.random() * 4.2;
-  } else if (next === "nod") {
-    pet.nextDecision = 1.6 + Math.random() * 1.0;
-  } else if (next === "crouch") {
-    pet.nextDecision = 2.0 + Math.random() * 2.2;
-  } else if (next === "jump") {
+    pet.checkedSidebarEdge = false;
+  } else if (next === "climb" || next === "mount_wall" || next === "fall") {
+    pet.lastMantleEl = null;
+  }
+  if (next === "jump") {
     pet.anchorEl = null;
     pet.wantClimbEdge = null;
     pet.surface = "air";
     pet.vx = extra?.vx ?? pet.facing * 50;
     pet.vy = extra?.vy ?? -275;
     pet.nextDecision = 0.8;
-  } else if (next === "doze") {
-    pet.nextDecision = 3.2 + Math.random() * 2.6;
-  } else if (next === "snooze_1" || next === "snooze_2") {
-    pet.nextDecision = 4.2 + Math.random() * 3.2;
-  } else if (next === "sleep") {
-    pet.nextDecision = extra?.nextDecision ?? 6.2 + Math.random() * 3.0;
-  } else if (next === "wave" || next === "greet") {
-    pet.nextDecision = 1.8 + Math.random() * 0.9;
-  } else if (next === "sneak") {
-    pet.nextDecision = 2.0 + Math.random() * 1.8;
-  } else if (next === "t_bag") {
-    pet.nextDecision = 1.4 + Math.random() * 0.9;
-  } else if (next === "shush") {
-    pet.nextDecision = 2.0 + Math.random() * 0.9;
-  } else if (next === "crawl") {
-    pet.nextDecision = 2.4 + Math.random() * 2.0;
-  } else if (next === "mine") {
-    pet.nextDecision = 3.2 + Math.random() * 1.8;
-  } else if (next === "craft") {
-    pet.nextDecision = 3.4 + Math.random() * 1.8;
-  } else if (next === "chest") {
-    pet.nextDecision = 4.3;
-  } else if (next === "climb") {
-    pet.nextDecision = 1.6 + Math.random() * 2.6;
   } else if (next === "mount_wall" || next === "mantle") {
     pet.nextDecision = pet.transDuration;
-  } else if (next === "land") {
-    pet.nextDecision = 0.28;
+  } else {
+    const duration = rollStateDuration(next, extra?.nextDecision);
+    if (duration !== null) {
+      pet.nextDecision = duration;
+    }
   }
 }
 
@@ -430,13 +529,15 @@ export function pickMineTarget(
   const badges = surfaces.badges;
   const petCenterX = pet.x + actorW / 2;
   const petMidY = pet.y + actorH * 0.55;
+  const maxReachX = 72 * (actorW / ACTOR_W);
+  const maxReachY = 56 * (actorH / ACTOR_H);
   if (badges?.length) {
     let best: BadgeTarget | null = null;
     let bestDist = Number.POSITIVE_INFINITY;
     for (const b of badges) {
       const dx = b.centerX - petCenterX;
       const dy = b.centerY - petMidY;
-      if (Math.abs(dx) > 120 || Math.abs(dy) > 90) continue;
+      if (Math.abs(dx) > maxReachX || Math.abs(dy) > maxReachY) continue;
       const dist = Math.hypot(dx, dy);
       if (dist < bestDist) {
         bestDist = dist;
@@ -583,11 +684,15 @@ function pickNextBehaviorFromStill(
     { id: "craft", w: 6 },
     { id: "chest", w: 6 },
   ];
-  const pool = allPool.filter(
-    (item) =>
-      item.id !== pet.lastMotion &&
-      (behavior !== "calm" || (item.id !== "climb_route" && item.id !== "jump")),
-  );
+  const bounds = getHorizontalBounds(pet, surfaces.sRect, actorW, 16);
+  const pool = allPool.filter((item) => {
+    if (item.id === pet.lastMotion) return false;
+    if (behavior === "calm" && (item.id === "climb_route" || item.id === "jump")) return false;
+    // Prevent dangling-leg sits from clipping into the viewport floor.
+    if (pet.surface === "floor" && (item.id === "sit_2" || item.id === "snooze_2")) return false;
+    if (bounds.narrow && (item.id === "sneak" || item.id === "crawl")) return false;
+    return true;
+  });
 
   const total = pool.reduce((sum, item) => sum + item.w, 0);
   let r = Math.random() * total;
@@ -610,17 +715,10 @@ function pickNextBehaviorFromStill(
     pickMineTarget(pet, surfaces, actorW, actorH);
     setState(pet, "mine");
   } else if (choice === "sneak" || choice === "crawl") {
-    let minX = 16;
-    let maxX = surfaces.sRect.width - actorW - 16;
-    if (pet.anchorEl) {
-      const rect = pet.anchorEl.getBoundingClientRect();
-      minX = rect.left - surfaces.sRect.left + 16;
-      maxX = rect.right - surfaces.sRect.left - actorW - 16;
-    }
-    if (pet.x > minX && pet.x < maxX) {
+    if (pet.x > bounds.minX && pet.x < bounds.maxX) {
       pet.facing = Math.random() < 0.5 ? 1 : -1;
     } else {
-      pet.facing = pet.x <= minX ? 1 : -1;
+      pet.facing = pet.x <= bounds.minX ? 1 : -1;
     }
     setState(pet, choice);
   } else {
@@ -675,14 +773,23 @@ export function stepCompanionPhysics(
     pet.y = floorY;
   }
 
-  if (
-    pet.state !== "resist_drag" &&
-    (Math.abs(pet.springX) > 0.05 || Math.abs(pet.springY) > 0.05)
-  ) {
-    pet.springVx += (-pet.springX * 180 - pet.springVx * 18) * dt;
-    pet.springVy += (-pet.springY * 180 - pet.springVy * 18) * dt;
-    pet.springX += pet.springVx * dt;
-    pet.springY += pet.springVy * dt;
+  if (pet.state !== "resist_drag") {
+    if (
+      Math.abs(pet.springX) > 0.05 ||
+      Math.abs(pet.springY) > 0.05 ||
+      Math.abs(pet.springVx) > 0.5 ||
+      Math.abs(pet.springVy) > 0.5
+    ) {
+      pet.springVx += (-pet.springX * 180 - pet.springVx * 18) * dt;
+      pet.springVy += (-pet.springY * 180 - pet.springVy * 18) * dt;
+      pet.springX += pet.springVx * dt;
+      pet.springY += pet.springVy * dt;
+    } else {
+      pet.springX = 0;
+      pet.springY = 0;
+      pet.springVx = 0;
+      pet.springVy = 0;
+    }
   }
 
   if (pet.state === "resist_drag") {
@@ -796,20 +903,25 @@ export function stepCompanionPhysics(
     const rampIn = Math.min(1, pet.stateTime / 0.28);
     const remaining = Math.max(0, pet.nextDecision - pet.stateTime);
     const rampOut = pet.wantClimbEdge ? 1 : Math.min(1, remaining / 0.28);
-    const speed = 54 * Math.min(rampIn, rampOut);
-    pet.x += pet.facing * speed * dt;
+    const speedRatio = Math.min(rampIn, rampOut);
+    const speed = 54 * speedRatio;
+    const bounds = getHorizontalBounds(pet, sRect, actorW, 2);
 
-    let minX = 4;
-    let maxX = sRect.width - actorW - 4;
-    if (pet.anchorEl) {
-      const r = pet.anchorEl.getBoundingClientRect();
-      minX = r.left - sRect.left + 2;
-      maxX = r.right - sRect.left - actorW - 2;
+    if (bounds.narrow) {
+      pet.x = bounds.minX;
+      pet.animTime += dt * 0.25;
+      if (pet.stateTime > pet.nextDecision) {
+        enterCooldownIdle(pet, "walk");
+      }
+      return HIDDEN_TETHER;
     }
 
-    if (pet.x <= minX || pet.x >= maxX) {
-      const hitSide: "left" | "right" = pet.x <= minX ? "left" : "right";
-      pet.x = Math.max(minX, Math.min(maxX, pet.x));
+    pet.x += pet.facing * speed * dt;
+    pet.animTime += dt * Math.max(0.15, speedRatio);
+
+    if (pet.x <= bounds.minX || pet.x >= bounds.maxX) {
+      const hitSide: "left" | "right" = pet.x <= bounds.minX ? "left" : "right";
+      pet.x = clamp(pet.x, bounds.minX, bounds.maxX);
 
       if (behavior === "active" && (pet.wantClimbEdge === hitSide || Math.random() < 0.55)) {
         startClimbFromCurrentEdge(pet, surfaces, hitSide, null, null, actorW, actorH);
@@ -818,20 +930,25 @@ export function stepCompanionPhysics(
       pet.wantClimbEdge = null;
       pet.facing = pet.facing === 1 ? -1 : 1;
       if (Math.random() < 0.4) {
-        setState(pet, Math.random() < 0.5 ? "idle" : "sit");
+        const sitState: CompanionState = pet.surface === "floor" ? "sit_1" : "sit_2";
+        setState(pet, Math.random() < 0.5 ? "idle" : sitState);
         return HIDDEN_TETHER;
       }
     }
 
-    if (
-      behavior === "active" &&
-      !pet.anchorEl &&
-      sidebarEdgeX !== null &&
-      Math.abs(pet.x + actorW / 2 - Math.round(8 * (actorW / ACTOR_W)) - sidebarEdgeX) < 10
-    ) {
-      if (pet.wantClimbEdge || Math.random() < 0.06) {
-        startClimbFromCurrentEdge(pet, surfaces, "left", -1, sidebarEdgeX, actorW, actorH);
-        return HIDDEN_TETHER;
+    if (behavior === "active" && !pet.anchorEl && sidebarEdgeX !== null) {
+      const nearSidebar =
+        Math.abs(pet.x + actorW / 2 - Math.round(8 * (actorW / ACTOR_W)) - sidebarEdgeX) < 10;
+      if (nearSidebar) {
+        if (!pet.checkedSidebarEdge) {
+          pet.checkedSidebarEdge = true;
+          if (pet.wantClimbEdge || Math.random() < 0.25) {
+            startClimbFromCurrentEdge(pet, surfaces, "left", -1, sidebarEdgeX, actorW, actorH);
+            return HIDDEN_TETHER;
+          }
+        }
+      } else {
+        pet.checkedSidebarEdge = false;
       }
     }
 
@@ -842,37 +959,39 @@ export function stepCompanionPhysics(
     const rampIn = Math.min(1, pet.stateTime / 0.25);
     const remaining = Math.max(0, pet.nextDecision - pet.stateTime);
     const rampOut = Math.min(1, remaining / 0.25);
-    const speed = 26 * Math.min(rampIn, rampOut);
-    pet.x += pet.facing * speed * dt;
+    const speedRatio = Math.min(rampIn, rampOut);
+    const speed = 26 * speedRatio;
+    const bounds = getHorizontalBounds(pet, sRect, actorW, 2);
 
-    let minX = 4;
-    let maxX = sRect.width - actorW - 4;
-    if (pet.anchorEl) {
-      const r = pet.anchorEl.getBoundingClientRect();
-      minX = r.left - sRect.left + 2;
-      maxX = r.right - sRect.left - actorW - 2;
-    }
-    if (pet.x <= minX || pet.x >= maxX) {
-      pet.x = clamp(pet.x, minX, maxX);
-      pet.facing = pet.facing === 1 ? -1 : 1;
+    if (bounds.narrow) {
+      pet.x = bounds.minX;
+      pet.animTime += dt * 0.25;
+    } else {
+      pet.x += pet.facing * speed * dt;
+      pet.animTime += dt * Math.max(0.15, speedRatio);
+      if (pet.x <= bounds.minX || pet.x >= bounds.maxX) {
+        pet.x = clamp(pet.x, bounds.minX, bounds.maxX);
+        pet.facing = pet.facing === 1 ? -1 : 1;
+      }
     }
     if (pet.stateTime > pet.nextDecision) {
       enterCooldownIdle(pet, "sneak");
     }
   } else if (pet.state === "crawl") {
-    const inch = 18 * (0.7 + 0.3 * Math.sin(pet.stateTime * 9));
-    pet.x += pet.facing * inch * dt;
+    const inchFactor = 0.7 + 0.3 * Math.sin(pet.stateTime * 9);
+    const inch = 18 * inchFactor;
+    const bounds = getHorizontalBounds(pet, sRect, actorW, 2);
 
-    let minX = 4;
-    let maxX = sRect.width - actorW - 4;
-    if (pet.anchorEl) {
-      const r = pet.anchorEl.getBoundingClientRect();
-      minX = r.left - sRect.left + 2;
-      maxX = r.right - sRect.left - actorW - 2;
-    }
-    if (pet.x <= minX || pet.x >= maxX) {
-      pet.x = clamp(pet.x, minX, maxX);
-      pet.facing = pet.facing === 1 ? -1 : 1;
+    if (bounds.narrow) {
+      pet.x = bounds.minX;
+      pet.animTime += dt * 0.25;
+    } else {
+      pet.x += pet.facing * inch * dt;
+      pet.animTime += dt * inchFactor;
+      if (pet.x <= bounds.minX || pet.x >= bounds.maxX) {
+        pet.x = clamp(pet.x, bounds.minX, bounds.maxX);
+        pet.facing = pet.facing === 1 ? -1 : 1;
+      }
     }
     if (pet.stateTime > pet.nextDecision) {
       enterCooldownIdle(pet, "crawl");
@@ -922,27 +1041,30 @@ export function stepCompanionPhysics(
         const crossed =
           (pet.climbDir < 0 && prevBottom >= l.top && currBottom <= l.top + 8) ||
           (pet.climbDir > 0 && prevBottom <= l.top + 8 && currBottom >= l.top);
-        if (crossed && (pet.stateTime > pet.nextDecision * 0.55 || Math.random() < 0.45)) {
-          let targetX = pet.x;
-          let nextFacing: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
-          if (pet.x < l.left + 6) {
-            targetX = l.left + 8;
-            nextFacing = 1;
-          } else if (pet.x > l.right - actorW - 6) {
-            targetX = l.right - actorW - 8;
-            nextFacing = -1;
+        if (crossed && l.el !== pet.lastMantleEl) {
+          pet.lastMantleEl = l.el;
+          if (pet.stateTime > pet.nextDecision * 0.55 || Math.random() < 0.55) {
+            let targetX = pet.x;
+            let nextFacing: 1 | -1 = Math.random() < 0.5 ? 1 : -1;
+            if (pet.x < l.left + 6) {
+              targetX = l.left + 8;
+              nextFacing = 1;
+            } else if (pet.x > l.right - actorW - 6) {
+              targetX = l.right - actorW - 8;
+              nextFacing = -1;
+            }
+            pet.transFromX = pet.x;
+            pet.transFromY = pet.y;
+            pet.transToX = targetX;
+            pet.transToY = l.top - actorH;
+            pet.transDuration = 0.42;
+            pet.transArc = 7;
+            pet.transNextAnchor = l.el;
+            pet.transNextSurface = l.kind;
+            pet.transNextFacing = nextFacing;
+            setState(pet, "mantle");
+            return HIDDEN_TETHER;
           }
-          pet.transFromX = pet.x;
-          pet.transFromY = pet.y;
-          pet.transToX = targetX;
-          pet.transToY = l.top - actorH;
-          pet.transDuration = 0.42;
-          pet.transArc = 7;
-          pet.transNextAnchor = l.el;
-          pet.transNextSurface = l.kind;
-          pet.transNextFacing = nextFacing;
-          setState(pet, "mantle");
-          return HIDDEN_TETHER;
         }
       }
     }
@@ -970,7 +1092,7 @@ export function stepCompanionPhysics(
     pet.vy += GRAVITY * dt;
     pet.x += pet.vx * dt;
     pet.y += pet.vy * dt;
-    pet.vx *= 0.992;
+    pet.vx *= Math.exp(-0.48 * dt);
 
     if (pet.x < 4) {
       pet.x = 4;
@@ -1018,7 +1140,7 @@ export function stepCompanionPhysics(
         const r = Math.random();
         if (r < 0.45) setState(pet, "idle");
         else if (r < 0.78) setState(pet, "walk");
-        else setState(pet, "sit");
+        else setState(pet, pet.surface === "floor" ? "sit_1" : "sit_2");
       }
     }
   }
@@ -1029,8 +1151,47 @@ export function stepCompanionPhysics(
 export function computeTargetPose(
   pet: CompanionEntity,
   clips: AnimationPackMap,
-  opts?: { lookAtCursor?: boolean; actorW?: number; actorH?: number },
+  opts?: { lookAtCursor?: boolean; reducedMotion?: boolean; actorW?: number; actorH?: number },
 ): CompanionPose {
+  const target: CompanionPose = {
+    bodyX: 0,
+    bodyZ: 0,
+    bodyRy: (STATE_BASE_YAW[pet.state] ?? 54) * pet.facing,
+    bodyRx: 0,
+    bodyRz: 0,
+    bobY: 0,
+    scaleY: 1,
+    headRx: 0,
+    headRy: 0,
+    headRz: 0,
+    headY: 0,
+    headZ: 0,
+    torsoRx: 0,
+    torsoRy: 0,
+    torsoRz: 0,
+    torsoY: 0,
+    lArmRx: 0,
+    rArmRx: 0,
+    lArmRy: 0,
+    rArmRy: 0,
+    lArmRz: 0,
+    rArmRz: 0,
+    armY: 0,
+    lLegRx: 0,
+    rLegRx: 0,
+    lLegRy: 0,
+    rLegRy: 0,
+    lLegRz: 0,
+    rLegRz: 0,
+    lShinRx: 0,
+    rShinRx: 0,
+  };
+
+  if (opts?.reducedMotion) {
+    target.bodyRy = 24 * pet.facing;
+    return target;
+  }
+
   const normalizedKey = pet.state.replace(/-/g, "_");
   const clip =
     clips[pet.state] ??
@@ -1040,65 +1201,23 @@ export function computeTargetPose(
     clips.idle ??
     null;
 
+  const activeTime =
+    LOCOMOTION_STATES.has(pet.state) && pet.animTime > 0 ? pet.animTime : pet.stateTime;
+
   const sampleT = clip
     ? clip.loop
-      ? pet.stateTime % clip.length
-      : Math.min(clip.length, pet.stateTime)
+      ? activeTime % clip.length
+      : Math.min(clip.length, activeTime)
     : 0;
 
-  const target: CompanionPose = {
-    bodyX: 0,
-    bodyZ: 0,
-    bodyRy: pet.facing === 1 ? 54 : -54,
-    bodyRx: 0,
-    bodyRz: 0,
-    bobY: 0,
-    scaleY: 1,
-    headRx: 0,
-    headRy: 0,
-    headY: 0,
-    headZ: 0,
-    torsoRx: 0,
-    torsoY: 0,
-    lArmRx: 0,
-    rArmRx: 0,
-    lArmRz: 0,
-    rArmRz: 0,
-    armY: 0,
-    lLegRx: 0,
-    rLegRx: 0,
-    lShinRx: 0,
-    rShinRx: 0,
-  };
-
-  if (pet.state === "idle" || pet.state === "stand") target.bodyRy = pet.facing === 1 ? 24 : -24;
-  else if (
-    pet.state === "sit" ||
-    pet.state === "sit_1" ||
-    pet.state === "sit_2" ||
-    pet.state === "snooze_1" ||
-    pet.state === "snooze_2"
-  ) {
-    target.bodyRy = pet.facing === 1 ? 20 : -20;
-  } else if (pet.state === "nod") target.bodyRy = pet.facing === 1 ? 18 : -18;
-  else if (pet.state === "wave" || pet.state === "greet" || pet.state === "shush") {
-    target.bodyRy = 0;
-  } else if (pet.state === "crouch" || pet.state === "t_bag") {
-    target.bodyRy = pet.facing === 1 ? 32 : -32;
-  } else if (pet.state === "sneak") target.bodyRy = 48 * pet.facing;
-  else if (pet.state === "doze") target.bodyRy = pet.facing === 1 ? 16 : -16;
-  else if (pet.state === "crawl") {
-    target.bodyRy = 78 * pet.facing;
+  if (pet.state === "crawl") {
     target.bodyX = -26 * pet.facing;
     target.bobY = -2;
-  } else if (pet.state === "mine" || pet.state === "craft" || pet.state === "chest") {
-    target.bodyRy = 56 * pet.facing;
-  } else if (pet.state === "sleep") {
-    target.bodyRy = pet.facing === 1 ? 24 : -24;
-  } else if (pet.state === "mount_wall" || pet.state === "climb")
+  } else if (pet.state === "mount_wall" || pet.state === "climb") {
     target.bodyRy = pet.surface === "wall-left" ? -84 : 84;
-  else if (pet.state === "mantle") target.bodyRy = pet.transNextFacing === 1 ? 32 : -32;
-  else if (pet.state === "resist_drag") {
+  } else if (pet.state === "mantle") {
+    target.bodyRy = pet.transNextFacing === 1 ? 32 : -32;
+  } else if (pet.state === "resist_drag") {
     const pullDx = pet.pointerX - pet.dragStartX;
     target.bodyRy = pet.surface.startsWith("wall")
       ? pet.surface === "wall-left"
@@ -1114,8 +1233,9 @@ export function computeTargetPose(
   }
 
   if (clip?.bones) {
-    const rPos = sampleChannel(clip.bones.root?.position, sampleT);
-    const rRot = sampleChannel(clip.bones.root?.rotation, sampleT);
+    const loop = clip.loop;
+    const rPos = sampleChannel(clip.bones.root?.position, sampleT, loop);
+    const rRot = sampleChannel(clip.bones.root?.rotation, sampleT, loop);
     if (rPos) {
       target.bodyX += rPos[0];
       target.bobY += rPos[1];
@@ -1123,48 +1243,64 @@ export function computeTargetPose(
     }
     if (rRot) {
       target.bodyRx += rRot[0];
+      target.bodyRy += rRot[1];
       target.bodyRz += rRot[2];
     }
 
-    const hRot = sampleChannel(clip.bones.head?.rotation, sampleT);
-    const hPos = sampleChannel(clip.bones.head?.position, sampleT);
+    const hRot = sampleChannel(clip.bones.head?.rotation, sampleT, loop);
+    const hPos = sampleChannel(clip.bones.head?.position, sampleT, loop);
     if (hRot) {
       target.headRx = hRot[0];
       target.headRy = hRot[1];
+      target.headRz = hRot[2];
     }
     if (hPos) {
       target.headY = hPos[1];
       target.headZ = hPos[2];
     }
 
-    const tRot = sampleChannel(clip.bones.torso?.rotation, sampleT);
-    const tPos = sampleChannel(clip.bones.torso?.position, sampleT);
-    if (tRot) target.torsoRx = tRot[0];
+    const tRot = sampleChannel(clip.bones.torso?.rotation, sampleT, loop);
+    const tPos = sampleChannel(clip.bones.torso?.position, sampleT, loop);
+    if (tRot) {
+      target.torsoRx = tRot[0];
+      target.torsoRy = tRot[1];
+      target.torsoRz = tRot[2];
+    }
     if (tPos) target.torsoY = tPos[1];
 
-    const laRot = sampleChannel(clip.bones.leftArm?.rotation, sampleT);
-    const laPos = sampleChannel(clip.bones.leftArm?.position, sampleT);
+    const laRot = sampleChannel(clip.bones.leftArm?.rotation, sampleT, loop);
+    const laPos = sampleChannel(clip.bones.leftArm?.position, sampleT, loop);
     if (laRot) {
       target.lArmRx = laRot[0];
+      target.lArmRy = laRot[1];
       target.lArmRz = laRot[2];
     }
     if (laPos) target.armY = laPos[1];
 
-    const raRot = sampleChannel(clip.bones.rightArm?.rotation, sampleT);
-    const raPos = sampleChannel(clip.bones.rightArm?.position, sampleT);
+    const raRot = sampleChannel(clip.bones.rightArm?.rotation, sampleT, loop);
+    const raPos = sampleChannel(clip.bones.rightArm?.position, sampleT, loop);
     if (raRot) {
       target.rArmRx = raRot[0];
+      target.rArmRy = raRot[1];
       target.rArmRz = raRot[2];
     }
     if (raPos && !laPos) target.armY = raPos[1];
 
-    const llRot = sampleChannel(clip.bones.leftLeg?.rotation, sampleT);
-    const rlRot = sampleChannel(clip.bones.rightLeg?.rotation, sampleT);
-    if (llRot) target.lLegRx = llRot[0];
-    if (rlRot) target.rLegRx = rlRot[0];
+    const llRot = sampleChannel(clip.bones.leftLeg?.rotation, sampleT, loop);
+    const rlRot = sampleChannel(clip.bones.rightLeg?.rotation, sampleT, loop);
+    if (llRot) {
+      target.lLegRx = llRot[0];
+      target.lLegRy = llRot[1];
+      target.lLegRz = llRot[2];
+    }
+    if (rlRot) {
+      target.rLegRx = rlRot[0];
+      target.rLegRy = rlRot[1];
+      target.rLegRz = rlRot[2];
+    }
 
-    const lbRot = sampleChannel(clip.bones.leftLegBend?.rotation, sampleT);
-    const rbRot = sampleChannel(clip.bones.rightLegBend?.rotation, sampleT);
+    const lbRot = sampleChannel(clip.bones.leftLegBend?.rotation, sampleT, loop);
+    const rbRot = sampleChannel(clip.bones.rightLegBend?.rotation, sampleT, loop);
     if (lbRot) target.lShinRx = lbRot[0];
     if (rbRot) target.rShinRx = rbRot[0];
   }
@@ -1184,9 +1320,10 @@ export function computeTargetPose(
       lieFactor = 1 - smoothstep((t - wakeStart) / 0.55);
     }
     target.bodyRx = 84 * lieFactor;
-    target.bodyRy = lerp(pet.facing * 24, pet.facing * 76, lieFactor);
-    target.bodyX = 27 * pet.facing * lieFactor;
-    target.bobY = -10 * lieFactor + (lieFactor > 0.9 ? Math.sin(t * 2.1) * 0.8 : 0);
+    target.bodyRy = lerp(pet.facing * 24, pet.facing * 104, lieFactor);
+    target.bodyX = 23 * pet.facing * lieFactor;
+    target.bodyZ = -5.7 * lieFactor;
+    target.bobY = -16.5 * lieFactor + (lieFactor > 0.9 ? Math.sin(t * 2.1) * 0.6 : 0);
     if (lieFactor < 0.35) {
       target.lArmRx *= lieFactor / 0.35;
       target.rArmRx *= lieFactor / 0.35;
@@ -1214,31 +1351,46 @@ export function computeTargetPose(
 }
 
 export function blendPose(pet: CompanionEntity, target: CompanionPose, dt: number): void {
-  const snappy =
-    pet.state === "resist_drag" ||
-    pet.state === "dragged" ||
-    pet.state === "fall" ||
-    pet.state === "jump" ||
-    pet.state === "t_bag" ||
-    pet.state === "mine";
-  const blend = Math.min(1, dt * (snappy ? 14 : 5.5));
   const keys = Object.keys(target) as Array<keyof CompanionPose>;
+  if (pet.transitionFromPose) {
+    pet.transitionElapsed += dt;
+    if (pet.transitionElapsed < pet.transitionDuration) {
+      const e = smoothstep(pet.transitionElapsed / Math.max(0.001, pet.transitionDuration));
+      const from = pet.transitionFromPose;
+      for (const k of keys) {
+        pet.pose[k] = lerp(from[k], target[k], e);
+      }
+      return;
+    }
+    pet.transitionFromPose = null;
+  }
+
+  const headAlpha = 1 - Math.exp(-12 * dt);
+  const yawAlpha = 1 - Math.exp(-14 * dt);
+  const smoothHead = LOOK_AT_CURSOR_STATES.has(pet.state);
+  const smoothYaw = !SNAPPY_STATES.has(pet.state);
   for (const k of keys) {
-    pet.pose[k] = lerp(pet.pose[k], target[k], blend);
+    if (smoothHead && (k === "headRx" || k === "headRy")) {
+      pet.pose[k] = lerp(pet.pose[k], target[k], headAlpha);
+    } else if (smoothYaw && k === "bodyRy" && Math.abs(target.bodyRy - pet.pose.bodyRy) > 0.05) {
+      pet.pose.bodyRy = lerp(pet.pose.bodyRy, target.bodyRy, yawAlpha);
+    } else {
+      pet.pose[k] = target[k];
+    }
   }
 }
 
 export type EmoteDescriptor =
   | { kind: "none" }
-  | { kind: "bubble"; text: string }
+  | { kind: "bubble"; key: "greet" | "shush" }
   | { kind: "doze"; count: 1 | 2 | 3 };
 
 export function getEmoteDescriptor(pet: CompanionEntity, timeSec: number): EmoteDescriptor {
   if (pet.state === "wave" || pet.state === "greet") {
-    return { kind: "bubble", text: "hi!" };
+    return { kind: "bubble", key: "greet" };
   }
   if (pet.state === "shush") {
-    return { kind: "bubble", text: "shush!" };
+    return { kind: "bubble", key: "shush" };
   }
   if (pet.state === "doze" || pet.state === "snooze_1" || pet.state === "snooze_2") {
     const count = ((Math.floor(timeSec * 1.6) % 3) + 1) as 1 | 2 | 3;
@@ -1253,15 +1405,6 @@ export function getEmoteDescriptor(pet: CompanionEntity, timeSec: number): Emote
     return { kind: "none" };
   }
   return { kind: "none" };
-}
-
-export function getEmoteText(pet: CompanionEntity, timeSec: number): string {
-  const emote = getEmoteDescriptor(pet, timeSec);
-  if (emote.kind === "bubble") return emote.text;
-  if (emote.kind === "doze") {
-    return emote.count === 1 ? "z" : emote.count === 2 ? "zZ" : "zZz";
-  }
-  return "";
 }
 
 export type PropKind = "none" | "bed" | "grass" | "workbench" | "chest";
@@ -1280,7 +1423,7 @@ export interface PropRenderState {
   badgeParticleY: number;
 }
 
-export function computePropRenderState(pet: CompanionEntity, _timeSec: number): PropRenderState {
+export function computePropRenderState(pet: CompanionEntity): PropRenderState {
   const base: PropRenderState = {
     kind: "none",
     handheld: "none",
@@ -1312,10 +1455,11 @@ export function computePropRenderState(pet: CompanionEntity, _timeSec: number): 
     const inP = smoothstep(t / 0.25);
     const outP = smoothstep((end - t) / 0.25);
     const appear = Math.min(inP, outP);
-    const swingPeriod = 0.56;
+    const swingPeriod = 0.72;
     const phase = (t % swingPeriod) / swingPeriod;
-    const impactPhase = clamp((phase - 0.3) / 0.5, 0, 1);
-    const showBurst = phase >= 0.28 && phase <= 0.8 ? impactPhase : 0;
+    // Sync burst with the 0.36s / 0.72s (0.50) downswing impact keyframe.
+    const impactPhase = clamp((phase - 0.47) / 0.43, 0, 1);
+    const showBurst = phase >= 0.47 && phase <= 0.9 ? impactPhase : 0;
 
     if (pet.mineTarget === "badge") {
       return {
@@ -1346,13 +1490,19 @@ export function computePropRenderState(pet: CompanionEntity, _timeSec: number): 
   if (pet.state === "craft") {
     const inP = smoothstep(t / 0.28);
     const outP = smoothstep((end - t) / 0.28);
-    const phase = (t % 0.84) / 0.84;
+    const cycleT = t % 2.2;
+    let particlePhase = 0;
+    if (cycleT >= 1.2 && cycleT <= 1.46) {
+      particlePhase = (cycleT - 1.2) / 0.26;
+    } else if (cycleT >= 1.48 && cycleT <= 1.88) {
+      particlePhase = (cycleT - 1.48) / 0.4;
+    }
     return {
       ...base,
       kind: "workbench",
       appear: Math.min(inP, outP),
       side: pet.facing,
-      particlePhase: phase,
+      particlePhase,
       particleTheme: "wood",
     };
   }
@@ -1361,10 +1511,10 @@ export function computePropRenderState(pet: CompanionEntity, _timeSec: number): 
     const inP = smoothstep(t / 0.45);
     const outP = smoothstep((end - t) / 0.55);
     let lidOpen = 0;
-    if (t < 0.45) lidOpen = 0;
-    else if (t < 1.05) lidOpen = smoothstep((t - 0.45) / 0.6);
-    else if (t < 3.05) lidOpen = 1;
-    else if (t < 3.75) lidOpen = 1 - smoothstep((t - 3.05) / 0.7);
+    if (t < 0.55) lidOpen = 0;
+    else if (t < 1.0) lidOpen = smoothstep((t - 0.55) / 0.45);
+    else if (t < 2.9) lidOpen = 1;
+    else if (t < 3.4) lidOpen = 1 - smoothstep((t - 2.9) / 0.5);
     else lidOpen = 0;
 
     return {
@@ -1372,7 +1522,7 @@ export function computePropRenderState(pet: CompanionEntity, _timeSec: number): 
       kind: "chest",
       appear: Math.min(inP, outP),
       side: pet.facing,
-      chestLidDeg: lidOpen === 0 ? 0 : -102 * lidOpen,
+      chestLidDeg: lidOpen === 0 ? 0 : 86 * lidOpen,
     };
   }
 

@@ -1,4 +1,5 @@
 import type { CompanionSkinPreset } from "../../domain/schema.js";
+import { shadeImageDataRgb } from "./box3d.js";
 
 export const COMPANION_SKIN_STORAGE_KEY = "nff-companion-skin";
 export const MAX_SKIN_FILE_BYTES = 1024 * 1024;
@@ -407,20 +408,8 @@ export function sliceShadedFaceUV(
   tctx.drawImage(srcCanvas, x * uvScale, y * uvScale, w * uvScale, h * uvScale, 0, 0, outW, outH);
 
   const img = tctx.getImageData(0, 0, outW, outH);
-  const d = img.data;
-  let hasVisiblePixel = false;
   const needsShade = brightness !== 1;
-
-  for (let i = 0; i < d.length; i += 4) {
-    const a = d[i + 3];
-    if (a === 0) continue;
-    hasVisiblePixel = true;
-    if (needsShade) {
-      d[i] = Math.min(255, Math.round(d[i] * brightness));
-      d[i + 1] = Math.min(255, Math.round(d[i + 1] * brightness));
-      d[i + 2] = Math.min(255, Math.round(d[i + 2] * brightness));
-    }
-  }
+  const hasVisiblePixel = shadeImageDataRgb(img.data, brightness);
 
   if (skipIfEmpty && !hasVisiblePixel) return null;
   if (needsShade) tctx.putImageData(img, 0, 0);

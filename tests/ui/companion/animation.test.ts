@@ -132,4 +132,25 @@ describe("companion animation compiler", () => {
     expect(mid?.[2]).toBeCloseTo(15);
     expect(sampleChannel(null, 0.5)).toBeNull();
   });
+
+  it("supports linear lerp_mode segments and correct arm rotateZ abduction signs", () => {
+    const linearTrack = [
+      { t: 0, v: [0, 0, 0] as [number, number, number], linear: true },
+      { t: 1, v: [100, 0, 0] as [number, number, number] },
+    ];
+    expect(sampleChannel(linearTrack, 0.25)?.[0]).toBeCloseTo(25);
+
+    const smoothTrack = [
+      { t: 0, v: [0, 0, 0] as [number, number, number] },
+      { t: 1, v: [100, 0, 0] as [number, number, number] },
+    ];
+    expect(sampleChannel(smoothTrack, 0.25)?.[0]).toBeLessThan(20);
+
+    const pack = getDefaultAnimationPack();
+    expect(pack.idle.bones.leftArm?.rotation?.[0]?.v[2]).toBeLessThan(0);
+    expect(pack.idle.bones.rightArm?.rotation?.[0]?.v[2]).toBeGreaterThan(0);
+    expect(pack.sit_1.bones.leftArm?.rotation?.[0]?.v[2]).toBeGreaterThan(0);
+    expect(pack.sit_1.bones.rightArm?.rotation?.[0]?.v[2]).toBeLessThan(0);
+    expect(pack.crawl.bones.root?.rotation?.[0]?.v[2]).toBe(0);
+  });
 });

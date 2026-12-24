@@ -17,13 +17,16 @@
     setState,
     stepCompanionPhysics,
     type SurfaceSnapshot,
-    type WallSurface,
   } from "./physics.js";
   import {
     applyPropRenderState,
     attachHandheldProp,
+    createParticlePool,
     createPropRig,
+    PARTICLE_COLORS,
+    type ParticleSlot,
     type PropRigHandles,
+    updateParticlePool,
   } from "./props.js";
   import { buildRigDom, RIG_PIXEL_UNIT, type RigParts } from "./rig.js";
   import { buildProceduralSkin, loadSkinCanvasFromDataUrl } from "./skin.js";
@@ -42,6 +45,7 @@
   let isCoarsePointer = $state(false);
   let osPrefersReducedMotion = $state(false);
   let actorEl = $state<HTMLDivElement | null>(null);
+  let sceneEl = $state<HTMLDivElement | null>(null);
   let rigEl = $state<HTMLDivElement | null>(null);
   let propStageEl = $state<HTMLDivElement | null>(null);
   let badgeParticleHostEl = $state<HTMLDivElement | null>(null);
@@ -53,21 +57,31 @@
 
   let rigParts: RigParts | null = null;
   let propHandles: PropRigHandles | null = null;
-  let badgeParticles: HTMLDivElement[] = [];
-  const BADGE_PARTICLE_VECTORS: ReadonlyArray<[number, number]> = [
-    [-14, -22],
-    [12, -26],
-    [-6, -30],
-    [18, -16],
-    [2, -20],
+  let badgeParticles: ParticleSlot[] = [];
+  const BADGE_PARTICLE_VECTORS: ReadonlyArray<[number, number, number]> = [
+    [-14, -22, 0],
+    [12, -26, 0],
+    [-6, -30, 0],
+    [18, -16, 0],
+    [2, -20, 0],
   ];
-  const BADGE_PARTICLE_COLORS = ["#22d3ee", "#facc15", "#e2e8f0", "#38bdf8", "#a5f3fc"] as const;
   let skinRequestSeq = 0;
   let lastViewKey = "";
   let initializedPosition = false;
   let cachedSurfaces: SurfaceSnapshot | null = null;
+  let cachedStageRect: DOMRect | null = null;
   let surfacesDirty = true;
   let lastSurfaceScanMs = 0;
+  let lastBadgeParticlesVisible = false;
+  let lastEmoteVisible = false;
+  let lastEmoteKind: "none" | "bubble" | "doze" = "none";
+  let lastEmoteText = "";
+  let lastDozeCount = "";
+  let lastShadowOpacity = "";
+  let lastShadowTransform = "";
+  let lastScenePerspectiveOrigin = "";
+  let lastTetherVisible = false;
+  let syncLoopFn: (() => void) | null = null;
   const scrollTopByContainer = new WeakMap<Element, number>();
   const pet = createInitialCompanion(310, 120);
 
@@ -89,8 +103,8 @@
 
   function scanSurfaces(container: HTMLElement): SurfaceSnapshot {
     const sRect = container.getBoundingClientRect();
+    cachedStageRect = sRect;
     const ledges: LedgeSurface[] = [];
-    const walls: WallSurface[] = [];
     const scrollClipCache = new Map<Element, { top: number; bottom: number } | null>();
 
     const getScrollClipForEl = (node: Element): { top: number; bottom: number } | null => {
@@ -111,7 +125,7 @@
       return result;
     };
 
-    const { actorW, actorH } = dims;
+    const { actorH } = dims;
 
     for (const el of container.querySelectorAll<HTMLElement>('[data-companion-surface="ledge"]')) {
       const r = el.getBoundingClientRect();
@@ -119,28 +133,10 @@
       const left = r.left - sRect.left;
       const right = r.right - sRect.left;
       const top = r.top - sRect.top;
-      const bottom = r.bottom - sRect.top;
 
       if (top >= actorH + 6) {
         ledges.push({ el, kind: "ledge", left, right, top });
       }
-
-      walls.push({
-        el,
-        side: "wall-left",
-        x: left - actorW * 0.35,
-        edgeX: left,
-        top: Math.max(actorH + 6, top - actorH),
-        bottom: Math.min(sRect.height - actorH, bottom - actorH),
-      });
-      walls.push({
-        el,
-        side: "wall-right",
-        x: right - actorW * 0.65,
-        edgeX: right,
-        top: Math.max(actorH + 6, top - actorH),
-        bottom: Math.min(sRect.height - actorH, bottom - actorH),
-      });
     }
 
     for (const el of container.querySelectorAll<HTMLElement>('[data-companion-surface="row"]')) {
@@ -163,25 +159,8 @@
       const r = el.getBoundingClientRect();
       if (r.width > 0 && r.height > 200 && r.right < sRect.right - 120) {
         sidebarEdgeX = r.right - sRect.left;
-        walls.push({
-          el,
-          side: "wall-left",
-          x: sidebarEdgeX - 8,
-          edgeX: sidebarEdgeX,
-          top: actorH + 6,
-          bottom: sRect.height - actorH,
-        });
       }
     }
-
-    walls.push({
-      el: container,
-      side: "wall-right",
-      x: sRect.width - actorW,
-      edgeX: sRect.width,
-      top: actorH + 6,
-      bottom: sRect.height - actorH,
-    });
 
     const badges: BadgeTarget[] = [];
     for (const el of container.querySelectorAll<HTMLElement>(
@@ -211,7 +190,6 @@
     return {
       sRect,
       ledges,
-      walls,
       badges,
       sidebarEdgeX,
       getScrollClipForElement: (anchor) => {
@@ -271,10 +249,9 @@
     event.preventDefault();
     actorEl.setPointerCapture(event.pointerId);
     const sRect = stageEl.getBoundingClientRect();
+    cachedStageRect = sRect;
     pet.pointerX = event.clientX - sRect.left;
     pet.pointerY = event.clientY - sRect.top;
-    pet.lastPointerX = pet.pointerX;
-    pet.lastPointerY = pet.pointerY;
 
     if (pet.state === "fall" || pet.state === "land") {
       pet.anchorEl = null;
@@ -296,9 +273,7 @@
   function handlePointerMove(event: PointerEvent): void {
     if (!stageEl) return;
     if (pet.state !== "resist_drag" && pet.state !== "dragged") return;
-    const sRect = stageEl.getBoundingClientRect();
-    pet.lastPointerX = pet.pointerX;
-    pet.lastPointerY = pet.pointerY;
+    const sRect = cachedStageRect ?? stageEl.getBoundingClientRect();
     pet.pointerX = event.clientX - sRect.left;
     pet.pointerY = event.clientY - sRect.top;
   }
@@ -331,60 +306,113 @@
     const rigScale = (2 * dims.scale) / RIG_PIXEL_UNIT;
     rigEl.style.transform = `scale3d(${rigScale}, ${rigScale}, ${rigScale}) translate3d(${(p.bodyX * POS_SCALE).toFixed(1)}px, ${(p.bobY * POS_SCALE).toFixed(1)}px, ${(p.bodyZ * POS_SCALE).toFixed(1)}px) scaleY(${p.scaleY.toFixed(3)}) rotateZ(${p.bodyRz.toFixed(1)}deg) rotateY(${p.bodyRy.toFixed(1)}deg) rotateX(${p.bodyRx.toFixed(1)}deg)`;
     if (rigParts) {
-      rigParts.head.style.transform = `translate3d(0, ${(p.headY * POS_SCALE).toFixed(1)}px, ${(p.headZ * POS_SCALE).toFixed(1)}px) rotateX(${p.headRx.toFixed(1)}deg) rotateY(${p.headRy.toFixed(1)}deg)`;
-      rigParts.torso.style.transform = `translateY(${(p.torsoY * POS_SCALE).toFixed(1)}px) rotateX(${p.torsoRx.toFixed(1)}deg)`;
-      rigParts.lArm.style.transform = `translateY(${(p.armY * POS_SCALE).toFixed(1)}px) rotateX(${p.lArmRx.toFixed(1)}deg) rotateZ(${p.lArmRz.toFixed(1)}deg)`;
-      rigParts.rArm.style.transform = `translateY(${(p.armY * POS_SCALE).toFixed(1)}px) rotateX(${p.rArmRx.toFixed(1)}deg) rotateZ(${p.rArmRz.toFixed(1)}deg)`;
-      rigParts.lLeg.style.transform = `translateZ(0.15px) rotateX(${p.lLegRx.toFixed(1)}deg)`;
-      rigParts.rLeg.style.transform = `translateZ(-0.15px) rotateX(${p.rLegRx.toFixed(1)}deg)`;
+      const torsoRxRad = (p.torsoRx * Math.PI) / 180;
+      const torsoRyRad = (p.torsoRy * Math.PI) / 180;
+      const torsoRzRad = (p.torsoRz * Math.PI) / 180;
+      const shoulderDx = 48 * Math.sin(torsoRzRad);
+      const shoulderDy =
+        p.torsoY * POS_SCALE + 48 * (1 - Math.cos(torsoRxRad) * Math.cos(torsoRzRad));
+      const shoulderDz = -48 * Math.sin(torsoRxRad);
+      const armTwistDz = 22 * Math.sin(torsoRyRad);
+      const armTwistDx = 22 * (1 - Math.cos(torsoRyRad));
+
+      rigParts.head.style.transform = `translate3d(${shoulderDx.toFixed(1)}px, ${(p.headY * POS_SCALE + shoulderDy).toFixed(1)}px, ${(p.headZ * POS_SCALE + shoulderDz).toFixed(1)}px) rotateX(${p.headRx.toFixed(1)}deg) rotateY(${p.headRy.toFixed(1)}deg) rotateZ(${p.headRz.toFixed(1)}deg)`;
+      rigParts.torso.style.transform = `translateY(${(p.torsoY * POS_SCALE).toFixed(1)}px) rotateX(${p.torsoRx.toFixed(1)}deg) rotateY(${p.torsoRy.toFixed(1)}deg) rotateZ(${p.torsoRz.toFixed(1)}deg)`;
+      rigParts.lArm.style.transform = `translate3d(${(shoulderDx - armTwistDx).toFixed(1)}px, ${(p.armY * POS_SCALE + shoulderDy).toFixed(1)}px, ${(shoulderDz - armTwistDz).toFixed(1)}px) rotateX(${p.lArmRx.toFixed(1)}deg) rotateY(${p.lArmRy.toFixed(1)}deg) rotateZ(${p.lArmRz.toFixed(1)}deg)`;
+      rigParts.rArm.style.transform = `translate3d(${(shoulderDx + armTwistDx).toFixed(1)}px, ${(p.armY * POS_SCALE + shoulderDy).toFixed(1)}px, ${(shoulderDz + armTwistDz).toFixed(1)}px) rotateX(${p.rArmRx.toFixed(1)}deg) rotateY(${p.rArmRy.toFixed(1)}deg) rotateZ(${p.rArmRz.toFixed(1)}deg)`;
+      rigParts.lLeg.style.transform = `translateZ(0.15px) rotateX(${p.lLegRx.toFixed(1)}deg) rotateY(${p.lLegRy.toFixed(1)}deg) rotateZ(${p.lLegRz.toFixed(1)}deg)`;
+      rigParts.rLeg.style.transform = `translateZ(-0.15px) rotateX(${p.rLegRx.toFixed(1)}deg) rotateY(${p.rLegRy.toFixed(1)}deg) rotateZ(${p.rLegRz.toFixed(1)}deg)`;
       rigParts.lShin.style.transform = `rotateX(${p.lShinRx.toFixed(1)}deg)`;
       rigParts.rShin.style.transform = `rotateX(${p.rShinRx.toFixed(1)}deg)`;
     }
 
-    const propState = computePropRenderState(pet, timeSec);
+    const propState = computePropRenderState(pet);
+    if (sceneEl) {
+      const nextOrigin =
+        (propState.kind === "grass" ||
+          propState.kind === "workbench" ||
+          propState.kind === "chest") &&
+        propState.appear > 0.01
+          ? `50% ${(50 - 110 * propState.appear).toFixed(1)}%`
+          : "";
+      if (nextOrigin !== lastScenePerspectiveOrigin) {
+        sceneEl.style.perspectiveOrigin = nextOrigin;
+        lastScenePerspectiveOrigin = nextOrigin;
+      }
+    }
     if (propHandles) {
       applyPropRenderState(propHandles, propState, rigScale, pet.facing);
     }
 
     if (badgeParticleHostEl) {
-      if (propState.particleTheme === "badge" && propState.particlePhase > 0.02) {
-        badgeParticleHostEl.style.display = "block";
+      const showBadgeParticles =
+        propState.particleTheme === "badge" && propState.particlePhase > 0.02;
+      if (showBadgeParticles !== lastBadgeParticlesVisible) {
+        badgeParticleHostEl.style.display = showBadgeParticles ? "block" : "none";
+        lastBadgeParticlesVisible = showBadgeParticles;
+      }
+      if (showBadgeParticles) {
         badgeParticleHostEl.style.transform = `translate3d(${propState.badgeParticleX.toFixed(1)}px, ${propState.badgeParticleY.toFixed(1)}px, 0)`;
-        const phase = propState.particlePhase;
-        for (let i = 0; i < badgeParticles.length; i++) {
-          const [vx, vy] = BADGE_PARTICLE_VECTORS[i];
-          const el = badgeParticles[i];
-          el.style.backgroundColor = BADGE_PARTICLE_COLORS[i % BADGE_PARTICLE_COLORS.length];
-          el.style.opacity = Math.max(0, 1 - phase * 1.15).toFixed(2);
-          el.style.transform = `translate3d(${(vx * phase).toFixed(1)}px, ${(vy * phase + 20 * phase * phase).toFixed(1)}px, 0)`;
-        }
-      } else {
-        badgeParticleHostEl.style.display = "none";
+        updateParticlePool(badgeParticles, PARTICLE_COLORS.badge, propState.particlePhase, 20);
       }
     }
 
+    const lieFactor = Math.min(1, Math.abs(p.bodyRx) / 84);
     if (store.settings.companionShowEmotes) {
       const emote = getEmoteDescriptor(pet, timeSec);
-      if (emote.kind === "bubble") {
-        emoteBubbleEl.textContent = emote.text;
-        emoteBubbleEl.style.display = "inline-flex";
-        dozeBubbleEl.style.display = "none";
-        emoteEl.classList.add("visible");
-      } else if (emote.kind === "doze") {
-        emoteBubbleEl.style.display = "none";
-        dozeBubbleEl.style.display = "inline-flex";
-        dozeBubbleEl.dataset.count = String(emote.count);
-        emoteEl.classList.add("visible");
-      } else {
-        emoteEl.classList.remove("visible");
+      const isVisible = emote.kind !== "none";
+      if (isVisible !== lastEmoteVisible) {
+        emoteEl.classList.toggle("visible", isVisible);
+        lastEmoteVisible = isVisible;
       }
-    } else {
+      if (isVisible) {
+        const emoteOffsetX =
+          pet.state === "sleep" ? -22 * pet.facing * dims.scale * lieFactor : 0;
+        const emoteOffsetY =
+          pet.state === "sleep"
+            ? 38 * dims.scale * lieFactor
+            : pet.state === "crawl"
+              ? 42 * dims.scale
+              : Math.max(0, p.bobY * 1.15 * dims.scale);
+        emoteEl.style.transform = `translate3d(calc(-50% + ${emoteOffsetX.toFixed(1)}px), ${emoteOffsetY.toFixed(1)}px, 0)`;
+      }
+      if (emote.kind === "bubble") {
+        const text = t(
+          store.locale,
+          emote.key === "greet" ? "companion.emoteGreet" : "companion.emoteShush",
+        );
+        if (lastEmoteKind !== "bubble") {
+          emoteBubbleEl.style.display = "inline-flex";
+          dozeBubbleEl.style.display = "none";
+          lastEmoteKind = "bubble";
+        }
+        if (text !== lastEmoteText) {
+          emoteBubbleEl.textContent = text;
+          lastEmoteText = text;
+        }
+      } else if (emote.kind === "doze") {
+        const countStr = String(emote.count);
+        if (lastEmoteKind !== "doze") {
+          emoteBubbleEl.style.display = "none";
+          dozeBubbleEl.style.display = "inline-flex";
+          lastEmoteKind = "doze";
+        }
+        if (countStr !== lastDozeCount) {
+          dozeBubbleEl.dataset.count = countStr;
+          lastDozeCount = countStr;
+        }
+      } else {
+        lastEmoteKind = "none";
+      }
+    } else if (lastEmoteVisible) {
       emoteEl.classList.remove("visible");
+      lastEmoteVisible = false;
+      lastEmoteKind = "none";
     }
 
-    if (!store.settings.companionShowShadow) {
-      shadowEl.style.opacity = "0";
-    } else {
+    let shadowOpacity = "0";
+    let shadowTransform = "translateX(-50%) scale(1)";
+    if (store.settings.companionShowShadow) {
       const airborne =
         pet.state === "fall" ||
         pet.state === "jump" ||
@@ -392,13 +420,25 @@
         pet.state === "climb" ||
         pet.state === "mount_wall" ||
         pet.state === "mantle";
-      const horizontal = pet.state === "sleep" || pet.state === "crawl";
-      shadowEl.style.opacity = airborne ? "0.14" : "1";
-      shadowEl.style.transform = airborne
-        ? "translateX(-50%) scale(0.65)"
-        : horizontal
-          ? "translateX(-50%) scaleX(1.65)"
-          : "translateX(-50%) scale(1)";
+      if (airborne) {
+        shadowOpacity = "0.14";
+        shadowTransform = "translateX(-50%) scale(0.65)";
+      } else {
+        shadowOpacity = "1";
+        const scaleX = 1 + 0.65 * lieFactor;
+        shadowTransform =
+          lieFactor > 0.01
+            ? `translateX(-50%) scaleX(${scaleX.toFixed(2)})`
+            : "translateX(-50%) scale(1)";
+      }
+    }
+    if (shadowOpacity !== lastShadowOpacity) {
+      shadowEl.style.opacity = shadowOpacity;
+      lastShadowOpacity = shadowOpacity;
+    }
+    if (shadowTransform !== lastShadowTransform) {
+      shadowEl.style.transform = shadowTransform;
+      lastShadowTransform = shadowTransform;
     }
   }
 
@@ -415,13 +455,8 @@
     const host = badgeParticleHostEl;
     if (!host || isCoarsePointer) return;
     host.replaceChildren();
-    badgeParticles = BADGE_PARTICLE_VECTORS.map(() => {
-      const el = document.createElement("div");
-      el.className = "companion-particle";
-      el.style.opacity = "0";
-      host.appendChild(el);
-      return el;
-    });
+    badgeParticles = createParticlePool(host, BADGE_PARTICLE_VECTORS);
+    lastBadgeParticlesVisible = false;
   });
 
   $effect(() => {
@@ -499,6 +534,16 @@
     return () => clearTimeout(timer);
   });
 
+  $effect(() => {
+    void stageEl;
+    void reducedMotion;
+    void isCoarsePointer;
+    void store.settings.companionShowShadow;
+    void store.settings.companionShowEmotes;
+    void store.locale;
+    syncLoopFn?.();
+  });
+
   onMount(() => {
     const coarseMq = window.matchMedia("(pointer: coarse)");
     const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -507,20 +552,29 @@
 
     const onCoarseChange = (e: MediaQueryListEvent) => {
       isCoarsePointer = e.matches;
+      syncLoop();
     };
     const onMotionChange = (e: MediaQueryListEvent) => {
       osPrefersReducedMotion = e.matches;
+      syncLoop();
     };
     coarseMq.addEventListener("change", onCoarseChange);
     motionMq.addEventListener("change", onMotionChange);
 
     const onWindowPointerMove = (e: PointerEvent) => {
-      if (!stageEl) return;
-      const sRect = stageEl.getBoundingClientRect();
-      pet.hoverX = e.clientX - sRect.left;
-      pet.hoverY = e.clientY - sRect.top;
+      if (!stageEl || reducedMotion || !cachedStageRect) return;
+      pet.hoverX = e.clientX - cachedStageRect.left;
+      pet.hoverY = e.clientY - cachedStageRect.top;
     };
     window.addEventListener("pointermove", onWindowPointerMove, { passive: true });
+
+    const onWindowResize = () => {
+      if (!stageEl) return;
+      cachedStageRect = stageEl.getBoundingClientRect();
+      surfacesDirty = true;
+      clampToStage();
+    };
+    window.addEventListener("resize", onWindowResize, { passive: true });
 
     const onGlobalScroll = (ev: Event) => {
       surfacesDirty = true;
@@ -530,7 +584,7 @@
       const dy = target.scrollTop - prevTop;
       scrollTopByContainer.set(target, target.scrollTop);
 
-      if (!store.settings.companionScrollReact) return;
+      if (!store.settings.companionScrollReact || reducedMotion) return;
       const restingOnRow = pet.surface === "row" && isAnchoredState(pet.state);
       if (
         restingOnRow &&
@@ -546,8 +600,10 @@
     let resizeObserver: ResizeObserver | null = null;
     if (stageEl && typeof ResizeObserver !== "undefined") {
       resizeObserver = new ResizeObserver(() => {
+        if (stageEl) cachedStageRect = stageEl.getBoundingClientRect();
         surfacesDirty = true;
         clampToStage();
+        if (reducedMotion) renderReducedStaticFrame();
       });
       resizeObserver.observe(stageEl);
     }
@@ -555,64 +611,128 @@
     let rafId = 0;
     let lastTs = performance.now();
 
+    function renderReducedStaticFrame(): void {
+      if (!stageEl || isCoarsePointer) return;
+      cachedSurfaces = scanSurfaces(stageEl);
+      surfacesDirty = false;
+      stepCompanionPhysics(pet, 0, cachedSurfaces, {
+        reducedMotion: true,
+        behavior: store.settings.companionBehavior,
+        actorW: dims.actorW,
+        actorH: dims.actorH,
+        lookAtCursor: false,
+      });
+      const staticPose = computeTargetPose(pet, companionState.activeClips, {
+        reducedMotion: true,
+        lookAtCursor: false,
+        actorW: dims.actorW,
+        actorH: dims.actorH,
+      });
+      pet.transitionFromPose = null;
+      pet.pose = { ...staticPose };
+      if (tetherLineEl && lastTetherVisible) {
+        tetherLineEl.setAttribute("opacity", "0");
+        lastTetherVisible = false;
+      }
+      applyPoseDom(0);
+    }
+
+    function stopLoop(): void {
+      if (rafId !== 0) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    }
+
     const loop = (now: number) => {
+      if (isCoarsePointer || !stageEl || document.hidden || reducedMotion) {
+        rafId = 0;
+        if (reducedMotion && !isCoarsePointer && stageEl) {
+          renderReducedStaticFrame();
+        }
+        return;
+      }
+
       const dt = Math.min(0.05, (now - lastTs) / 1000);
       lastTs = now;
 
-      if (!isCoarsePointer && stageEl && !document.hidden) {
-        placeOnInitialSurface();
-        const moving =
-          pet.state === "walk" ||
-          pet.state === "sneak" ||
-          pet.state === "crawl" ||
-          pet.state === "jump" ||
-          pet.state === "climb" ||
-          pet.state === "fall" ||
-          pet.state === "mantle" ||
-          pet.state === "mount_wall";
-        if (!cachedSurfaces || surfacesDirty || (moving && now - lastSurfaceScanMs >= 200)) {
-          cachedSurfaces = scanSurfaces(stageEl);
-          surfacesDirty = false;
-          lastSurfaceScanMs = now;
-        }
-        const tether = stepCompanionPhysics(pet, dt, cachedSurfaces, {
-          reducedMotion,
-          behavior: store.settings.companionBehavior,
-          actorW: dims.actorW,
-          actorH: dims.actorH,
-          lookAtCursor: store.settings.companionLookAtCursor,
-        });
-        if (tetherLineEl) {
-          if (tether.visible) {
-            tetherLineEl.setAttribute("x1", String(tether.x1));
-            tetherLineEl.setAttribute("y1", String(tether.y1));
-            tetherLineEl.setAttribute("x2", String(tether.x2));
-            tetherLineEl.setAttribute("y2", String(tether.y2));
-            tetherLineEl.setAttribute("stroke", tether.color);
-            tetherLineEl.setAttribute("opacity", String(tether.opacity));
-          } else {
-            tetherLineEl.setAttribute("opacity", "0");
-          }
-        }
-        const target = computeTargetPose(pet, companionState.activeClips, {
-          lookAtCursor: store.settings.companionLookAtCursor,
-          actorW: dims.actorW,
-          actorH: dims.actorH,
-        });
-        blendPose(pet, target, dt);
-        applyPoseDom(now / 1000);
+      placeOnInitialSurface();
+      const moving =
+        pet.state === "walk" ||
+        pet.state === "sneak" ||
+        pet.state === "crawl" ||
+        pet.state === "jump" ||
+        pet.state === "climb" ||
+        pet.state === "fall" ||
+        pet.state === "mantle" ||
+        pet.state === "mount_wall";
+      if (!cachedSurfaces || surfacesDirty || (moving && now - lastSurfaceScanMs >= 200)) {
+        cachedSurfaces = scanSurfaces(stageEl);
+        surfacesDirty = false;
+        lastSurfaceScanMs = now;
       }
+      const tether = stepCompanionPhysics(pet, dt, cachedSurfaces, {
+        reducedMotion: false,
+        behavior: store.settings.companionBehavior,
+        actorW: dims.actorW,
+        actorH: dims.actorH,
+        lookAtCursor: store.settings.companionLookAtCursor,
+      });
+      if (tetherLineEl) {
+        if (tether.visible) {
+          tetherLineEl.setAttribute("x1", String(tether.x1));
+          tetherLineEl.setAttribute("y1", String(tether.y1));
+          tetherLineEl.setAttribute("x2", String(tether.x2));
+          tetherLineEl.setAttribute("y2", String(tether.y2));
+          tetherLineEl.setAttribute("stroke", tether.color);
+          tetherLineEl.setAttribute("opacity", String(tether.opacity));
+          lastTetherVisible = true;
+        } else if (lastTetherVisible) {
+          tetherLineEl.setAttribute("opacity", "0");
+          lastTetherVisible = false;
+        }
+      }
+      const target = computeTargetPose(pet, companionState.activeClips, {
+        reducedMotion: false,
+        lookAtCursor: store.settings.companionLookAtCursor,
+        actorW: dims.actorW,
+        actorH: dims.actorH,
+      });
+      blendPose(pet, target, dt);
+      applyPoseDom(now / 1000);
 
       rafId = requestAnimationFrame(loop);
     };
-    rafId = requestAnimationFrame(loop);
+
+    function syncLoop(): void {
+      if (isCoarsePointer || !stageEl || document.hidden) {
+        stopLoop();
+        return;
+      }
+      if (reducedMotion) {
+        stopLoop();
+        renderReducedStaticFrame();
+        return;
+      }
+      if (rafId === 0) {
+        lastTs = performance.now();
+        rafId = requestAnimationFrame(loop);
+      }
+    }
+
+    syncLoopFn = syncLoop;
+    document.addEventListener("visibilitychange", syncLoop);
+    syncLoop();
 
     return () => {
-      cancelAnimationFrame(rafId);
+      syncLoopFn = null;
+      stopLoop();
       resizeObserver?.disconnect();
+      document.removeEventListener("visibilitychange", syncLoop);
       coarseMq.removeEventListener("change", onCoarseChange);
       motionMq.removeEventListener("change", onMotionChange);
       window.removeEventListener("pointermove", onWindowPointerMove);
+      window.removeEventListener("resize", onWindowResize);
       document.removeEventListener("scroll", onGlobalScroll, { capture: true });
     };
   });
@@ -647,7 +767,7 @@
         store.settings.companionDraggable ? "" : "companion-actor-passthrough",
       ].join(" ")}
       style={`--companion-scale: ${dims.scale};`}
-      role="img"
+      role="group"
       aria-label={t(store.locale, "companion.ariaLabel")}
       onpointerdown={handlePointerDown}
       onpointermove={handlePointerMove}
@@ -672,9 +792,14 @@
         </span>
       </div>
       <div bind:this={shadowEl} class="companion-ground-shadow" aria-hidden="true"></div>
-      <div class="mc-scene" aria-hidden="true">
-        <div bind:this={propStageEl} class="mc-prop-stage"></div>
-        <div bind:this={rigEl} class="mc-rig"></div>
+      <div
+        bind:this={sceneEl}
+        class="mc-scene"
+        role="img"
+        aria-label={t(store.locale, "companion.ariaLabel")}
+      >
+        <div bind:this={propStageEl} class="mc-prop-stage" aria-hidden="true"></div>
+        <div bind:this={rigEl} class="mc-rig" aria-hidden="true"></div>
       </div>
     </div>
   </div>

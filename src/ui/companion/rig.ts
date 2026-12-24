@@ -1,3 +1,4 @@
+import { FACE_BRIGHTNESS, type FaceName, getBoxFaceGeometries } from "./box3d.js";
 import { sliceShadedFaceUV } from "./skin.js";
 
 /**
@@ -6,17 +7,6 @@ import { sliceShadedFaceUV } from "./skin.js";
  * an exact integer pixel, avoiding sub-pixel seam rounding when scaled down to display size.
  */
 export const RIG_PIXEL_UNIT = 4;
-
-type FaceName = "front" | "back" | "right" | "left" | "top" | "bottom";
-
-const FACE_BRIGHTNESS: Record<FaceName, number> = {
-  top: 1.06,
-  front: 1.0,
-  right: 0.85,
-  left: 0.85,
-  back: 0.76,
-  bottom: 0.66,
-};
 
 interface BoxPartSpec {
   name: string;
@@ -81,66 +71,25 @@ function createBoxPart(srcCanvas: HTMLCanvasElement, spec: BoxPartSpec): HTMLDiv
     part.style.transformOrigin = origin ?? "50% 0%";
   }
 
-  const faces: Array<{
-    face: FaceName;
-    fw: number;
-    fh: number;
-    uv: [number, number, number, number];
-    tf: string;
-  }> = [
-    {
-      face: "front",
-      fw: boxW,
-      fh: boxH,
-      uv: [uvX + d, uvY + d, w, h],
-      tf: `translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "back",
-      fw: boxW,
-      fh: boxH,
-      uv: [uvX + d * 2 + w, uvY + d, w, h],
-      tf: `rotateY(180deg) translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "right",
-      fw: boxD,
-      fh: boxH,
-      uv: [uvX, uvY + d, d, h],
-      tf: `rotateY(-90deg) translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "left",
-      fw: boxD,
-      fh: boxH,
-      uv: [uvX + d + w, uvY + d, d, h],
-      tf: `rotateY(90deg) translateZ(${boxW - boxD / 2}px)`,
-    },
-    {
-      face: "top",
-      fw: boxW,
-      fh: boxD,
-      uv: [uvX + d, uvY, w, d],
-      tf: `rotateX(90deg) translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "bottom",
-      fw: boxW,
-      fh: boxD,
-      uv: [uvX + d + w, uvY, w, d],
-      tf: `rotateX(-90deg) translateZ(${boxH - boxD / 2}px)`,
-    },
-  ];
+  const uvByFace: Record<FaceName, [number, number, number, number]> = {
+    front: [uvX + d, uvY + d, w, h],
+    back: [uvX + d * 2 + w, uvY + d, w, h],
+    right: [uvX, uvY + d, d, h],
+    left: [uvX + d + w, uvY + d, d, h],
+    top: [uvX + d, uvY, w, d],
+    bottom: [uvX + d + w, uvY, w, d],
+  };
 
   let appended = 0;
-  for (const f of faces) {
+  for (const f of getBoxFaceGeometries(boxW, boxH, boxD)) {
     if (omitFaces?.has(f.face)) continue;
+    const uv = uvByFace[f.face];
     const url = sliceShadedFaceUV(
       srcCanvas,
-      f.uv[0],
-      f.uv[1],
-      f.uv[2],
-      f.uv[3],
+      uv[0],
+      uv[1],
+      uv[2],
+      uv[3],
       FACE_BRIGHTNESS[f.face],
       isOverlay,
     );
@@ -160,81 +109,56 @@ function createBoxPart(srcCanvas: HTMLCanvasElement, spec: BoxPartSpec): HTMLDiv
   return part;
 }
 
-function createLegSubFaces(
-  srcCanvas: HTMLCanvasElement,
-  target: HTMLElement,
-  boxW: number,
-  boxH: number,
-  boxD: number,
-  uvX: number,
-  uvY: number,
-  sideYOffset: number,
-  sideH: number,
-  topUv: [number, number, number, number],
-  bottomUv: [number, number, number, number],
-  isOverlay: boolean,
-  omitFaces?: ReadonlySet<FaceName>,
-): number {
-  const faces: Array<{
-    face: FaceName;
-    fw: number;
-    fh: number;
-    uv: [number, number, number, number];
-    tf: string;
-  }> = [
-    {
-      face: "front",
-      fw: boxW,
-      fh: boxH,
-      uv: [uvX + 4, uvY + sideYOffset, 4, sideH],
-      tf: `translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "back",
-      fw: boxW,
-      fh: boxH,
-      uv: [uvX + 12, uvY + sideYOffset, 4, sideH],
-      tf: `rotateY(180deg) translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "right",
-      fw: boxD,
-      fh: boxH,
-      uv: [uvX, uvY + sideYOffset, 4, sideH],
-      tf: `rotateY(-90deg) translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "left",
-      fw: boxD,
-      fh: boxH,
-      uv: [uvX + 8, uvY + sideYOffset, 4, sideH],
-      tf: `rotateY(90deg) translateZ(${boxW - boxD / 2}px)`,
-    },
-    {
-      face: "top",
-      fw: boxW,
-      fh: boxD,
-      uv: topUv,
-      tf: `rotateX(90deg) translateZ(${boxD / 2}px)`,
-    },
-    {
-      face: "bottom",
-      fw: boxW,
-      fh: boxD,
-      uv: bottomUv,
-      tf: `rotateX(-90deg) translateZ(${boxH - boxD / 2}px)`,
-    },
-  ];
+interface LegSubFaceSpec {
+  target: HTMLElement;
+  boxW: number;
+  boxH: number;
+  boxD: number;
+  uvX: number;
+  uvY: number;
+  sideYOffset: number;
+  sideH: number;
+  topUv: [number, number, number, number];
+  bottomUv: [number, number, number, number];
+  isOverlay: boolean;
+  omitFaces?: ReadonlySet<FaceName>;
+}
+
+function createLegSubFaces(srcCanvas: HTMLCanvasElement, spec: LegSubFaceSpec): number {
+  const {
+    target,
+    boxW,
+    boxH,
+    boxD,
+    uvX,
+    uvY,
+    sideYOffset,
+    sideH,
+    topUv,
+    bottomUv,
+    isOverlay,
+    omitFaces,
+  } = spec;
+
+  const uvByFace: Record<FaceName, [number, number, number, number]> = {
+    front: [uvX + 4, uvY + sideYOffset, 4, sideH],
+    back: [uvX + 12, uvY + sideYOffset, 4, sideH],
+    right: [uvX, uvY + sideYOffset, 4, sideH],
+    left: [uvX + 8, uvY + sideYOffset, 4, sideH],
+    top: topUv,
+    bottom: bottomUv,
+  };
 
   let appended = 0;
-  for (const f of faces) {
+  for (const f of getBoxFaceGeometries(boxW, boxH, boxD)) {
     if (omitFaces?.has(f.face)) continue;
+    const uv = uvByFace[f.face];
     const url = sliceShadedFaceUV(
       srcCanvas,
-      f.uv[0],
-      f.uv[1],
-      f.uv[2],
-      f.uv[3],
+      uv[0],
+      uv[1],
+      uv[2],
+      uv[3],
       FACE_BRIGHTNESS[f.face],
       isOverlay,
     );
@@ -274,21 +198,20 @@ function createArticulatedLeg(
   thigh.style.left = `${leftPx}px`;
   thigh.style.top = `${20 * u}px`;
   thigh.style.transformOrigin = "50% 0%";
-  createLegSubFaces(
-    srcCanvas,
-    thigh,
-    baseW,
-    halfH,
-    baseD,
+  createLegSubFaces(srcCanvas, {
+    target: thigh,
+    boxW: baseW,
+    boxH: halfH,
+    boxD: baseD,
     uvX,
     uvY,
-    4,
-    6,
-    [uvX + 4, uvY, 4, 4],
-    [uvX + 8, uvY, 4, 4],
-    false,
-    NO_FACE_BOTTOM,
-  );
+    sideYOffset: 4,
+    sideH: 6,
+    topUv: [uvX + 4, uvY, 4, 4],
+    bottomUv: [uvX + 8, uvY, 4, 4],
+    isOverlay: false,
+    omitFaces: NO_FACE_BOTTOM,
+  });
 
   // Thigh pants overlay (18x25x18 at -1,-1, omits bottom so knee pants flow cleanly into shin)
   const thighOv = document.createElement("div");
@@ -297,21 +220,20 @@ function createArticulatedLeg(
   thighOv.style.height = `${halfH + 1}px`;
   thighOv.style.left = "-1px";
   thighOv.style.top = "-1px";
-  const thighOvCount = createLegSubFaces(
-    srcCanvas,
-    thighOv,
-    baseW + 2,
-    halfH + 1,
-    baseD + 2,
-    ovX,
-    ovY,
-    4,
-    6,
-    [ovX + 4, ovY, 4, 4],
-    [ovX + 8, ovY, 4, 4],
-    true,
-    NO_FACE_BOTTOM,
-  );
+  const thighOvCount = createLegSubFaces(srcCanvas, {
+    target: thighOv,
+    boxW: baseW + 2,
+    boxH: halfH + 1,
+    boxD: baseD + 2,
+    uvX: ovX,
+    uvY: ovY,
+    sideYOffset: 4,
+    sideH: 6,
+    topUv: [ovX + 4, ovY, 4, 4],
+    bottomUv: [ovX + 8, ovY, 4, 4],
+    isOverlay: true,
+    omitFaces: NO_FACE_BOTTOM,
+  });
   if (thighOvCount > 0) thigh.appendChild(thighOv);
 
   // Shin base (16x24.3x16 at top: 23.7px -> 0.3px overlap seals static hairline crack).
@@ -324,21 +246,20 @@ function createArticulatedLeg(
   shin.style.left = "0px";
   shin.style.top = `${halfH - 0.3}px`;
   shin.style.transformOrigin = `50% 0% ${baseD / 2}px`;
-  createLegSubFaces(
-    srcCanvas,
-    shin,
-    baseW,
-    halfH + 0.3,
-    baseD,
+  createLegSubFaces(srcCanvas, {
+    target: shin,
+    boxW: baseW,
+    boxH: halfH + 0.3,
+    boxD: baseD,
     uvX,
     uvY,
-    10,
-    6,
-    [uvX + 4, uvY + 10, 4, 4],
-    [uvX + 8, uvY, 4, 4],
-    false,
-    NO_FACE_TOP,
-  );
+    sideYOffset: 10,
+    sideH: 6,
+    topUv: [uvX + 4, uvY + 10, 4, 4],
+    bottomUv: [uvX + 8, uvY, 4, 4],
+    isOverlay: false,
+    omitFaces: NO_FACE_TOP,
+  });
 
   // Shin pants overlay (18x25.3x18 at -1,-0.3, omits top so knee pants meet cleanly)
   const shinOv = document.createElement("div");
@@ -347,21 +268,20 @@ function createArticulatedLeg(
   shinOv.style.height = `${halfH + 1.3}px`;
   shinOv.style.left = "-1px";
   shinOv.style.top = "-0.3px";
-  const shinOvCount = createLegSubFaces(
-    srcCanvas,
-    shinOv,
-    baseW + 2,
-    halfH + 1.3,
-    baseD + 2,
-    ovX,
-    ovY,
-    10,
-    6,
-    [ovX + 4, ovY + 10, 4, 4],
-    [ovX + 8, ovY, 4, 4],
-    true,
-    NO_FACE_TOP,
-  );
+  const shinOvCount = createLegSubFaces(srcCanvas, {
+    target: shinOv,
+    boxW: baseW + 2,
+    boxH: halfH + 1.3,
+    boxD: baseD + 2,
+    uvX: ovX,
+    uvY: ovY,
+    sideYOffset: 10,
+    sideH: 6,
+    topUv: [ovX + 4, ovY + 10, 4, 4],
+    bottomUv: [ovX + 8, ovY, 4, 4],
+    isOverlay: true,
+    omitFaces: NO_FACE_TOP,
+  });
   if (shinOvCount > 0) shin.appendChild(shinOv);
 
   thigh.appendChild(shin);
@@ -423,7 +343,7 @@ export function buildRigDom(
     uvY: 16,
     leftPx: 4 * u,
     topPx: 8 * u,
-    origin: "50% 50%",
+    origin: "50% 100%",
   });
   const jacket = createBoxPart(skinCanvas, {
     name: "jacket",
@@ -475,8 +395,8 @@ export function buildRigDom(
   const rHandMount = document.createElement("div");
   rHandMount.className = "mc-hand-mount";
   rHandMount.style.position = "absolute";
-  rHandMount.style.left = `${Math.round((armW * u) / 2 - 4)}px`;
-  rHandMount.style.top = "38px";
+  rHandMount.style.left = `${Math.round((armW * u) / 2)}px`;
+  rHandMount.style.top = "40px";
   rHandMount.style.transformStyle = "preserve-3d";
   rHandMount.style.pointerEvents = "none";
   if (rArm) rArm.appendChild(rHandMount);

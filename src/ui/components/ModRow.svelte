@@ -87,6 +87,7 @@
               {#if onToggleCategory}
                 <button
                   type="button"
+                  data-companion-target="badge"
                   onclick={() => onToggleCategory(cat)}
                   aria-pressed={active}
                   class={[

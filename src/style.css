@@ -686,8 +686,18 @@
   background: var(--muted);
 }
 
+.companion-actor-passthrough .companion-dismiss {
+  pointer-events: auto;
+  opacity: 0.35;
+}
+
 .companion-actor:hover .companion-dismiss,
 .companion-actor:focus-within .companion-dismiss {
+  opacity: 1;
+}
+
+.companion-actor-passthrough .companion-dismiss:hover,
+.companion-actor-passthrough .companion-dismiss:focus-visible {
   opacity: 1;
 }
 
@@ -713,6 +723,7 @@
   width: calc(50px * var(--companion-scale, 1));
   height: calc(72px * var(--companion-scale, 1));
   perspective: calc(320px * var(--companion-scale, 1));
+  transform-style: preserve-3d;
   display: flex;
   align-items: flex-end;
   justify-content: center;
@@ -736,11 +747,12 @@
   position: absolute;
   transform-style: preserve-3d;
   pointer-events: none;
-  will-change: transform, opacity;
 }
 
 .mc-prop-face {
   position: absolute;
+  left: 0;
+  top: 0;
   background-repeat: no-repeat;
   background-size: 100% 100%;
   image-rendering: pixelated;
@@ -757,13 +769,20 @@
 
 .mc-pickaxe {
   position: absolute;
-  left: -10px;
-  top: -30px;
+  left: -9px;
+  top: -37px;
+  transform-origin: 18% 82%;
+  transform: translate3d(0, 0, 6px) rotateY(-90deg) rotateZ(66deg);
+  transform-style: preserve-3d;
+  pointer-events: none;
+}
+
+.mc-pickaxe-layer {
+  position: absolute;
+  inset: 0;
   background-repeat: no-repeat;
   background-size: 100% 100%;
   image-rendering: pixelated;
-  transform-origin: 20% 80%;
-  transform: translate3d(0, 0, 10px) rotateY(90deg) rotateZ(-28deg);
   backface-visibility: visible;
   pointer-events: none;
 }
@@ -847,10 +866,11 @@
 }
 
 .companion-emote-bubble {
+  position: relative;
   display: none;
   align-items: center;
-  padding: 2px 7px;
-  border-radius: 9999px;
+  padding: 2px 6px;
+  border-radius: 2px;
   border: 1px solid var(--border);
   background: var(--card);
   color: var(--foreground);
@@ -858,7 +878,20 @@
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1.2;
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.16);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.2);
+}
+
+.companion-emote-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: 6px;
+  height: 6px;
+  background: var(--card);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+  transform: translateX(-50%) rotate(45deg);
 }
 
 .companion-doze-bubble {
@@ -915,8 +948,17 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .companion-z,
-  .companion-emote {
+  :root:not([data-motion="standard"]) .companion-z,
+  :root:not([data-motion="standard"]) .companion-emote,
+  :root:not([data-motion="standard"]) .companion-dismiss,
+  :root:not([data-motion="standard"]) .companion-ground-shadow {
     transition: none;
   }
+}
+
+:root[data-motion="reduce"] .companion-z,
+:root[data-motion="reduce"] .companion-emote,
+:root[data-motion="reduce"] .companion-dismiss,
+:root[data-motion="reduce"] .companion-ground-shadow {
+  transition: none;
 }
