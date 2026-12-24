@@ -14,6 +14,7 @@
     getEmoteDescriptor,
     isAnchoredState,
     type LedgeSurface,
+    resetPoseTransition,
     setState,
     stepCompanionPhysics,
     type SurfaceSnapshot,
@@ -628,8 +629,7 @@
         actorW: dims.actorW,
         actorH: dims.actorH,
       });
-      pet.transitionFromPose = null;
-      pet.pose = { ...staticPose };
+      resetPoseTransition(pet, staticPose);
       if (tetherLineEl && lastTetherVisible) {
         tetherLineEl.setAttribute("opacity", "0");
         lastTetherVisible = false;

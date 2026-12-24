@@ -125,13 +125,31 @@ const LOOK_AT_CURSOR_STATES: ReadonlySet<CompanionState> = new Set([
   "crouch",
 ]);
 
-const SNAPPY_STATES: ReadonlySet<CompanionState> = new Set([
+const REACTIVE_STATES: ReadonlySet<CompanionState> = new Set([
   "resist_drag",
   "dragged",
   "fall",
   "jump",
-  "t_bag",
-  "mine",
+]);
+
+const POSITION_POSE_KEYS: ReadonlySet<keyof CompanionPose> = new Set([
+  "bodyX",
+  "bodyZ",
+  "bobY",
+  "headY",
+  "headZ",
+  "torsoY",
+  "armY",
+]);
+
+const PITCH_STAGE_KEYS: ReadonlySet<keyof CompanionPose> = new Set(["bodyRx", "bodyX", "bodyZ"]);
+
+const HIP_STAGE_KEYS: ReadonlySet<keyof CompanionPose> = new Set([
+  "bobY",
+  "lLegRx",
+  "rLegRx",
+  "lShinRx",
+  "rShinRx",
 ]);
 
 const LOCOMOTION_STATES: ReadonlySet<CompanionState> = new Set(["walk", "sneak", "crawl"]);
@@ -293,6 +311,16 @@ export interface CompanionPose {
   rShinRx: number;
 }
 
+export interface ExitingPropState {
+  kind: PropKind;
+  handheld: HandheldPropKind;
+  appear: number;
+  side: -1 | 0 | 1;
+  chestLidDeg: number;
+  crackStage: -1 | 0 | 1 | 2 | 3;
+  fadeRate: number;
+}
+
 export interface CompanionEntity {
   state: CompanionState;
   stateTime: number;
@@ -341,7 +369,14 @@ export interface CompanionEntity {
   transitionFromPose: CompanionPose | null;
   transitionElapsed: number;
   transitionDuration: number;
+  transitionInitialized: boolean;
+  transitionOffsets: CompanionPose | null;
+  transitionVels: CompanionPose | null;
+  transitionStageMode: "none" | "prone_to_sit" | "sit_to_prone";
+  transitionPostureShift: boolean;
+  exitingProp: ExitingPropState | null;
   pose: CompanionPose;
+  poseVel: CompanionPose;
 }
 
 export interface TetherRenderState {
@@ -366,6 +401,55 @@ const HIDDEN_TETHER: TetherRenderState = {
 
 function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
+}
+
+function createZeroPose(): CompanionPose {
+  return {
+    bodyX: 0,
+    bodyZ: 0,
+    bodyRy: 0,
+    bodyRx: 0,
+    bodyRz: 0,
+    bobY: 0,
+    scaleY: 0,
+    headRx: 0,
+    headRy: 0,
+    headRz: 0,
+    headY: 0,
+    headZ: 0,
+    torsoRx: 0,
+    torsoRy: 0,
+    torsoRz: 0,
+    torsoY: 0,
+    lArmRx: 0,
+    rArmRx: 0,
+    lArmRy: 0,
+    rArmRy: 0,
+    lArmRz: 0,
+    rArmRz: 0,
+    armY: 0,
+    lLegRx: 0,
+    rLegRx: 0,
+    lLegRy: 0,
+    rLegRy: 0,
+    lLegRz: 0,
+    rLegRz: 0,
+    lShinRx: 0,
+    rShinRx: 0,
+  };
+}
+
+export function resetPoseTransition(pet: CompanionEntity, pose: CompanionPose): void {
+  pet.transitionFromPose = null;
+  pet.transitionElapsed = 0;
+  pet.transitionInitialized = false;
+  pet.transitionOffsets = null;
+  pet.transitionVels = null;
+  pet.transitionStageMode = "none";
+  pet.transitionPostureShift = false;
+  pet.exitingProp = null;
+  pet.pose = { ...pose };
+  pet.poseVel = createZeroPose();
 }
 
 export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
@@ -416,40 +500,19 @@ export function createInitialCompanion(x = 310, y = 120): CompanionEntity {
     mineTargetY: 0,
     transitionFromPose: null,
     transitionElapsed: 0,
-    transitionDuration: 0.18,
+    transitionDuration: 0.36,
+    transitionInitialized: false,
+    transitionOffsets: null,
+    transitionVels: null,
+    transitionStageMode: "none",
+    transitionPostureShift: false,
+    exitingProp: null,
     pose: {
-      bodyX: 0,
-      bodyZ: 0,
+      ...createZeroPose(),
       bodyRy: 24,
-      bodyRx: 0,
-      bodyRz: 0,
-      bobY: 0,
       scaleY: 1,
-      headRx: 0,
-      headRy: 0,
-      headRz: 0,
-      headY: 0,
-      headZ: 0,
-      torsoRx: 0,
-      torsoRy: 0,
-      torsoRz: 0,
-      torsoY: 0,
-      lArmRx: 0,
-      rArmRx: 0,
-      lArmRy: 0,
-      rArmRy: 0,
-      lArmRz: 0,
-      rArmRz: 0,
-      armY: 0,
-      lLegRx: 0,
-      rLegRx: 0,
-      lLegRy: 0,
-      rLegRy: 0,
-      lLegRz: 0,
-      rLegRz: 0,
-      lShinRx: 0,
-      rShinRx: 0,
     },
+    poseVel: createZeroPose(),
   };
 }
 
@@ -482,15 +545,86 @@ function getHorizontalBounds(
   return { minX, maxX, narrow: false };
 }
 
+function computeAdaptiveTransitionDuration(
+  from: CompanionPose,
+  target: CompanionPose,
+  next: CompanionState,
+): number {
+  const bodyPitchDelta = Math.abs(target.bodyRx - from.bodyRx);
+  const bodyYawDelta = Math.abs(target.bodyRy - from.bodyRy);
+  const bodyRollDelta = Math.abs(target.bodyRz - from.bodyRz);
+  const rootShift = Math.hypot(
+    target.bodyX - from.bodyX,
+    (target.bobY - from.bobY) * 1.3,
+    target.bodyZ - from.bodyZ,
+  );
+  const limbDelta = Math.max(
+    Math.abs(target.lArmRx - from.lArmRx),
+    Math.abs(target.rArmRx - from.rArmRx),
+    Math.abs(target.lLegRx - from.lLegRx),
+    Math.abs(target.rLegRx - from.rLegRx),
+    Math.abs(target.lShinRx - from.lShinRx),
+    Math.abs(target.rShinRx - from.rShinRx),
+    Math.abs(target.torsoRx - from.torsoRx) * 1.4,
+    Math.abs(target.headRx - from.headRx) * 0.8,
+    Math.abs(target.headRy - from.headRy) * 0.8,
+  );
+  const intensity = clamp(
+    Math.max(
+      bodyPitchDelta / 90,
+      bodyYawDelta / 120,
+      bodyRollDelta / 45,
+      rootShift / 22,
+      limbDelta / 135,
+    ),
+    0,
+    1.5,
+  );
+
+  if (next === "land") return clamp(0.08 + intensity * 0.06, 0.08, 0.14);
+  if (next === "mount_wall") return clamp(0.14 + intensity * 0.1, 0.14, 0.24);
+  if (next === "mantle") return clamp(0.16 + intensity * 0.1, 0.16, 0.26);
+  if (REACTIVE_STATES.has(next)) return clamp(0.11 + intensity * 0.14, 0.11, 0.28);
+  if (next === "t_bag") return clamp(0.16 + intensity * 0.24, 0.16, 0.44);
+  return clamp(0.28 + intensity * 0.3, 0.28, 0.72);
+}
+
+function evalInertialOffset(x0: number, v0: number, duration: number, u: number): number {
+  const s = 1 - u;
+  const s3 = s * s * s;
+  const u2 = u * u;
+  return s3 * (x0 * (1 + 3 * u + 6 * u2) + v0 * duration * (u + 3 * u2));
+}
+
 export function setState(
   pet: CompanionEntity,
   next: CompanionState,
   extra?: Partial<CompanionEntity>,
 ): void {
   if (next !== pet.state) {
+    const currentProp = computeActivePropRenderState(pet);
+    if (
+      (currentProp.kind !== "none" || currentProp.handheld !== "none") &&
+      currentProp.appear > 0.02
+    ) {
+      pet.exitingProp = {
+        kind: currentProp.kind,
+        handheld: currentProp.handheld,
+        appear: currentProp.appear,
+        side: currentProp.side,
+        chestLidDeg: currentProp.chestLidDeg,
+        crackStage: currentProp.crackStage,
+        fadeRate: currentProp.kind === "bed" ? 2.4 : 3.2,
+      };
+    }
     pet.transitionFromPose = { ...pet.pose };
     pet.transitionElapsed = 0;
-    pet.transitionDuration = SNAPPY_STATES.has(next) ? 0.08 : 0.18;
+    pet.transitionInitialized = false;
+    pet.transitionOffsets = null;
+    pet.transitionVels = null;
+    pet.transitionStageMode = "none";
+    pet.transitionPostureShift = false;
+    pet.transitionDuration = REACTIVE_STATES.has(next) ? 0.14 : next === "land" ? 0.1 : 0.36;
   }
   pet.state = next;
   pet.stateTime = 0;
@@ -646,23 +780,17 @@ export function walkToEdgeAndClimb(
   setState(pet, "walk");
 }
 
-function enterCooldownIdle(pet: CompanionEntity, fromState: CompanionState): void {
-  pet.lastMotion = fromState;
-  setState(pet, "idle", { nextDecision: 0.75 + Math.random() * 1.1 });
-}
-
-function pickNextBehaviorFromStill(
+function pickNextBehavior(
   pet: CompanionEntity,
   surfaces: SurfaceSnapshot,
   behavior: CompanionBehavior,
   actorW: number,
   actorH: number,
+  excludeIds?: readonly string[],
 ): void {
-  if (pet.state !== "idle") {
-    enterCooldownIdle(pet, pet.state);
-    return;
-  }
+  const currentId = pet.state === "wave" ? "greet" : pet.state === "sit" ? "sit_2" : pet.state;
   const allPool = [
+    { id: "idle", w: 6 },
     { id: "walk", w: 22 },
     { id: "climb_route", w: 14 },
     { id: "jump", w: 8 },
@@ -686,7 +814,8 @@ function pickNextBehaviorFromStill(
   ];
   const bounds = getHorizontalBounds(pet, surfaces.sRect, actorW, 16);
   const pool = allPool.filter((item) => {
-    if (item.id === pet.lastMotion) return false;
+    if (item.id === currentId) return false;
+    if (excludeIds?.includes(item.id)) return false;
     if (behavior === "calm" && (item.id === "climb_route" || item.id === "jump")) return false;
     // Prevent dangling-leg sits from clipping into the viewport floor.
     if (pet.surface === "floor" && (item.id === "sit_2" || item.id === "snooze_2")) return false;
@@ -714,6 +843,10 @@ function pickNextBehaviorFromStill(
   } else if (choice === "mine") {
     pickMineTarget(pet, surfaces, actorW, actorH);
     setState(pet, "mine");
+  } else if (choice === "jump") {
+    if (pet.x < 48) pet.facing = 1;
+    else if (pet.x > surfaces.sRect.width - actorW - 48) pet.facing = -1;
+    setState(pet, "jump");
   } else if (choice === "sneak" || choice === "crawl") {
     if (pet.x > bounds.minX && pet.x < bounds.maxX) {
       pet.facing = Math.random() < 0.5 ? 1 : -1;
@@ -751,8 +884,19 @@ export function stepCompanionPhysics(
     pet.springVx = 0;
     pet.springVy = 0;
     pet.resistTension = 0;
+    pet.exitingProp = null;
     if (pet.state !== "idle") setState(pet, "idle");
     return HIDDEN_TETHER;
+  }
+
+  if (pet.exitingProp) {
+    pet.exitingProp.appear = Math.max(0, pet.exitingProp.appear - pet.exitingProp.fadeRate * dt);
+    if (pet.exitingProp.chestLidDeg > 0) {
+      pet.exitingProp.chestLidDeg = Math.max(0, pet.exitingProp.chestLidDeg - 260 * dt);
+    }
+    if (pet.exitingProp.appear <= 0.01) {
+      pet.exitingProp = null;
+    }
   }
 
   if (pet.anchorEl && isAnchoredState(pet.state)) {
@@ -893,16 +1037,21 @@ export function stepCompanionPhysics(
         pet.anchorEl = pet.transNextAnchor;
         pet.surface = pet.transNextSurface;
         pet.facing = pet.transNextFacing;
-        enterCooldownIdle(pet, "climb");
+        if (behavior === "still") {
+          setState(pet, "idle");
+        } else {
+          pickNextBehavior(pet, surfaces, behavior, actorW, actorH, ["climb_route"]);
+        }
       }
     }
     return HIDDEN_TETHER;
   }
 
   if (pet.state === "walk") {
-    const rampIn = Math.min(1, pet.stateTime / 0.28);
+    const rampInDuration = pet.transitionPostureShift ? 0.52 : 0.3;
+    const rampIn = smoothstep(pet.stateTime / rampInDuration);
     const remaining = Math.max(0, pet.nextDecision - pet.stateTime);
-    const rampOut = pet.wantClimbEdge ? 1 : Math.min(1, remaining / 0.28);
+    const rampOut = pet.wantClimbEdge ? 1 : smoothstep(remaining / 0.3);
     const speedRatio = Math.min(rampIn, rampOut);
     const speed = 54 * speedRatio;
     const bounds = getHorizontalBounds(pet, sRect, actorW, 2);
@@ -911,7 +1060,7 @@ export function stepCompanionPhysics(
       pet.x = bounds.minX;
       pet.animTime += dt * 0.25;
       if (pet.stateTime > pet.nextDecision) {
-        enterCooldownIdle(pet, "walk");
+        pickNextBehavior(pet, surfaces, behavior, actorW, actorH);
       }
       return HIDDEN_TETHER;
     }
@@ -930,8 +1079,12 @@ export function stepCompanionPhysics(
       pet.wantClimbEdge = null;
       pet.facing = pet.facing === 1 ? -1 : 1;
       if (Math.random() < 0.4) {
-        const sitState: CompanionState = pet.surface === "floor" ? "sit_1" : "sit_2";
-        setState(pet, Math.random() < 0.5 ? "idle" : sitState);
+        if (Math.random() < 0.5) {
+          const sitState: CompanionState = pet.surface === "floor" ? "sit_1" : "sit_2";
+          setState(pet, sitState);
+        } else {
+          pickNextBehavior(pet, surfaces, behavior, actorW, actorH, ["walk", "climb_route"]);
+        }
         return HIDDEN_TETHER;
       }
     }
@@ -953,12 +1106,13 @@ export function stepCompanionPhysics(
     }
 
     if (!pet.wantClimbEdge && pet.stateTime > pet.nextDecision) {
-      enterCooldownIdle(pet, "walk");
+      pickNextBehavior(pet, surfaces, behavior, actorW, actorH);
     }
   } else if (pet.state === "sneak") {
-    const rampIn = Math.min(1, pet.stateTime / 0.25);
+    const rampInDuration = pet.transitionPostureShift ? 0.52 : 0.3;
+    const rampIn = smoothstep(pet.stateTime / rampInDuration);
     const remaining = Math.max(0, pet.nextDecision - pet.stateTime);
-    const rampOut = Math.min(1, remaining / 0.25);
+    const rampOut = smoothstep(remaining / 0.3);
     const speedRatio = Math.min(rampIn, rampOut);
     const speed = 26 * speedRatio;
     const bounds = getHorizontalBounds(pet, sRect, actorW, 2);
@@ -975,11 +1129,16 @@ export function stepCompanionPhysics(
       }
     }
     if (pet.stateTime > pet.nextDecision) {
-      enterCooldownIdle(pet, "sneak");
+      pickNextBehavior(pet, surfaces, behavior, actorW, actorH);
     }
   } else if (pet.state === "crawl") {
+    const rampInDuration = pet.transitionPostureShift ? 0.48 : 0.36;
+    const rampIn = smoothstep(pet.stateTime / rampInDuration);
+    const remaining = Math.max(0, pet.nextDecision - pet.stateTime);
+    const rampOut = smoothstep(remaining / 0.36);
+    const speedRatio = Math.min(rampIn, rampOut);
     const inchFactor = 0.7 + 0.3 * Math.sin(pet.stateTime * 9);
-    const inch = 18 * inchFactor;
+    const inch = 18 * inchFactor * speedRatio;
     const bounds = getHorizontalBounds(pet, sRect, actorW, 2);
 
     if (bounds.narrow) {
@@ -987,14 +1146,14 @@ export function stepCompanionPhysics(
       pet.animTime += dt * 0.25;
     } else {
       pet.x += pet.facing * inch * dt;
-      pet.animTime += dt * inchFactor;
+      pet.animTime += dt * Math.max(0.15, inchFactor * speedRatio);
       if (pet.x <= bounds.minX || pet.x >= bounds.maxX) {
         pet.x = clamp(pet.x, bounds.minX, bounds.maxX);
         pet.facing = pet.facing === 1 ? -1 : 1;
       }
     }
     if (pet.stateTime > pet.nextDecision) {
-      enterCooldownIdle(pet, "crawl");
+      pickNextBehavior(pet, surfaces, behavior, actorW, actorH);
     }
   } else if (pet.state === "jump") {
     pet.vy += GRAVITY * dt;
@@ -1022,7 +1181,7 @@ export function stepCompanionPhysics(
       }
     }
     if (pet.stateTime > pet.nextDecision) {
-      pickNextBehaviorFromStill(pet, surfaces, behavior, actorW, actorH);
+      pickNextBehavior(pet, surfaces, behavior, actorW, actorH);
     }
   } else if (pet.state === "climb") {
     const rampIn = Math.min(1, pet.stateTime / 0.3);
@@ -1137,10 +1296,7 @@ export function stepCompanionPhysics(
       if (behavior === "still") {
         setState(pet, "idle");
       } else {
-        const r = Math.random();
-        if (r < 0.45) setState(pet, "idle");
-        else if (r < 0.78) setState(pet, "walk");
-        else setState(pet, pet.surface === "floor" ? "sit_1" : "sit_2");
+        pickNextBehavior(pet, surfaces, behavior, actorW, actorH);
       }
     }
   }
@@ -1353,30 +1509,104 @@ export function computeTargetPose(
 export function blendPose(pet: CompanionEntity, target: CompanionPose, dt: number): void {
   const keys = Object.keys(target) as Array<keyof CompanionPose>;
   if (pet.transitionFromPose) {
-    pet.transitionElapsed += dt;
-    if (pet.transitionElapsed < pet.transitionDuration) {
-      const e = smoothstep(pet.transitionElapsed / Math.max(0.001, pet.transitionDuration));
+    if (!pet.transitionInitialized) {
       const from = pet.transitionFromPose;
+      const duration = computeAdaptiveTransitionDuration(from, target, pet.state);
+      pet.transitionDuration = duration;
+
+      const fromProne = Math.abs(from.bodyRx) > 40;
+      const toProne = Math.abs(target.bodyRx) > 40;
+      const fromSit = from.bobY > 10 && !fromProne;
+      const toSit = target.bobY > 10 && !toProne;
+      const stageMode =
+        fromProne && toSit ? "prone_to_sit" : fromSit && toProne ? "sit_to_prone" : "none";
+      pet.transitionStageMode = stageMode;
+      pet.transitionPostureShift =
+        Math.abs(target.bobY - from.bobY) > 8 || Math.abs(target.bodyRx - from.bodyRx) > 25;
+
+      const offsets = createZeroPose();
+      const vels = createZeroPose();
       for (const k of keys) {
-        pet.pose[k] = lerp(from[k], target[k], e);
+        const x0 = from[k] - target[k];
+        offsets[k] = x0;
+        const delayedByStage =
+          (stageMode === "prone_to_sit" && HIP_STAGE_KEYS.has(k)) ||
+          (stageMode === "sit_to_prone" && PITCH_STAGE_KEYS.has(k));
+        if (duration <= 0.16 || k === "scaleY" || delayedByStage) {
+          vels[k] = 0;
+        } else {
+          let vt = pet.poseVel[k] * duration;
+          if (x0 * vt < 0) {
+            const limit = 1.5 * Math.abs(x0);
+            vt = clamp(vt, -limit, limit);
+          } else {
+            const maxFollow = POSITION_POSE_KEYS.has(k)
+              ? Math.min(4, Math.abs(x0) * 0.25)
+              : Math.min(20, Math.max(4, Math.abs(x0) * 0.3));
+            vt = clamp(vt, -maxFollow, maxFollow);
+          }
+          vels[k] = vt / duration;
+        }
+      }
+      pet.transitionOffsets = offsets;
+      pet.transitionVels = vels;
+      pet.transitionInitialized = true;
+    }
+
+    pet.transitionElapsed += dt;
+    if (
+      pet.transitionElapsed < pet.transitionDuration &&
+      pet.transitionOffsets &&
+      pet.transitionVels
+    ) {
+      const duration = Math.max(0.001, pet.transitionDuration);
+      const u = clamp(pet.transitionElapsed / duration, 0, 1);
+      const offsets = pet.transitionOffsets;
+      const vels = pet.transitionVels;
+      const stageMode = pet.transitionStageMode;
+      for (const k of keys) {
+        let uk = u;
+        if (stageMode === "prone_to_sit") {
+          if (PITCH_STAGE_KEYS.has(k)) uk = clamp(u / 0.72, 0, 1);
+          else if (HIP_STAGE_KEYS.has(k)) uk = clamp((u - 0.22) / 0.78, 0, 1);
+        } else if (stageMode === "sit_to_prone") {
+          if (HIP_STAGE_KEYS.has(k)) uk = clamp(u / 0.68, 0, 1);
+          else if (PITCH_STAGE_KEYS.has(k)) uk = clamp((u - 0.22) / 0.78, 0, 1);
+        }
+        const prev = pet.pose[k];
+        const nextVal = target[k] + evalInertialOffset(offsets[k], vels[k], duration, uk);
+        pet.pose[k] = nextVal;
+        pet.poseVel[k] = dt > 0.0005 ? (nextVal - prev) / dt : 0;
       }
       return;
     }
+
     pet.transitionFromPose = null;
+    pet.transitionInitialized = false;
+    pet.transitionOffsets = null;
+    pet.transitionVels = null;
+    pet.transitionStageMode = "none";
+    pet.transitionPostureShift = false;
   }
 
-  const headAlpha = 1 - Math.exp(-12 * dt);
-  const yawAlpha = 1 - Math.exp(-14 * dt);
+  const headAlpha = 1 - Math.exp(-8 * dt);
+  const yawAlpha = 1 - Math.exp(-9 * dt);
   const smoothHead = LOOK_AT_CURSOR_STATES.has(pet.state);
-  const smoothYaw = !SNAPPY_STATES.has(pet.state);
+  const smoothYaw = !REACTIVE_STATES.has(pet.state);
   for (const k of keys) {
+    const prev = pet.pose[k];
+    let nextVal = target[k];
     if (smoothHead && (k === "headRx" || k === "headRy")) {
-      pet.pose[k] = lerp(pet.pose[k], target[k], headAlpha);
-    } else if (smoothYaw && k === "bodyRy" && Math.abs(target.bodyRy - pet.pose.bodyRy) > 0.05) {
-      pet.pose.bodyRy = lerp(pet.pose.bodyRy, target.bodyRy, yawAlpha);
-    } else {
-      pet.pose[k] = target[k];
+      nextVal = lerp(prev, target[k], headAlpha);
+    } else if (
+      smoothYaw &&
+      (k === "bodyRy" || k === "bodyX") &&
+      Math.abs(target[k] - prev) > 0.05
+    ) {
+      nextVal = lerp(prev, target[k], yawAlpha);
     }
+    pet.pose[k] = nextVal;
+    pet.poseVel[k] = dt > 0.0005 ? (nextVal - prev) / dt : 0;
   }
 }
 
@@ -1423,8 +1653,8 @@ export interface PropRenderState {
   badgeParticleY: number;
 }
 
-export function computePropRenderState(pet: CompanionEntity): PropRenderState {
-  const base: PropRenderState = {
+function createBasePropRenderState(pet: CompanionEntity): PropRenderState {
+  return {
     kind: "none",
     handheld: "none",
     appear: 0,
@@ -1436,6 +1666,10 @@ export function computePropRenderState(pet: CompanionEntity): PropRenderState {
     badgeParticleX: pet.mineTargetX,
     badgeParticleY: pet.mineTargetY,
   };
+}
+
+function computeActivePropRenderState(pet: CompanionEntity): PropRenderState {
+  const base = createBasePropRenderState(pet);
 
   const t = pet.stateTime;
   const end = Math.max(0.6, pet.nextDecision);
@@ -1452,8 +1686,8 @@ export function computePropRenderState(pet: CompanionEntity): PropRenderState {
   }
 
   if (pet.state === "mine") {
-    const inP = smoothstep(t / 0.25);
-    const outP = smoothstep((end - t) / 0.25);
+    const inP = smoothstep(t / 0.35);
+    const outP = smoothstep((end - t) / 0.35);
     const appear = Math.min(inP, outP);
     const swingPeriod = 0.72;
     const phase = (t % swingPeriod) / swingPeriod;
@@ -1488,8 +1722,8 @@ export function computePropRenderState(pet: CompanionEntity): PropRenderState {
   }
 
   if (pet.state === "craft") {
-    const inP = smoothstep(t / 0.28);
-    const outP = smoothstep((end - t) / 0.28);
+    const inP = smoothstep(t / 0.38);
+    const outP = smoothstep((end - t) / 0.38);
     const cycleT = t % 2.2;
     let particlePhase = 0;
     if (cycleT >= 1.2 && cycleT <= 1.46) {
@@ -1527,4 +1761,23 @@ export function computePropRenderState(pet: CompanionEntity): PropRenderState {
   }
 
   return base;
+}
+
+export function computePropRenderState(pet: CompanionEntity): PropRenderState {
+  const active = computeActivePropRenderState(pet);
+  if (active.kind !== "none" || active.handheld !== "none") {
+    return active;
+  }
+  if (pet.exitingProp && pet.exitingProp.appear > 0.01) {
+    return {
+      ...createBasePropRenderState(pet),
+      kind: pet.exitingProp.kind,
+      handheld: pet.exitingProp.handheld,
+      appear: pet.exitingProp.appear,
+      side: pet.exitingProp.side,
+      chestLidDeg: pet.exitingProp.chestLidDeg,
+      crackStage: pet.exitingProp.crackStage,
+    };
+  }
+  return active;
 }

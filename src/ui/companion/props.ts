@@ -27,9 +27,11 @@ export interface PropRigHandles {
   chestFaces: HTMLDivElement[];
   chestLidEl: HTMLDivElement;
   pickaxeEl: HTMLDivElement;
+  pickaxeLayers: HTMLDivElement[];
   particleHost: HTMLDivElement;
   particles: ParticleSlot[];
   lastPickaxeVisible: boolean;
+  lastPickaxeOpacity: string;
   lastBedVisible: boolean;
   lastBedOpacity: string;
   lastGrassVisible: boolean;
@@ -755,7 +757,7 @@ function buildChestElement(): {
   return { root, lid: lid.root, faces: [...baseBox.faces, ...lid.faces, ...latch.faces] };
 }
 
-function buildDiamondPickaxeElement(): HTMLDivElement {
+function buildDiamondPickaxeElement(): { root: HTMLDivElement; layers: HTMLDivElement[] } {
   const [canvas, ctx] = makeCanvas(16, 16);
   const rows = [
     "................",
@@ -804,20 +806,22 @@ function buildDiamondPickaxeElement(): HTMLDivElement {
   el.style.height = "48px";
   el.style.display = "none";
 
-  const layers: ReadonlyArray<{ z: number; brightness: number }> = [
+  const layerDefs: ReadonlyArray<{ z: number; brightness: number }> = [
     { z: 1.5, brightness: 1.0 },
     { z: 0, brightness: 0.85 },
     { z: -1.5, brightness: 0.76 },
   ];
-  for (const layer of layers) {
+  const layers: HTMLDivElement[] = [];
+  for (const layer of layerDefs) {
     const face = document.createElement("div");
     face.className = "mc-pickaxe-layer";
     const url = shadeCanvas(canvas, layer.brightness);
     if (url) face.style.backgroundImage = `url(${url})`;
     face.style.transform = `translateZ(${layer.z}px)`;
     el.appendChild(face);
+    layers.push(face);
   }
-  return el;
+  return { root: el, layers };
 }
 
 function buildGrassBlockElement(): {
@@ -943,7 +947,7 @@ export function createPropRig(stageHost: HTMLElement): PropRigHandles {
   const grass = buildGrassBlockElement();
   const workbench = buildWorkbenchElement();
   const chest = buildChestElement();
-  const pickaxeEl = buildDiamondPickaxeElement();
+  const pickaxe = buildDiamondPickaxeElement();
 
   const particleHost = document.createElement("div");
   particleHost.className = "mc-particle-host";
@@ -975,10 +979,12 @@ export function createPropRig(stageHost: HTMLElement): PropRigHandles {
     chestEl: chest.root,
     chestFaces: chest.faces,
     chestLidEl: chest.lid,
-    pickaxeEl,
+    pickaxeEl: pickaxe.root,
+    pickaxeLayers: pickaxe.layers,
     particleHost,
     particles,
     lastPickaxeVisible: false,
+    lastPickaxeOpacity: "",
     lastBedVisible: false,
     lastBedOpacity: "",
     lastGrassVisible: false,
@@ -1006,14 +1012,18 @@ export function applyPropRenderState(
 ): void {
   handles.stageHost.style.transform = `scale3d(${rigScale}, ${rigScale}, ${rigScale})`;
 
-  const showPickaxe = state.handheld === "diamond_pickaxe";
+  // Apply fade opacity only on leaf faces (never on preserve-3d roots) to avoid 2D flattening.
+  const fadeOpacity = state.appear >= 0.995 ? "" : state.appear.toFixed(3);
+
+  const showPickaxe = state.handheld === "diamond_pickaxe" && state.appear > 0.01;
   if (showPickaxe !== handles.lastPickaxeVisible) {
     handles.pickaxeEl.style.display = showPickaxe ? "block" : "none";
     handles.lastPickaxeVisible = showPickaxe;
   }
-
-  // Apply fade opacity only on leaf faces (never on preserve-3d roots) to avoid 2D flattening.
-  const fadeOpacity = state.appear >= 0.995 ? "" : state.appear.toFixed(3);
+  if (showPickaxe && fadeOpacity !== handles.lastPickaxeOpacity) {
+    applyLeafFaceOpacity(handles.pickaxeLayers, fadeOpacity);
+    handles.lastPickaxeOpacity = fadeOpacity;
+  }
 
   const showBed = state.kind === "bed" && state.appear > 0.01;
   if (showBed !== handles.lastBedVisible) {

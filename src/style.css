@@ -711,7 +711,7 @@
   background: radial-gradient(ellipse at center, rgb(0 0 0 / 0.38) 0%, rgb(0 0 0 / 0) 72%);
   transform: translateX(-50%);
   pointer-events: none;
-  transition: opacity 80ms linear;
+  transition: opacity 180ms ease;
 }
 
 .dark .companion-ground-shadow {

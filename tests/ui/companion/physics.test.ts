@@ -5,6 +5,8 @@ import {
   ACTOR_W,
   type AnchorHandle,
   blendPose,
+  type CompanionPose,
+  type CompanionState,
   computePropRenderState,
   computeTargetPose,
   createInitialCompanion,
@@ -337,7 +339,7 @@ describe("companion physics", () => {
     expect(pet.anchorEl).toBe(anchor);
   });
 
-  it("uses snappy blend for t_bag and stand/crouch poses match expectations", () => {
+  it("blends t_bag smoothly instead of snapping and stand/crouch poses match expectations", () => {
     const clips = getDefaultAnimationPack();
     const pet = createInitialCompanion(200, 300);
 
@@ -354,8 +356,24 @@ describe("companion physics", () => {
     pet.stateTime = 0.18;
     const tbagDown = computeTargetPose(pet, clips, { lookAtCursor: false });
     expect(tbagDown.torsoRx).toBeLessThan(-20);
+
     blendPose(pet, tbagDown, 0.05);
-    expect(pet.pose.torsoRx).toBeLessThan(-15);
+    expect(pet.pose.torsoRx).toBeLessThan(0);
+    expect(pet.pose.torsoRx).toBeGreaterThan(tbagDown.torsoRx);
+
+    const tbagDuration = pet.transitionDuration;
+    for (let i = 0; i < 20; i++) {
+      blendPose(pet, tbagDown, 1 / 60);
+    }
+    expect(pet.transitionFromPose).toBeNull();
+    expect(pet.pose.torsoRx).toBeCloseTo(tbagDown.torsoRx, 4);
+
+    // Compare against a heavier posture shift (crawl -> sit_2).
+    setState(pet, "crawl");
+    pet.pose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    setState(pet, "sit_2");
+    blendPose(pet, computeTargetPose(pet, clips, { lookAtCursor: false }), 1 / 60);
+    expect(tbagDuration).toBeLessThan(pet.transitionDuration);
   });
 
   it("sequences sleep bed slide-in, lying with doze, and wake slide-out", () => {
@@ -492,8 +510,10 @@ describe("companion physics", () => {
     pet.stateTime = 0.0;
     const walkStart = computeTargetPose(pet, clips, { lookAtCursor: false });
 
-    // Advance past the 0.18s crossfade window.
-    blendPose(pet, walkStart, 0.2);
+    // Initialize transition to resolve adaptive duration, then advance past it.
+    blendPose(pet, walkStart, 1 / 60);
+    expect(pet.transitionFromPose).not.toBeNull();
+    blendPose(pet, walkStart, pet.transitionDuration);
     expect(pet.transitionFromPose).toBeNull();
     expect(pet.pose.lArmRx).toBeCloseTo(walkStart.lArmRx);
     expect(pet.pose.rLegRx).toBeCloseTo(walkStart.rLegRx);
@@ -575,5 +595,254 @@ describe("companion physics", () => {
     stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false });
     expect(pet.springX).toBe(0);
     expect(pet.springVx).toBe(0);
+  });
+
+  it("switches directly between animations without forcing return to idle", () => {
+    const anchor = makeAnchor(100, 260, 400, 120);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 500, top: 260 }],
+    });
+    const sourceStates: CompanionState[] = [
+      "sit_1",
+      "greet",
+      "walk",
+      "sneak",
+      "crawl",
+      "mine",
+      "craft",
+      "sleep",
+      "mantle",
+      "land",
+    ];
+
+    for (const from of sourceStates) {
+      const seenNext = new Set<CompanionState>();
+      for (let i = 0; i < 20; i++) {
+        vi.spyOn(Math, "random").mockReturnValue(i / 20);
+        const pet = createInitialCompanion(260, 260 - ACTOR_H);
+        pet.anchorEl = anchor;
+        pet.surface = "ledge";
+        if (from === "mantle") {
+          setState(pet, "mantle", {
+            transFromX: 240,
+            transFromY: 260 - ACTOR_H,
+            transToX: 260,
+            transToY: 260 - ACTOR_H,
+            transDuration: 0.1,
+            transNextAnchor: anchor,
+            transNextSurface: "ledge",
+            transNextFacing: 1,
+          });
+        } else {
+          setState(pet, from);
+          pet.nextDecision = 0.1;
+        }
+        pet.stateTime = 0.2;
+        stepCompanionPhysics(pet, 0.05, surfaces, { reducedMotion: false, behavior: "active" });
+
+        const isClimbRoute = pet.state === "walk" && pet.wantClimbEdge !== null;
+        if (isClimbRoute) {
+          expect(pet.lastMotion).toBe("climb_route");
+        } else {
+          expect(pet.state).not.toBe(from);
+        }
+        seenNext.add(pet.state);
+        vi.restoreAllMocks();
+      }
+      const nonIdle = [...seenNext].filter((s) => s !== "idle");
+      expect(nonIdle.length).toBeGreaterThanOrEqual(3);
+      // Idle remains a normal selectable option in the pool.
+      expect(seenNext.has("idle")).toBe(true);
+    }
+  });
+
+  it("scales adaptive transition duration by pose distance and reactivity", () => {
+    const clips = getDefaultAnimationPack();
+    const measureDuration = (from: CompanionState, to: CompanionState): number => {
+      const pet = createInitialCompanion(200, 300);
+      setState(pet, from);
+      pet.pose = computeTargetPose(pet, clips, { lookAtCursor: false });
+      pet.transitionFromPose = null;
+      setState(pet, to);
+      blendPose(pet, computeTargetPose(pet, clips, { lookAtCursor: false }), 1 / 60);
+      return pet.transitionDuration;
+    };
+
+    const idleToStand = measureDuration("idle", "stand");
+    const idleToSit2 = measureDuration("idle", "sit_2");
+    const crawlToSit2 = measureDuration("crawl", "sit_2");
+    const walkToFall = measureDuration("walk", "fall");
+    const walkToDragged = measureDuration("walk", "dragged");
+    const fallToLand = measureDuration("fall", "land");
+
+    expect(idleToStand).toBeLessThan(idleToSit2);
+    expect(idleToSit2).toBeLessThanOrEqual(crawlToSit2);
+    expect(walkToFall).toBeLessThan(idleToSit2);
+    expect(walkToDragged).toBeLessThan(idleToSit2);
+    expect(fallToLand).toBeLessThan(walkToFall);
+  });
+
+  it("keeps velocity continuous across inertialized transitions and mid-transition interrupts", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+
+    // Build real velocity during walk.
+    setState(pet, "walk");
+    pet.transitionFromPose = null;
+    pet.stateTime = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < 12; i++) {
+      pet.stateTime += dt;
+      blendPose(pet, computeTargetPose(pet, clips, { lookAtCursor: false }), dt);
+    }
+    const poseBeforeGreet = { ...pet.pose };
+
+    // Transition walk -> greet.
+    setState(pet, "greet");
+    const greetTarget = computeTargetPose(pet, clips, { lookAtCursor: false });
+    blendPose(pet, greetTarget, dt);
+    expect(Math.abs(pet.pose.rArmRx - poseBeforeGreet.rArmRx)).toBeLessThan(15);
+    expect(Math.abs(pet.pose.lArmRx - poseBeforeGreet.lArmRx)).toBeLessThan(15);
+
+    // Advance partway into greet, then interrupt directly to sit_1.
+    for (let i = 0; i < 6; i++) {
+      pet.stateTime += dt;
+      blendPose(pet, computeTargetPose(pet, clips, { lookAtCursor: false }), dt);
+    }
+    const poseBeforeInterrupt = { ...pet.pose };
+
+    setState(pet, "sit_1");
+    const sit1Target = computeTargetPose(pet, clips, { lookAtCursor: false });
+    blendPose(pet, sit1Target, dt);
+    expect(Math.abs(pet.pose.rArmRx - poseBeforeInterrupt.rArmRx)).toBeLessThan(15);
+    expect(Math.abs(pet.pose.bobY - poseBeforeInterrupt.bobY)).toBeLessThan(3);
+
+    // Converge cleanly to sit_1 target without overshoot.
+    for (let i = 0; i < 60 && pet.transitionFromPose !== null; i++) {
+      blendPose(pet, sit1Target, dt);
+    }
+    expect(pet.transitionFromPose).toBeNull();
+    expect(pet.pose.bobY).toBeCloseTo(sit1Target.bobY, 4);
+    expect(pet.pose.lLegRx).toBeCloseTo(sit1Target.lLegRx, 4);
+  });
+
+  it("smoothly transitions all representative state pairs at 60fps and stages prone/sit poses", () => {
+    const clips = getDefaultAnimationPack();
+    const states: CompanionState[] = [
+      "idle",
+      "walk",
+      "sit_1",
+      "sit_2",
+      "crouch",
+      "sneak",
+      "crawl",
+      "greet",
+      "mine",
+      "craft",
+      "chest",
+      "sleep",
+      "jump",
+      "fall",
+      "climb",
+    ];
+    const dt = 1 / 60;
+    const poseKeys = Object.keys(createInitialCompanion().pose) as Array<keyof CompanionPose>;
+
+    for (const from of states) {
+      for (const to of states) {
+        if (from === to) continue;
+        const pet = createInitialCompanion(200, 300);
+        pet.surface = from === "climb" || to === "climb" ? "wall-left" : "ledge";
+        setState(pet, from);
+        pet.stateTime = from === "sleep" ? 2.0 : 0.2;
+        pet.nextDecision = 6.0;
+        const startPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+        pet.pose = { ...startPose };
+        pet.transitionFromPose = null;
+
+        setState(pet, to);
+        pet.stateTime = to === "sleep" ? 2.0 : 0.2;
+        pet.nextDecision = 6.0;
+        const targetPose = computeTargetPose(pet, clips, { lookAtCursor: false });
+
+        let prev = { ...pet.pose };
+        for (let frame = 0; frame < 60 && pet.transitionFromPose !== null; frame++) {
+          blendPose(pet, targetPose, dt);
+          for (const k of poseKeys) {
+            expect(Number.isFinite(pet.pose[k])).toBe(true);
+            const stepDelta = Math.abs(pet.pose[k] - prev[k]);
+            if (k === "bodyRx" || k === "bodyRy" || k === "lArmRx" || k === "rArmRx") {
+              expect(stepDelta).toBeLessThan(40);
+            } else if (k === "bobY") {
+              expect(stepDelta).toBeLessThan(6);
+            }
+          }
+          if (
+            (from === "crawl" && (to === "sit_1" || to === "sit_2")) ||
+            ((from === "sit_1" || from === "sit_2") && to === "crawl")
+          ) {
+            expect(Math.abs(pet.pose.bodyRx) > 40 && pet.pose.bobY > 8).toBe(false);
+          }
+          prev = { ...pet.pose };
+        }
+        expect(pet.transitionFromPose).toBeNull();
+        expect(pet.pose.bodyRx).toBeCloseTo(targetPose.bodyRx, 3);
+        expect(pet.pose.bobY).toBeCloseTo(targetPose.bobY, 3);
+      }
+    }
+  });
+
+  it("smooths both bodyRy and bodyX during crawl edge turnaround", () => {
+    const clips = getDefaultAnimationPack();
+    const pet = createInitialCompanion(200, 300);
+    pet.facing = 1;
+    setState(pet, "crawl");
+    pet.pose = computeTargetPose(pet, clips, { lookAtCursor: false });
+    pet.transitionFromPose = null;
+
+    const initialBodyX = pet.pose.bodyX;
+    const initialBodyRy = pet.pose.bodyRy;
+    pet.facing = -1;
+    const flippedTarget = computeTargetPose(pet, clips, { lookAtCursor: false });
+
+    blendPose(pet, flippedTarget, 1 / 60);
+    // Should move partially toward flipped target instead of teleporting 52px/156deg in one frame.
+    expect(Math.abs(pet.pose.bodyX - initialBodyX)).toBeLessThan(15);
+    expect(Math.abs(pet.pose.bodyX - flippedTarget.bodyX)).toBeGreaterThan(20);
+    expect(Math.abs(pet.pose.bodyRy - initialBodyRy)).toBeLessThan(35);
+    expect(Math.abs(pet.pose.bodyRy - flippedTarget.bodyRy)).toBeGreaterThan(50);
+  });
+
+  it("smoothly fades out active props when state is interrupted", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(200, 600 - ACTOR_H);
+    pet.surface = "floor";
+    pet.hoverX = pet.x + ACTOR_W / 2 + 8;
+    pet.hoverY = pet.y + ACTOR_H / 2;
+    setState(pet, "sleep", { nextDecision: 6.0 });
+    pet.stateTime = 2.0;
+
+    expect(computePropRenderState(pet).kind).toBe("bed");
+    expect(computePropRenderState(pet).appear).toBeCloseTo(1);
+
+    // Interrupt sleep via cursor hover wake -> idle.
+    stepCompanionPhysics(pet, 0.016, surfaces, { reducedMotion: false, lookAtCursor: true });
+    expect(pet.state).toBe("idle");
+
+    const rightAfter = computePropRenderState(pet);
+    expect(rightAfter.kind).toBe("bed");
+    expect(rightAfter.appear).toBeGreaterThan(0.8);
+
+    // Fade out gradually over ~0.45s.
+    stepCompanionPhysics(pet, 0.2, surfaces, { reducedMotion: false, lookAtCursor: false });
+    const midFade = computePropRenderState(pet);
+    expect(midFade.kind).toBe("bed");
+    expect(midFade.appear).toBeGreaterThan(0.2);
+    expect(midFade.appear).toBeLessThan(0.7);
+
+    stepCompanionPhysics(pet, 0.35, surfaces, { reducedMotion: false, lookAtCursor: false });
+    const doneFade = computePropRenderState(pet);
+    expect(doneFade.kind).toBe("none");
+    expect(doneFade.appear).toBe(0);
   });
 });
