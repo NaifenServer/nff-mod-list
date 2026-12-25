@@ -646,6 +646,7 @@
         actorH: dims.actorH,
         lookAtCursor: store.settings.companionLookAtCursor,
         scrollReact: store.settings.companionScrollReact,
+        hovered: Boolean(actorEl?.matches(":hover")),
       });
       if (tetherLineEl) {
         if (tether.visible) {

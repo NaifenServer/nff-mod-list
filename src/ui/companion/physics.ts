@@ -18,6 +18,7 @@ import {
   type CompanionStepOptions,
   clamp,
   createZeroPose,
+  DOZING_BEHAVIORS,
   GRAVITY,
   getGrabHandOffsetY,
   getHorizontalBounds,
@@ -27,6 +28,7 @@ import {
   type LedgeSurface,
   lerp,
   MIN_CLIMB_Y,
+  MOVEMENT_BEHAVIORS,
   REACTIVE_STATES,
   type RectLike,
   STATIONARY_STILL_STATES,
@@ -762,14 +764,19 @@ function pickNextBehavior(
   actorW: number,
   actorH: number,
   excludeIds?: readonly BehaviorId[],
+  hovered = false,
+  lookAtCursor = true,
 ): void {
+  const effectiveExclude = hovered
+    ? [...(excludeIds ?? []), ...MOVEMENT_BEHAVIORS, ...(lookAtCursor ? DOZING_BEHAVIORS : [])]
+    : excludeIds;
   const candidates = getNextBehaviorCandidates(
     companion,
     surfaces,
     behavior,
     actorW,
     actorH,
-    excludeIds,
+    effectiveExclude,
   );
   const total = candidates.reduce((sum, item) => sum + item.weight, 0);
   let r = Math.random() * total;
@@ -803,7 +810,7 @@ function pickNextBehavior(
       setState(companion, "idle");
     }
   } else if (choice === "mine") {
-    pickMineTarget(companion, surfaces, actorW, actorH);
+    pickMineTarget(companion, surfaces, actorW, actorH, !hovered);
     setState(companion, "mine");
   } else if (choice === "jump") {
     startDirectionalJump(companion, surfaces, "auto", actorW, actorH);
@@ -832,6 +839,7 @@ export function stepCompanionPhysics(
   const behavior: CompanionBehavior = opts.behavior ?? "active";
   const lookAtCursor = opts.lookAtCursor ?? true;
   const scrollReact = opts.scrollReact ?? true;
+  const hovered = opts.hovered ?? false;
   const floorY = Math.max(0, sRect.height - actorH);
   const drag = companion.drag;
   const trans = companion.moveTransition;
@@ -1022,7 +1030,7 @@ export function stepCompanionPhysics(
         companion.surface = trans.nextSurface;
         companion.facing = trans.nextFacing;
         trackAnchorElement(companion, companion.anchorEl);
-        if (behavior === "still") {
+        if (behavior === "still" || hovered) {
           setState(companion, "idle");
         } else {
           pickNextBehavior(companion, surfaces, behavior, actorW, actorH, [
@@ -1036,6 +1044,13 @@ export function stepCompanionPhysics(
   }
 
   if (companion.state === "walk") {
+    if (hovered) {
+      companion.wantClimbEdge = null;
+      pushRecentBehavior(companion, resolveCompletedBehaviorId(companion));
+      companion.lastMotion = "idle";
+      setState(companion, "idle");
+      return HIDDEN_TETHER;
+    }
     const rampInDuration = companion.poseBlend.postureShift ? 0.52 : 0.3;
     const rampIn = smoothstep(companion.stateTime / rampInDuration);
     const remaining = Math.max(0, companion.nextDecision - companion.stateTime);
@@ -1107,6 +1122,13 @@ export function stepCompanionPhysics(
       pickNextBehavior(companion, surfaces, behavior, actorW, actorH);
     }
   } else if (companion.state === "sneak") {
+    if (hovered) {
+      companion.wantClimbEdge = null;
+      pushRecentBehavior(companion, resolveCompletedBehaviorId(companion));
+      companion.lastMotion = "idle";
+      setState(companion, "idle");
+      return HIDDEN_TETHER;
+    }
     const rampInDuration = companion.poseBlend.postureShift ? 0.52 : 0.3;
     const rampIn = smoothstep(companion.stateTime / rampInDuration);
     const remaining = Math.max(0, companion.nextDecision - companion.stateTime);
@@ -1130,6 +1152,13 @@ export function stepCompanionPhysics(
       pickNextBehavior(companion, surfaces, behavior, actorW, actorH);
     }
   } else if (companion.state === "crawl") {
+    if (hovered) {
+      companion.wantClimbEdge = null;
+      pushRecentBehavior(companion, resolveCompletedBehaviorId(companion));
+      companion.lastMotion = "idle";
+      setState(companion, "idle");
+      return HIDDEN_TETHER;
+    }
     const rampInDuration = companion.poseBlend.postureShift ? 0.48 : 0.36;
     const rampIn = smoothstep(companion.stateTime / rampInDuration);
     const remaining = Math.max(0, companion.nextDecision - companion.stateTime);
@@ -1181,9 +1210,22 @@ export function stepCompanionPhysics(
       }
     }
     if (companion.stateTime > companion.nextDecision) {
-      pickNextBehavior(companion, surfaces, behavior, actorW, actorH);
+      pickNextBehavior(
+        companion,
+        surfaces,
+        behavior,
+        actorW,
+        actorH,
+        undefined,
+        hovered,
+        lookAtCursor,
+      );
     }
   } else if (companion.state === "climb") {
+    if (hovered) {
+      companion.stateTime = Math.max(0, companion.stateTime - dt);
+      return HIDDEN_TETHER;
+    }
     const rampIn = Math.min(1, companion.stateTime / 0.3);
     const climbSpeed = 48 * rampIn;
     const prevBottom = companion.y + actorH;
@@ -1403,7 +1445,7 @@ export function stepCompanionPhysics(
     }
   } else if (companion.state === "land") {
     if (companion.stateTime > companion.nextDecision) {
-      if (behavior === "still") {
+      if (behavior === "still" || hovered) {
         setState(companion, "idle");
       } else {
         pickNextBehavior(companion, surfaces, behavior, actorW, actorH);

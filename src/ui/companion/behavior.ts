@@ -668,6 +668,7 @@ export function pickMineTarget(
   surfaces: SurfaceSnapshot,
   actorW = ACTOR_W,
   actorH = ACTOR_H,
+  allowReposition = true,
 ): "grass" | "badge" {
   const best = findNearestBadgeTarget(companion, surfaces, actorW, actorH);
   if (best) {
@@ -675,6 +676,12 @@ export function pickMineTarget(
     const facing: 1 | -1 = best.centerX >= companionCenterX ? 1 : -1;
     const strikeOffset = 36 * (actorW / ACTOR_W);
     if (Math.abs(best.centerX - companionCenterX) > 42 * (actorW / ACTOR_W)) {
+      if (!allowReposition) {
+        companion.mineTarget = "grass";
+        companion.mineTargetX = 0;
+        companion.mineTargetY = 0;
+        return "grass";
+      }
       const desiredCenterX = best.centerX - facing * strikeOffset;
       const bounds = getHorizontalBounds(companion, surfaces.sRect, actorW, 4);
       companion.x = clamp(desiredCenterX - actorW / 2, bounds.minX, bounds.maxX);

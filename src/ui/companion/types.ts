@@ -43,6 +43,7 @@ export interface CompanionStepOptions {
   actorH?: number;
   lookAtCursor?: boolean;
   scrollReact?: boolean;
+  hovered?: boolean;
 }
 
 export type CompanionState =
@@ -130,6 +131,17 @@ export const ANCHORED_STATES: ReadonlySet<CompanionState> = new Set([
   "craft",
   "chest",
 ]);
+
+export const MOVEMENT_BEHAVIORS: readonly BehaviorId[] = [
+  "walk",
+  "climb_route",
+  "mid_climb",
+  "jump",
+  "sneak",
+  "crawl",
+];
+
+export const DOZING_BEHAVIORS: readonly BehaviorId[] = ["doze", "snooze_1", "snooze_2", "sleep"];
 
 export const DOZING_STATES: ReadonlySet<CompanionState> = new Set([
   "doze",

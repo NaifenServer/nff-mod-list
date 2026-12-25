@@ -1711,4 +1711,236 @@ describe("companion physics", () => {
     expect(pet.y).toBe(600 - ACTOR_H);
     expect(pet.anchorEl).toBeNull();
   });
+
+  it("plays stationary animations normally while hovered and avoids movement behaviors after completion", () => {
+    const surfaces = createSurfaces({
+      badges: [{ left: 320, right: 360, top: 530, bottom: 550, centerX: 340, centerY: 540 }],
+    });
+    const pet = createInitialCompanion(240, 600 - ACTOR_H);
+    pet.surface = "floor";
+    setState(pet, "craft", { nextDecision: 0.5 });
+
+    stepCompanionPhysics(pet, 0.2, surfaces, {
+      reducedMotion: false,
+      behavior: "active",
+      hovered: true,
+    });
+    expect(pet.state).toBe("craft");
+    expect(pet.stateTime).toBeCloseTo(0.2);
+    expect(pet.x).toBe(240);
+    expect(pet.y).toBe(600 - ACTOR_H);
+
+    // Run through many transitions while hovered: never pick locomotion/climb/jump/doze.
+    const forbidden = new Set([
+      "walk",
+      "sneak",
+      "crawl",
+      "jump",
+      "climb",
+      "mount_wall",
+      "mantle",
+      "edge_grab",
+      "climb_down",
+      "doze",
+      "snooze_1",
+      "snooze_2",
+      "sleep",
+    ]);
+    for (let i = 0; i < 400; i++) {
+      stepCompanionPhysics(pet, 0.1, surfaces, {
+        reducedMotion: false,
+        behavior: "active",
+        hovered: true,
+        lookAtCursor: true,
+      });
+      expect(forbidden.has(pet.state)).toBe(false);
+      expect(pet.x).toBe(240);
+      expect(pet.y).toBe(600 - ACTOR_H);
+    }
+  });
+
+  it("does not reposition companion toward a distant badge when pickMineTarget disallows repositioning", () => {
+    const surfaces = createSurfaces({
+      badges: [{ left: 265, right: 305, top: 530, bottom: 550, centerX: 285, centerY: 540 }],
+    });
+    const pet = createInitialCompanion(200, 600 - ACTOR_H);
+    const startX = pet.x;
+
+    const target = pickMineTarget(pet, surfaces, ACTOR_W, ACTOR_H, false);
+
+    expect(target).toBe("grass");
+    expect(pet.mineTarget).toBe("grass");
+    expect(pet.x).toBe(startX);
+  });
+
+  it("stops horizontal locomotion immediately and returns to idle when hovered", () => {
+    const surfaces = createSurfaces();
+    for (const moveState of ["walk", "sneak", "crawl"] as const) {
+      const pet = createInitialCompanion(250, 600 - ACTOR_H);
+      pet.surface = "floor";
+      pet.facing = 1;
+      pet.wantClimbEdge = moveState === "walk" ? "right" : null;
+      setState(pet, moveState);
+
+      stepCompanionPhysics(pet, 0.25, surfaces, {
+        reducedMotion: false,
+        behavior: "active",
+        hovered: true,
+      });
+
+      expect(pet.state).toBe("idle");
+      expect(pet.wantClimbEdge).toBeNull();
+      expect(pet.x).toBe(250);
+      expect(pet.y).toBe(600 - ACTOR_H);
+    }
+  });
+
+  it("finishes jump, fall, and land then returns to idle when hovered", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(200, 600 - ACTOR_H);
+    pet.surface = "floor";
+    setState(pet, "jump");
+
+    stepCompanionPhysics(pet, 0.08, surfaces, { reducedMotion: false, behavior: "active" });
+    expect(pet.state).toBe("jump");
+    expect(pet.y).toBeLessThan(600 - ACTOR_H);
+
+    for (let i = 0; i < 200 && pet.state !== "idle"; i++) {
+      stepCompanionPhysics(pet, 0.016, surfaces, {
+        reducedMotion: false,
+        behavior: "active",
+        hovered: true,
+      });
+    }
+
+    expect(pet.state).toBe("idle");
+    expect(pet.surface).toBe("floor");
+    expect(pet.y).toBe(600 - ACTOR_H);
+  });
+
+  it("finishes edge_grab and mantle onto ledge then returns to idle when hovered", () => {
+    const anchor = makeAnchor(100, 260, 300, 200);
+    const surfaces = createSurfaces({
+      ledges: [{ el: anchor, kind: "ledge", left: 100, right: 400, top: 260 }],
+    });
+    const pet = createInitialCompanion(200, 320);
+    startMidClimbUp(pet, surfaces.ledges[0], surfaces, ACTOR_W, ACTOR_H);
+    expect(pet.state).toBe("edge_grab");
+
+    let sawMantle = false;
+    for (let i = 0; i < 200 && pet.state !== "idle"; i++) {
+      stepCompanionPhysics(pet, 0.016, surfaces, {
+        reducedMotion: false,
+        behavior: "active",
+        hovered: true,
+      });
+      if (pet.state === "mantle") sawMantle = true;
+    }
+
+    expect(sawMantle).toBe(true);
+    expect(pet.state).toBe("idle");
+    expect(pet.surface).toBe("ledge");
+    expect(pet.anchorEl).toBe(anchor);
+    expect(pet.y).toBe(260 - ACTOR_H);
+  });
+
+  it("finishes climb_down onto lower surface then returns to idle when hovered", () => {
+    const upper = makeAnchor(100, 220, 300, 40);
+    const lower = makeAnchor(100, 310, 300, 40);
+    const surfaces = createSurfaces({
+      ledges: [
+        { el: upper, kind: "ledge", left: 100, right: 400, top: 220 },
+        { el: lower, kind: "ledge", left: 100, right: 400, top: 310 },
+      ],
+    });
+    const pet = createInitialCompanion(200, 220 - ACTOR_H);
+    pet.anchorEl = upper;
+    pet.surface = "ledge";
+    startMidClimbDown(
+      pet,
+      { el: lower, kind: "ledge", left: 100, right: 400, top: 310 },
+      surfaces,
+      ACTOR_W,
+      ACTOR_H,
+    );
+    expect(pet.state).toBe("climb_down");
+
+    let sawLand = false;
+    for (let i = 0; i < 200 && pet.state !== "idle"; i++) {
+      stepCompanionPhysics(pet, 0.016, surfaces, {
+        reducedMotion: false,
+        behavior: "active",
+        hovered: true,
+      });
+      if (pet.state === "land") sawLand = true;
+    }
+
+    expect(sawLand).toBe(true);
+    expect(pet.state).toBe("idle");
+    expect(pet.surface).toBe("ledge");
+    expect(pet.anchorEl).toBe(lower);
+    expect(pet.y).toBe(310 - ACTOR_H);
+  });
+
+  it("freezes position and stateTime during climb while hovered and resumes on unhover", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(12, 300);
+    pet.surface = "wall-left";
+    pet.climbWallX = 12;
+    pet.climbDir = -1;
+    setState(pet, "climb");
+
+    const startX = pet.x;
+    const startY = pet.y;
+    const startTime = pet.stateTime;
+
+    stepCompanionPhysics(pet, 0.25, surfaces, {
+      reducedMotion: false,
+      behavior: "active",
+      hovered: true,
+    });
+
+    expect(pet.state).toBe("climb");
+    expect(pet.x).toBe(startX);
+    expect(pet.y).toBe(startY);
+    expect(pet.stateTime).toBe(startTime);
+
+    stepCompanionPhysics(pet, 0.25, surfaces, {
+      reducedMotion: false,
+      behavior: "active",
+      hovered: false,
+    });
+
+    expect(pet.state).toBe("climb");
+    expect(pet.y).toBeLessThan(startY);
+    expect(pet.stateTime).toBeGreaterThan(startTime);
+  });
+
+  it("keeps resist_drag and dragged working while hovered", () => {
+    const surfaces = createSurfaces();
+    const pet = createInitialCompanion(200, 300);
+    beginPointerDrag(pet, pet.x + ACTOR_W / 2 + 40, pet.y + ACTOR_H / 2, ACTOR_W, ACTOR_H);
+
+    const tether = stepCompanionPhysics(pet, 0.016, surfaces, {
+      reducedMotion: false,
+      behavior: "active",
+      hovered: true,
+    });
+    expect(pet.state).toBe("resist_drag");
+    expect(tether.visible).toBe(true);
+
+    pet.drag.pointerX = pet.x + ACTOR_W / 2 + 120;
+    stepCompanionPhysics(pet, 0.016, surfaces, {
+      reducedMotion: false,
+      behavior: "active",
+      hovered: true,
+    });
+    expect(pet.state).toBe("dragged");
+    stepCompanionPhysics(pet, 0.016, surfaces, {
+      reducedMotion: false,
+      behavior: "active",
+      hovered: true,
+    });
+    expect(pet.x).toBeGreaterThan(200);
+  });
 });
