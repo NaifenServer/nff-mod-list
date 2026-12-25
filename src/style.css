@@ -665,11 +665,19 @@
   cursor: default;
 }
 
-.companion-dismiss {
+.companion-actions {
   position: absolute;
   top: -4px;
   right: -4px;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+.companion-action {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -680,30 +688,28 @@
   background: var(--card);
   color: var(--muted-foreground);
   cursor: pointer;
-  opacity: 0;
   transition:
-    opacity 150ms ease,
     color 150ms ease,
     background-color 150ms ease;
 }
 
-.companion-dismiss:hover {
+.companion-action:hover {
   color: var(--foreground);
   background: var(--muted);
 }
 
-.companion-actor-passthrough .companion-dismiss {
+.companion-actor-passthrough .companion-actions {
   pointer-events: auto;
   opacity: 0.35;
 }
 
-.companion-actor:hover .companion-dismiss,
-.companion-actor:focus-within .companion-dismiss {
+.companion-actor:hover .companion-actions,
+.companion-actor:focus-within .companion-actions {
   opacity: 1;
 }
 
-.companion-actor-passthrough .companion-dismiss:hover,
-.companion-actor-passthrough .companion-dismiss:focus-visible {
+.companion-actor-passthrough .companion-actions:hover,
+.companion-actor-passthrough .companion-actions:focus-within {
   opacity: 1;
 }
 
@@ -956,7 +962,8 @@
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion="standard"]) .companion-z,
   :root:not([data-motion="standard"]) .companion-emote,
-  :root:not([data-motion="standard"]) .companion-dismiss,
+  :root:not([data-motion="standard"]) .companion-actions,
+  :root:not([data-motion="standard"]) .companion-action,
   :root:not([data-motion="standard"]) .companion-ground-shadow {
     transition: none;
   }
@@ -964,7 +971,8 @@
 
 :root[data-motion="reduce"] .companion-z,
 :root[data-motion="reduce"] .companion-emote,
-:root[data-motion="reduce"] .companion-dismiss,
+:root[data-motion="reduce"] .companion-actions,
+:root[data-motion="reduce"] .companion-action,
 :root[data-motion="reduce"] .companion-ground-shadow {
   transition: none;
 }

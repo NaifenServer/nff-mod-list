@@ -19,7 +19,7 @@
   import HybridModList from "./ui/components/HybridModList.svelte";
   import ModVirtualList from "./ui/components/ModVirtualList.svelte";
   import ServerHeader from "./ui/components/ServerHeader.svelte";
-  import SettingsModal from "./ui/components/SettingsModal.svelte";
+  import SettingsModal, { type SettingsSectionId } from "./ui/components/SettingsModal.svelte";
   import Sidebar from "./ui/components/Sidebar.svelte";
   import SortControls from "./ui/components/SortControls.svelte";
   import DataTableView from "./ui/views/table/DataTableView.svelte";
@@ -35,6 +35,7 @@
   let filterViewRef = $state<{ focusSearch: () => void } | null>(null);
   let dataTableRef = $state<{ focusSearch: () => void } | null>(null);
   let settingsOpen = $state(false);
+  let settingsModalRef = $state<{ openSection: (section: SettingsSectionId) => void } | null>(null);
   let previewDockOpen = $state(false);
   let commandPaletteOpen = $state(false);
   let searchInputRef = $state<HTMLInputElement | null>(null);
@@ -360,13 +361,18 @@
       {/if}
 
       {#if store.settings.companionEnabled}
-        <CompanionOverlay {stageEl} {store} {previewDockOpen} />
+        <CompanionOverlay
+          {stageEl}
+          {store}
+          {previewDockOpen}
+          onOpenSettings={() => settingsModalRef?.openSection("companion")}
+        />
       {/if}
     </div>
   </div>
 {/if}
 
-<SettingsModal bind:open={settingsOpen} bind:previewDockOpen {store} />
+<SettingsModal bind:this={settingsModalRef} bind:open={settingsOpen} bind:previewDockOpen {store} />
 <CommandPalette
   bind:open={commandPaletteOpen}
   {store}

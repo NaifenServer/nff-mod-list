@@ -1,3 +1,7 @@
+<script module lang="ts">
+  export type SettingsSectionId = "general" | "appearance" | "display" | "companion" | "shortcuts";
+</script>
+
 <script lang="ts">
   import {
     Bot,
@@ -42,7 +46,6 @@
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
   import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
 
-  type SectionId = "general" | "appearance" | "display" | "companion" | "shortcuts";
   type TransitionPhase = "modal" | "exiting-modal" | "entering-modal" | "dock" | "exiting-dock";
 
   let {
@@ -55,7 +58,7 @@
     store: CatalogStore;
   } = $props();
 
-  let activeSection = $state<SectionId>("general");
+  let activeSection = $state<SettingsSectionId>("general");
   let searchQuery = $state("");
   let phase = $state<TransitionPhase>("modal");
   let modalReturnedFromDock = $state(false);
@@ -72,7 +75,7 @@
   const languageOptions: readonly Locale[] = ["zh-CN", "en"];
 
   interface NavItem {
-    id: SectionId;
+    id: SettingsSectionId;
     label: string;
     keywords: string;
   }
@@ -134,6 +137,16 @@
       clearTimeout(phaseTimer);
       phaseTimer = undefined;
     }
+  }
+
+  export function openSection(section: SettingsSectionId): void {
+    clearPhaseTimer();
+    searchQuery = "";
+    activeSection = section;
+    previewDockOpen = false;
+    phase = "modal";
+    modalReturnedFromDock = false;
+    open = true;
   }
 
   onDestroy(() => clearPhaseTimer());

@@ -482,6 +482,7 @@ export const UiLocaleCatalogSchema = z
       .object({
         ariaLabel: z.string(),
         hide: z.string(),
+        settings: z.string(),
         emoteGreet: z.string(),
         emoteShush: z.string(),
         skinApplied: z.string(),

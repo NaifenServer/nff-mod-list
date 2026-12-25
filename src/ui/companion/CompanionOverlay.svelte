@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { X } from "@lucide/svelte";
+  import { Settings, X } from "@lucide/svelte";
   import { onDestroy, onMount } from "svelte";
   import { t } from "../../i18n/index.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
@@ -43,10 +43,12 @@
     stageEl,
     store,
     previewDockOpen = false,
+    onOpenSettings,
   }: {
     stageEl: HTMLDivElement | null;
     store: CatalogStore;
     previewDockOpen?: boolean;
+    onOpenSettings?: () => void;
   } = $props();
 
   let isCoarsePointer = $state(false);
@@ -741,16 +743,26 @@
       onpointerup={handlePointerEnd}
       onpointercancel={handlePointerEnd}
     >
-      <button
-        type="button"
-        class="companion-dismiss"
-        aria-label={t(store.locale, "companion.hide")}
-        data-tooltip={t(store.locale, "companion.hide")}
-        onpointerdown={(e) => e.stopPropagation()}
-        onclick={() => store.updateSettings({ companionEnabled: false })}
-      >
-        <X class="size-2.5" aria-hidden="true" />
-      </button>
+      <div class="companion-actions">
+        <button
+          type="button"
+          class="companion-action"
+          aria-label={t(store.locale, "companion.hide")}
+          onpointerdown={(e) => e.stopPropagation()}
+          onclick={() => store.updateSettings({ companionEnabled: false })}
+        >
+          <X class="size-2.5" aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          class="companion-action"
+          aria-label={t(store.locale, "companion.settings")}
+          onpointerdown={(e) => e.stopPropagation()}
+          onclick={() => onOpenSettings?.()}
+        >
+          <Settings class="size-2.5" aria-hidden="true" />
+        </button>
+      </div>
       <div bind:this={emoteEl} class="companion-emote" aria-hidden="true">
         <span bind:this={emoteBubbleEl} class="companion-emote-bubble"></span>
         <span bind:this={dozeBubbleEl} class="companion-doze-bubble" data-count="1">

@@ -138,6 +138,7 @@
   "companion": {
     "ariaLabel": "Minecraft 桌面伙伴",
     "hide": "隐藏桌面伙伴",
+    "settings": "桌面伙伴设置",
     "emoteGreet": "嗨！",
     "emoteShush": "嘘！",
     "skinApplied": "已应用自定义皮肤：{name}，{model}",

@@ -138,6 +138,7 @@
   "companion": {
     "ariaLabel": "Minecraft companion",
     "hide": "Hide companion",
+    "settings": "Companion settings",
     "emoteGreet": "hi!",
     "emoteShush": "shush!",
     "skinApplied": "Applied custom skin: {name}, {model}",
