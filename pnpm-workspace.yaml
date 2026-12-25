@@ -1,3 +1,5 @@
 allowBuilds:
   dprint: true
   lefthook: true
+overrides:
+  oxc-parser: 0.163.0
