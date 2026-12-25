@@ -1191,13 +1191,13 @@ describe("sync-zh-mcmod-index parser and sharding", () => {
 
     const pool = evaluateCrossServerQuery(
       [serverA, serverB],
-      `Filters:(Server:"${FIXTURE_EN_SERVERS.servers["ISG1.3"]}" OR Server:NFF机械服)`,
+      `Filters:(Server:"${FIXTURE_EN_SERVERS.servers["ISG1.3"]}" OR Server:"NFF机械服")`,
     );
     expect(pool).toHaveLength(3);
 
     // Plain-text viewSearch does not interpret structured Filters: syntax
     const structuredText = filterCrossServerEntries(pool, {
-      viewSearch: "Filters:(Side:Server)",
+      viewSearch: 'Filters:(Side:"Server")',
       sideFilters: [],
       categoryFilters: [],
     });

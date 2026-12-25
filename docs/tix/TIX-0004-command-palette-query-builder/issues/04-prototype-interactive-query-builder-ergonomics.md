@@ -1,0 +1,27 @@
+---
+id: 04
+title: Prototype Command Palette query builder keyboard flow
+label: wayfinder:prototype
+status: closed
+assignee: user+agent
+blocked_by:
+  - 01-decide-boolean-operators-and-negation.md
+  - 02-decide-section-wrapping-and-edit-model.md
+  - 03-decide-keyboard-editing-and-backspace-semantics.md
+---
+
+## Question
+
+Build a lightweight throwaway interactive prototype (using the `prototype` skill) exercising the locked boolean/`NOT`, section-wrapping, and token-aware `<Backspace>`/`<Tab>`/`Enter` rules against realistic multi-server mod fixtures so the user can feel-test real typing sequences (`: <Tab>` then `Ctrl/Option+Backspace` vs plain `Backspace`, `Tab` vs `Enter` immediate apply, `NOT Server:...`, chained facets/sorts, mid-query edits, undo/redo, and preview transitions) before finalizing `SPEC-0004` and graduating remaining fog.
+
+## Resolution
+
+- **Throwaway prototype artifact**: Built a standalone zero-dependency HTML logic prototype at `temp/command-palette-query-builder.prototype.html` (gitignored per `AGENTS.md` §5) isolating a pure portable `globalThis.QueryBuilderEngine` module from the thin DOM shell, verified with Node `vm` assertions and Chromium browser checks (`agent-browser`, 0 console errors; Firefox DevTools MCP unavailable in session).
+- **Removed synthetic free-typed dropdown rows and old unquoted `:` transition**: User feel-testing rejected synthetic `"Auto-quote free-typed value"` dropdown rows outright. Dropdown value lists show only real catalog matches (plus `*` wildcard for `Mod:` and `Plugin:`). Colons inside double quotes stay literal characters so titles like `"Create: Steam 'n' Rails"` type naturally.
+- **Auto-inserted quotes on facet fill with quote overtype and `*` replacement**: Completing any filter facet prefix inserts empty double quotes with the caret placed inside (`Filters:(Server:"|")`, `Filters:(NOT Server:"|")`, `Filters:((Server:"NCraft" OR Server:"|"))`). Sort fields remain unquoted (`Sorts:(Name:|)`). Typing `"` while immediately before the closing `"` inside quotes overtypes past the closing quote. Picking `Mod:*` or `Plugin:*` replaces the entire `""` value span with unquoted `*` (`Filters:(Mod:*|)`).
+- **Symmetric `Ctrl/Option+Backspace` with auto-inserted quotes**: At a completed quoted value (`Filters:(Server:"NCraft"|)`) or wildcard (`Filters:(Mod:*|)`), `Ctrl/Option+Backspace` clears the value back to the empty quoted prefix (`Filters:(Server:"|")`). At an empty quoted facet prefix (`Filters:(Server:"|")`), it removes the entire `Facet:""` prefix and immediately preceding `AND`/`OR` connector while preserving a preceding `NOT ` for the next press, unwrapping redundant `Server:` parentheses, and collapsing empty `Filters:()` / `Sorts:()`. Plain `Backspace` remains strictly single-character deletion everywhere.
+- **`Apply Query` primary row on completed clauses**: When the input is non-empty and the caret sits after a completed clause (with no active `:` command trigger and no active variant ring), `Apply Query` renders at index 0 with live match count so `Enter` applies and closes the palette instead of inserting the next facet header. Typing `:` immediately switches back to `Filter Facets` / `Sort`.
+- **Full `Tab` / `Shift+Tab` variant ring cycling**: Query-preview variant lists include the default query and all deduplicated logical alternatives as a single cycle ring (`0 -> 1 -> ... -> 0`) without a duplicate `Apply Query` row above them. `Tab` cycles forward and `Shift+Tab` cycles backward while keeping the palette open, updating input text, caret, active indicator (`Tab ↻ i/N`), and live match count. `Enter` or mouse click applies the active/clicked variant and closes.
+- **Formula-first `M1` variant layout with unified wording and subgrid alignment**: Each variant row uses a CSS `subgrid` layout placing the active check and color-coded operator formula primary on the left (`NOT A AND B`, `NOT (A OR B)`, `NOT A OR B`, `NOT (A AND B)`), the unified `M1` colored-keyword meaning secondary in the middle (dimmed value strings; rose `exclude`, emerald `include`, amber `and`, sky `or`, violet `()`), and the live match count badge on the right. The longest meaning line sits flush next to the match count column while all shorter meaning lines share its exact left edge. Unified wording uses only `exclude` / `include` / `and` / `or`: `exclude A, and include B` (default `NOT A AND B`), `exclude A and B` (`NOT (A OR B)`), `exclude A, or include B` (`NOT A OR B`), `exclude (A and B)` (cross-field `NOT (A AND B)`), `include A and B`, and `include A or B`.
+- **Responsive `A`/`B`/`C` meaning compression**: Formula and match count columns keep priority width. When the full meaning text fits, full value strings display; when horizontal space runs tight and the grid would overflow, the meaning column automatically compresses value strings into `A`, `B`, `C`, `D` (`exclude A, and include B`) so no column clips or overflows.
+- **Cross-ticket impact note**: Auto-inserted quotes on facet fill, removal of synthetic free-typed dropdown rows, and `Apply Query` / variant-ring presentation supersede the earlier unquoted auto-quoting parts of closed Tickets 01 and 03 and inform [Decide completion triggers and preview transitions](./05-decide-completion-triggers-and-preview-transitions.md), [Decide syntax highlighting and error feedback](./06-decide-syntax-highlighting-and-error-feedback.md), and [Decide footer hints and bilingual copy](./07-decide-footer-hints-and-bilingual-copy.md) before finalizing `SPEC-0004`.

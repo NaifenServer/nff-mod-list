@@ -1,6 +1,6 @@
 # SPEC-0004: Command Palette Query Sections
 
-**Status:** Implemented **Related:** [SPEC-0001](SPEC-0001-nff-mod-list.md), [GLOSSARY.md](../../GLOSSARY.md)
+**Status:** Superseded by [SPEC-0010](SPEC-0010-command-palette-query-builder.md) **Related:** [SPEC-0001](SPEC-0001-nff-mod-list.md), [ADR-0010](../adr/ADR-0010-strict-query-grammar-and-cursor-local-palette-editing.md), [GLOSSARY.md](../../GLOSSARY.md)
 
 ---
 

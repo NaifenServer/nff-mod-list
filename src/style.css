@@ -425,6 +425,318 @@
   --query-token-color: oklch(0.78 0.16 305);
 }
 
+.queryTokenValueKeyword {
+  --query-token-fill: color-mix(in oklab, var(--muted-foreground) 18%, var(--popover));
+}
+
+.queryTokenValueKeyword.queryTokenActive {
+  --query-token-fill: color-mix(in oklab, var(--muted-foreground) 32%, var(--popover));
+}
+
+.queryTokenError {
+  --query-token-fill: color-mix(in oklab, var(--destructive) 16%, var(--popover));
+  text-decoration: wavy underline var(--destructive);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+
+.queryTokenError.queryTokenActive {
+  --query-token-fill: color-mix(in oklab, var(--destructive) 28%, var(--popover));
+}
+
+.commandPaletteDiag {
+  background-color: color-mix(in oklab, var(--destructive) 10%, var(--popover));
+  color: var(--destructive);
+}
+
+.commandPaletteDiagPulse {
+  background-color: color-mix(in oklab, var(--destructive) 20%, var(--popover));
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .commandPaletteDiagPulse {
+    animation: commandPaletteDiagShake 260ms ease-out;
+  }
+}
+
+:root[data-motion="standard"] .commandPaletteDiagPulse {
+  animation: commandPaletteDiagShake 260ms ease-out;
+}
+
+@keyframes commandPaletteDiagShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-3px);
+  }
+  50% {
+    transform: translateX(3px);
+  }
+  75% {
+    transform: translateX(-2px);
+  }
+}
+
+/* Formula-first M1 Query Variants subgrid layout (with explicit pre-subgrid fallback). */
+.variantRowsGrid {
+  display: grid;
+  grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content;
+  row-gap: 2px;
+  overflow: hidden;
+}
+
+.variantRowsGrid[data-compact-meanings="true"] {
+  grid-template-columns: 16px max-content minmax(0, 1fr) minmax(0, max-content) max-content;
+}
+
+.variantRow {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--popover-foreground);
+  font-size: 0.75rem;
+  padding: 0.375rem 0.5625rem;
+  border-radius: var(--radius-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+@supports (grid-template-columns: subgrid) {
+  .variantRow {
+    grid-template-columns: subgrid;
+  }
+}
+
+.variantRow:hover {
+  background: var(--muted);
+}
+
+.variantRow[data-selected] {
+  background: var(--accent);
+  color: var(--accent-foreground);
+  border-color: var(--border);
+}
+
+.variantRow[data-active] {
+  border-color: color-mix(in oklab, oklch(0.55 0.18 255) 55%, var(--border));
+  background: color-mix(in oklab, oklch(0.55 0.18 255) 8%, var(--popover));
+}
+
+.dark .variantRow[data-active] {
+  border-color: color-mix(in oklab, oklch(0.75 0.14 255) 55%, var(--border));
+  background: color-mix(in oklab, oklch(0.75 0.14 255) 12%, var(--popover));
+}
+
+.variantCheck {
+  width: 14px;
+  text-align: center;
+  font-weight: 700;
+  color: oklch(0.55 0.18 255);
+}
+
+.dark .variantCheck {
+  color: oklch(0.75 0.14 255);
+}
+
+.variantFormulaCol {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.variantRowSpacer {
+  min-width: 0;
+}
+
+.variantMeaningCol {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  white-space: pre;
+}
+
+.variantMeaningCompact {
+  display: none;
+}
+
+.variantRowsGrid[data-compact-meanings="true"] .variantMeaningFull {
+  display: none;
+}
+
+.variantRowsGrid[data-compact-meanings="true"] .variantMeaningCompact {
+  display: inline;
+}
+
+.variantRowsGrid.variantRowsMeasuring {
+  grid-template-columns: 16px max-content minmax(0, 1fr) max-content max-content;
+}
+
+.variantRowsGrid.variantRowsMeasuring .variantMeaningFull {
+  display: inline;
+}
+
+.variantRowsGrid.variantRowsMeasuring .variantMeaningCompact {
+  display: none;
+}
+
+.variantCount {
+  justify-self: end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  padding: 0 0.375rem;
+  border-radius: 9999px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.vt {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 5px;
+  border-radius: 5px;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.vtNot {
+  color: #be123c;
+  background: color-mix(in oklab, #e11d48 12%, transparent);
+  font-weight: 700;
+  border: 1px solid color-mix(in oklab, #e11d48 32%, transparent);
+}
+
+.dark .vtNot {
+  color: #fda4af;
+  background: color-mix(in oklab, #f43f5e 18%, transparent);
+}
+
+.vtAnd {
+  color: #b45309;
+  background: color-mix(in oklab, #f59e0b 14%, transparent);
+  font-weight: 700;
+  border: 1px solid color-mix(in oklab, #f59e0b 36%, transparent);
+}
+
+.dark .vtAnd {
+  color: #fcd34d;
+  background: color-mix(in oklab, #f59e0b 20%, transparent);
+}
+
+.vtOr {
+  color: #0369a1;
+  background: color-mix(in oklab, #0ea5e9 14%, transparent);
+  font-weight: 700;
+  border: 1px solid color-mix(in oklab, #0ea5e9 36%, transparent);
+}
+
+.dark .vtOr {
+  color: #7dd3fc;
+  background: color-mix(in oklab, #0ea5e9 20%, transparent);
+}
+
+.vtParen {
+  color: #6d28d9;
+  background: color-mix(in oklab, #8b5cf6 14%, transparent);
+  font-weight: 800;
+  border: 1px solid color-mix(in oklab, #8b5cf6 38%, transparent);
+  padding: 1px 4px;
+}
+
+.dark .vtParen {
+  color: #c4b5fd;
+  background: color-mix(in oklab, #8b5cf6 22%, transparent);
+}
+
+.vtSlot {
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 1px dashed var(--border);
+  font-size: 0.65625rem;
+}
+
+.vtDiff {
+  box-shadow: 0 0 0 1px currentColor;
+}
+
+/* M1 unified colored keywords + dimmed values */
+.mpExclude {
+  color: #be123c;
+  font-weight: 600;
+}
+
+.dark .mpExclude {
+  color: #fda4af;
+}
+
+.mpInclude {
+  color: #047857;
+  font-weight: 600;
+}
+
+.dark .mpInclude {
+  color: #6ee7b7;
+}
+
+.mpAnd {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.dark .mpAnd {
+  color: #fcd34d;
+}
+
+.mpOr {
+  color: #0369a1;
+  font-weight: 600;
+}
+
+.dark .mpOr {
+  color: #7dd3fc;
+}
+
+.mpParen {
+  color: #6d28d9;
+  font-weight: 700;
+}
+
+.dark .mpParen {
+  color: #c4b5fd;
+}
+
+.mpVal {
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+.mpPunct {
+  color: var(--muted-foreground);
+}
+
 @keyframes dialogOverlayFade {
   from {
     opacity: 0;

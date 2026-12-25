@@ -3,7 +3,7 @@
   import type { Locale } from "../../domain/schema.js";
   import { t } from "../../i18n/index.js";
   import { isMacPlatform } from "../shared/platform.js";
-  import { tokenizeQueryHighlight } from "../shared/queryHighlight.js";
+  import { querySegmentClass, tokenizeQueryHighlight } from "../shared/queryHighlight.js";
 
   let {
     query,
@@ -36,11 +36,9 @@
         data-tooltip-side="bottom"
         class="min-w-0 flex-1 truncate py-0.5 font-mono font-mono-multiline text-xs text-foreground"
       >
-        {#each segments as segment, index (index)}<span
-            class={segment.kind === "plain"
-            ? undefined
-            : `queryToken queryToken${segment.colorIndex ?? 0}`}
-          >{segment.text}</span>{/each}
+        {#each segments as segment, index (index)}<span class={querySegmentClass(segment)}>{
+            segment.text
+          }</span>{/each}
       </span>
     {:else}
       <span class="min-w-0 flex-1 truncate py-0.5 text-xs text-muted-foreground">

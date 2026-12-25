@@ -2,41 +2,62 @@ import { describe, expect, it } from "vitest";
 import {
   type QuerySegment,
   queryActiveSegmentIndexes,
+  querySegmentClass,
   querySegmentIndexAt,
   tokenizeQueryHighlight,
 } from "../../../src/ui/shared/queryHighlight.js";
 
-function nonPlainColors(segments: QuerySegment[]): Array<number | undefined> {
+function structuralColors(segments: QuerySegment[]): Array<number | undefined> {
   return segments
-    .filter((segment) => segment.kind !== "plain")
+    .filter(
+      (segment) =>
+        segment.kind === "section" ||
+        segment.kind === "specifier" ||
+        segment.kind === "operator" ||
+        segment.kind === "paren",
+    )
     .map((segment) => segment.colorIndex);
 }
 
 describe("tokenizeQueryHighlight", () => {
-  it("marks field specifiers and boolean operators", () => {
-    expect(tokenizeQueryHighlight("端侧:服务端 AND 分类:冒险")).toEqual([
+  it("marks field specifiers, boolean operators, and keeps quoted values plain", () => {
+    expect(tokenizeQueryHighlight('端侧:"服务端" AND 分类:"冒险"')).toEqual([
       { kind: "specifier", text: "端侧:", colorIndex: 1 },
-      { kind: "plain", text: "服务端 " },
+      { kind: "plain", text: '"服务端"' },
+      { kind: "plain", text: " " },
       { kind: "operator", text: "AND", colorIndex: 2 },
       { kind: "plain", text: " " },
       { kind: "specifier", text: "分类:", colorIndex: 1 },
-      { kind: "plain", text: "冒险" },
+      { kind: "plain", text: '"冒险"' },
     ]);
   });
 
-  it("supports full-width colons and English aliases", () => {
-    expect(tokenizeQueryHighlight("Server：服务端")).toEqual([
+  it("supports full-width colons, localized sections, literal apostrophes/colons, and escaped quotes", () => {
+    expect(tokenizeQueryHighlight("Server：\"Create: Steam 'n' Rails\"")).toEqual([
       { kind: "specifier", text: "Server：", colorIndex: 1 },
-      { kind: "plain", text: "服务端" },
+      { kind: "plain", text: "\"Create: Steam 'n' Rails\"" },
+    ]);
+
+    expect(tokenizeQueryHighlight('Mod:"Quote \\"Test\\" Mod"')).toEqual([
+      { kind: "specifier", text: "Mod:", colorIndex: 1 },
+      { kind: "plain", text: '"Quote \\"Test\\" Mod"' },
+    ]);
+
+    expect(tokenizeQueryHighlight("排序：(名称：升序)")).toEqual([
+      { kind: "section", text: "排序：", colorIndex: 0 },
+      { kind: "paren", text: "(", colorIndex: 3 },
+      { kind: "specifier", text: "名称：", colorIndex: 1 },
+      { kind: "valueKeyword", text: "升序" },
+      { kind: "paren", text: ")", colorIndex: 3 },
     ]);
   });
 
-  it("marks Filters/Sorts sections plus their fields and parens", () => {
-    expect(tokenizeQueryHighlight("Filters:(Side:server) AND Sorts:(Name:asc)")).toEqual([
+  it("highlights wildcards and valid sort directions as valueKeyword without shifting 4-bucket rotation", () => {
+    expect(tokenizeQueryHighlight("Filters:(Mod:*) AND Sorts:(Name:ASC)")).toEqual([
       { kind: "section", text: "Filters:", colorIndex: 0 },
       { kind: "paren", text: "(", colorIndex: 3 },
-      { kind: "specifier", text: "Side:", colorIndex: 1 },
-      { kind: "plain", text: "server" },
+      { kind: "specifier", text: "Mod:", colorIndex: 1 },
+      { kind: "valueKeyword", text: "*" },
       { kind: "paren", text: ")", colorIndex: 3 },
       { kind: "plain", text: " " },
       { kind: "operator", text: "AND", colorIndex: 2 },
@@ -44,93 +65,96 @@ describe("tokenizeQueryHighlight", () => {
       { kind: "section", text: "Sorts:", colorIndex: 0 },
       { kind: "paren", text: "(", colorIndex: 3 },
       { kind: "specifier", text: "Name:", colorIndex: 1 },
-      { kind: "plain", text: "asc" },
+      { kind: "valueKeyword", text: "ASC" },
       { kind: "paren", text: ")", colorIndex: 3 },
     ]);
-  });
 
-  it("recognizes localized section aliases and full-width colons", () => {
-    expect(tokenizeQueryHighlight("排序：(名称：升序)")).toEqual([
-      { kind: "section", text: "排序：", colorIndex: 0 },
+    expect(tokenizeQueryHighlight("Plugin:*")).toEqual([
+      { kind: "specifier", text: "Plugin:", colorIndex: 1 },
+      { kind: "valueKeyword", text: "*" },
+    ]);
+    expect(tokenizeQueryHighlight("模组:*")).toEqual([
+      { kind: "specifier", text: "模组:", colorIndex: 1 },
+      { kind: "valueKeyword", text: "*" },
+    ]);
+    expect(tokenizeQueryHighlight("插件:*")).toEqual([
+      { kind: "specifier", text: "插件:", colorIndex: 1 },
+      { kind: "valueKeyword", text: "*" },
+    ]);
+    expect(tokenizeQueryHighlight("排序:(名称:降序)")).toEqual([
+      { kind: "section", text: "排序:", colorIndex: 0 },
       { kind: "paren", text: "(", colorIndex: 3 },
-      { kind: "specifier", text: "名称：", colorIndex: 1 },
-      { kind: "plain", text: "升序" },
+      { kind: "specifier", text: "名称:", colorIndex: 1 },
+      { kind: "valueKeyword", text: "降序" },
       { kind: "paren", text: ")", colorIndex: 3 },
     ]);
+    // Side:"Server" inside Filters is a filter value, never a sort direction valueKeyword.
+    expect(
+      tokenizeQueryHighlight('Filters:(Side:"Server")').some((s) => s.kind === "valueKeyword"),
+    ).toBe(false);
   });
 
-  it("marks unquoted parens and NOT-style operators", () => {
-    expect(tokenizeQueryHighlight("(server OR client) NOT 端侧:server")).toEqual([
-      { kind: "paren", text: "(", colorIndex: 3 },
-      { kind: "plain", text: "server " },
-      { kind: "operator", text: "OR", colorIndex: 2 },
-      { kind: "plain", text: " client" },
-      { kind: "paren", text: ")", colorIndex: 3 },
-      { kind: "plain", text: " " },
-      { kind: "operator", text: "NOT", colorIndex: 2 },
-      { kind: "plain", text: " " },
-      { kind: "specifier", text: "端侧:", colorIndex: 1 },
-      { kind: "plain", text: "server" },
+  it("overlays dropped operators, single quotes, and deferred-left-caret errors as error segments", () => {
+    const legacyOps = tokenizeQueryHighlight('Side:"Server" && Mod:\'x\' || Category:"A"');
+    expect(legacyOps.filter((s) => s.kind === "error").map((s) => s.text)).toEqual([
+      "&&",
+      "'x'",
+      "||",
     ]);
+    expect(legacyOps.map((s) => s.text).join("")).toBe(
+      'Side:"Server" && Mod:\'x\' || Category:"A"',
+    );
+
+    const unquoted = "Filters:(Mod:foo)";
+    expect(tokenizeQueryHighlight(unquoted, 14).some((s) => s.kind === "error")).toBe(false);
+    const unquotedErr = tokenizeQueryHighlight(unquoted, 2);
+    expect(unquotedErr.filter((s) => s.kind === "error").map((s) => s.text)).toEqual(["foo"]);
+    expect(unquotedErr.map((s) => s.text).join("")).toBe(unquoted);
+
+    // Operator-colon triggers highlight operator cleanly with no error while caret is on trigger.
+    const notColon = tokenizeQueryHighlight("not:ser", 7);
+    expect(notColon.some((s) => s.kind === "error")).toBe(false);
+    expect(notColon[0]).toMatchObject({ kind: "operator", text: "not" });
+    expect(notColon.map((s) => s.text).join("")).toBe("not:ser");
+
+    const filtersNotColon = tokenizeQueryHighlight("Filters:(not:ser)", 16);
+    expect(filtersNotColon.some((s) => s.kind === "error")).toBe(false);
+    expect(filtersNotColon.find((s) => s.text === "not")?.kind).toBe("operator");
+
+    // Glued operators without surrounding spaces paint as error segments.
+    const glued = '筛选:(NOT 类别:"食物"AND 端侧:"客户端"OR 类别:"管理")';
+    const gluedSegs = tokenizeQueryHighlight(glued, 2);
+    expect(gluedSegs.filter((s) => s.kind === "error").map((s) => s.text)).toEqual(["AND", "OR"]);
+    expect(gluedSegs.map((s) => s.text).join("")).toBe(glued);
   });
 
-  it("marks &&, ||, and lowercase boolean operators while keeping Mod:not, a&&b, and Actions: plain", () => {
-    expect(tokenizeQueryHighlight("a && b || c and d or not e")).toEqual([
-      { kind: "plain", text: "a " },
-      { kind: "operator", text: "&&", colorIndex: 2 },
-      { kind: "plain", text: " b " },
-      { kind: "operator", text: "||", colorIndex: 3 },
-      { kind: "plain", text: " c " },
+  it("marks only NOT/AND/OR operators and leaves lowercase bare text/unknown keys clean at root", () => {
+    expect(tokenizeQueryHighlight("and or not")).toEqual([
       { kind: "operator", text: "and", colorIndex: 2 },
-      { kind: "plain", text: " d " },
+      { kind: "plain", text: " " },
       { kind: "operator", text: "or", colorIndex: 3 },
       { kind: "plain", text: " " },
       { kind: "operator", text: "not", colorIndex: 2 },
-      { kind: "plain", text: " e" },
     ]);
-
-    expect(tokenizeQueryHighlight("Mod:not")).toEqual([
-      { kind: "specifier", text: "Mod:", colorIndex: 1 },
-      { kind: "plain", text: "not" },
-    ]);
-    expect(tokenizeQueryHighlight("a&&b")).toEqual([{ kind: "plain", text: "a&&b" }]);
     expect(tokenizeQueryHighlight("order")).toEqual([{ kind: "plain", text: "order" }]);
     expect(tokenizeQueryHighlight("Actions:reset")).toEqual([
       { kind: "plain", text: "Actions:reset" },
     ]);
-    expect(tokenizeQueryHighlight("快捷操作:重置")).toEqual([
-      { kind: "plain", text: "快捷操作:重置" },
-    ]);
-  });
-
-  it("leaves unknown keys and quoted operators as plain text", () => {
-    expect(tokenizeQueryHighlight('设计:文案 分类:"AND 冒险"')).toEqual([
-      { kind: "plain", text: "设计:文案 " },
+    expect(tokenizeQueryHighlight('分类:"AND 冒险"')).toEqual([
       { kind: "specifier", text: "分类:", colorIndex: 1 },
       { kind: "plain", text: '"AND 冒险"' },
     ]);
-  });
-
-  it("keeps values and plain search text untouched", () => {
-    expect(tokenizeQueryHighlight("Name:ASC")).toEqual([
-      { kind: "specifier", text: "Name:", colorIndex: 1 },
-      { kind: "plain", text: "ASC" },
-    ]);
-    expect(tokenizeQueryHighlight("应用能源")).toEqual([{ kind: "plain", text: "应用能源" }]);
     expect(tokenizeQueryHighlight("")).toEqual([]);
   });
 
-  it("keeps adjacent parentheses as separate tokens for pair matching", () => {
+  it("always gives adjacent structural tokens different color indexes and separates parens", () => {
     expect(tokenizeQueryHighlight("((")).toEqual([
       { kind: "paren", text: "(", colorIndex: 3 },
       { kind: "paren", text: "(", colorIndex: 0 },
     ]);
-  });
-
-  it("always gives adjacent non-plain tokens different color indexes", () => {
-    const colors = nonPlainColors(
+    const colors = structuralColors(
       tokenizeQueryHighlight(
-        "Filters:(Side:server OR Category:adventure) AND Sorts:(Name:desc) NOT (Mod:x)",
+        'Filters:(Side:"server" OR Category:"adventure") AND Sorts:(Name:DESC) NOT (Mod:*)',
       ),
     );
     expect(colors.length).toBeGreaterThan(4);
@@ -140,42 +164,53 @@ describe("tokenizeQueryHighlight", () => {
   });
 });
 
-describe("querySegmentIndexAt", () => {
-  const segments = tokenizeQueryHighlight("Filters:(Side:server)");
+describe("querySegmentClass", () => {
+  it("maps segment kinds to paint-only CSS classes", () => {
+    expect(querySegmentClass({ kind: "plain", text: "x" })).toBeUndefined();
+    expect(querySegmentClass({ kind: "specifier", text: "Mod:", colorIndex: 1 }, true)).toBe(
+      "queryToken queryToken1 queryTokenActive",
+    );
+    expect(querySegmentClass({ kind: "valueKeyword", text: "*" }, false)).toBe(
+      "queryToken queryTokenValueKeyword",
+    );
+    expect(querySegmentClass({ kind: "error", text: "&&" }, true)).toBe(
+      "queryToken queryTokenError queryTokenActive",
+    );
+  });
+});
 
-  it("returns the token whose right edge or interior contains the caret", () => {
+describe("querySegmentIndexAt and queryActiveSegmentIndexes", () => {
+  it("returns the token touched by the caret and matches paren pairs", () => {
+    const segments = tokenizeQueryHighlight('Filters:(Side:"server")');
     expect(querySegmentIndexAt(segments, 0)).toBe(-1);
     expect(querySegmentIndexAt(segments, 3)).toBe(0);
     expect(querySegmentIndexAt(segments, 8)).toBe(0);
     expect(querySegmentIndexAt(segments, 9)).toBe(1);
-    expect(querySegmentIndexAt(segments, 12)).toBe(2);
-  });
 
-  it("leaves values and the trailing edge of plain text inactive", () => {
-    expect(querySegmentIndexAt(segments, 16)).toBe(-1);
-    expect(
-      querySegmentIndexAt(
-        segments,
-        segments.reduce((n, s) => n + s.text.length, 0),
-      ),
-    ).toBe(4);
-  });
-});
-
-describe("queryActiveSegmentIndexes", () => {
-  const segments = tokenizeQueryHighlight("(a)");
-
-  it("highlights a parenthesis and its pair from either side of the caret", () => {
-    expect(queryActiveSegmentIndexes(segments, 0)).toEqual([0, 2]);
-    expect(queryActiveSegmentIndexes(segments, 2)).toEqual([2, 0]);
-    expect(queryActiveSegmentIndexes(segments, 3)).toEqual([2, 0]);
-  });
-
-  it("matches nested pairs", () => {
     const nested = tokenizeQueryHighlight("((a))");
     expect(queryActiveSegmentIndexes(nested, 0)).toEqual([0, 4]);
     expect(queryActiveSegmentIndexes(nested, 1)).toEqual([0, 4]);
     expect(queryActiveSegmentIndexes(nested, 2)).toEqual([1, 3]);
     expect(queryActiveSegmentIndexes(nested, 3)).toEqual([3, 1]);
+  });
+
+  it("brightens the owning Facet specifier while caret is inside quoted values", () => {
+    const empty = 'Filters:(Server:"")';
+    const emptySegs = tokenizeQueryHighlight(empty, 17);
+    expect(queryActiveSegmentIndexes(emptySegs, 17)).toEqual([2]);
+    expect(emptySegs[2]?.text).toBe("Server:");
+    // Exiting empty quotes marks `""` as an error span.
+    const emptyExited = tokenizeQueryHighlight(empty, 18);
+    expect(emptyExited.filter((s) => s.kind === "error").map((s) => s.text)).toEqual(['""']);
+
+    const filled = 'Filters:(Server:"NCraft")';
+    const filledSegs = tokenizeQueryHighlight(filled, 20);
+    expect(queryActiveSegmentIndexes(filledSegs, 20)).toEqual([2]);
+    // At closing `)` edge, matching paren pair highlights (NOT the owning specifier).
+    expect(queryActiveSegmentIndexes(filledSegs, 24)).toEqual([4, 1]);
+    // Between closing quote and space (not touching paren) brightens nothing.
+    const withSpace = 'Filters:(Server:"NCraft" )';
+    const withSpaceSegs = tokenizeQueryHighlight(withSpace, 24);
+    expect(queryActiveSegmentIndexes(withSpaceSegs, 24)).toEqual([]);
   });
 });

@@ -12,6 +12,7 @@ import {
   getServerDisplayName,
 } from "./localize.js";
 import {
+  findQuerySections,
   getModSearchCandidates,
   getServerSearchCandidates,
   matchesModQuery,
@@ -420,7 +421,13 @@ export function filterAndSortMods(
 ): ModItem[] {
   const locale = options.locale ?? DEFAULT_LOCALE;
   const normalizedCategoryFilters = new Set(options.categoryFilters.map(normalizeCategoryKey));
-  const plan = parseQueryPlan(options.query);
+  const trimmedQuery = options.query.trim();
+  const plan = trimmedQuery ? parseQueryPlan(trimmedQuery) : { filter: null, sort: null };
+  const hasSections = trimmedQuery ? findQuerySections(trimmedQuery).length > 0 : false;
+  const plainTerms =
+    trimmedQuery && !plan.filter && !plan.sort && !hasSections
+      ? trimmedQuery.toLowerCase().split(/\s+/).filter(Boolean)
+      : [];
   const matched = mods.filter((mod) => {
     if (
       options.sideFilters.length > 0 &&
@@ -434,8 +441,14 @@ export function filterAndSortMods(
     ) {
       return false;
     }
-    if (!plan.filter) return true;
-    return matchesModQuery(mod, plan.filter, { server: options.server, locale });
+    if (plan.filter) {
+      return matchesModQuery(mod, plan.filter, { server: options.server, locale });
+    }
+    if (plainTerms.length > 0) {
+      const haystack = getModSearchCandidates(mod, locale).join(" ").toLowerCase();
+      return plainTerms.every((term) => haystack.includes(term));
+    }
+    return true;
   });
 
   if (plan.sort) return sortMods(matched, plan.sort.field, plan.sort.dir, locale);

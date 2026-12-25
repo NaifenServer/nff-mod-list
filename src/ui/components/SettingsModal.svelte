@@ -107,7 +107,7 @@
     {
       id: "shortcuts",
       label: t(store.locale, "settings.navShortcuts"),
-      keywords: "keyboard shortcuts command palette colon tab enter esc 快捷键 命令面板",
+      keywords: "keyboard shortcuts command palette colon tab enter esc backspace undo redo 快捷键 命令面板 退格 撤销 重做",
     },
   ]);
 
@@ -911,6 +911,20 @@
                       class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
                     >
                       Enter
+                    </kbd>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutDeleteUnit")}>
+                    <kbd
+                      class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
+                    >
+                      {isMac ? "⌥⌫" : "Ctrl+⌫"}
+                    </kbd>
+                  </SettingsRow>
+                  <SettingsRow label={t(store.locale, "settings.shortcutUndoRedo")}>
+                    <kbd
+                      class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
+                    >
+                      {isMac ? "⌘Z / ⌘⇧Z" : "Ctrl+Z / Ctrl+Shift+Z"}
                     </kbd>
                   </SettingsRow>
                 </div>
