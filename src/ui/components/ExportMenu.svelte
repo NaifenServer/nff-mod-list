@@ -1,8 +1,8 @@
 <script lang="ts">
   import { Download, FileText } from "@lucide/svelte";
-  import type { Locale } from "../../domain/schema.js";
-  import { t } from "../../i18n/index.js";
-  import { Button } from "../shadcn/button/index.js";
+  import type { Locale } from "../../domain/locale.js";
+  import { t } from "../../i18n/messages.js";
+  import { Button } from "../shadcn/lib/button.js";
 
   let {
     onExport,

@@ -1,0 +1,100 @@
+<script lang="ts">
+  import { Languages, RotateCcw } from "@lucide/svelte";
+  import type { Locale } from "../../../domain/locale.js";
+  import { type MessageKey, t } from "../../../i18n/messages.js";
+  import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import { companionState } from "../../companion/state.svelte.js";
+  import { Button } from "../../shadcn/lib/button.js";
+  import * as Select from "../../shadcn/lib/select.js";
+  import { Switch } from "../../shadcn/lib/switch.js";
+  import SettingsRow from "./SettingsRow.svelte";
+
+  let { store, onShowShortcuts }: { store: CatalogStore; onShowShortcuts: () => void } = $props();
+
+  const languageLabelKeys: Record<Locale, MessageKey> = {
+    en: "language.en",
+    "zh-CN": "language.zhCN",
+  };
+  const languageOptions: readonly Locale[] = ["zh-CN", "en"];
+</script>
+
+<section class="space-y-2">
+  <h3 class="text-xs font-medium text-foreground">
+    {t(store.locale, "settings.subLanguage")}
+  </h3>
+  <div class="divide-y divide-border rounded-xl border bg-card/50">
+    <SettingsRow label={t(store.locale, "settings.language")}>
+      <Select.Root
+        type="single"
+        value={store.locale}
+        onValueChange={(v) => store.setLocale(v as Locale)}
+      >
+        <Select.Trigger class="w-32" aria-label={t(store.locale, "settings.language")}>
+          <Languages class="size-3.5 text-muted-foreground" aria-hidden="true" />
+          <span>{t(store.locale, languageLabelKeys[store.locale])}</span>
+        </Select.Trigger>
+        <Select.Content>
+          {#each languageOptions as lang (lang)}
+            <Select.Item value={lang} label={t(store.locale, languageLabelKeys[lang])} />
+          {/each}
+        </Select.Content>
+      </Select.Root>
+    </SettingsRow>
+  </div>
+</section>
+
+<section class="space-y-2">
+  <h3 class="text-xs font-medium text-foreground">
+    {t(store.locale, "settings.subFeatures")}
+  </h3>
+  <div class="rounded-xl border bg-card/50 px-4 py-3">
+    <div class="flex items-center justify-between gap-4">
+      <div class="space-y-1">
+        <div class="text-xs font-medium text-foreground">
+          {t(store.locale, "settings.shortcuts")}
+        </div>
+        <button
+          type="button"
+          onclick={onShowShortcuts}
+          class="text-[0.6875rem] font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground cursor-pointer"
+        >
+          {t(store.locale, "settings.showShortcuts")}
+        </button>
+      </div>
+      <Switch
+        checked={store.settings.keyboardShortcuts}
+        onCheckedChange={(v) => store.updateSettings({ keyboardShortcuts: v })}
+        aria-label={t(store.locale, "settings.shortcuts")}
+      />
+    </div>
+  </div>
+</section>
+
+<section class="space-y-2">
+  <h3 class="text-xs font-medium text-foreground">
+    {t(store.locale, "settings.subReset")}
+  </h3>
+  <div class="rounded-xl border bg-card/50 px-4 py-3">
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div class="min-w-0 space-y-0.5">
+        <div class="text-xs font-medium text-foreground">
+          {t(store.locale, "settings.resetTitle")}
+        </div>
+        <p class="text-[0.6875rem] text-muted-foreground">
+          {t(store.locale, "settings.resetDesc")}
+        </p>
+      </div>
+      <Button
+        variant="destructive"
+        size="sm"
+        onclick={() => {
+          store.resetSettings();
+          companionState.reset();
+        }}
+      >
+        <RotateCcw aria-hidden="true" />
+        <span>{t(store.locale, "settings.resetButton")}</span>
+      </Button>
+    </div>
+  </div>
+</section>

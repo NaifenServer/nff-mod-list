@@ -10,11 +10,11 @@ This specification supersedes [SPEC-0004](./SPEC-0004-command-palette-query-sect
 
 ### 1.1 In Scope
 
-- Shared query parsing, evaluation, and pool scoping in `src/domain/query.ts`.
-- Palette suggestion model, cursor-local completion/rewriting, `Query Variants`, and dynamic footer hints in `src/ui/shared/commandPalette.ts`.
-- Shared syntax highlighting tokens and caret-active span calculation in `src/ui/shared/queryHighlight.ts` (consumed by both `CommandPalette.svelte` and read-only `FilterQueryBar.svelte`).
-- Command Palette UI behavior, inline diagnostic strip, Formula-first `M1` subgrid variant rows, `<kbd>:</kbd>` empty placeholder, and keyboard/undo/IME handlers in `src/ui/components/CommandPalette.svelte`.
-- Palette shortcut listing updates in `src/ui/components/SettingsModal.svelte` (`settings.subKeybindingsPalette`).
+- Shared query parsing, evaluation, and pool scoping in `src/domain/query/*.ts`.
+- Palette suggestion model, cursor-local completion/rewriting, `Query Variants`, and dynamic footer hints in `src/ui/commandPalette/*.ts`.
+- Shared syntax highlighting tokens and caret-active span calculation in `src/ui/query/highlightSegments.ts` and `highlightErrors.ts` (consumed by both `CommandPalette.svelte` and read-only `FilterQueryBar.svelte`).
+- Command Palette UI behavior, inline diagnostic strip, Formula-first `M1` subgrid variant rows, `<kbd>:</kbd>` empty placeholder, and keyboard/undo/IME handlers in `src/ui/components/commandPalette/CommandPalette.svelte` and its subcomponents.
+- Palette shortcut listing updates in `src/ui/components/settings/SettingsModal.svelte` (`settings.subKeybindingsPalette`).
 - Bilingual copy and strict key/`{placeholders}` parity in `src/i18n/locales/en/ui.json` and `src/i18n/locales/zh-CN/ui.json`.
 
 ### 1.2 Out of Scope
@@ -55,11 +55,11 @@ This specification supersedes [SPEC-0004](./SPEC-0004-command-palette-query-sect
 ### 2.3 Section Grammar, Localized Emissions & Parser Aliases
 
 - Maintain at most one filter section and one sort section, ordered filter before sort, joined by canonical English `AND`.
-- In `en`, completion emits `Filters:(...)` and `Sorts:(...)`, facets `Server:`, `Side:`, `Category:`, `Mod:`, `Plugin:`, sort fields `Name:`, `Side:`, and unquoted sort directions `ASC`, `DESC`. Fix `en` `palette.sortDesc` from `DSC` to `DESC` while keeping `dsc` as an accepted typed alias.
+- In `en`, completion emits `Filters:(...)` and `Sorts:(...)`, facets `Server:`, `Side:`, `Category:`, `Mod:`, `Plugin:`, sort fields `Name:`, `Side:`, and unquoted sort directions `ASC`, `DESC`.
 - In `zh-CN`, completion fully localizes section wrappers and inner tokens to `筛选:(...)` and `排序:(...)`, facets `服务器:`, `端侧:`, `类别:`, `模组:`, `插件:`, sort fields `名称:`, `端侧:`, and unquoted sort directions `升序`, `降序`.
 - Boolean operators (`NOT`, `AND`, `OR`, including `AND` joining `筛选:(...) AND 排序:(...)`) remain canonical English in both locales.
 - Both English and Simplified Chinese section wrappers, facet keys, sort fields, and sort directions are accepted interchangeably by the parser and highlighter, with ASCII `:` or full-width `：` and optional whitespace before `(`.
-- Add missing `zh-CN` parser aliases: `类别` in `FIELD_ALIASES`, plus `筛选器`, `排序器`, and `快捷操作` in `COMMAND_CATEGORY_ALIASES`.
+- Parser and highlighter aliases are derived deterministically from canonical English keys and `src/i18n/locales/<locale>/ui.json` (no hardcoded locale synonyms, shorthands, or typos).
 - Inside the sort section, sort directions remain unquoted keywords and picking a new sort replaces the existing sort rather than appending `AND` clauses.
 - Empty section wrappers (`Filters:()`, `Sorts:()`, `筛选:()`, `排序:()`) act as no-op predicates and clear `store.paletteQuery` if the whole query reduces to empty sections on Apply.
 
@@ -222,5 +222,5 @@ Diagnostic strip fix-first messages (strict key and `{placeholders}` parity in `
 ## 8. Implementation & Documentation Sync Checklist
 
 - Update `DESIGN.md` in the implementation PR (deferred from spec authoring so `DESIGN.md` matches shipped code): replace `SPEC-0004` references with `SPEC-0010`, document `.queryTokenValueKeyword`, paint-only `.queryTokenError`, compact single-line diagnostic strip, `<kbd>:</kbd>` empty placeholder, and Formula-first `M1` subgrid `Query Variants` rows; verify with `pnpm design:lint`.
-- Add/update focused Vitest suites covering `src/domain/query.ts` (`tests/domain/query.test.ts`), `src/ui/shared/queryHighlight.ts` (`tests/ui/shared/queryHighlight.test.ts`), `src/ui/shared/commandPalette.ts` (`tests/ui/shared/commandPalette.test.ts`), and locale fixture/parity checks (`tests/fixtures/i18nCatalogs.ts`, `tests/i18n/`).
+- Add/update focused Vitest suites covering `src/domain/query/*.ts` (`tests/domain/query.test.ts`), `src/ui/query/highlightSegments.ts` and `highlightErrors.ts` (`tests/ui/query/highlight.test.ts`), `src/ui/commandPalette/*.ts` (`tests/ui/commandPalette/commandPalette.test.ts`), and locale fixture/parity checks (`tests/fixtures/i18nCatalogs.ts`, `tests/i18n/`).
 - Run `pnpm verify` (`pnpm check && pnpm test && pnpm build`) and smoke the Command Palette interactively in a real browser via `pnpm dev` across desktop/narrow widths, light/dark themes, reduced motion, and both `en` and `zh-CN` locales.

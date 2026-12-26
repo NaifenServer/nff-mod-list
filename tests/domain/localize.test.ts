@@ -1,26 +1,26 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  buildSearchFallbacks,
-  getBestModLink,
-  getModSearchFallbacks,
-} from "../../src/domain/catalog.js";
+import type { ModItem } from "../../src/domain/catalogSchema.js";
+import { getBestModLink } from "../../src/domain/links.js";
+import type { Locale } from "../../src/domain/locale.js";
 import {
   getModDescriptionDisplay,
-  getModDisplayNames,
   getModLocalizedDescription,
+} from "../../src/domain/localize/descriptions.js";
+import {
+  getModDisplayNames,
   getModLocalizedName,
   getServerDisplayName,
   hasModLocalizedZhName,
-} from "../../src/domain/localize.js";
-import type { Locale, ModItem } from "../../src/domain/schema.js";
-import type * as I18nModule from "../../src/i18n/index.js";
+} from "../../src/domain/localize/names.js";
+import { buildSearchFallbacks, getModSearchFallbacks } from "../../src/domain/searchFallbacks.js";
+import type * as I18nModule from "../../src/i18n/dynamic.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_ZH_CN_MODS,
   FIXTURE_ZH_CN_SERVERS,
 } from "../fixtures/i18nCatalogs.js";
 
-vi.mock("../../src/i18n/index.js", async (importOriginal) => {
+vi.mock("../../src/i18n/dynamic.js", async (importOriginal) => {
   const actual = await importOriginal<typeof I18nModule>();
   return {
     ...actual,

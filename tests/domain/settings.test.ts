@@ -1,11 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { isPageView, PAGE_VIEW_IDS } from "../../src/domain/appearance.js";
 import {
   DEFAULT_USER_SETTINGS,
-  isPageView,
-  PAGE_VIEW_IDS,
   parseStoredUserSettings,
   UserSettingsSchema,
-} from "../../src/domain/schema.js";
+} from "../../src/domain/userSettings.js";
 
 describe("UserSettingsSchema and parseStoredUserSettings", () => {
   it("returns default settings for null, empty, or corrupt JSON", () => {

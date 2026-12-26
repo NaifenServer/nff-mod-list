@@ -1,22 +1,24 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CompanionSkinPresetSchema } from "../../../src/domain/schema.js";
+import { CompanionSkinPresetSchema } from "../../../src/domain/userSettings.js";
+import { parseUploadedSkinFile } from "../../../src/ui/companion/skin/canvas.js";
 import {
-  BUILTIN_SKIN_PRESETS,
-  COMPANION_SKIN_STORAGE_KEY,
-  clearStoredCompanionSkin,
   detectSkinArmModelFromRgba,
   fixOpaqueSkinRgba,
   isPngSignature,
   isValidSkinDimensions,
-  MAX_SKIN_DATA_URL_CHARS,
   MAX_SKIN_FILE_BYTES,
   parsePngDimensions,
-  parseUploadedSkinFile,
+} from "../../../src/ui/companion/skin/png.js";
+import { BUILTIN_SKIN_PRESETS } from "../../../src/ui/companion/skin/presets.js";
+import {
+  COMPANION_SKIN_STORAGE_KEY,
+  clearStoredCompanionSkin,
+  MAX_SKIN_DATA_URL_CHARS,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
-} from "../../../src/ui/companion/skin.js";
+} from "../../../src/ui/companion/skin/storage.js";
 
 function makePngHeader(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(24);
@@ -294,7 +296,7 @@ describe("built-in companion skin presets", () => {
 
   it("ships valid 64x64 PNG files for every built-in skin", () => {
     for (const preset of CompanionSkinPresetSchema.options) {
-      const filePath = resolve(process.cwd(), "src/ui/companion/skins", `${preset}.png`);
+      const filePath = resolve(process.cwd(), "src/ui/companion/skin/assets", `${preset}.png`);
       const bytes = new Uint8Array(readFileSync(filePath));
       expect(isPngSignature(bytes), `${preset}.png signature`).toBe(true);
       expect(parsePngDimensions(bytes), `${preset}.png dimensions`).toEqual({

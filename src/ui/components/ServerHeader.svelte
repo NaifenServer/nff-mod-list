@@ -1,12 +1,13 @@
 <script lang="ts">
   import { Check, Copy } from "@lucide/svelte";
   import { onDestroy } from "svelte";
-  import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
-  import { getServerDisplayName } from "../../domain/localize.js";
-  import type { Locale, ServerCatalog } from "../../domain/schema.js";
-  import { t, tp } from "../../i18n/index.js";
-  import { formatSyncTime } from "../../state/catalog.svelte.js";
-  import { Badge } from "../shadcn/badge/index.js";
+  import type { ServerCatalog } from "../../domain/catalogSchema.js";
+  import type { Locale } from "../../domain/locale.js";
+  import { getServerDisplayName } from "../../domain/localize/names.js";
+  import { getServerLoaders, isHybridServer } from "../../domain/serverConfig.js";
+  import { formatSyncTime } from "../../i18n/format.js";
+  import { t, tp } from "../../i18n/messages.js";
+  import { Badge } from "../shadcn/lib/badge.js";
   import ExportMenu from "./ExportMenu.svelte";
   import LoaderIcon from "./LoaderIcon.svelte";
 

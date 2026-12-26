@@ -1,15 +1,16 @@
 <script lang="ts">
   import { CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
-  import { getServerLoaders, isHybridServer } from "../../domain/catalog.js";
-  import { getServerDisplayName } from "../../domain/localize.js";
-  import { SIDE_FACET_ORDER } from "../../domain/schema.js";
-  import { t, translateSideTag } from "../../i18n/index.js";
+  import { getServerDisplayName } from "../../domain/localize/names.js";
+  import { getServerLoaders, isHybridServer } from "../../domain/serverConfig.js";
+  import { SIDE_FACET_ORDER } from "../../domain/side.js";
+  import { t, translateSideTag } from "../../i18n/messages.js";
   import type { CatalogStore } from "../../state/catalog.svelte.js";
-  import { badgeVariants } from "../shadcn/badge/index.js";
-  import { Button } from "../shadcn/button/index.js";
-  import { Checkbox } from "../shadcn/checkbox/index.js";
-  import { Separator } from "../shadcn/separator/index.js";
+  import { badgeVariants } from "../shadcn/lib/badge.js";
+  import { Button } from "../shadcn/lib/button.js";
+  import { Checkbox } from "../shadcn/lib/checkbox.js";
+  import { Separator } from "../shadcn/lib/separator.js";
   import { isMacPlatform } from "../shared/platform.js";
+  import { paletteShortcutLabel } from "../shared/shortcutLabels.js";
   import LoaderIcon from "./LoaderIcon.svelte";
 
   let {
@@ -389,7 +390,7 @@
             aria-hidden="true"
             class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
           >
-            {isMac ? "⌘K" : "Ctrl K"}
+            {paletteShortcutLabel(isMac)}
           </kbd>
         </span>
       </button>

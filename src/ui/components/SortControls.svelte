@@ -1,13 +1,9 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, ArrowUpDown } from "@lucide/svelte";
-  import {
-    type Locale,
-    SORT_FIELD_ORDER,
-    type SortDir,
-    type SortField,
-  } from "../../domain/schema.js";
-  import { t } from "../../i18n/index.js";
-  import { Button } from "../shadcn/button/index.js";
+  import type { Locale } from "../../domain/locale.js";
+  import { SORT_FIELD_ORDER, type SortDir, type SortField } from "../../domain/ordering.js";
+  import { t } from "../../i18n/messages.js";
+  import { Button } from "../shadcn/lib/button.js";
 
   let {
     sortBy,

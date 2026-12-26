@@ -1,6 +1,7 @@
 import { createTable, type SortingState } from "@tanstack/svelte-table";
 import { describe, expect, it } from "vitest";
-import type { Locale, ModItem } from "../../../../src/domain/schema.js";
+import type { ModItem } from "../../../../src/domain/catalogSchema.js";
+import type { Locale } from "../../../../src/domain/locale.js";
 import {
   createTableColumns,
   TABLE_COLUMN_LABEL_KEYS,

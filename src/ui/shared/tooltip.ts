@@ -1,4 +1,5 @@
 import { computePosition, flip, offset, shift } from "@floating-ui/dom";
+import { hidePopoverSafe, showPopoverSafe } from "./popover.js";
 
 export type TooltipSide = "top" | "bottom" | "left" | "right";
 
@@ -80,22 +81,6 @@ function matchesFocusVisible(el: HTMLElement): boolean {
     return el.matches(":focus-visible");
   } catch {
     return false;
-  }
-}
-
-function showPopoverSafe(el: HTMLElement): void {
-  try {
-    (el as HTMLElement & { showPopover?: () => void }).showPopover?.();
-  } catch {
-    // Ignore when already open or before polyfill finishes upgrading.
-  }
-}
-
-function hidePopoverSafe(el: HTMLElement): void {
-  try {
-    (el as HTMLElement & { hidePopover?: () => void }).hidePopover?.();
-  } catch {
-    // Ignore when already closed or before polyfill finishes upgrading.
   }
 }
 

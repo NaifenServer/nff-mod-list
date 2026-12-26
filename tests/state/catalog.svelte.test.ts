@@ -1,10 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  DEFAULT_USER_SETTINGS,
-  type ModItem,
-  type PublishedCatalog,
-  type UserSettings,
-} from "../../src/domain/schema.js";
+import type { ModItem, PublishedCatalog } from "../../src/domain/catalogSchema.js";
+import { DEFAULT_USER_SETTINGS, type UserSettings } from "../../src/domain/userSettings.js";
 import { createCatalogStore } from "../../src/state/catalog.svelte.js";
 import { FIXTURE_EN_SERVERS, FIXTURE_EN_UI } from "../fixtures/i18nCatalogs.js";
 
@@ -174,5 +170,26 @@ describe("catalog store terminology migration", () => {
     const exportedText = await (capturedBlob as Blob).text();
     expect(exportedText.indexOf("Beta")).toBeGreaterThan(-1);
     expect(exportedText.indexOf("Alpha")).toBeGreaterThan(exportedText.indexOf("Beta"));
+  });
+
+  it("handles throwing localStorage gracefully during initLocale and setLocale", () => {
+    const throwingStorage = {
+      getItem: () => {
+        throw new Error("SecurityError");
+      },
+      setItem: () => {
+        throw new Error("QuotaExceededError");
+      },
+    };
+    vi.stubGlobal("window", { localStorage: throwingStorage });
+    vi.stubGlobal("navigator", { languages: ["zh-CN"], language: "zh-CN" });
+    vi.stubGlobal("document", { documentElement: { lang: "" }, title: "" });
+
+    const store = createCatalogStore();
+    expect(() => store.initLocale()).not.toThrow();
+    expect(store.locale).toBe("zh-CN");
+    expect(() => store.setLocale("en")).not.toThrow();
+    expect(store.locale).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
   });
 });

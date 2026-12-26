@@ -248,6 +248,8 @@
     "actions": "快捷操作",
     "sorts": "排序器",
     "filters": "筛选器",
+    "sectionFilters": "筛选",
+    "sectionSorts": "排序",
     "facetServer": "服务器",
     "facetCategory": "类别",
     "sortAsc": "升序",

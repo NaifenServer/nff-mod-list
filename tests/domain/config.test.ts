@@ -2,8 +2,9 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { resolveServerSources, stripJsoncComments } from "../../src/domain/catalog.js";
-import { OverridesConfigSchema, ServersConfigSchema } from "../../src/domain/schema.js";
+import { stripJsoncComments } from "../../src/domain/jsonc.js";
+import { resolveServerSources } from "../../src/domain/serverConfig.js";
+import { OverridesConfigSchema, ServersConfigSchema } from "../../src/domain/workerSchema.js";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 

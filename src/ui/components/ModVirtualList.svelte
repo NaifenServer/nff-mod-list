@@ -2,9 +2,11 @@
   import { RotateCcw } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { get } from "svelte/store";
-  import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
-  import { t } from "../../i18n/index.js";
-  import { Button } from "../shadcn/button/index.js";
+  import type { ModItem } from "../../domain/catalogSchema.js";
+  import type { Locale } from "../../domain/locale.js";
+  import type { SideTag } from "../../domain/side.js";
+  import { t } from "../../i18n/messages.js";
+  import { Button } from "../shadcn/lib/button.js";
   import ModRow from "./ModRow.svelte";
 
   let {

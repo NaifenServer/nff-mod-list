@@ -7,10 +7,12 @@ import {
   type SortFn,
   tableFeatures,
 } from "@tanstack/svelte-table";
-import { getCollator } from "../../../domain/catalog.js";
-import { getModDisplayNames } from "../../../domain/localize.js";
-import type { Locale, ModItem, SortField } from "../../../domain/schema.js";
-import { type MessageKey, translateCategory } from "../../../i18n/index.js";
+import type { ModItem } from "../../../domain/catalogSchema.js";
+import { getCollator } from "../../../domain/collator.js";
+import type { Locale } from "../../../domain/locale.js";
+import { getModDisplayNames } from "../../../domain/localize/names.js";
+import type { ActiveSortField } from "../../../domain/ordering.js";
+import { type MessageKey, translateCategory } from "../../../i18n/messages.js";
 import ModIcon from "../../components/ModIcon.svelte";
 
 export type TableColumnId =
@@ -37,7 +39,7 @@ export const TABLE_COLUMN_LABEL_KEYS: Record<TableColumnId, MessageKey> = {
 export interface ModColumnMeta {
   id: TableColumnId;
   widthClass: string;
-  storeSort?: Extract<SortField, "name" | "side">;
+  storeSort?: ActiveSortField;
   localSortable?: boolean;
   filterKind?: "side" | "categories";
   align?: "center";

@@ -203,8 +203,8 @@ Whenever a Hybrid Server's runtime kinds require color differentiation:
 ### 6.1 Implementation Sequence
 
 1. Update Zod schemas and `mergeServerCatalog` / export formatters in `src/domain/`.
-2. Update `rebuildPublishedCatalog` in `src/worker/enrichment.ts` to compose `sources` and aggregate `lastSyncedAt`.
-3. Fold the finalized Variant C layout into `src/App.svelte`, `src/ui/components/Sidebar.svelte`, `src/ui/components/ServerHeader.svelte`, `src/ui/components/ModRow.svelte`, `src/ui/components/HybridModList.svelte`, and `src/state/catalog.svelte.ts`.
+2. Update `rebuildPublishedCatalog` in `src/worker/catalogRebuild.ts` to compose `sources` and aggregate `lastSyncedAt`.
+3. Fold the finalized Variant C layout into `src/ui/components/App.svelte`, `src/ui/components/Sidebar.svelte`, `src/ui/components/ServerHeader.svelte`, `src/ui/components/ModRow.svelte`, `src/ui/components/HybridModList.svelte`, and `src/state/catalog.svelte.ts`.
 4. Update `data/servers.jsonc` to merge `ISG1.3-mods` and `ISG1.3-plugins` into `ISG1.3`.
 5. Per the `prototype` workflow, remove `src/prototype/` and `PrototypeSwitcher.svelte` from `main` while preserving the full 4-variant prototype on an archival throwaway branch linked from GitHub issue #3.
 

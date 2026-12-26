@@ -9,7 +9,7 @@ const SLUG_RE = /^[a-z0-9][a-z0-9._-]*$/i;
 const CJK_RE = /[\u4e00-\u9fff]/;
 const EXCLUDED_KEYS = new Set(["minecraft", "forge", "neoforge", "fabric", "quilt", "java"]);
 
-/** Deterministic 16-bucket FNV-1a hex shard matching `src/domain/catalog.ts`. */
+/** Deterministic 16-bucket FNV-1a hex shard matching `src/domain/indexBucket.ts`. */
 export function getIndexBucketKey(modIdOrSlug) {
   const clean = String(modIdOrSlug).trim().toLowerCase();
   let hash = 2166136261;

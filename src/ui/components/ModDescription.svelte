@@ -1,6 +1,8 @@
 <script lang="ts">
-  import { getModDescriptionDisplay } from "../../domain/localize.js";
-  import type { Locale, ModItem, TranslatedDescMode } from "../../domain/schema.js";
+  import type { ModItem } from "../../domain/catalogSchema.js";
+  import type { Locale } from "../../domain/locale.js";
+  import { getModDescriptionDisplay } from "../../domain/localize/descriptions.js";
+  import type { TranslatedDescMode } from "../../domain/userSettings.js";
 
   let {
     mod,

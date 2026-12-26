@@ -4,39 +4,39 @@ import {
   getIndexBucketKey as getScriptBucketKey,
   parseHmclModCsv,
 } from "../../scripts/sync-zh-mcmod-index.js";
+import { mergeServerCatalog } from "../../src/domain/catalogBuild.js";
+import type { ModItem, ServerCatalog } from "../../src/domain/catalogSchema.js";
 import {
-  applyServerConfigOverrides,
-  buildSearchFallbacks,
-  computeSideCounts,
-  discoverServerConfigs,
   evaluateCrossServerQuery,
-  filterAndSortMods,
   filterCrossServerEntries,
   formatCrossServerExportMarkdown,
   formatCrossServerExportText,
-  formatExportMarkdown,
-  formatExportText,
-  getBestModLink,
-  getIndexBucketKey,
-  getModSearchFallbacks,
-  getServerLoaders,
   groupEntriesByServer,
-  isHybridServer,
+} from "../../src/domain/crossServer.js";
+import { formatExportMarkdown, formatExportText } from "../../src/domain/exportFormat.js";
+import { getIndexBucketKey } from "../../src/domain/indexBucket.js";
+import { stripJsoncComments } from "../../src/domain/jsonc.js";
+import { getBestModLink } from "../../src/domain/links.js";
+import { computeSideCounts, filterAndSortMods } from "../../src/domain/modFilter.js";
+import {
   isValidatedTranslation,
-  mergeServerCatalog,
   normalizeDescription,
   parseBracketChinesePrefix,
-  resolveServerSources,
-  stripJsoncComments,
-} from "../../src/domain/catalog.js";
+} from "../../src/domain/modText.js";
+import { buildSearchFallbacks, getModSearchFallbacks } from "../../src/domain/searchFallbacks.js";
 import {
-  type ModItem,
+  applyServerConfigOverrides,
+  discoverServerConfigs,
+  getServerLoaders,
+  isHybridServer,
+  resolveServerSources,
+} from "../../src/domain/serverConfig.js";
+import { getSideTags, resolveSideRequirement } from "../../src/domain/side.js";
+import {
   type RawInventoryRequest,
   type RawJarMeta,
-  type ServerCatalog,
   ServerConfigEntrySchema,
-} from "../../src/domain/schema.js";
-import { getSideTags, resolveSideRequirement } from "../../src/domain/side.js";
+} from "../../src/domain/workerSchema.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_EN_UI,

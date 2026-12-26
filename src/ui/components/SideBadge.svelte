@@ -1,9 +1,11 @@
 <script lang="ts">
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
-  import type { Locale, SideRequirement, SideTag } from "../../domain/schema.js";
+  import type { Locale } from "../../domain/locale.js";
   import { getSideTags } from "../../domain/side.js";
-  import { translateSideTag } from "../../i18n/index.js";
-  import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/badge/index.js";
+  import type { SideRequirement } from "../../domain/catalogSchema.js";
+  import type { SideTag } from "../../domain/side.js";
+  import { translateSideTag } from "../../i18n/messages.js";
+  import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/lib/badge.js";
 
   let {
     side,

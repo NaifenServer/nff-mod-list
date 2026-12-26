@@ -1,8 +1,9 @@
 <script lang="ts">
   import { Search } from "@lucide/svelte";
-  import { getModSearchFallbacks } from "../../domain/catalog.js";
-  import type { Locale, ModItem } from "../../domain/schema.js";
-  import { t } from "../../i18n/index.js";
+  import type { ModItem } from "../../domain/catalogSchema.js";
+  import type { Locale } from "../../domain/locale.js";
+  import { getModSearchFallbacks } from "../../domain/searchFallbacks.js";
+  import { t } from "../../i18n/messages.js";
   import PlatformIcon from "./PlatformIcon.svelte";
 
   let {

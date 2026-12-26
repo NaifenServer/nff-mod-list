@@ -1,11 +1,12 @@
-import { type AnimationPackMap, getDefaultAnimationPack } from "./animation.js";
+import { getDefaultAnimationPack } from "./animation/compiler.js";
+import type { AnimationPackMap } from "./animation/types.js";
+import { loadSkinCanvasFromUrl } from "./skin/canvas.js";
+import type { DetectedArmModel } from "./skin/png.js";
 import {
   clearStoredCompanionSkin,
-  type DetectedArmModel,
-  loadSkinCanvasFromUrl,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
-} from "./skin.js";
+} from "./skin/storage.js";
 
 function createCompanionState() {
   let customSkinDataUrl = $state<string | null>(null);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { getLoaderIconSvg, getPlatformIconSvg } from "../../../src/ui/shared/brandIcons.js";
+import { getLoaderIconSvg } from "../../../src/ui/shared/loaderIcons.js";
+import { getPlatformIconSvg } from "../../../src/ui/shared/platformIcons.js";
 
 describe("brand icon registry", () => {
   it.each([

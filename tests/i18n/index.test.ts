@@ -1,27 +1,24 @@
 import { describe, expect, it } from "vitest";
+import type { ThemeMode } from "../../src/domain/appearance.js";
+import { SideRequirementSchema } from "../../src/domain/catalogSchema.js";
+import { CANONICAL_CATEGORY_KEYS } from "../../src/domain/categories.js";
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../src/domain/locale.js";
+import { SIDE_FACET_ORDER } from "../../src/domain/side.js";
 import {
-  CANONICAL_CATEGORY_KEYS,
-  SIDE_FACET_ORDER,
-  SideRequirementSchema,
-  SUPPORTED_LOCALES,
-  type ThemeMode,
-} from "../../src/domain/schema.js";
-import {
-  DEFAULT_LOCALE,
-  detectBrowserLocale,
-  resolveInitialLocale,
-  resolveLocale,
-  t,
-  tp,
-  translateCategory,
   translateModDescription,
   translateModName,
   translateServerName,
+} from "../../src/i18n/dynamic.js";
+import { detectBrowserLocale, resolveInitialLocale, resolveLocale } from "../../src/i18n/locale.js";
+import {
+  t,
+  tp,
+  translateCategory,
   translateSideDetail,
   translateSideRequirement,
   translateSideTag,
   translateTheme,
-} from "../../src/i18n/index.js";
+} from "../../src/i18n/messages.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_EN_UI,

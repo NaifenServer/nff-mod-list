@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ModItem, PublishedCatalog } from "../../../src/domain/schema.js";
-import {
-  collectLatinFontSample,
-  FONTS_READY_CLASS,
-  preloadRemoteFonts,
-} from "../../../src/ui/shared/fonts.js";
+import type { ModItem, PublishedCatalog } from "../../../src/domain/catalogSchema.js";
+import { FONTS_READY_CLASS, preloadRemoteFonts } from "../../../src/ui/shared/fontsPreload.js";
+import { collectLatinFontSample } from "../../../src/ui/shared/fontsSample.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_ZH_CN_MODS,

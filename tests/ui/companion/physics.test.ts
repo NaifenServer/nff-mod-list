@@ -1,38 +1,45 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getDefaultAnimationPack } from "../../../src/ui/companion/animation.js";
+import { getDefaultAnimationPack } from "../../../src/ui/companion/animation/compiler.js";
+import {
+  findMidClimbDownTarget,
+  findMidClimbUpTarget,
+  getNextBehaviorCandidates,
+  pickMineTarget,
+} from "../../../src/ui/companion/behavior/context.js";
 import {
   ACTOR_H,
   ACTOR_W,
-  type AnchorHandle,
-  type BehaviorCandidate,
-  beginPointerDrag,
-  blendPose,
-  type CompanionPose,
-  type CompanionState,
-  cancelPointerDrag,
-  computePropRenderState,
-  computeTargetPose,
-  createInitialCompanion,
-  endPointerDrag,
-  findMidClimbDownTarget,
-  findMidClimbUpTarget,
   getActorDimensions,
-  getEmoteDescriptor,
   getGrabHandOffsetY,
-  getNextBehaviorCandidates,
+  getHorizontalBounds,
   isAirborneState,
   isMovingState,
-  pickMineTarget,
-  type SurfaceSnapshot,
-  setState,
+} from "../../../src/ui/companion/constants.js";
+import {
+  beginPointerDrag,
+  cancelPointerDrag,
+  endPointerDrag,
+} from "../../../src/ui/companion/physics/drag.js";
+import { createInitialCompanion, setState } from "../../../src/ui/companion/physics/state.js";
+import { stepCompanionPhysics } from "../../../src/ui/companion/physics/step.js";
+import {
   startClimbFromCurrentEdge,
   startDirectionalJump,
   startMidClimbDown,
   startMidClimbUp,
-  stepCompanionPhysics,
   walkToEdgeAndClimb,
-} from "../../../src/ui/companion/physics.js";
-import { getHorizontalBounds } from "../../../src/ui/companion/types.js";
+} from "../../../src/ui/companion/physics/transitions.js";
+import { blendPose } from "../../../src/ui/companion/pose/blend.js";
+import { getEmoteDescriptor } from "../../../src/ui/companion/pose/emote.js";
+import { computePropRenderState } from "../../../src/ui/companion/pose/prop.js";
+import { computeTargetPose } from "../../../src/ui/companion/pose/target.js";
+import type {
+  AnchorHandle,
+  BehaviorCandidate,
+  CompanionPose,
+  CompanionState,
+  SurfaceSnapshot,
+} from "../../../src/ui/companion/types.js";
 
 function createSurfaces(overrides: Partial<SurfaceSnapshot> = {}): SurfaceSnapshot {
   return {

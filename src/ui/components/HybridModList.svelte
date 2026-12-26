@@ -1,10 +1,12 @@
 <script lang="ts">
   import { Boxes, ChevronDown, ChevronRight, Plug, RotateCcw } from "@lucide/svelte";
-  import type { Locale, ModItem, SideTag } from "../../domain/schema.js";
-  import { t } from "../../i18n/index.js";
-  import { Badge } from "../shadcn/badge/index.js";
-  import { Button } from "../shadcn/button/index.js";
-  import { hasLoaderIcon } from "../shared/brandIcons.js";
+  import type { ModItem } from "../../domain/catalogSchema.js";
+  import type { Locale } from "../../domain/locale.js";
+  import type { SideTag } from "../../domain/side.js";
+  import { t } from "../../i18n/messages.js";
+  import { Badge } from "../shadcn/lib/badge.js";
+  import { Button } from "../shadcn/lib/button.js";
+  import { hasLoaderIcon } from "../shared/loaderIcons.js";
   import LoaderIcon from "./LoaderIcon.svelte";
   import ModRow from "./ModRow.svelte";
 

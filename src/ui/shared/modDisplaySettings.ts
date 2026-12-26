@@ -1,5 +1,5 @@
 import { getContext, setContext } from "svelte";
-import { DEFAULT_USER_SETTINGS, type UserSettings } from "../../domain/schema.js";
+import { DEFAULT_USER_SETTINGS, type UserSettings } from "../../domain/userSettings.js";
 
 export type ModDisplaySettings = Pick<
   UserSettings,

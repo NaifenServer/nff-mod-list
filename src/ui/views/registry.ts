@@ -1,5 +1,5 @@
-import type { PageView } from "../../domain/schema.js";
-import type { MessageKey } from "../../i18n/index.js";
+import type { PageView } from "../../domain/appearance.js";
+import type { MessageKey } from "../../i18n/messages.js";
 
 export interface ViewOption {
   id: PageView;

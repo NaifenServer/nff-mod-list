@@ -3,7 +3,7 @@ import {
   type ServerLocaleCatalog,
   type UiLocaleCatalog,
   UiLocaleCatalogSchema,
-} from "../../src/domain/schema.js";
+} from "../../src/i18n/schema.js";
 
 type LocalePrefix = "en" | "zh-CN";
 
@@ -71,16 +71,58 @@ const UI_PLACEHOLDERS: Record<string, readonly string[]> = {
   "sideDetail.pluginLoaderServerOnly": ["loader"],
 };
 
+const UI_LITERAL_VALUES: Record<LocalePrefix, Record<string, string>> = {
+  en: {
+    "palette.actions": "Actions",
+    "palette.sorts": "Sorts",
+    "palette.filters": "Filters",
+    "palette.sectionFilters": "Filters",
+    "palette.sectionSorts": "Sorts",
+    "palette.facetServer": "Server",
+    "palette.facetCategory": "Category",
+    "palette.sortAsc": "ASC",
+    "palette.sortDesc": "DESC",
+    "sidebar.side": "Side",
+    "toolbar.sortName": "Name",
+    "toolbar.sortSide": "Side",
+    "export.kindMod": "Mod",
+    "export.kindPlugin": "Plugin",
+    "side.server": "Server",
+    "side.client": "Client",
+    "side.unknown": "Unknown",
+  },
+  "zh-CN": {
+    "palette.actions": "快捷操作",
+    "palette.sorts": "排序器",
+    "palette.filters": "筛选器",
+    "palette.sectionFilters": "筛选",
+    "palette.sectionSorts": "排序",
+    "palette.facetServer": "服务器",
+    "palette.facetCategory": "类别",
+    "palette.sortAsc": "升序",
+    "palette.sortDesc": "降序",
+    "sidebar.side": "端侧",
+    "toolbar.sortName": "名称",
+    "toolbar.sortSide": "端侧",
+    "export.kindMod": "模组",
+    "export.kindPlugin": "插件",
+    "side.server": "服务端",
+    "side.client": "客户端",
+    "side.unknown": "未知端侧",
+  },
+};
+
 function buildUiCatalog(prefix: LocalePrefix): UiLocaleCatalog {
   const catalog: Record<string, Record<string, string>> = {};
   for (const [section, sectionSchema] of Object.entries(UiLocaleCatalogSchema.shape)) {
     const group: Record<string, string> = {};
     for (const key of Object.keys(sectionSchema.shape)) {
-      const base = `${prefix}:${section}.${key}`;
-      const placeholders = UI_PLACEHOLDERS[`${section}.${key}`];
-      group[key] = placeholders
-        ? `${base} ${placeholders.map((name) => `{${name}}`).join(" ")}`
-        : base;
+      const qualified = `${section}.${key}`;
+      const base = `${prefix}:${qualified}`;
+      const placeholders = UI_PLACEHOLDERS[qualified];
+      group[key] =
+        UI_LITERAL_VALUES[prefix][qualified] ??
+        (placeholders ? `${base} ${placeholders.map((name) => `{${name}}`).join(" ")}` : base);
     }
     catalog[section] = group;
   }

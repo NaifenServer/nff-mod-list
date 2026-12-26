@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDevCatalogFixture } from "../../scripts/dev/seed-dev-catalog.js";
-import {
-  CANONICAL_CATEGORY_KEYS,
-  PublishedCatalogSchema,
-  SideRequirementSchema,
-} from "../../src/domain/schema.js";
+import { PublishedCatalogSchema, SideRequirementSchema } from "../../src/domain/catalogSchema.js";
+import { CANONICAL_CATEGORY_KEYS } from "../../src/domain/categories.js";
 
 describe("createDevCatalogFixture", () => {
   it("produces a schema-valid catalog with 6 servers and over 100 entries each", () => {

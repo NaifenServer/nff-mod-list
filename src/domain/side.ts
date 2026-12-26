@@ -1,4 +1,16 @@
-import type { EntryKind, SideRequirement, SideTag } from "./schema.js";
+import type { EntryKind, SideRequirement } from "./catalogSchema.js";
+
+export type SideTag = "server" | "client" | "unknown";
+
+export const SIDE_ORDER: Record<SideRequirement, number> = {
+  both_required: 1,
+  server_only: 2,
+  client_optional: 3,
+  client_only: 3,
+  unknown: 4,
+};
+
+export const SIDE_FACET_ORDER: SideTag[] = ["server", "client", "unknown"];
 
 export function getSideTags(side: SideRequirement): readonly SideTag[] {
   switch (side) {

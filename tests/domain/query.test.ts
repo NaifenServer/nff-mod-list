@@ -1,25 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { buildSearchFallbacks, filterAndSortMods, sortMods } from "../../src/domain/catalog.js";
+import type { ModItem, ServerCatalog } from "../../src/domain/catalogSchema.js";
+import { filterAndSortMods, sortMods } from "../../src/domain/modFilter.js";
 import {
-  analyzeQuery,
-  autoCloseTrailingQuery,
-  canonicalizeQueryForApply,
-  extractServerTargetsFromQuery,
-  findQuerySections,
-  formatQueryDiagnostic,
-  hasStructuredPredicates,
-  matchesModQuery,
-  parseQueryPlan,
-  parseSearchQuery,
   resolveCommandCategoryAlias,
-  resolveEffectiveServerPool,
   resolveQueryField,
   resolveSideAlias,
   resolveSortDirection,
   resolveSortField,
+} from "../../src/domain/query/aliases.js";
+import { analyzeQuery, parseQueryPlan, parseSearchQuery } from "../../src/domain/query/analyze.js";
+import { autoCloseTrailingQuery, canonicalizeQueryForApply } from "../../src/domain/query/apply.js";
+import {
+  formatQueryDiagnostic,
   selectPrimaryDiagnostic,
-} from "../../src/domain/query.js";
-import type { ModItem, ServerCatalog } from "../../src/domain/schema.js";
+} from "../../src/domain/query/diagnostics.js";
+import { matchesModQuery } from "../../src/domain/query/match.js";
+import { findQuerySections } from "../../src/domain/query/sections.js";
+import {
+  extractServerTargetsFromQuery,
+  hasStructuredPredicates,
+  resolveEffectiveServerPool,
+} from "../../src/domain/query/serverTargets.js";
+import { buildSearchFallbacks } from "../../src/domain/searchFallbacks.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_EN_UI,
@@ -113,12 +115,10 @@ const sampleServers: ServerCatalog[] = [
 ];
 
 describe("query aliases", () => {
-  it("resolves canonical, localized, and common IME typo field keys", () => {
+  it("resolves canonical English and ui.json localized field keys and rejects dropped typos/shorthands", () => {
     expect(resolveQueryField("端侧")).toBe("side");
-    expect(resolveQueryField("端测")).toBe("side");
     expect(resolveQueryField("Side")).toBe("side");
     expect(resolveQueryField("Category")).toBe("category");
-    expect(resolveQueryField("分类")).toBe("category");
     expect(resolveQueryField("类别")).toBe("category");
     expect(resolveQueryField("Server")).toBe("server");
     expect(resolveQueryField("服务器")).toBe("server");
@@ -127,24 +127,36 @@ describe("query aliases", () => {
     expect(resolveQueryField("Plugin")).toBe("plugin");
     expect(resolveQueryField("插件")).toBe("plugin");
     expect(resolveQueryField("minecraft")).toBeNull();
+    expect(resolveQueryField("端测")).toBeNull();
+    expect(resolveQueryField("分类")).toBeNull();
+    expect(resolveQueryField("cat")).toBeNull();
+    expect(resolveQueryField("srv")).toBeNull();
   });
 
-  it("resolves side and command category aliases including zh-CN menu headings", () => {
+  it("resolves side and command category aliases from ui.json and rejects dropped synonyms", () => {
     expect(resolveSideAlias("服务端")).toBe("server");
-    expect(resolveSideAlias("Server-side")).toBe("server");
+    expect(resolveSideAlias("Server")).toBe("server");
     expect(resolveSideAlias("客户端")).toBe("client");
-    expect(resolveSideAlias("未知")).toBe("unknown");
+    expect(resolveSideAlias("Client")).toBe("client");
+    expect(resolveSideAlias("未知端侧")).toBe("unknown");
+    expect(resolveSideAlias("Unknown")).toBe("unknown");
+    expect(resolveSideAlias("Server-side")).toBeNull();
+    expect(resolveSideAlias("未知")).toBeNull();
     expect(resolveCommandCategoryAlias("快捷操作")).toBe("actions");
+    expect(resolveCommandCategoryAlias("Actions")).toBe("actions");
     expect(resolveCommandCategoryAlias("Sorts")).toBe("sorts");
     expect(resolveCommandCategoryAlias("排序器")).toBe("sorts");
-    expect(resolveCommandCategoryAlias("过滤器")).toBe("filters");
+    expect(resolveCommandCategoryAlias("排序")).toBe("sorts");
+    expect(resolveCommandCategoryAlias("Filters")).toBe("filters");
     expect(resolveCommandCategoryAlias("筛选器")).toBe("filters");
+    expect(resolveCommandCategoryAlias("筛选")).toBe("filters");
+    expect(resolveCommandCategoryAlias("过滤器")).toBeNull();
   });
 });
 
 describe("strict query grammar parsing and matching", () => {
   it("filters mods with double-quoted server-side aliases", () => {
-    for (const q of ['端测:"服务端"', '端侧:"服务端"', 'Server："服务端"']) {
+    for (const q of ['端侧:"服务端"', 'Side:"Server"', 'Server："服务端"']) {
       const result = filterAndSortMods(sampleMods, {
         query: q,
         sideFilters: [],
@@ -158,7 +170,7 @@ describe("strict query grammar parsing and matching", () => {
   });
 
   it("evaluates boolean precedence () > NOT > AND > OR and recursive NOT", () => {
-    const ast = parseSearchQuery('端测："Server-side" AND Category:"冒险"');
+    const ast = parseSearchQuery('端侧："服务端" AND Category:"冒险"');
     expect(ast).not.toBeNull();
     expect(hasStructuredPredicates(ast)).toBe(true);
     const matched = sampleMods.filter((mod) =>
@@ -445,10 +457,10 @@ describe("structured diagnostics and tiers", () => {
 
 describe("structured query sections", () => {
   it("reports spans for closed filter and sort sections and ignores single quotes as delimiters", () => {
-    const input = 'Filters:(分类:"冒险") Sorts:(名称:升序)';
+    const input = 'Filters:(类别:"冒险") Sorts:(名称:升序)';
     const sections = findQuerySections(input);
     expect(sections.map((s) => s.kind)).toEqual(["filters", "sorts"]);
-    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe('分类:"冒险"');
+    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe('类别:"冒险"');
     expect(input.slice(sections[1].contentStart, sections[1].contentEnd)).toBe("名称:升序");
 
     const apostrophe = "Filters:(Mod:\"Steam 'n' Rails\")";
@@ -458,11 +470,11 @@ describe("structured query sections", () => {
   });
 
   it("accepts full-width colons, spaced headers, and unclosed sections", () => {
-    const input = '筛选 ： (分类:"冒险")';
+    const input = '筛选 ： (类别:"冒险")';
     const sections = findQuerySections(input);
     expect(sections).toHaveLength(1);
     expect(sections[0].kind).toBe("filters");
-    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe('分类:"冒险"');
+    expect(input.slice(sections[0].contentStart, sections[0].contentEnd)).toBe('类别:"冒险"');
 
     const unclosed = 'Filters:(端侧:"服务端"';
     const unclosedSections = findQuerySections(unclosed);
@@ -481,7 +493,7 @@ describe("parseQueryPlan", () => {
       .map((mod) => mod.id);
   }
 
-  it("parses filter and sort sections together with DESC/DSC and zh-CN aliases", () => {
+  it("parses filter and sort sections together with DESC and ui.json localized labels", () => {
     const plan = parseQueryPlan('Filters:(端侧:"服务端") AND Sorts:(名称:升序)');
     expect(plan.sort).toEqual({ field: "name", dir: "asc" });
     expect(matchedIds(plan)).toEqual(["lithium", "twilightforest", "essentialsx"]);
@@ -490,9 +502,9 @@ describe("parseQueryPlan", () => {
       filter: null,
       sort: { field: "name", dir: "desc" },
     });
-    expect(parseQueryPlan("排序:(端测:升)").sort).toEqual({ field: "side", dir: "asc" });
-    expect(parseQueryPlan("sort:(Side:DESC)").sort).toEqual({ field: "side", dir: "desc" });
-    expect(parseQueryPlan("sort:(Side:DSC)").sort).toEqual({ field: "side", dir: "desc" });
+    expect(parseQueryPlan("排序:(端侧:升序)").sort).toEqual({ field: "side", dir: "asc" });
+    expect(parseQueryPlan("Sorts:(Side:DESC)").sort).toEqual({ field: "side", dir: "desc" });
+    expect(parseQueryPlan("排序:(端侧:升)").sort).toBeNull();
   });
 
   it("treats empty sections as no-op predicates and safely auto-closes trailing omissions", () => {
@@ -503,17 +515,20 @@ describe("parseQueryPlan", () => {
       "twilightforest",
       "essentialsx",
     ]);
-    expect(parseQueryPlan("Sorts:(名称:升").sort).toEqual({ field: "name", dir: "asc" });
+    expect(parseQueryPlan("Sorts:(名称:升序").sort).toEqual({ field: "name", dir: "asc" });
   });
 
   it("keeps sort direction lookup strict and applies query sort over toolbar sort", () => {
     expect(resolveSortField("名称")).toBe("name");
-    expect(resolveSortField("端测")).toBe("side");
+    expect(resolveSortField("端侧")).toBe("side");
+    expect(resolveSortField("端测")).toBeNull();
     expect(resolveSortField("版本")).toBeNull();
-    expect(resolveSortDirection("升")).toBe("asc");
+    expect(resolveSortDirection("升序")).toBe("asc");
     expect(resolveSortDirection("降序")).toBe("desc");
+    expect(resolveSortDirection("ASC")).toBe("asc");
     expect(resolveSortDirection("DESC")).toBe("desc");
-    expect(resolveSortDirection("DSC")).toBe("desc");
+    expect(resolveSortDirection("升")).toBeNull();
+    expect(resolveSortDirection("DSC")).toBeNull();
     expect(resolveSortDirection("side")).toBeNull();
 
     const sideAsc = sortMods(sampleMods, "side", "asc").map((mod) => mod.id);

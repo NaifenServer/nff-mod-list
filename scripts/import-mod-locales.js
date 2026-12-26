@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { PublishedCatalogSchema } from "../src/domain/schema.ts";
+import { PublishedCatalogSchema } from "../src/domain/catalogSchema.ts";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const CATALOG_OBJECT_KEY = "published/catalog.json";
