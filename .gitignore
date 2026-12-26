@@ -3,7 +3,10 @@ node_modules/
 dist/
 .vite/
 .DS_Store
+
+# Agents crap
 temp/
+docs/tix/
 
 # Cloudflare & secrets
 .wrangler/
