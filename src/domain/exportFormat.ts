@@ -26,7 +26,7 @@ export function formatExportDescription(
   const description = (getModLocalizedDescription(mod, locale, options) ?? "")
     .replace(/\s+/g, " ")
     .trim();
-  return markdown ? description.replace(/\|/g, "\\|") : description;
+  return markdown ? description.replace(/\\/g, "\\\\").replace(/\|/g, "\\|") : description;
 }
 
 export function formatExportText(

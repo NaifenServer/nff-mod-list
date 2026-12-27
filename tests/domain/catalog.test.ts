@@ -335,6 +335,21 @@ describe("filterAndSortMods & export formatting", () => {
     const txtEscaped = formatExportText(server, [escapeMod]);
     expect(txtEscaped).toContain("— line | pipe next line");
 
+    const backslashMod: ModItem = {
+      ...sampleMods[2],
+      id: "s1:raw-backslash-desc:1",
+      modId: "raw-backslash-desc-mod",
+      filename: "raw-backslash-desc.jar",
+      nameEn: "Raw Backslash Desc",
+      description: String.raw`back\slash | pipe\|tail`,
+    };
+    expect(formatExportMarkdown(server, [backslashMod])).toContain(
+      String.raw`| back\\slash \| pipe\\\|tail |`,
+    );
+    expect(formatExportText(server, [backslashMod])).toContain(
+      String.raw`— back\slash | pipe\|tail`,
+    );
+
     const mcimMod: ModItem = {
       ...sampleMods[2],
       id: "s1:mcim-export:1",
