@@ -772,8 +772,8 @@ describe("Cloudflare Worker routes", () => {
       serverCount: 1,
     });
     expect(requestedUrls).toEqual(["https://mod.mcimirror.top/translate/modrinth"]);
-    expect(requestedUrls.some((url) => url.includes("api.modrinth.com"))).toBe(false);
-    expect(requestedUrls.some((url) => url.includes("api.curseforge.com"))).toBe(false);
+    expect(requestedUrls.some((url) => new URL(url).hostname === "api.modrinth.com")).toBe(false);
+    expect(requestedUrls.some((url) => new URL(url).hostname === "api.curseforge.com")).toBe(false);
 
     const rawAfterRecovery = (await (await bucket.get("raw/s1.json"))?.json()) as {
       translationVersion?: number;
