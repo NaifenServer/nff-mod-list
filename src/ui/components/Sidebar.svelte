@@ -17,10 +17,16 @@
     store,
     onOpenSettings,
     onOpenCommandPalette,
+    onPrefetchSettings,
+    onPrefetchCommandPalette,
+    onPrefetchFilterView,
   }: {
     store: CatalogStore;
     onOpenSettings: () => void;
     onOpenCommandPalette?: () => void;
+    onPrefetchSettings?: () => void;
+    onPrefetchCommandPalette?: () => void;
+    onPrefetchFilterView?: () => void;
   } = $props();
 
   let mobileDrawerOpen = $state(false);
@@ -59,6 +65,8 @@
     variant="outline"
     size="icon-sm"
     onclick={onOpenSettings}
+    onpointerenter={onPrefetchSettings}
+    onfocus={onPrefetchSettings}
     aria-label={t(store.locale, "settings.open")}
     data-tooltip={t(store.locale, "settings.open")}
     data-tooltip-side="bottom"
@@ -106,6 +114,8 @@
                   store.openFilterView();
                   mobileDrawerOpen = false;
                 }}
+                onpointerenter={onPrefetchFilterView}
+                onfocus={onPrefetchFilterView}
                 class="touch-target flex min-w-0 flex-1 items-center justify-between gap-2 px-1 py-0.5 text-left cursor-pointer"
               >
                 <span class="flex min-w-0 items-center gap-1.5">
@@ -379,6 +389,8 @@
       <button
         type="button"
         onclick={onOpenCommandPalette}
+        onpointerenter={onPrefetchCommandPalette}
+        onfocus={onPrefetchCommandPalette}
         class="touch-target flex w-full items-center justify-between gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
       >
         <span class="flex items-center gap-1.5">
@@ -399,6 +411,8 @@
     <button
       type="button"
       onclick={onOpenSettings}
+      onpointerenter={onPrefetchSettings}
+      onfocus={onPrefetchSettings}
       class="touch-target flex w-full items-center gap-2 rounded-md border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground cursor-pointer"
     >
       <Settings class="size-3.5" aria-hidden="true" />

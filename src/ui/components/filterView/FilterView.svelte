@@ -14,11 +14,13 @@
   let {
     store,
     onEditQuery,
+    onPrefetchEditQuery,
     onSelectServer,
     onClearFilterView,
   }: {
     store: CatalogStore;
     onEditQuery: () => void;
+    onPrefetchEditQuery?: () => void;
     onSelectServer: (serverId: string) => void;
     onClearFilterView: () => void;
   } = $props();
@@ -68,6 +70,7 @@
         query={store.paletteQuery}
         locale={store.locale}
         onEdit={onEditQuery}
+        onPrefetchEdit={onPrefetchEditQuery}
         onClear={onClearFilterView}
       />
     </div>

@@ -19,6 +19,7 @@
     onSetTheme,
     onSetView,
     onMotionModeChange,
+    onPrefetchView,
   }: {
     locale: Locale;
     theme: ThemeMode;
@@ -27,6 +28,7 @@
     onSetTheme: (next: ThemeMode) => void;
     onSetView: (next: PageView) => void;
     onMotionModeChange: (mode: MotionMode) => void;
+    onPrefetchView?: (viewId: PageView) => void;
   } = $props();
 
   const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
@@ -108,6 +110,12 @@
           disabled={card.comingSoon}
           onclick={() => {
             if (!card.comingSoon) onSetView(card.id);
+          }}
+          onpointerenter={() => {
+            if (!card.comingSoon) onPrefetchView?.(card.id);
+          }}
+          onfocus={() => {
+            if (!card.comingSoon) onPrefetchView?.(card.id);
           }}
           aria-pressed={active}
           class={[

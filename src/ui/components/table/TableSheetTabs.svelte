@@ -16,6 +16,7 @@
     filterTotalCount = 0,
     onSelect,
     onOpenFilterView,
+    onPrefetchFilterView,
     onClearFilterView,
   }: {
     servers: readonly ServerCatalog[];
@@ -26,6 +27,7 @@
     filterTotalCount?: number;
     onSelect: (serverId: string) => void;
     onOpenFilterView?: () => void;
+    onPrefetchFilterView?: () => void;
     onClearFilterView?: () => void;
   } = $props();
 </script>
@@ -41,6 +43,8 @@
         <button
           type="button"
           onclick={onOpenFilterView}
+          onpointerenter={onPrefetchFilterView}
+          onfocus={onPrefetchFilterView}
           class="touch-target-compact flex min-h-8 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap hover:bg-primary/15"
         >
           <Filter class="size-3" aria-hidden="true" />

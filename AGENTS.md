@@ -41,6 +41,6 @@ One owner per fact. Reference `path §section` instead of copying.
 - Use `pnpm` (Node 26); see `package.json` for all scripts. Run `pnpm check` for static gates or `pnpm verify` when code, scripts, or build configs change.
 - `actionlint` must be on `PATH`; a missing binary fails `pnpm lint` and git hooks instead of skipping.
 - `pnpm dev` seeds gitignored `public/catalog.json` before starting Vite. Worker route, R2 cache, or enrichment changes require `tests/worker/index.test.ts` and/or `wrangler dev`.
-- Keep the initial SPA chunk under Vite's 500 kB minified limit by lazy-loading heavy surfaces from `src/ui/components/App.svelte`.
+- Keep the initial SPA chunk under Vite's 500 kB minified limit by lazy-loading heavy surfaces from `src/ui/components/App.svelte`, prefetched on idle and intent via `src/ui/shared/lazyPrefetch.ts`.
 - Production Worker deploys run via Cloudflare Git-connected Workers Builds; never run `wrangler deploy` locally, and declare every Worker setting in `wrangler.jsonc` so deploys do not wipe dashboard-only keys.
 - R2 `config/` (`data/*.jsonc`) and `index/zh-mcmod/` are CI-published; never write production R2 config or index objects locally.

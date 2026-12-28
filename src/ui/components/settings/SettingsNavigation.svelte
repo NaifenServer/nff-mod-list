@@ -19,11 +19,13 @@
     searchQuery = $bindable(""),
     activeSection = $bindable("general"),
     filteredNavItems,
+    onPrefetchSection,
   }: {
     locale: Locale;
     searchQuery?: string;
     activeSection?: SettingsSectionId;
     filteredNavItems: NavItem[];
+    onPrefetchSection?: (section: SettingsSectionId) => void;
   } = $props();
 </script>
 
@@ -60,6 +62,8 @@
               <button
                 type="button"
                 onclick={() => (activeSection = item.id)}
+                onpointerenter={() => onPrefetchSection?.(item.id)}
+                onfocus={() => onPrefetchSection?.(item.id)}
                 aria-current={active ? "page" : undefined}
                 class={[
                   "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-xs whitespace-nowrap transition-colors cursor-pointer",

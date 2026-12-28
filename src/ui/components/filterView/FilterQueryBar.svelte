@@ -10,11 +10,13 @@
     query,
     locale,
     onEdit,
+    onPrefetchEdit,
     onClear,
   }: {
     query: string;
     locale: Locale;
     onEdit: () => void;
+    onPrefetchEdit?: () => void;
     onClear?: () => void;
   } = $props();
 
@@ -26,6 +28,8 @@
   <button
     type="button"
     onclick={onEdit}
+    onpointerenter={onPrefetchEdit}
+    onfocus={onPrefetchEdit}
     aria-label={t(locale, "filterView.editQuery")}
     class="touch-target flex min-w-0 flex-1 items-center gap-2 rounded text-left cursor-pointer"
   >

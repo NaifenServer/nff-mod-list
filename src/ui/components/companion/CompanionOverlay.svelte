@@ -45,11 +45,13 @@
     store,
     previewDockOpen = false,
     onOpenSettings,
+    onPrefetchSettings,
   }: {
     stageEl: HTMLDivElement | null;
     store: CatalogStore;
     previewDockOpen?: boolean;
     onOpenSettings?: () => void;
+    onPrefetchSettings?: () => void;
   } = $props();
 
   let isCoarsePointer = $state(false);
@@ -760,6 +762,8 @@
           class="companion-action"
           aria-label={t(store.locale, "companion.settings")}
           onpointerdown={(e) => e.stopPropagation()}
+          onpointerenter={onPrefetchSettings}
+          onfocus={onPrefetchSettings}
           onclick={(e) => {
             // Dialog restores focus to this button on close; blur so :focus-within doesn't pin the actions open.
             if (e.detail > 0) e.currentTarget.blur();

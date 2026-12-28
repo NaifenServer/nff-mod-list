@@ -20,6 +20,7 @@
   import { Button } from "../shadcn/lib/button.js";
   import { Input } from "../shadcn/lib/input.js";
   import { preloadRemoteFonts } from "../shared/fontsPreload.js";
+  import { memoizeAsync, prefetchQuietly, scheduleIdlePrefetch } from "../shared/lazyPrefetch.js";
   import { setModDisplaySettings } from "../shared/modDisplaySettings.js";
   import { hidePopoverSafe, showPopoverSafe } from "../shared/popover.js";
   import { installDelegatedTooltips } from "../shared/tooltip.js";
@@ -57,64 +58,67 @@
   let DataTableViewComponent = $state<DataTableViewComponent | null>(null);
   let FilterViewComponent = $state<FilterViewComponent | null>(null);
 
-  function memoizeLoad(load: () => Promise<void>): () => Promise<void> {
-    let ready: Promise<void> | null = null;
-    return () => {
-      if (!ready) {
-        ready = load().catch((err) => {
-          ready = null;
-          throw err;
-        });
-      }
-      return ready;
-    };
-  }
-
   function reportSurfaceLoadError(err: unknown): void {
     const error = err instanceof Error ? err.message : t(store.locale, "app.loadErrorFallback");
     store.showToast(t(store.locale, "app.loadFailed", { error }), "error");
   }
 
-  const ensureCompanionState = memoizeLoad(async () => {
+  const ensureCompanionState = memoizeAsync(async () => {
     const { companionState } = await import("../companion/state.svelte.js");
     companionState.init();
   });
 
-  const ensureSettingsModal = memoizeLoad(async () => {
-    const [module] = await Promise.all([
-      import("./settings/SettingsModal.svelte"),
-      ensureCompanionState(),
-    ]);
+  const ensureSettingsModal = memoizeAsync(async () => {
+    const module = await import("./settings/SettingsModal.svelte");
     SettingsModalComponent = module.default;
     await tick();
   });
 
-  const ensureCommandPalette = memoizeLoad(async () => {
+  const preloadCompanionSettings = memoizeAsync(async () => {
+    await import("./companion/CompanionSettingsSection.svelte");
+  });
+
+  const ensureCommandPalette = memoizeAsync(async () => {
     const module = await import("./commandPalette/CommandPalette.svelte");
     CommandPaletteComponent = module.default;
     await tick();
   });
 
-  const ensureCompanionOverlay = memoizeLoad(async () => {
+  const preloadCompanionOverlay = memoizeAsync(async () => {
     const [module] = await Promise.all([
       import("./companion/CompanionOverlay.svelte"),
-      ensureCompanionState(),
+      import("../companion/state.svelte.js"),
     ]);
-    CompanionOverlayComponent = module.default;
+    return module.default;
+  });
+
+  const ensureCompanionOverlay = memoizeAsync(async () => {
+    const [component] = await Promise.all([preloadCompanionOverlay(), ensureCompanionState()]);
+    CompanionOverlayComponent = component;
     await tick();
   });
 
-  const ensureDataTableView = memoizeLoad(async () => {
+  const ensureDataTableView = memoizeAsync(async () => {
     const module = await import("./table/DataTableView.svelte");
     DataTableViewComponent = module.default;
     await tick();
   });
 
-  const ensureFilterView = memoizeLoad(async () => {
+  const ensureFilterView = memoizeAsync(async () => {
     const module = await import("./filterView/FilterView.svelte");
     FilterViewComponent = module.default;
     await tick();
   });
+
+  const warmCommandPalette = () => prefetchQuietly(ensureCommandPalette);
+  const warmSettingsModal = () => prefetchQuietly(ensureSettingsModal);
+  const warmCompanionSettings = () => {
+    prefetchQuietly(ensureSettingsModal);
+    prefetchQuietly(preloadCompanionSettings);
+  };
+  const warmFilterView = () => prefetchQuietly(ensureFilterView);
+  const warmDataTableView = () => prefetchQuietly(ensureDataTableView);
+  const warmCompanionOverlay = () => prefetchQuietly(preloadCompanionOverlay);
 
   function openSettings(): void {
     const req = ++pendingSettingsRequest;
@@ -142,6 +146,8 @@
     }
     const req = ++pendingSettingsRequest;
     settingsOpen = true;
+    prefetchQuietly(preloadCompanionSettings);
+    prefetchQuietly(ensureCompanionState);
     void ensureSettingsModal().then(
       () => {
         if (req !== pendingSettingsRequest) {
@@ -162,6 +168,8 @@
   function openCommandPalette(): void {
     const req = ++pendingPaletteRequest;
     commandPaletteOpen = true;
+    warmFilterView();
+    warmSettingsModal();
     if (CommandPaletteComponent) return;
     void ensureCommandPalette().then(
       () => {
@@ -326,6 +334,8 @@
   });
 
   onMount(() => {
+    let destroyed = false;
+    let cancelIdlePrefetch: (() => void) | null = null;
     const cleanupTooltips = installDelegatedTooltips(document.body);
     store.initLocale();
     const cleanupTheme = store.initTheme();
@@ -336,8 +346,20 @@
       if (store.catalog) {
         void preloadRemoteFonts(store.catalog);
       }
+      if (!destroyed) {
+        cancelIdlePrefetch = scheduleIdlePrefetch([
+          ensureCommandPalette,
+          ensureSettingsModal,
+          ensureFilterView,
+          ensureDataTableView,
+          preloadCompanionOverlay,
+          preloadCompanionSettings,
+        ]);
+      }
     });
     return () => {
+      destroyed = true;
+      cancelIdlePrefetch?.();
       cleanupTooltips();
       cleanupTheme();
     };
@@ -377,12 +399,22 @@
             {store}
             onOpenSettings={openSettings}
             onOpenCommandPalette={openCommandPalette}
+            onPrefetchSettings={warmSettingsModal}
+            onPrefetchCommandPalette={warmCommandPalette}
+            onPrefetchFilterView={warmFilterView}
           />
         {:else}
           <div class="flex h-full min-h-0 min-w-0 flex-1 bg-background"></div>
         {/if}
       {:else}
-        <Sidebar {store} onOpenSettings={openSettings} onOpenCommandPalette={openCommandPalette} />
+        <Sidebar
+          {store}
+          onOpenSettings={openSettings}
+          onOpenCommandPalette={openCommandPalette}
+          onPrefetchSettings={warmSettingsModal}
+          onPrefetchCommandPalette={warmCommandPalette}
+          onPrefetchFilterView={warmFilterView}
+        />
 
         <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
           {#if store.activeMode === "filter"}
@@ -391,6 +423,7 @@
                 bind:this={filterViewRef}
                 {store}
                 onEditQuery={openCommandPalette}
+                onPrefetchEditQuery={warmCommandPalette}
                 onSelectServer={(serverId) => store.selectServer(serverId)}
                 onClearFilterView={() => store.exitFilterView(true)}
               />
@@ -544,6 +577,7 @@
             {store}
             {previewDockOpen}
             onOpenSettings={openCompanionSettings}
+            onPrefetchSettings={warmCompanionSettings}
           />
         {/if}
       {/if}
@@ -557,6 +591,10 @@
     bind:open={settingsOpen}
     bind:previewDockOpen
     {store}
+    {ensureCompanionState}
+    onPrefetchDataTableView={warmDataTableView}
+    onPrefetchCompanionOverlay={warmCompanionOverlay}
+    onLoadError={reportSurfaceLoadError}
   />
 {/if}
 {#if CommandPaletteComponent}
