@@ -60,6 +60,11 @@ export function createFilterController() {
     }
   }
 
+  function setSort(field: SortField, dir: SortDir): void {
+    sortBy = field;
+    sortDir = dir;
+  }
+
   function applyQuery(query: string): void {
     const trimmed = query.trim();
     if (!trimmed) {
@@ -148,6 +153,7 @@ export function createFilterController() {
     clearCategoryFilters,
     toggleCategoryFilter,
     toggleSort,
+    setSort,
     applyQuery,
     openFilterView,
     exitFilterView,

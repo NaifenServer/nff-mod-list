@@ -18,6 +18,7 @@
     selectedDomId: string | undefined;
     inputEl?: HTMLTextAreaElement | null;
     mirrorEl?: HTMLDivElement | null;
+    minecraft?: boolean;
     onKeydown: (event: KeyboardEvent) => void;
     onInput: (nextValue: string) => void;
     onCaretSync: () => void;
@@ -32,6 +33,7 @@
     selectedDomId,
     inputEl = $bindable<HTMLTextAreaElement | null>(null),
     mirrorEl = $bindable<HTMLDivElement | null>(null),
+    minecraft = false,
     onKeydown,
     onInput,
     onCaretSync,
@@ -46,11 +48,20 @@
 </script>
 
 <!-- Input Bar -->
-<div class="group flex items-center gap-2.5 border-b px-3.5 py-2.5">
-  <Search
-    aria-hidden="true"
-    class="commandPaletteSearchIcon size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
-  />
+<div
+  class={[
+    "group flex items-center gap-2.5 px-3.5 py-2.5",
+    minecraft ? "" : "border-b",
+  ].join(" ")}
+>
+  {#if minecraft}
+    <span class="mcChatSlash" aria-hidden="true">/</span>
+  {:else}
+    <Search
+      aria-hidden="true"
+      class="commandPaletteSearchIcon size-4 shrink-0 text-muted-foreground transition-colors duration-150 group-focus-within:text-foreground"
+    />
+  {/if}
   <div class="relative min-w-0 flex-1">
     {#if searchValue.length === 0}
       <div

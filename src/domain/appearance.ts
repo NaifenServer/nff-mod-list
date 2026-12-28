@@ -1,5 +1,5 @@
 export type ThemeMode = "light" | "dark" | "auto";
-export const PAGE_VIEW_IDS = ["list", "table"] as const;
+export const PAGE_VIEW_IDS = ["list", "table", "minecraft"] as const;
 export type PageView = (typeof PAGE_VIEW_IDS)[number];
 
 export function isPageView(value: string): value is PageView {

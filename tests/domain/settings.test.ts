@@ -58,10 +58,11 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     expect(UserSettingsSchema.safeParse({ motionMode: "turbo" }).success).toBe(false);
   });
 
-  it("recognizes list and table page views and rejects unregistered views", () => {
-    expect(PAGE_VIEW_IDS).toEqual(["list", "table"]);
+  it("recognizes list, table, and minecraft page views and rejects unregistered views", () => {
+    expect(PAGE_VIEW_IDS).toEqual(["list", "table", "minecraft"]);
     expect(isPageView("list")).toBe(true);
     expect(isPageView("table")).toBe(true);
+    expect(isPageView("minecraft")).toBe(true);
     expect(isPageView("pixel")).toBe(false);
   });
 

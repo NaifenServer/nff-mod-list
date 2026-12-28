@@ -46,7 +46,7 @@
       id: "appearance",
       label: t(store.locale, "settings.navAppearance"),
       keywords:
-        "theme light dark follow system view list data table pixel inventory motion 主题 视图 列表 表格 像素 动画",
+        "theme light dark follow system view list data table minecraft dirt options motion 主题 视图 列表 表格 我的世界 泥土 选项 动画",
     },
     {
       id: "display",

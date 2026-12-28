@@ -78,6 +78,28 @@ describe("catalog store terminology migration", () => {
     expect(storage.getItem("nff-view")).toBeNull();
   });
 
+  it("persists minecraft view, restores it on initView, and sets explicit sort field/dir", () => {
+    const storage = createStorage({});
+    vi.stubGlobal("window", { localStorage: storage });
+
+    const store = createCatalogStore();
+    store.setView("minecraft");
+    expect(store.view).toBe("minecraft");
+    expect(storage.getItem("nff-view")).toBe("minecraft");
+
+    store.setSort("side", "desc");
+    expect(store.sortBy).toBe("side");
+    expect(store.sortDir).toBe("desc");
+
+    const reloaded = createCatalogStore();
+    reloaded.initView();
+    expect(reloaded.view).toBe("minecraft");
+
+    reloaded.resetSettings();
+    expect(reloaded.view).toBe("list");
+    expect(storage.getItem("nff-view")).toBeNull();
+  });
+
   it("uses localized server display names in the document title", () => {
     vi.stubGlobal("document", { title: "" });
 

@@ -5,10 +5,9 @@
   import type { MotionMode } from "../../../domain/userSettings.js";
   import { t, translateTheme } from "../../../i18n/messages.js";
   import { PAGE_VIEWS } from "../../views/registry.js";
-  import { Badge } from "../../shadcn/lib/badge.js";
   import * as Select from "../../shadcn/lib/select.js";
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
-  import ViewPreviewGraphic, { type ViewPreviewId } from "./ViewPreviewGraphic.svelte";
+  import ViewPreviewGraphic from "./ViewPreviewGraphic.svelte";
   import SettingsRow from "./SettingsRow.svelte";
 
   let {
@@ -31,27 +30,19 @@
 
   const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
 
-  type ViewCard =
-    | { id: PageView; label: string; desc: string; comingSoon?: false }
-    | { id: ViewPreviewId; label: string; desc: string; comingSoon: true };
+  interface ViewCard {
+    id: PageView;
+    label: string;
+    desc: string;
+  }
 
-  const viewCards = $derived.by<ViewCard[]>(() => {
-    const registered: ViewCard[] = PAGE_VIEWS.map((opt) => ({
+  const viewCards = $derived<ViewCard[]>(
+    PAGE_VIEWS.map((opt) => ({
       id: opt.id,
       label: t(locale, opt.labelKey),
       desc: t(locale, opt.descKey),
-    }));
-    const registeredIds = new Set(registered.map((item) => item.id));
-    const upcoming: ViewCard[] = [
-      {
-        id: "pixel",
-        label: t(locale, "view.pixelLabel"),
-        desc: t(locale, "view.pixelDesc"),
-        comingSoon: true,
-      },
-    ];
-    return [...registered, ...upcoming.filter((item) => !registeredIds.has(item.id))];
-  });
+    })),
+  );
 </script>
 
 <section class="space-y-2">
@@ -105,30 +96,22 @@
         {@const active = view === card.id}
         <button
           type="button"
-          disabled={card.comingSoon}
-          onclick={() => {
-            if (!card.comingSoon) onSetView(card.id);
-          }}
+          onclick={() => onSetView(card.id)}
           aria-pressed={active}
           class={[
-            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors",
-            card.comingSoon
-              ? "border-border bg-background/35 opacity-55 cursor-not-allowed"
-              : active
-                ? "border-primary bg-accent/60 shadow-xs cursor-pointer"
-                : "border-border bg-background/60 hover:bg-muted/50 cursor-pointer",
+            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer",
+            active
+              ? "border-primary bg-accent/60 shadow-xs"
+              : "border-border bg-background/60 hover:bg-muted/50",
           ].join(" ")}
         >
-          <div class={card.comingSoon ? "grayscale-[0.35]" : ""}>
+          <div>
             <ViewPreviewGraphic viewId={card.id} />
           </div>
           <div class="space-y-1">
             <div class="flex items-center justify-between gap-1.5">
               <span class="flex flex-wrap items-center gap-1.5 text-xs font-medium">
                 <span>{card.label}</span>
-                {#if card.comingSoon}
-                  <Badge variant="muted">{t(locale, "settings.comingSoon")}</Badge>
-                {/if}
               </span>
               {#if active}
                 <Check class="size-3.5 shrink-0 text-primary" aria-hidden="true" />

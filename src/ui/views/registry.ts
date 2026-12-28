@@ -18,4 +18,9 @@ export const PAGE_VIEWS: readonly ViewOption[] = [
     labelKey: "view.tableLabel",
     descKey: "view.tableDesc",
   },
+  {
+    id: "minecraft",
+    labelKey: "view.minecraftLabel",
+    descKey: "view.minecraftDesc",
+  },
 ];

@@ -248,6 +248,7 @@ export function createCatalogStore() {
     clearCategoryFilters: filterController.clearCategoryFilters,
     toggleCategoryFilter: filterController.toggleCategoryFilter,
     toggleSort: filterController.toggleSort,
+    setSort: filterController.setSort,
     resetFilters: filterController.resetFilters,
     setTheme: themeController.setTheme,
     cycleTheme: themeController.cycleTheme,

@@ -24,11 +24,13 @@
   import { hidePopoverSafe, showPopoverSafe } from "../shared/popover.js";
   import { installDelegatedTooltips } from "../shared/tooltip.js";
   import type { SettingsSectionId } from "./settings/SettingsModal.svelte";
+  import type { McOptionsSectionId } from "../views/minecraft/types.js";
 
   type SettingsModalComponent = typeof import("./settings/SettingsModal.svelte").default;
   type CommandPaletteComponent = typeof import("./commandPalette/CommandPalette.svelte").default;
   type CompanionOverlayComponent = typeof import("./companion/CompanionOverlay.svelte").default;
   type DataTableViewComponent = typeof import("./table/DataTableView.svelte").default;
+  type MinecraftViewComponent = typeof import("./minecraft/MinecraftView.svelte").default;
   type FilterViewComponent = typeof import("./filterView/FilterView.svelte").default;
 
   const store = createCatalogStore();
@@ -36,6 +38,11 @@
   let hybridListRef = $state<{ jumpToSection: (target: "mod" | "plugin") => void } | null>(null);
   let filterViewRef = $state<{ focusSearch: () => void } | null>(null);
   let dataTableRef = $state<{ focusSearch: () => void } | null>(null);
+  let minecraftViewRef = $state<{
+    focusSearch: () => void;
+    openOptions: (section?: McOptionsSectionId) => void;
+    hasOpenOverlay: () => boolean;
+  } | null>(null);
   let settingsOpen = $state(false);
   let settingsModalRef = $state<{ openSection: (section: SettingsSectionId) => void } | null>(null);
   let previewDockOpen = $state(false);
@@ -55,6 +62,7 @@
   let CommandPaletteComponent = $state<CommandPaletteComponent | null>(null);
   let CompanionOverlayComponent = $state<CompanionOverlayComponent | null>(null);
   let DataTableViewComponent = $state<DataTableViewComponent | null>(null);
+  let MinecraftViewComponent = $state<MinecraftViewComponent | null>(null);
   let FilterViewComponent = $state<FilterViewComponent | null>(null);
 
   function memoizeLoad(load: () => Promise<void>): () => Promise<void> {
@@ -110,6 +118,12 @@
     await tick();
   });
 
+  const ensureMinecraftView = memoizeLoad(async () => {
+    const module = await import("./minecraft/MinecraftView.svelte");
+    MinecraftViewComponent = module.default;
+    await tick();
+  });
+
   const ensureFilterView = memoizeLoad(async () => {
     const module = await import("./filterView/FilterView.svelte");
     FilterViewComponent = module.default;
@@ -117,6 +131,10 @@
   });
 
   function openSettings(): void {
+    if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef) {
+      minecraftViewRef.openOptions();
+      return;
+    }
     const req = ++pendingSettingsRequest;
     settingsOpen = true;
     if (SettingsModalComponent) return;
@@ -136,6 +154,10 @@
   }
 
   function openCompanionSettings(): void {
+    if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef) {
+      minecraftViewRef.openOptions("companion");
+      return;
+    }
     if (settingsModalRef) {
       settingsModalRef.openSection("companion");
       return;
@@ -204,7 +226,10 @@
 
     if (!store.settings.keyboardShortcuts) return;
 
-    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k" && !settingsOpen) {
+    if ((event.metaKey || event.ctrlKey) && eKeyLower(event) === "k" && !settingsOpen) {
+      if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef?.hasOpenOverlay()) {
+        return;
+      }
       event.preventDefault();
       if (commandPaletteOpen) {
         pendingPaletteRequest++;
@@ -224,6 +249,18 @@
       !settingsOpen &&
       !commandPaletteOpen
     ) {
+      if (store.view === "minecraft" && store.activeMode !== "filter") {
+        if (minecraftViewRef?.hasOpenOverlay()) return;
+        event.preventDefault();
+        if (minecraftViewRef) {
+          minecraftViewRef.focusSearch();
+        } else {
+          void ensureMinecraftView()
+            .then(() => minecraftViewRef?.focusSearch())
+            .catch(reportSurfaceLoadError);
+        }
+        return;
+      }
       event.preventDefault();
       if (store.activeMode === "filter") {
         if (filterViewRef) {
@@ -254,6 +291,10 @@
     }
   }
 
+  function eKeyLower(event: KeyboardEvent): string {
+    return event.key.toLowerCase();
+  }
+
   function handleListScroll(scrollTop: number, maxScroll: number): void {
     if (!headerCondensed && scrollTop > 36 && maxScroll >= 96) {
       headerCondensed = true;
@@ -269,6 +310,9 @@
     const companionEnabled = store.settings.companionEnabled;
     if (view === "table" && activeMode !== "filter") {
       void ensureDataTableView().catch(reportSurfaceLoadError);
+    }
+    if (view === "minecraft" && activeMode !== "filter") {
+      void ensureMinecraftView().catch(reportSurfaceLoadError);
     }
     if (activeMode === "filter") {
       void ensureFilterView().catch(reportSurfaceLoadError);
@@ -380,6 +424,17 @@
           />
         {:else}
           <div class="flex h-full min-h-0 min-w-0 flex-1 bg-background"></div>
+        {/if}
+      {:else if store.view === "minecraft" && store.activeMode !== "filter"}
+        {#if MinecraftViewComponent}
+          <MinecraftViewComponent
+            bind:this={minecraftViewRef}
+            {store}
+            onOpenCommandPalette={openCommandPalette}
+            onEnsureCompanionState={ensureCompanionState}
+          />
+        {:else}
+          <div class="flex h-full min-h-0 min-w-0 flex-1 bg-[#1b130d]"></div>
         {/if}
       {:else}
         <Sidebar {store} onOpenSettings={openSettings} onOpenCommandPalette={openCommandPalette} />

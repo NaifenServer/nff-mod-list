@@ -38,6 +38,8 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Data Table View**: The full-page `table` View replacing the normal server shell with a dense, sticky-header TanStack Table grid, header filter popovers, expandable detail rows, server sheet tabs, and status bar while active filters and sort still apply. _Avoid_: Spreadsheet view, data table layout
 
+**Minecraft View**: The full-page `minecraft` View inspired by vanilla Minecraft UI, pairing a two-tone dark dirt virtualized mod rail, stone Filter and Sort popovers, a tabbed cross-server detail pane, a Multiplayer Server Select dialog, an Options dialog, an Export dialog, and the unified Command Palette styled with Minecraft tokens. _Avoid_: Pixel view, pixel inventory layout
+
 **Filter View**: The cross-server query results surface (`activeMode === "filter"`) rendered in the List View shell regardless of the saved View, with grouped per-server match sections and query editing. _Avoid_: Filter layout, search page
 
 **Companion**: An optional CSS 3D animated Minecraft character overlaid on desktop viewports that walks across UI ledges, rows, and walls, performs autonomous motions, and supports custom PNG skins and animation packs. _Avoid_: Pet, mascot, sprite
