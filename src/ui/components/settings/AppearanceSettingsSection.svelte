@@ -18,6 +18,7 @@
     onSetTheme,
     onSetView,
     onMotionModeChange,
+    onPrefetchView,
   }: {
     locale: Locale;
     theme: ThemeMode;
@@ -26,6 +27,7 @@
     onSetTheme: (next: ThemeMode) => void;
     onSetView: (next: PageView) => void;
     onMotionModeChange: (mode: MotionMode) => void;
+    onPrefetchView?: (viewId: PageView) => void;
   } = $props();
 
   const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
@@ -97,6 +99,8 @@
         <button
           type="button"
           onclick={() => onSetView(card.id)}
+          onpointerenter={() => onPrefetchView?.(card.id)}
+          onfocus={() => onPrefetchView?.(card.id)}
           aria-pressed={active}
           class={[
             "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer",

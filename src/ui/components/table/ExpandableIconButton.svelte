@@ -7,12 +7,14 @@
     disabled = false,
     size = "xs",
     onclick,
+    onPrefetch,
     children,
   }: {
     label: string;
     disabled?: boolean;
     size?: "sm" | "xs";
     onclick: () => void;
+    onPrefetch?: () => void;
     children: Snippet;
   } = $props();
 
@@ -21,11 +23,13 @@
   const expanded = $derived(group ? !disabled && group.isExpanded(id) : false);
 
   function handlePointerEnter(event: PointerEvent): void {
+    if (!disabled) onPrefetch?.();
     if (!group || disabled || event.pointerType === "touch") return;
     group.markHovered(id);
   }
 
   function handleFocus(event: FocusEvent): void {
+    if (!disabled) onPrefetch?.();
     if (!group || disabled) return;
     const target = event.currentTarget as HTMLElement | null;
     if (target?.matches(":focus-visible")) {

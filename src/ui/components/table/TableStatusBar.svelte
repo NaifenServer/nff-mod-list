@@ -16,6 +16,8 @@
     locale,
     onOpenSettings,
     onOpenCommandPalette,
+    onPrefetchSettings,
+    onPrefetchCommandPalette,
   }: {
     server: ServerCatalog | null;
     filteredCount: number;
@@ -24,6 +26,8 @@
     locale: Locale;
     onOpenSettings: () => void;
     onOpenCommandPalette?: () => void;
+    onPrefetchSettings?: () => void;
+    onPrefetchCommandPalette?: () => void;
   } = $props();
 
   const hybrid = $derived(server ? isHybridServer(server) : false);
@@ -34,7 +38,12 @@
   class="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground"
 >
   <ExpandableIconGroup class="shrink-0 gap-1.5">
-    <ExpandableIconButton label={t(locale, "settings.open")} size="xs" onclick={onOpenSettings}>
+    <ExpandableIconButton
+      label={t(locale, "settings.open")}
+      size="xs"
+      onclick={onOpenSettings}
+      onPrefetch={onPrefetchSettings}
+    >
       <Settings2 class="size-3" aria-hidden="true" />
     </ExpandableIconButton>
     {#if onOpenCommandPalette}
@@ -42,6 +51,7 @@
         label={t(locale, "palette.title")}
         size="xs"
         onclick={onOpenCommandPalette}
+        onPrefetch={onPrefetchCommandPalette}
       >
         <Terminal class="size-3" aria-hidden="true" />
       </ExpandableIconButton>

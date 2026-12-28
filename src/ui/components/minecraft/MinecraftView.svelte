@@ -21,10 +21,14 @@
   let {
     store,
     onOpenCommandPalette,
+    onPrefetchCommandPalette,
+    onPrefetchFilterView,
     onEnsureCompanionState,
   }: {
     store: CatalogStore;
     onOpenCommandPalette: () => void;
+    onPrefetchCommandPalette?: () => void;
+    onPrefetchFilterView?: () => void;
     onEnsureCompanionState?: () => Promise<void>;
   } = $props();
 
@@ -161,6 +165,8 @@
         openPopover = null;
         onOpenCommandPalette();
       }}
+      {onPrefetchCommandPalette}
+      {onPrefetchFilterView}
       onOpenOptions={() => openOptions()}
     />
 

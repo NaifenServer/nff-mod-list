@@ -63,10 +63,16 @@
     store,
     onOpenSettings,
     onOpenCommandPalette,
+    onPrefetchSettings,
+    onPrefetchCommandPalette,
+    onPrefetchFilterView,
   }: {
     store: CatalogStore;
     onOpenSettings: () => void;
     onOpenCommandPalette?: () => void;
+    onPrefetchSettings?: () => void;
+    onPrefetchCommandPalette?: () => void;
+    onPrefetchFilterView?: () => void;
   } = $props();
 
   const locale = $derived(store.locale);
@@ -468,6 +474,7 @@
     filterTotalCount={store.filterViewPool.length}
     onSelect={(id) => store.selectServer(id)}
     onOpenFilterView={() => store.openFilterView()}
+    {onPrefetchFilterView}
     onClearFilterView={() => store.exitFilterView(true)}
   />
 
@@ -480,6 +487,8 @@
     {locale}
     {onOpenSettings}
     {onOpenCommandPalette}
+    {onPrefetchSettings}
+    {onPrefetchCommandPalette}
   />
 </div>
 

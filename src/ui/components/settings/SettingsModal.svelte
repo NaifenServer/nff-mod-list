@@ -8,7 +8,7 @@
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { Button } from "../../shadcn/lib/button.js";
   import * as Dialog from "../../shadcn/lib/dialog.js";
-  import CompanionSettingsSection from "../companion/CompanionSettingsSection.svelte";
+  import { memoizeAsync, prefetchQuietly } from "../../shared/lazyPrefetch.js";
   import AppearanceSettingsSection from "./AppearanceSettingsSection.svelte";
   import DisplaySettingsSection from "./DisplaySettingsSection.svelte";
   import GeneralSettingsSection from "./GeneralSettingsSection.svelte";
@@ -16,17 +16,51 @@
   import SettingsPreviewDock from "./SettingsPreviewDock.svelte";
   import ShortcutsSettingsSection from "./ShortcutsSettingsSection.svelte";
 
+  type CompanionSettingsSectionComponent =
+    typeof import("../companion/CompanionSettingsSection.svelte").default;
   type TransitionPhase = "modal" | "exiting-modal" | "entering-modal" | "dock" | "exiting-dock";
 
   let {
     open = $bindable(false),
     previewDockOpen = $bindable(false),
     store,
+    ensureCompanionState,
+    onPrefetchDataTableView,
+    onPrefetchMinecraftView,
+    onPrefetchCompanionOverlay,
+    onLoadError,
   }: {
     open: boolean;
     previewDockOpen?: boolean;
     store: CatalogStore;
+    ensureCompanionState?: () => Promise<void>;
+    onPrefetchDataTableView?: () => void;
+    onPrefetchMinecraftView?: () => void;
+    onPrefetchCompanionOverlay?: () => void;
+    onLoadError?: (err: unknown) => void;
   } = $props();
+
+  let CompanionSettingsSectionComponent = $state<CompanionSettingsSectionComponent | null>(null);
+
+  const ensureCompanionSettingsSection = memoizeAsync(async () => {
+    const [module] = await Promise.all([
+      import("../companion/CompanionSettingsSection.svelte"),
+      ensureCompanionState?.() ?? Promise.resolve(),
+    ]);
+    CompanionSettingsSectionComponent = module.default;
+  });
+
+  function warmSection(section: SettingsSectionId): void {
+    if (section === "companion") {
+      prefetchQuietly(ensureCompanionSettingsSection);
+      onPrefetchCompanionOverlay?.();
+      return;
+    }
+    if (section === "appearance") {
+      onPrefetchDataTableView?.();
+      onPrefetchMinecraftView?.();
+    }
+  }
 
   let activeSection = $state<SettingsSectionId>("general");
   let searchQuery = $state("");
@@ -103,7 +137,26 @@
     phase = "modal";
     modalReturnedFromDock = false;
     open = true;
+    if (section === "companion") {
+      onPrefetchCompanionOverlay?.();
+      void ensureCompanionSettingsSection().catch((err) => onLoadError?.(err));
+    }
   }
+
+  $effect(() => {
+    if (!open) return;
+    if (activeSection === "companion") {
+      onPrefetchCompanionOverlay?.();
+      if (!CompanionSettingsSectionComponent) {
+        void ensureCompanionSettingsSection().catch((err) => onLoadError?.(err));
+      }
+      return;
+    }
+    if (activeSection === "appearance") {
+      onPrefetchDataTableView?.();
+      onPrefetchMinecraftView?.();
+    }
+  });
 
   onDestroy(() => clearPhaseTimer());
 
@@ -261,6 +314,7 @@
         bind:activeSection
         locale={store.locale}
         {filteredNavItems}
+        onPrefetchSection={warmSection}
       />
 
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -289,11 +343,17 @@
                 onSetTheme={(next) => store.setTheme(next)}
                 onSetView={(next) => store.setView(next)}
                 onMotionModeChange={(mode) => store.updateSettings({ motionMode: mode })}
+                onPrefetchView={(viewId) => {
+                  if (viewId === "table") onPrefetchDataTableView?.();
+                  if (viewId === "minecraft") onPrefetchMinecraftView?.();
+                }}
               />
             {:else if activeSection === "display"}
               <DisplaySettingsSection {store} />
             {:else if activeSection === "companion"}
-              <CompanionSettingsSection {store} />
+              {#if CompanionSettingsSectionComponent}
+                <CompanionSettingsSectionComponent {store} />
+              {/if}
             {:else if activeSection === "shortcuts"}
               <ShortcutsSettingsSection {store} />
             {/if}

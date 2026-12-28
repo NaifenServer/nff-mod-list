@@ -39,6 +39,8 @@
     onJumpToGroup,
     onOpenServers,
     onOpenCommandPalette,
+    onPrefetchCommandPalette,
+    onPrefetchFilterView,
     onOpenOptions,
   }: {
     store: CatalogStore;
@@ -56,6 +58,8 @@
     onJumpToGroup: (group: "mod" | "plugin") => void;
     onOpenServers: () => void;
     onOpenCommandPalette: () => void;
+    onPrefetchCommandPalette?: () => void;
+    onPrefetchFilterView?: () => void;
     onOpenOptions: () => void;
   } = $props();
 
@@ -322,6 +326,8 @@
             onclick={() => {
               store.openFilterView();
             }}
+            onpointerenter={onPrefetchFilterView}
+            onfocus={onPrefetchFilterView}
           >
             {t(locale, "minecraft.openFilterView", { count: store.filterViewResults.length })}
           </button>
@@ -579,6 +585,8 @@
         onclick={() => {
           onOpenCommandPalette();
         }}
+        onpointerenter={onPrefetchCommandPalette}
+        onfocus={onPrefetchCommandPalette}
       >
         <span class="mc-rail-palette-label">
           <McPixelIcon kind="terminal" size={13} />
