@@ -760,7 +760,11 @@
           class="companion-action"
           aria-label={t(store.locale, "companion.settings")}
           onpointerdown={(e) => e.stopPropagation()}
-          onclick={() => onOpenSettings?.()}
+          onclick={(e) => {
+            // Dialog restores focus to this button on close; blur so :focus-within doesn't pin the actions open.
+            if (e.detail > 0) e.currentTarget.blur();
+            onOpenSettings?.();
+          }}
         >
           <Settings class="size-2.5" aria-hidden="true" />
         </button>
