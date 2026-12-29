@@ -94,7 +94,7 @@
     <div class="mc-export-footer">
       <button
         type="button"
-        class="mc-btn"
+        class="mc-btn mc-export-footer-btn"
         onclick={() => {
           store.exportFiltered(format);
         }}
@@ -103,7 +103,7 @@
       </button>
       <button
         type="button"
-        class="mc-btn"
+        class="mc-btn mc-export-footer-btn"
         onclick={() => void copyOutput()}
       >
         {t(locale, "minecraft.exportCopy")}

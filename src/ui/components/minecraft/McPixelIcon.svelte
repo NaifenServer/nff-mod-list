@@ -59,7 +59,7 @@
     <rect x="6" y="2" width="4" height="12" fill="currentColor" />
     <rect x="2" y="6" width="12" height="4" fill="currentColor" />
     <rect x="4" y="4" width="8" height="8" fill="currentColor" />
-    <rect x="6" y="6" width="4" height="4" fill="#3a3a3a" />
+    <rect x="6" y="6" width="4" height="4" fill="#292726" />
   {:else if kind === "terminal"}
     <rect x="3" y="4" width="2" height="2" fill="#ffff55" />
     <rect x="5" y="6" width="2" height="2" fill="#ffff55" />

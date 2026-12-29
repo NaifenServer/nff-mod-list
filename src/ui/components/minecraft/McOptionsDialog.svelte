@@ -1,13 +1,13 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { PAGE_VIEW_IDS, type PageView, type ThemeMode } from "../../../domain/appearance.js";
+  import { PAGE_VIEW_IDS, type PageView } from "../../../domain/appearance.js";
   import type {
     DescriptionLines,
     MotionMode,
     PlatformLinksVisibility,
     TranslatedDescMode,
   } from "../../../domain/userSettings.js";
-  import { t, translateTheme } from "../../../i18n/messages.js";
+  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { companionState } from "../../companion/state.svelte.js";
   import { isMacPlatform } from "../../shared/platform.js";
@@ -245,14 +245,10 @@
         <button
           type="button"
           class="mc-btn mc-opt-cycle-btn"
-          onclick={() => {
-            store.setTheme(
-              cycle(["auto", "light", "dark"] as readonly ThemeMode[], store.theme),
-            );
-          }}
+          disabled
         >
           <span>{t(locale, "settings.subTheme")}</span>
-          <span class="mc-opt-accent">{translateTheme(store.theme, locale)}</span>
+          <span class="mc-opt-accent">{t(locale, "minecraft.themeDarkOnly")}</span>
         </button>
         <button
           type="button"

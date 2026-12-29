@@ -194,6 +194,89 @@ describe("catalog store terminology migration", () => {
     expect(exportedText.indexOf("Alpha")).toBeGreaterThan(exportedText.indexOf("Beta"));
   });
 
+  it("enforces dark mode in minecraft view while preserving saved light preference", () => {
+    const storage = createStorage({
+      "nff-theme": "light",
+    });
+    const classes = new Set<string>();
+    const meta = { content: "light dark" };
+    vi.stubGlobal("window", {
+      localStorage: storage,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal("document", {
+      documentElement: {
+        classList: {
+          toggle: (name: string, force?: boolean) => {
+            const next = force ?? !classes.has(name);
+            if (next) classes.add(name);
+            else classes.delete(name);
+            return next;
+          },
+        },
+        setAttribute: () => {},
+        removeAttribute: () => {},
+      },
+      querySelector: (selector: string) => (selector === 'meta[name="color-scheme"]' ? meta : null),
+    });
+
+    const store = createCatalogStore();
+    const cleanup = store.initTheme();
+    store.initView();
+    expect(store.theme).toBe("light");
+    expect(classes.has("dark")).toBe(false);
+    expect(meta.content).toBe("light");
+
+    // Switching to minecraft forces dark mode without mutating stored preference
+    store.setView("minecraft");
+    expect(classes.has("dark")).toBe(true);
+    expect(meta.content).toBe("dark");
+    expect(store.theme).toBe("light");
+    expect(storage.getItem("nff-theme")).toBe("light");
+
+    // setTheme("light"), setTheme("auto"), and cycleTheme() are blocked in minecraft view
+    store.setTheme("light");
+    store.setTheme("auto");
+    store.cycleTheme();
+    expect(store.theme).toBe("light");
+    expect(storage.getItem("nff-theme")).toBe("light");
+    expect(classes.has("dark")).toBe(true);
+    expect(meta.content).toBe("dark");
+
+    // Returning to list restores saved light mode
+    store.setView("list");
+    expect(classes.has("dark")).toBe(false);
+    expect(meta.content).toBe("light");
+
+    // Startup with saved minecraft view + light theme enforces dark mode regardless of order
+    storage.setItem("nff-view", "minecraft");
+    const reloaded = createCatalogStore();
+    const cleanupReloaded = reloaded.initTheme();
+    reloaded.initView();
+    expect(reloaded.view).toBe("minecraft");
+    expect(reloaded.theme).toBe("light");
+    expect(classes.has("dark")).toBe(true);
+    expect(meta.content).toBe("dark");
+
+    // resetSettings from minecraft switches view to list before resetting theme to auto
+    reloaded.resetSettings();
+    expect(reloaded.view).toBe("list");
+    expect(reloaded.theme).toBe("auto");
+    expect(storage.getItem("nff-theme")).toBeNull();
+    expect(storage.getItem("nff-view")).toBeNull();
+    expect(classes.has("dark")).toBe(false);
+    expect(meta.content).toBe("light dark");
+
+    cleanup();
+    cleanupReloaded();
+  });
+
   it("handles throwing localStorage gracefully during initLocale and setLocale", () => {
     const throwingStorage = {
       getItem: () => {

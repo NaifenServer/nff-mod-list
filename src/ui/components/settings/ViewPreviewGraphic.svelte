@@ -108,7 +108,7 @@
         </div>
         <div class="flex gap-0.5">
           <span class="h-2.5 flex-1 border border-[#a0a0a0] bg-black"></span>
-          <span class="size-2.5 border border-black bg-[#6b6b6b]"></span>
+          <span class="size-2.5 border border-black bg-[#4e4c4a]"></span>
         </div>
         <div class="flex flex-1 flex-col gap-0.5 border-y border-black bg-[#140e09] p-0.5">
           <div class="flex items-center gap-1 border border-white bg-black px-0.5 py-0.5">
@@ -124,7 +124,7 @@
             <span class="h-1 flex-1 bg-white/45"></span>
           </div>
         </div>
-        <div class="h-2 border border-black bg-[#6b6b6b] shadow-[inset_1px_1px_0_#a9a9a9]"></div>
+        <div class="h-2 border border-black bg-[#4e4c4a] shadow-[inset_1px_1px_0_#706d6a]"></div>
       </div>
 
       <div class="flex flex-1 flex-col gap-1.5 p-2">
@@ -136,9 +136,9 @@
           </div>
         </div>
         <div class="grid grid-cols-3 gap-1">
-          <span class="h-2 border border-black bg-[#6b6b6b]"></span>
-          <span class="h-2 border border-black bg-[#6b6b6b]"></span>
-          <span class="h-2 border border-black bg-[#6b6b6b]"></span>
+          <span class="h-2 border border-black bg-[#4e4c4a]"></span>
+          <span class="h-2 border border-black bg-[#4e4c4a]"></span>
+          <span class="h-2 border border-black bg-[#4e4c4a]"></span>
         </div>
         <div class="flex-1 border-t-2 border-black bg-[#140e09] p-1 space-y-1">
           <div class="h-1 w-full bg-white/55"></div>

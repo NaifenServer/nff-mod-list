@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Check, Monitor, Moon, Sun } from "@lucide/svelte";
   import type { Locale } from "../../../domain/locale.js";
-  import type { PageView, ThemeMode } from "../../../domain/appearance.js";
+  import { isDarkOnlyView, type PageView, type ThemeMode } from "../../../domain/appearance.js";
   import type { MotionMode } from "../../../domain/userSettings.js";
   import { t, translateTheme } from "../../../i18n/messages.js";
   import { PAGE_VIEWS } from "../../views/registry.js";
@@ -31,6 +31,7 @@
   } = $props();
 
   const themeOptions: readonly ThemeMode[] = ["auto", "light", "dark"];
+  const isDarkOnly = $derived(isDarkOnlyView(view));
 
   interface ViewCard {
     id: PageView;
@@ -52,18 +53,29 @@
     {t(locale, "settings.subTheme")}
   </h3>
   <div class="rounded-xl border bg-card/50 p-4">
+    {#if isDarkOnly}
+      <p class="mb-3 text-[0.6875rem] text-muted-foreground">
+        {t(locale, "settings.themeDarkOnlyNote")}
+      </p>
+    {/if}
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       {#each themeOptions as mode (mode)}
-        {@const active = theme === mode}
+        {@const active = isDarkOnly ? mode === "dark" : theme === mode}
+        {@const disabled = isDarkOnly && mode !== "dark"}
         <button
           type="button"
-          onclick={() => onSetTheme(mode)}
+          {disabled}
+          onclick={() => {
+            if (!disabled) onSetTheme(mode);
+          }}
           aria-pressed={active}
           class={[
-            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer",
+            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45",
             active
               ? "border-primary bg-accent/60 shadow-xs"
-              : "border-border bg-background/60 hover:bg-muted/50",
+              : disabled
+                ? "border-border bg-background/60"
+                : "border-border bg-background/60 hover:bg-muted/50",
           ].join(" ")}
         >
           <ThemePreviewGraphic {mode} splitStyle="vertical" />

@@ -1308,6 +1308,7 @@
 
 /* Minecraft View bottom-left chat-box styling for the unified Command Palette. */
 .mcPaletteContent {
+  color-scheme: only dark;
   --popover: #0e0c0b;
   --popover-foreground: #f5f5f5;
   --foreground: #f5f5f5;
@@ -1479,8 +1480,8 @@
 }
 
 .mcPaletteContent #command-palette-listbox {
-  --mc-palette-thumb: #c0c0c0;
-  --mc-palette-track: #000000;
+  --mc-palette-thumb: #686561;
+  --mc-palette-track: #141210;
   max-height: min(340px, 52dvh);
   scrollbar-width: thin;
   scrollbar-color: var(--mc-palette-thumb) var(--mc-palette-track);

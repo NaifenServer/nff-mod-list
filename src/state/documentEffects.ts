@@ -1,4 +1,4 @@
-import type { ThemeMode } from "../domain/appearance.js";
+import { type PageView, resolveEffectiveTheme, type ThemeMode } from "../domain/appearance.js";
 import type { ServerCatalog } from "../domain/catalogSchema.js";
 import type { Locale } from "../domain/locale.js";
 import { getServerDisplayName } from "../domain/localize/names.js";
@@ -17,14 +17,15 @@ export function applyLocaleDocument(locale: Locale, server: ServerCatalog | null
   syncDocumentTitle(locale, server);
 }
 
-export function applyResolvedTheme(mode: ThemeMode): void {
+export function applyResolvedTheme(mode: ThemeMode, view: PageView = "list"): void {
   if (typeof document === "undefined" || typeof window === "undefined") return;
+  const effective = resolveEffectiveTheme(mode, view);
   const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-  const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+  const isDark = effective === "dark" || (effective === "auto" && prefersDark);
   document.documentElement.classList.toggle("dark", isDark);
   const meta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
   if (meta) {
-    meta.content = mode === "auto" ? "light dark" : mode;
+    meta.content = effective === "auto" ? "light dark" : effective;
   }
 }
 

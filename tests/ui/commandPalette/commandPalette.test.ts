@@ -964,4 +964,21 @@ describe("applyTabCompletion", () => {
     expect(applyTabCompletion(facet)).toBe(facet.fillValue);
     expect(applyTabCompletion({ ...facet, disabled: true })).toBeNull();
   });
+
+  it("omits cycle-theme action when allowThemeToggle is false", () => {
+    const withToggle = buildPaletteModel(makeContext("", "en"));
+    expect(withToggle.items.some((i) => i.id === "action:cycle-theme")).toBe(true);
+
+    const withoutToggleRoot = buildPaletteModel({
+      ...makeContext("", "en"),
+      allowThemeToggle: false,
+    });
+    expect(withoutToggleRoot.items.some((i) => i.id === "action:cycle-theme")).toBe(false);
+
+    const withoutToggleActions = buildPaletteModel({
+      ...makeContext("Actions:", "en"),
+      allowThemeToggle: false,
+    });
+    expect(withoutToggleActions.items.some((i) => i.id === "action:cycle-theme")).toBe(false);
+  });
 });

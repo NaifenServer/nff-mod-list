@@ -1,3 +1,4 @@
+import type { PageView } from "../domain/appearance.js";
 import {
   type ModItem,
   type PublishedCatalog,
@@ -26,8 +27,10 @@ export function createCatalogStore() {
   let loadError = $state<string | null>(null);
 
   const filterController = createFilterController();
-  const themeController = createThemeController();
   const viewController = createViewController();
+  const themeController = createThemeController({
+    getView: () => viewController.view,
+  });
   const settingsController = createSettingsController();
   const localeController = createLocaleController();
   const toastController = createToastController();
@@ -83,9 +86,19 @@ export function createCatalogStore() {
     localeController.setLocale(next, derivations.activeServer);
   }
 
+  function initView(): void {
+    viewController.initView();
+    themeController.syncDocumentTheme(viewController.view);
+  }
+
+  function setView(next: PageView): void {
+    viewController.setView(next);
+    themeController.syncDocumentTheme(next);
+  }
+
   function resetSettings(): void {
-    themeController.setTheme("auto");
     viewController.setView("list");
+    themeController.setTheme("auto");
     settingsController.resetSettings();
     clearPreferencesStorage();
   }
@@ -234,7 +247,7 @@ export function createCatalogStore() {
       return derivations.filteredPluginItems;
     },
     initTheme: themeController.initTheme,
-    initView: viewController.initView,
+    initView,
     initLocale,
     initSettings: settingsController.initSettings,
     updateSettings: settingsController.updateSettings,
@@ -252,7 +265,7 @@ export function createCatalogStore() {
     resetFilters: filterController.resetFilters,
     setTheme: themeController.setTheme,
     cycleTheme: themeController.cycleTheme,
-    setView: viewController.setView,
+    setView,
     copyServerPort,
     exportFiltered,
     showToast: toastController.showToast,

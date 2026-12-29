@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { isPageView, PAGE_VIEW_IDS } from "../../src/domain/appearance.js";
+import {
+  isDarkOnlyView,
+  isPageView,
+  PAGE_VIEW_IDS,
+  resolveEffectiveTheme,
+} from "../../src/domain/appearance.js";
 import {
   DEFAULT_USER_SETTINGS,
   parseStoredUserSettings,
@@ -64,6 +69,19 @@ describe("UserSettingsSchema and parseStoredUserSettings", () => {
     expect(isPageView("table")).toBe(true);
     expect(isPageView("minecraft")).toBe(true);
     expect(isPageView("pixel")).toBe(false);
+  });
+
+  it("treats minecraft view as dark-mode-only and preserves mode on other views", () => {
+    expect(isDarkOnlyView("list")).toBe(false);
+    expect(isDarkOnlyView("table")).toBe(false);
+    expect(isDarkOnlyView("minecraft")).toBe(true);
+
+    expect(resolveEffectiveTheme("light", "list")).toBe("light");
+    expect(resolveEffectiveTheme("auto", "table")).toBe("auto");
+    expect(resolveEffectiveTheme("dark", "list")).toBe("dark");
+    expect(resolveEffectiveTheme("light", "minecraft")).toBe("dark");
+    expect(resolveEffectiveTheme("auto", "minecraft")).toBe("dark");
+    expect(resolveEffectiveTheme("dark", "minecraft")).toBe("dark");
   });
 
   it("defaults companion settings and falls back on invalid enums", () => {

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
+  import { isDarkOnlyView } from "../../../domain/appearance.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { createPaletteController } from "../../commandPalette/controller.svelte.js";
@@ -73,6 +74,7 @@
       sortBy: store.sortBy,
       sortDir: store.sortDir,
       theme: store.theme,
+      allowThemeToggle: !isDarkOnlyView(store.view),
       filteredCount:
         store.activeMode === "filter" ? store.filterViewResults.length : store.filteredMods.length,
     }),

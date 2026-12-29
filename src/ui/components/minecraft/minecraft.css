@@ -1,11 +1,28 @@
 /* Scoped Minecraft View styles — two-tone dirt surfaces, stone bevels, native dialogs & scrollbars. */
 
 .mc-view-root,
-.mc-dialog {
+.mc-dialog,
+.mc-stone-popover {
   --mc-font: var(--font-sans);
   --mc-mono: var(--font-mono);
-  color: #ffffff;
+  --mc-text: #f5f5f5;
+  --mc-text-muted: #c8c4c0;
+  --mc-text-subtle: #9e9a96;
+  --mc-accent-gold: #ffffa0;
+  --mc-accent-ver: #67e8f9;
+  --mc-stone-top: #4e4c4a;
+  --mc-stone-bottom: #3d3b39;
+  --mc-stone-hi: #706d6a;
+  --mc-stone-lo: #262524;
+  --mc-panel-bg: #2b2928;
+  --mc-panel-header: #201e1d;
+  --mc-panel-well: #1c1a19;
+  color: var(--mc-text);
   font-family: var(--mc-font);
+}
+
+.mc-view-root {
+  color-scheme: only dark;
 }
 
 /* Keep prose, mod names, versions, and filenames selectable; restrict user-select to buttons/controls. */
@@ -58,15 +75,15 @@
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
 }
 
-/* Stone buttons — darkened for WCAG AA >= 4.5:1 text contrast without relying on text-shadow */
+/* Stone buttons — dark deepslate stone palette for WCAG AA >= 4.5:1 text contrast */
 .mc-btn {
-  background: linear-gradient(180deg, #6d6d6d 0%, #595959 100%);
+  background: linear-gradient(180deg, var(--mc-stone-top) 0%, var(--mc-stone-bottom) 100%);
   border: 2px solid #000000;
   box-shadow:
-    inset 2px 2px 0 #9a9a9a,
-    inset -2px -2px 0 #3e3e3e;
-  color: #ffffff;
-  text-shadow: 2px 2px 0 #2c2c2c;
+    inset 2px 2px 0 var(--mc-stone-hi),
+    inset -2px -2px 0 var(--mc-stone-lo);
+  color: var(--mc-text);
+  text-shadow: 2px 2px 0 #1f1e1d;
   font-family: var(--mc-font);
   font-weight: 700;
   font-size: 0.8125rem;
@@ -82,40 +99,50 @@
 }
 
 .mc-btn:disabled {
-  opacity: 0.45;
+  opacity: 1;
+  background: linear-gradient(180deg, #2a2827 0%, #22201f 100%);
+  box-shadow:
+    inset 2px 2px 0 #3b3937,
+    inset -2px -2px 0 #161514;
+  color: #9c9a97;
+  text-shadow: none;
   cursor: not-allowed;
 }
 
+.mc-btn:disabled :is(.mc-opt-on, .mc-opt-off, .mc-opt-accent) {
+  color: #a8a5a0;
+}
+
 .mc-btn:hover:not(:disabled) {
-  background: linear-gradient(180deg, #5c6ba6 0%, #4a588f 100%);
+  background: linear-gradient(180deg, #3f4d80 0%, #323d66 100%);
   box-shadow:
-    inset 2px 2px 0 #8997cf,
-    inset -2px -2px 0 #303a61;
-  color: #ffffa0;
+    inset 2px 2px 0 #6d7db8,
+    inset -2px -2px 0 #202742;
+  color: var(--mc-accent-gold);
 }
 
 .mc-btn.mc-btn-active {
-  background: linear-gradient(180deg, #3f6b2c 0%, #335922 100%);
+  background: linear-gradient(180deg, #315722 0%, #254319 100%);
   box-shadow:
-    inset 2px 2px 0 #689e4e,
-    inset -2px -2px 0 #203815;
-  color: #ffffa0;
+    inset 2px 2px 0 #578742,
+    inset -2px -2px 0 #172b0f;
+  color: var(--mc-accent-gold);
 }
 
 .mc-btn.mc-btn-dark {
-  background: linear-gradient(180deg, #4b4b4b 0%, #3a3a3a 100%);
+  background: linear-gradient(180deg, #363432 0%, #292726 100%);
   box-shadow:
-    inset 2px 2px 0 #666666,
-    inset -2px -2px 0 #242424;
-  color: #f0f0f0;
+    inset 2px 2px 0 #524f4c,
+    inset -2px -2px 0 #191817;
+  color: #e8e8e8;
 }
 
 .mc-btn.mc-btn-dark:hover:not(:disabled) {
-  background: linear-gradient(180deg, #5c6ba6 0%, #4a588f 100%);
+  background: linear-gradient(180deg, #3f4d80 0%, #323d66 100%);
   box-shadow:
-    inset 2px 2px 0 #8997cf,
-    inset -2px -2px 0 #303a61;
-  color: #ffffa0;
+    inset 2px 2px 0 #6d7db8,
+    inset -2px -2px 0 #202742;
+  color: var(--mc-accent-gold);
 }
 
 /* Brand-tinted platform direct links matching List View & Data Table View colors */
@@ -144,7 +171,7 @@
 }
 
 .mc-btn.mc-btn-platform-curseforge:hover:not(:disabled) {
-  background: linear-gradient(180deg, #c2410c 0%, #9a3412 100%);
+  background: linear-gradient(180deg, #b03a10 0%, #9a3412 100%);
   box-shadow:
     inset 2px 2px 0 #fdba74,
     inset -2px -2px 0 #431407;
@@ -222,9 +249,9 @@
 }
 
 .mc-input {
-  background: #000000;
-  border: 2px solid #a0a0a0;
-  color: #ffffff;
+  background: #0c0a09;
+  border: 2px solid #7a7a7a;
+  color: var(--mc-text);
   font-family: var(--mc-font);
   font-size: 0.8125rem;
   padding: 0.3125rem 0.5625rem;
@@ -234,11 +261,11 @@
 }
 
 .mc-input:focus {
-  border-color: #ffffff;
+  border-color: #e6e6e6;
 }
 
 .mc-input::placeholder {
-  color: #a8a8a8;
+  color: #9e9e9e;
 }
 
 /* Overflow-only Creative Inventory Ridged Stone scrollbar rail (McScrollBox) */
@@ -285,10 +312,10 @@
 .mc-scrollbox-track {
   width: 16px;
   flex-shrink: 0;
-  background: #8b8b8b;
+  background: #1b1917;
   box-shadow:
-    inset 2px 2px 0 #373737,
-    inset -2px -2px 0 #ffffff;
+    inset 2px 2px 0 #0a0908,
+    inset -2px -2px 0 #3a3633;
   padding: 2px;
   position: relative;
   user-select: none;
@@ -301,31 +328,31 @@
 
 .mc-scrollbox-thumb {
   width: 100%;
-  background-color: #c6c6c6;
-  background-image: repeating-linear-gradient(180deg, #8b8b8b 0 2px, transparent 2px 4px);
+  background-color: #54524f;
+  background-image: repeating-linear-gradient(180deg, #33312f 0 2px, transparent 2px 4px);
   background-size: 6px 22px;
   background-position: center;
   background-repeat: no-repeat;
   box-shadow:
-    inset 2px 2px 0 #ffffff,
-    inset -2px -2px 0 #555555;
+    inset 2px 2px 0 #787571,
+    inset -2px -2px 0 #2e2c2a;
   cursor: grab;
   will-change: transform;
 }
 
 .mc-scrollbox-thumb:hover {
-  background-color: #d8d8d8;
+  background-color: #686561;
   box-shadow:
-    inset 2px 2px 0 #ffffff,
-    inset -2px -2px 0 #4a4a4a;
+    inset 2px 2px 0 #8c8984,
+    inset -2px -2px 0 #383633;
 }
 
 .mc-scrollbox-thumb.is-dragging {
   cursor: grabbing;
-  background-color: #b4b4b4;
+  background-color: #464442;
   box-shadow:
-    inset 2px 2px 0 #e0e0e0,
-    inset -2px -2px 0 #404040;
+    inset 2px 2px 0 #666360,
+    inset -2px -2px 0 #242220;
 }
 
 /* Mod Menu 1px-notched pixel side badges (text-only, dimmed semantics) */
@@ -842,8 +869,9 @@
   color: #d4d4d4;
 }
 
-/* Creative Inventory refined stone popover (Popout B) */
+/* Dark Deepslate / Polished Blackstone filter & sort popover */
 .mc-stone-popover {
+  color-scheme: only dark;
   position: fixed;
   inset: auto;
   margin: 0;
@@ -851,17 +879,17 @@
   padding: 3px;
   max-height: min(65vh, 420px);
   overflow: visible;
-  background: #c6c6c6;
+  background: var(--mc-panel-bg);
   border: 0;
   box-shadow:
     0 -2px 0 0 #000000,
     0 2px 0 0 #000000,
     -2px 0 0 0 #000000,
     2px 0 0 0 #000000,
-    inset 3px 3px 0 0 #ffffff,
-    inset -3px -3px 0 0 #555555,
-    0 12px 28px rgba(0, 0, 0, 0.68);
-  color: #1a1a1a;
+    inset 3px 3px 0 0 #4a4745,
+    inset -3px -3px 0 0 #171514,
+    0 12px 28px rgba(0, 0, 0, 0.78);
+  color: #f0f0f0;
 }
 
 .mc-stone-popover:is(:popover-open, .\:popover-open) {
@@ -886,12 +914,12 @@
   align-items: center;
   font-size: 0.75rem;
   font-weight: 800;
-  background: #b4b4b4;
+  background: var(--mc-panel-header);
   border: 0;
   box-shadow:
-    inset 2px 2px 0 #7a7a7a,
-    inset -2px -2px 0 #e6e6e6;
-  color: #1a1a1a;
+    inset 2px 2px 0 #121010,
+    inset -2px -2px 0 #3d3a38;
+  color: var(--mc-text);
   padding: 0.375rem 0.5rem;
 }
 
@@ -908,7 +936,7 @@
   font-size: 0.6875rem;
   font-weight: 700;
   line-height: 1.2;
-  color: #262626;
+  color: var(--mc-text-muted);
   margin-bottom: 0.3125rem;
 }
 
@@ -918,7 +946,7 @@
   justify-content: center;
   background: transparent;
   border: 1px solid transparent;
-  color: #262626;
+  color: var(--mc-text-muted);
   width: 1.25rem;
   height: 1.25rem;
   padding: 0;
@@ -926,9 +954,9 @@
 }
 
 .mc-pop-help-btn:hover {
-  background: #b0b0b0;
-  border-color: #555555;
-  color: #000000;
+  background: #3d3a38;
+  border-color: #6b6763;
+  color: var(--mc-accent-gold);
 }
 
 .mc-pop-help-icon {
@@ -938,12 +966,12 @@
 
 .mc-pop-search {
   width: 100%;
-  background: #ffffff;
-  color: #141414;
+  background: #12100f;
+  color: var(--mc-text);
   border: 0;
   box-shadow:
-    inset 2px 2px 0 #373737,
-    inset -2px -2px 0 #e8e8e8;
+    inset 2px 2px 0 #070606,
+    inset -2px -2px 0 #3f3c3a;
   padding: 0.3125rem 0.5rem;
   font-family: var(--mc-font);
   font-size: 0.75rem;
@@ -951,12 +979,12 @@
 }
 
 .mc-pop-search::placeholder {
-  color: #595959;
+  color: #9a9692;
 }
 
 .mc-pop-empty {
   font-size: 0.6875rem;
-  color: #2b2b2b;
+  color: #b8b4b0;
   padding: 0.375rem 0;
   text-align: center;
 }
@@ -965,11 +993,11 @@
 .mc-pop-dir-row {
   display: flex;
   gap: 0.3125rem;
-  background: #8b8b8b;
+  background: var(--mc-panel-well);
   padding: 0.375rem;
   box-shadow:
-    inset 2px 2px 0 #373737,
-    inset -2px -2px 0 #ffffff;
+    inset 2px 2px 0 #0c0b0a,
+    inset -2px -2px 0 #3d3a38;
 }
 
 .mc-pop-chip-grid {
@@ -981,12 +1009,12 @@
 }
 
 .mc-pop-chip {
-  background: #b4b4b4;
-  border: 1px solid #2b2b2b;
+  background: #3c3937;
+  border: 1px solid #0e0d0c;
   box-shadow:
-    inset 2px 2px 0 #e8e8e8,
-    inset -2px -2px 0 #6e6e6e;
-  color: #141414;
+    inset 2px 2px 0 #595552,
+    inset -2px -2px 0 #242220;
+  color: #f0f0f0;
   font-family: var(--mc-font);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -995,33 +1023,33 @@
 }
 
 .mc-pop-chip:hover {
-  background: #4a588f;
+  background: #3f4d80;
   box-shadow:
-    inset 2px 2px 0 #7f8ec7,
-    inset -2px -2px 0 #2d3659;
-  color: #ffffa0;
+    inset 2px 2px 0 #6d7db8,
+    inset -2px -2px 0 #202742;
+  color: var(--mc-accent-gold);
 }
 
 .mc-pop-chip.mc-pop-active {
-  background: #335922;
+  background: #2f5420;
   border-color: #12210c;
   box-shadow:
-    inset 2px 2px 0 #689e4e,
-    inset -2px -2px 0 #203815;
-  color: #ffffa0;
+    inset 2px 2px 0 #5a8c44,
+    inset -2px -2px 0 #1c3313;
+  color: var(--mc-accent-gold);
 }
 
 .mc-pop-chip.mc-pop-dimmed {
   opacity: 1;
-  background: #a2a2a2;
+  background: #252322;
   border-style: dashed;
-  border-color: #555555;
+  border-color: #55524f;
   box-shadow: none;
-  color: #2f2f2f;
+  color: var(--mc-text-subtle);
 }
 
 .mc-stone-popover :is(.mc-pop-chip, .mc-pop-help-btn, .mc-pop-search):focus-visible {
-  outline: 2px solid #141414;
+  outline: 2px solid var(--mc-accent-gold);
   outline-offset: 1px;
 }
 
@@ -1093,13 +1121,13 @@
 }
 
 .mc-tab-btn {
-  background: #474747;
+  background: #383634;
   border: 2px solid #000000;
   border-bottom: none;
   box-shadow:
-    inset 2px 2px 0 #6b6b6b,
-    inset -2px 0 0 #2b2b2b;
-  color: #d4d4d4;
+    inset 2px 2px 0 #575451,
+    inset -2px 0 0 #21201e;
+  color: #d4d0cc;
   font-family: var(--mc-font);
   font-size: 0.75rem;
   font-weight: 700;
@@ -1108,15 +1136,15 @@
 }
 
 .mc-tab-btn:hover {
-  color: #ffffa0;
+  color: var(--mc-accent-gold);
 }
 
 .mc-tab-btn.mc-tab-active {
   background: #140e09;
-  color: #ffffa0;
+  color: var(--mc-accent-gold);
   box-shadow:
-    inset 2px 2px 0 #707070,
-    inset -2px 0 0 #333333;
+    inset 2px 2px 0 #635f5c,
+    inset -2px 0 0 #2a2826;
   position: relative;
   top: 2px;
   padding-bottom: 0.5625rem;
@@ -1292,6 +1320,7 @@
 
 /* Fullscreen Multiplayer Server Select & Options dialogs */
 .mc-dialog-fullscreen {
+  color-scheme: only dark;
   inset: 0;
   width: 100vw;
   height: 100dvh;
@@ -1559,7 +1588,7 @@
 }
 
 .mc-opt-off {
-  color: #fca5a5;
+  color: #ffb4b4;
 }
 
 .mc-opt-accent {
@@ -1596,12 +1625,12 @@
   font-family: var(--mc-mono);
   font-size: 0.8125rem;
   padding: 0.375rem 0.75rem;
-  background: linear-gradient(180deg, #5c5c5c 0%, #484848 100%);
+  background: linear-gradient(180deg, #474543 0%, #363432 100%);
   border: 2px solid #000000;
   box-shadow:
-    inset 2px 2px 0 #828282,
-    inset -2px -2px 0 #2e2e2e;
-  color: #ffffa0;
+    inset 2px 2px 0 #666360,
+    inset -2px -2px 0 #21201e;
+  color: var(--mc-accent-gold);
 }
 
 .mc-opt-footer-btn {
@@ -1610,7 +1639,7 @@
   font-size: 0.9375rem;
 }
 
-/* Export modal dialog — Book & Quill Parchment (Export A) */
+/* Export modal dialog — Dark Enchanted Tome / Ledger */
 .mc-dialog-export {
   inset: 0;
   margin: auto;
@@ -1621,7 +1650,7 @@
 }
 
 .mc-dialog-export::backdrop {
-  background: rgba(0, 0, 0, 0.75);
+  background: rgba(0, 0, 0, 0.78);
 }
 
 .mc-dialog-export[open] {
@@ -1639,11 +1668,12 @@
 }
 
 .mc-export-surface {
+  color-scheme: only dark;
   position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  background: #6b3b1e;
+  background: #3d2213;
   padding: 0.75rem 0.875rem;
   border: 0;
   box-shadow:
@@ -1651,9 +1681,9 @@
     0 2px 0 0 #000000,
     -2px 0 0 0 #000000,
     2px 0 0 0 #000000,
-    inset 3px 3px 0 0 #8f4e2b,
-    inset -3px -3px 0 0 #3d1e0d,
-    0 14px 32px rgba(0, 0, 0, 0.75);
+    inset 3px 3px 0 0 #5c351e,
+    inset -3px -3px 0 0 #221108,
+    0 14px 32px rgba(0, 0, 0, 0.82);
 }
 
 .mc-export-surface::before {
@@ -1661,28 +1691,28 @@
   position: absolute;
   inset: 0.5625rem 0.625rem;
   pointer-events: none;
-  background-color: #faf0d7;
+  background-color: #1b1815;
   background-image:
     repeating-linear-gradient(
       to bottom,
       transparent 0 8px,
-      #a81b18 8px 18px,
-      #78110f 18px 20px,
+      #8c2420 8px 18px,
+      #591512 18px 20px,
       transparent 20px 26px
     ),
     repeating-linear-gradient(
       to left,
-      #d6be93 0 2px,
-      #f2e2bd 2px 4px,
-      #e3cfa6 4px 6px,
+      #2b251f 0 2px,
+      #221d18 2px 4px,
+      #332c25 4px 6px,
       transparent 6px 100%
     ),
     linear-gradient(
       180deg,
-      rgba(168, 128, 72, 0.14) 0%,
+      rgba(0, 0, 0, 0.24) 0%,
       transparent 10%,
       transparent 90%,
-      rgba(168, 128, 72, 0.16) 100%
+      rgba(0, 0, 0, 0.28) 100%
     );
   background-size:
     4px calc(100% - 16px),
@@ -1693,11 +1723,11 @@
     right center,
     center;
   background-repeat: no-repeat;
-  border: 2px solid #4a2612;
+  border: 2px solid #0d0a08;
   box-shadow:
-    inset 0 0 18px rgba(138, 96, 44, 0.2),
-    inset 2px 2px 0 #fff9ea,
-    inset -2px -2px 0 #d5bd91;
+    inset 0 0 18px rgba(0, 0, 0, 0.35),
+    inset 2px 2px 0 #2e2924,
+    inset -2px -2px 0 #100e0c;
 }
 
 .mc-export-head,
@@ -1710,8 +1740,8 @@
 
 .mc-export-pre-box {
   max-height: 280px;
-  background: rgba(235, 217, 178, 0.36);
-  border: 1px solid #d4bc90;
+  background: #12100e;
+  border: 1px solid #3a332c;
   margin-bottom: 0.25rem;
 }
 
@@ -1726,7 +1756,7 @@
   gap: 0.5rem;
   padding-top: 0.25rem;
   padding-bottom: 0.375rem;
-  border-bottom: 2px solid #d4bc90;
+  border-bottom: 2px solid #3a332c;
 }
 
 .mc-export-title {
@@ -1734,31 +1764,26 @@
   font-size: 0.9375rem;
   font-weight: 800;
   line-height: 1.3;
-  color: #24170b;
-  text-shadow: none;
+  color: #f5ecd7;
+  text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
 }
 
 .mc-export-close {
-  background: #e6d2a6;
-  border: 2px solid #5c3a1e;
+  background: #332c25;
+  border: 2px solid #0d0a08;
   box-shadow:
-    inset 1px 1px 0 #fff6de,
-    inset -1px -1px 0 #baa070;
-  color: #24170b;
+    inset 1px 1px 0 #52473c,
+    inset -1px -1px 0 #1c1814;
+  color: #f5ecd7;
   text-shadow: none;
 }
 
 .mc-export-close:hover:not(:disabled) {
-  background: #d9be86;
-  color: #140c05;
+  background: #3f4d80;
+  color: var(--mc-accent-gold);
   box-shadow:
-    inset 1px 1px 0 #fff4d4,
-    inset -1px -1px 0 #9e8252;
-}
-
-.mc-export-close:focus-visible {
-  outline: 2px solid #24170b;
-  outline-offset: 2px;
+    inset 1px 1px 0 #6d7db8,
+    inset -1px -1px 0 #202742;
 }
 
 .mc-export-footer {
@@ -1768,7 +1793,7 @@
   flex-wrap: wrap;
 }
 
-.mc-export-footer .mc-btn {
+.mc-export-footer-btn {
   min-width: 8.5rem;
 }
 
@@ -1780,7 +1805,7 @@
   font-family: var(--mc-mono);
   font-size: 0.75rem;
   line-height: 1.4;
-  color: #24170b;
+  color: #e8e0d0;
   white-space: pre-wrap;
   word-break: break-all;
 }
@@ -1892,6 +1917,11 @@
 
 .mc-side-btn:focus-visible {
   outline-offset: 3px;
+}
+
+.mc-overview-desc button:focus-visible {
+  outline: 2px solid var(--mc-accent-gold);
+  outline-offset: 2px;
 }
 
 /* Global Minecraft-view-scoped overlays: Tooltip A, Toggletip A, Toast A, Companion Chrome A */
@@ -2170,19 +2200,19 @@
   height: 18px;
   border-radius: 0;
   border: 1.5px solid #000000;
-  background: linear-gradient(180deg, #6d6d6d 0%, #595959 100%);
-  color: #ffffff;
+  background: linear-gradient(180deg, #4e4c4a 0%, #3d3b39 100%);
+  color: #f5f5f5;
   box-shadow:
-    inset 1.5px 1.5px 0 #9a9a9a,
-    inset -1.5px -1.5px 0 #3e3e3e;
+    inset 1.5px 1.5px 0 #706d6a,
+    inset -1.5px -1.5px 0 #262524;
 }
 
 :root[data-active-view="minecraft"] .companion-action:hover {
-  background: linear-gradient(180deg, #5c6ba6 0%, #4a588f 100%);
+  background: linear-gradient(180deg, #3f4d80 0%, #323d66 100%);
   color: #ffffa0;
   box-shadow:
-    inset 1.5px 1.5px 0 #8997cf,
-    inset -1.5px -1.5px 0 #303a61;
+    inset 1.5px 1.5px 0 #6d7db8,
+    inset -1.5px -1.5px 0 #202742;
 }
 
 @media (prefers-reduced-motion: reduce) {
