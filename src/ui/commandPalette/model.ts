@@ -164,19 +164,23 @@ function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): Pa
       },
       keywords: ["settings", "view", "language", "设置", "视图", settingsLabel],
     },
-    {
-      item: {
-        id: "action:cycle-theme",
-        groupId: "actions",
-        kind: "action",
-        primaryText: cycleThemeLabel,
-        secondaryText: themeLabel,
-        iconKey: "theme",
-        fillRule: "none",
-        execute: { type: "action", action: "cycle-theme" },
-      },
-      keywords: ["theme", "dark", "light", "auto", "主题", "深色", "浅色", themeLabel],
-    },
+    ...(ctx.allowThemeToggle !== false
+      ? [
+          {
+            item: {
+              id: "action:cycle-theme",
+              groupId: "actions",
+              kind: "action" as const,
+              primaryText: cycleThemeLabel,
+              secondaryText: themeLabel,
+              iconKey: "theme" as const,
+              fillRule: "none" as const,
+              execute: { type: "action" as const, action: "cycle-theme" as const },
+            },
+            keywords: ["theme", "dark", "light", "auto", "主题", "深色", "浅色", themeLabel],
+          },
+        ]
+      : []),
   ];
 
   return all

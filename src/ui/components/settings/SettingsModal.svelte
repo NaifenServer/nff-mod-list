@@ -26,6 +26,7 @@
     store,
     ensureCompanionState,
     onPrefetchDataTableView,
+    onPrefetchMinecraftView,
     onPrefetchCompanionOverlay,
     onLoadError,
   }: {
@@ -34,6 +35,7 @@
     store: CatalogStore;
     ensureCompanionState?: () => Promise<void>;
     onPrefetchDataTableView?: () => void;
+    onPrefetchMinecraftView?: () => void;
     onPrefetchCompanionOverlay?: () => void;
     onLoadError?: (err: unknown) => void;
   } = $props();
@@ -56,6 +58,7 @@
     }
     if (section === "appearance") {
       onPrefetchDataTableView?.();
+      onPrefetchMinecraftView?.();
     }
   }
 
@@ -77,7 +80,7 @@
       id: "appearance",
       label: t(store.locale, "settings.navAppearance"),
       keywords:
-        "theme light dark follow system view list data table pixel inventory motion 主题 视图 列表 表格 像素 动画",
+        "theme light dark follow system view list data table minecraft dirt options motion 主题 视图 列表 表格 我的世界 泥土 选项 动画",
     },
     {
       id: "display",
@@ -151,6 +154,7 @@
     }
     if (activeSection === "appearance") {
       onPrefetchDataTableView?.();
+      onPrefetchMinecraftView?.();
     }
   });
 
@@ -341,6 +345,7 @@
                 onMotionModeChange={(mode) => store.updateSettings({ motionMode: mode })}
                 onPrefetchView={(viewId) => {
                   if (viewId === "table") onPrefetchDataTableView?.();
+                  if (viewId === "minecraft") onPrefetchMinecraftView?.();
                 }}
               />
             {:else if activeSection === "display"}

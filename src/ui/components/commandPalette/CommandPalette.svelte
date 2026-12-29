@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
+  import { isDarkOnlyView } from "../../../domain/appearance.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { createPaletteController } from "../../commandPalette/controller.svelte.js";
@@ -50,6 +51,7 @@
   } = $props();
 
   const isMac = isMacPlatform();
+  const isMinecraft = $derived(store.view === "minecraft" && store.activeMode !== "filter");
   const draft = createPaletteDraft();
   const controller = createPaletteController();
 
@@ -72,6 +74,7 @@
       sortBy: store.sortBy,
       sortDir: store.sortDir,
       theme: store.theme,
+      allowThemeToggle: !isDarkOnlyView(store.view),
       filteredCount:
         store.activeMode === "filter" ? store.filterViewResults.length : store.filteredMods.length,
     }),
@@ -353,59 +356,84 @@
   }
 </script>
 
+{#snippet inputBar(minecraft: boolean)}
+  <PaletteInputBar
+    locale={store.locale}
+    {model}
+    {minecraft}
+    bind:searchValue={draft.searchValue}
+    caretIndex={draft.caretIndex}
+    {selectedDomId}
+    bind:inputEl={inputEl}
+    bind:mirrorEl={mirrorEl}
+    onKeydown={handleInputKeydown}
+    onInput={handleTextInput}
+    onCaretSync={syncCaretState}
+    onMirrorScroll={syncMirrorScroll}
+  />
+{/snippet}
+
+{#snippet diagnosticsStrip()}
+  {#if model.analysis.primaryError}
+    <PaletteDiagnostics
+      diagnostic={model.analysis.primaryError}
+      extraErrorCount={model.analysis.extraErrorCount}
+      locale={store.locale}
+      pulse={controller.diagPulse}
+      onJump={jumpToPrimaryError}
+    />
+  {/if}
+{/snippet}
+
+{#snippet resultsList()}
+  <PaletteResults
+    {model}
+    locale={store.locale}
+    theme={store.theme}
+    {activeVariants}
+    {showVariantRing}
+    {variantItems}
+    enabledItemCount={enabledItems.length}
+    selectedItemId={selectedItem?.id}
+    compactMeanings={controller.compactMeanings}
+    bind:listEl={listEl}
+    bind:variantGridEl={variantGridEl}
+    onPointerMove={controller.handleRowPointerMove}
+    onExecute={executeItem}
+  />
+{/snippet}
+
 <Dialog.Root bind:open>
   <Dialog.Content
     showCloseButton={false}
-    overlayClass="dialogOverlay"
-    class="dialogContent fixed left-1/2 top-[12vh] z-50 w-[min(680px,92vw)] -translate-x-1/2 translate-y-0 overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"
+    overlayClass={isMinecraft ? "dialogOverlay bg-black/75 backdrop-blur-[2px]" : "dialogOverlay"}
+    class={isMinecraft
+    ? "dialogContent mcPaletteContent fixed left-5 bottom-4 top-auto z-50 w-[min(660px,calc(100vw-2.5rem))] translate-x-0 translate-y-0 overflow-visible overscroll-contain rounded-none border-0 bg-transparent text-white shadow-none focus:outline-none"
+    : "dialogContent fixed left-1/2 top-[12vh] z-50 w-[min(680px,92vw)] -translate-x-1/2 translate-y-0 overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"}
   >
     <Dialog.Title class="sr-only">{t(store.locale, "palette.title")}</Dialog.Title>
     <Dialog.Description class="sr-only">
       {t(store.locale, "palette.description")}
     </Dialog.Description>
 
-    <div class="flex flex-col">
-      <PaletteInputBar
-        locale={store.locale}
-        {model}
-        bind:searchValue={draft.searchValue}
-        caretIndex={draft.caretIndex}
-        {selectedDomId}
-        bind:inputEl={inputEl}
-        bind:mirrorEl={mirrorEl}
-        onKeydown={handleInputKeydown}
-        onInput={handleTextInput}
-        onCaretSync={syncCaretState}
-        onMirrorScroll={syncMirrorScroll}
-      />
-
-      {#if model.analysis.primaryError}
-        <PaletteDiagnostics
-          diagnostic={model.analysis.primaryError}
-          extraErrorCount={model.analysis.extraErrorCount}
-          locale={store.locale}
-          pulse={controller.diagPulse}
-          onJump={jumpToPrimaryError}
-        />
-      {/if}
-
-      <PaletteResults
-        {model}
-        locale={store.locale}
-        theme={store.theme}
-        {activeVariants}
-        {showVariantRing}
-        {variantItems}
-        enabledItemCount={enabledItems.length}
-        selectedItemId={selectedItem?.id}
-        compactMeanings={controller.compactMeanings}
-        bind:listEl={listEl}
-        bind:variantGridEl={variantGridEl}
-        onPointerMove={controller.handleRowPointerMove}
-        onExecute={executeItem}
-      />
-
-      <PaletteKeyHints locale={store.locale} hints={controller.stableHints} />
-    </div>
+    {#if isMinecraft}
+      <div class="mcChatStack">
+        <div class="mcChatPanel">
+          {@render resultsList()}
+          {@render diagnosticsStrip()}
+        </div>
+        <div class="mcChatInputBar">
+          {@render inputBar(true)}
+        </div>
+        <PaletteKeyHints locale={store.locale} hints={controller.stableHints} />
+      </div>
+    {:else}
+      <div class="flex flex-col">
+        {@render inputBar(false)}
+        {@render diagnosticsStrip()}
+        {@render resultsList()}
+        <PaletteKeyHints locale={store.locale} hints={controller.stableHints} />
+      </div>
+    {/if}
   </Dialog.Content>
 </Dialog.Root>

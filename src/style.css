@@ -281,6 +281,23 @@
   transition-behavior: allow-discrete;
 }
 
+.mc-toast-chevron,
+.mc-toast-title {
+  display: none;
+}
+
+.mc-toast-icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mc-toast-body {
+  display: inline-flex;
+  align-items: center;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [popover="manual"].app-toast {
     transform: translateY(4px);
@@ -1287,4 +1304,201 @@
 :root[data-motion="reduce"] .companion-action,
 :root[data-motion="reduce"] .companion-ground-shadow {
   transition: none;
+}
+
+/* Minecraft View bottom-left chat-box styling for the unified Command Palette. */
+.mcPaletteContent {
+  color-scheme: only dark;
+  --popover: #0e0c0b;
+  --popover-foreground: #f5f5f5;
+  --foreground: #f5f5f5;
+  --background: #1a1614;
+  --muted: #241f1c;
+  --muted-foreground: #b8b8b8;
+  --accent: #2d2621;
+  --accent-foreground: #ffff55;
+  --border: #4a433d;
+  --primary: #7bb05f;
+  --destructive: #ff7777;
+  font-family: var(--font-sans);
+  translate: none;
+}
+
+.mcChatStack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.mcChatPanel {
+  background: rgba(0, 0, 0, 0.88);
+  border: 2px solid #000000;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.mcChatInputBar {
+  background: rgba(0, 0, 0, 0.92);
+  border: 2px solid #ffffff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+  font-family: var(--font-mono-stack);
+}
+
+.mcChatSlash {
+  font-family: var(--font-mono-stack);
+  font-size: 0.9375rem;
+  font-weight: 800;
+  color: #ffff55;
+  flex-shrink: 0;
+  line-height: 1;
+}
+
+.mcPaletteContent .commandPaletteDiag {
+  border-bottom: none;
+  border-top: 1px solid color-mix(in oklab, var(--destructive) 40%, #000000);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mcPaletteContent.dialogContent[data-state="open"]:not(.settingsModalSettled) {
+    animation: dialogOverlayFade 110ms ease-out;
+  }
+
+  .mcPaletteContent.dialogContent[data-state="closed"] {
+    animation: dialogOverlayFadeOut 80ms ease-in forwards;
+  }
+}
+
+.mcPaletteContent .commandPaletteHint {
+  animation: none;
+}
+
+.mcPaletteContent .commandPaletteRow {
+  border-radius: 0;
+  color: #e0e0e0;
+}
+
+.mcPaletteContent .commandPaletteRow[data-selected] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffff55;
+  box-shadow: inset 3px 0 0 #ffff55;
+}
+
+.mcPaletteContent .commandPaletteRow[data-selected] .text-foreground {
+  color: #ffff55;
+}
+
+.mcPaletteContent .commandPaletteRow[data-selected] .text-muted-foreground {
+  color: #d9d9a3;
+}
+
+.mcPaletteContent .variantRow {
+  border-radius: 0;
+}
+
+.mcPaletteContent .variantRow[data-active] {
+  border-color: color-mix(in oklab, oklch(0.75 0.14 255) 55%, var(--border));
+  background: color-mix(in oklab, oklch(0.75 0.14 255) 14%, var(--popover));
+}
+
+.mcPaletteContent .variantCheck {
+  color: oklch(0.75 0.14 255);
+}
+
+.mcPaletteContent .queryToken0 {
+  --query-token-color: oklch(0.75 0.14 255);
+}
+
+.mcPaletteContent .queryToken1 {
+  --query-token-color: oklch(0.78 0.14 150);
+}
+
+.mcPaletteContent .queryToken2 {
+  --query-token-color: oklch(0.82 0.14 75);
+}
+
+.mcPaletteContent .queryToken3 {
+  --query-token-color: oklch(0.78 0.16 305);
+}
+
+.mcPaletteContent .vtNot {
+  color: #fda4af;
+  background: color-mix(in oklab, #f43f5e 18%, transparent);
+}
+
+.mcPaletteContent .vtAnd {
+  color: #fcd34d;
+  background: color-mix(in oklab, #f59e0b 20%, transparent);
+}
+
+.mcPaletteContent .vtOr {
+  color: #7dd3fc;
+  background: color-mix(in oklab, #0ea5e9 20%, transparent);
+}
+
+.mcPaletteContent .vtParen {
+  color: #c4b5fd;
+  background: color-mix(in oklab, #8b5cf6 22%, transparent);
+}
+
+.mcPaletteContent .mpExclude {
+  color: #fda4af;
+}
+
+.mcPaletteContent .mpInclude {
+  color: #6ee7b7;
+}
+
+.mcPaletteContent .mpAnd {
+  color: #fcd34d;
+}
+
+.mcPaletteContent .mpOr {
+  color: #7dd3fc;
+}
+
+.mcPaletteContent .mpParen {
+  color: #c4b5fd;
+}
+
+.mcPaletteContent kbd {
+  border-radius: 0;
+  background: #2f2f2f;
+  border-color: #8a8a8a;
+  color: #ffffa0;
+}
+
+.mcPaletteContent .commandPaletteFooter {
+  background: rgba(0, 0, 0, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f0f0f0;
+  padding: 0.375rem 0.625rem;
+}
+
+.mcPaletteContent .commandPaletteFooter > span {
+  opacity: 0.9;
+  color: #d4d4d4;
+}
+
+.mcPaletteContent #command-palette-listbox {
+  --mc-palette-thumb: #686561;
+  --mc-palette-track: #141210;
+  max-height: min(340px, 52dvh);
+  scrollbar-width: thin;
+  scrollbar-color: var(--mc-palette-thumb) var(--mc-palette-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  .mcPaletteContent #command-palette-listbox {
+    scrollbar-width: auto;
+  }
+  .mcPaletteContent #command-palette-listbox::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  .mcPaletteContent #command-palette-listbox::-webkit-scrollbar-track {
+    background: var(--mc-palette-track);
+  }
+  .mcPaletteContent #command-palette-listbox::-webkit-scrollbar-thumb {
+    background: var(--mc-palette-thumb);
+  }
 }

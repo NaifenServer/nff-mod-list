@@ -22,7 +22,7 @@ Neutral zinc OKLCH surfaces (`@src/style.css`) carry the layout, reserving satur
 - **Semantic accents**: Emerald signals `serverOnly`, amber signals `clientOptional`, and muted neutral signals `unknown`; active filter pills switch to solid fills (`bg-muted-foreground` + `text-background` for active `unknown`). Hybrid Server sections use sky for Mods and violet for Plugins.
 - **External platforms**: Modrinth uses emerald, CurseForge uses orange, and MCMOD uses sky. Direct links use solid tinted borders; search-fallback links use dashed borders at `80%` opacity (`100%` on hover) with a zero-layout bottom-right magnifier badge so both states share identical sizing.
 - **Query tokens & brand icons**: Command Palette query tokens use soft `color-mix(in oklab, ...)` fills (`30%` resting, `55%` active) and a paint-only destructive tint plus `1px` wavy underline for syntax errors. Loader and platform SVGs share a `24×24` box (`12`/`14`/`16px`), staying monochrome `currentColor` on standard surfaces.
-- **Theme modes**: Support `light`, `dark`, and `auto` (always labeled `Follow system` / `跟随系统` with no parenthetical mode suffix). Resolve `.dark` and `<meta name="color-scheme" content="light dark">` before first paint to prevent FOUC.
+- **Theme modes**: Support `light`, `dark`, and `auto` on `list` and `table` views; `minecraft` view is dark-mode-only, locking `.dark` and `<meta name="color-scheme" content="dark">` (plus `color-scheme: only dark` on its surfaces), disabling light/auto controls while active, preserving the saved theme preference for `list`/`table`. Resolve `.dark` and `<meta name="color-scheme">` before first paint to prevent FOUC.
 
 ```yaml
 colors:
@@ -150,7 +150,7 @@ typography:
 
 Desktop viewports use a viewport-locked split frame (`100dvh`, `overflow-hidden`) with a persistent `17rem` left sidebar and a scrollable virtualized main list. Mobile viewports collapse the sidebar into a safe-area-padded top bar with an expandable drawer (`max-h-[55vh]`, `Escape` dismiss).
 
-- **Full-page views**: Alternative page views (`list` default, `table` data grid, `pixel` disabled) register in `@src/ui/views/registry.ts` and switch from Settings.
+- **Full-page views**: Alternative page views (`list` default, `table` data grid, `minecraft` vanilla Minecraft split-pane browser) register in `@src/ui/views/registry.ts` and switch from Settings.
 - **Touch targets**: Under `@media (pointer: coarse)`, enforce `44px` (`2.75rem`) minimum touch targets on primary controls and `36px` (`2.25rem`) on compact controls, hide `<kbd>` shortcut badges, and hide the desktop-only companion overlay.
 
 ```yaml

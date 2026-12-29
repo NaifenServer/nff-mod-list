@@ -69,6 +69,15 @@ const UI_PLACEHOLDERS: Record<string, readonly string[]> = {
   "toast.exportedMods_one": ["count", "filename"],
   "toast.exportedMods_other": ["count", "filename"],
   "sideDetail.pluginLoaderServerOnly": ["loader"],
+  "minecraft.switchServerCount": ["count"],
+  "minecraft.chipSide": ["value"],
+  "minecraft.chipCategory": ["value"],
+  "minecraft.chipSort": ["field", "dir"],
+  "minecraft.removeFilter": ["label"],
+  "minecraft.openFilterView": ["count"],
+  "minecraft.tabServers": ["installed", "total"],
+  "minecraft.switchedServer": ["server"],
+  "minecraft.exportTitle": ["format", "count"],
 };
 
 const UI_LITERAL_VALUES: Record<LocalePrefix, Record<string, string>> = {

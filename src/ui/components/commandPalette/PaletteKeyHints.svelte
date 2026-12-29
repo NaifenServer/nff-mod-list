@@ -12,7 +12,7 @@
 </script>
 
 <!-- Dynamic Keyboard Controls Footer -->
-<div class="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/35 px-3.5 py-2 text-[0.6875rem] text-muted-foreground">
+<div class="commandPaletteFooter flex flex-wrap items-center justify-between gap-2 border-t bg-muted/35 px-3.5 py-2 text-[0.6875rem] text-muted-foreground">
   <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
     {#each hints as hint (hint.id)}
       <span class="commandPaletteHint inline-flex items-center gap-1">

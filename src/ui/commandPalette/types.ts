@@ -130,6 +130,7 @@ export interface PaletteContextInput {
   sortBy: SortField;
   sortDir: SortDir;
   theme: ThemeMode;
+  allowThemeToggle?: boolean;
   filteredCount: number;
 }
 

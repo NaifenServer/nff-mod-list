@@ -1,5 +1,5 @@
 <script lang="ts">
-  export type ViewPreviewId = "list" | "table" | "pixel";
+  export type ViewPreviewId = "list" | "table" | "minecraft";
 
   let {
     viewId,
@@ -8,24 +8,6 @@
     viewId: ViewPreviewId;
     size?: "compact" | "wide";
   } = $props();
-
-  const pixelSlots = [
-    "bg-emerald-500/80",
-    "bg-sky-500/80",
-    "bg-amber-500/80",
-    "bg-violet-500/80",
-    "bg-rose-500/80",
-    "bg-cyan-500/80",
-    "bg-lime-500/80",
-    null,
-    "bg-orange-500/80",
-    "bg-indigo-500/80",
-    "bg-teal-500/80",
-    null,
-    null,
-    null,
-    null,
-  ] as const;
 </script>
 
 <div
@@ -118,24 +100,54 @@
       </div>
     </div>
   {:else}
-    <div class="flex h-full w-full flex-col justify-between bg-[#c6c6c6] p-1.5 dark:bg-[#333336]">
-      <div class="flex items-center gap-1 px-0.5">
-        <span
-          class="h-2.5 w-6 rounded-t-[2px] border-t-2 border-l-2 border-white/80 bg-[#d8d8d8] dark:border-zinc-500 dark:bg-zinc-600"
-        ></span>
-        <span class="h-2 w-5 rounded-t-[2px] bg-[#9e9e9e] dark:bg-zinc-800"></span>
-        <span class="h-2 w-5 rounded-t-[2px] bg-[#9e9e9e] dark:bg-zinc-800"></span>
-        <span class="h-2 w-5 rounded-t-[2px] bg-[#9e9e9e] dark:bg-zinc-800"></span>
+    <div class="flex h-full w-full bg-[#1b130d] text-white">
+      <div class="flex w-[36%] shrink-0 flex-col gap-1 border-r-2 border-black bg-[#241911] p-1.5">
+        <div class="flex items-center gap-1">
+          <span class="size-2 shrink-0 bg-[#52a435] border border-black"></span>
+          <span class="h-1.5 flex-1 bg-white/80"></span>
+        </div>
+        <div class="flex gap-0.5">
+          <span class="h-2.5 flex-1 border border-[#a0a0a0] bg-black"></span>
+          <span class="size-2.5 border border-black bg-[#4e4c4a]"></span>
+        </div>
+        <div class="flex flex-1 flex-col gap-0.5 border-y border-black bg-[#140e09] p-0.5">
+          <div class="flex items-center gap-1 border border-white bg-black px-0.5 py-0.5">
+            <span class="size-2 shrink-0 bg-[#2d6a4f]"></span>
+            <span class="h-1 flex-1 bg-white/90"></span>
+          </div>
+          <div class="flex items-center gap-1 px-0.5 py-0.5">
+            <span class="size-2 shrink-0 bg-[#8b1e3f]"></span>
+            <span class="h-1 flex-1 bg-white/45"></span>
+          </div>
+          <div class="flex items-center gap-1 px-0.5 py-0.5">
+            <span class="size-2 shrink-0 bg-[#3d5a80]"></span>
+            <span class="h-1 flex-1 bg-white/45"></span>
+          </div>
+        </div>
+        <div class="h-2 border border-black bg-[#4e4c4a] shadow-[inset_1px_1px_0_#706d6a]"></div>
       </div>
 
-      <div class="grid flex-1 grid-cols-5 gap-1 rounded-[2px] border-t-2 border-l-2 border-[#555555] border-r-2 border-b-2 border-r-white/70 border-b-white/70 bg-[#8b8b8b]/35 p-1 dark:border-t-zinc-950 dark:border-l-zinc-950 dark:border-r-zinc-600 dark:border-b-zinc-600 dark:bg-zinc-900/50">
-        {#each pixelSlots as colorClass, idx (idx)}
-          <div class="flex items-center justify-center border-t border-l border-[#373737] border-r border-b border-r-white/65 border-b-white/65 bg-[#8b8b8b] dark:border-t-zinc-950 dark:border-l-zinc-950 dark:border-r-zinc-600 dark:border-b-zinc-600 dark:bg-zinc-800">
-            {#if colorClass}
-              <span class={`size-2.5 rounded-[1px] ${colorClass}`}></span>
-            {/if}
+      <div class="flex flex-1 flex-col gap-1.5 p-2">
+        <div class="flex items-center gap-1.5">
+          <span class="size-4 shrink-0 border border-black bg-[#2d6a4f]"></span>
+          <div class="flex-1 space-y-1">
+            <div class="h-1.5 w-3/4 bg-white/85"></div>
+            <div class="h-1 w-1/2 bg-[#55ffff]/80"></div>
           </div>
-        {/each}
+        </div>
+        <div class="grid grid-cols-3 gap-1">
+          <span class="h-2 border border-black bg-[#4e4c4a]"></span>
+          <span class="h-2 border border-black bg-[#4e4c4a]"></span>
+          <span class="h-2 border border-black bg-[#4e4c4a]"></span>
+        </div>
+        <div class="flex-1 border-t-2 border-black bg-[#140e09] p-1 space-y-1">
+          <div class="h-1 w-full bg-white/55"></div>
+          <div class="h-1 w-4/5 bg-white/40"></div>
+          <div class="flex gap-1 pt-0.5">
+            <span class="h-1.5 w-4 border border-[#7bb05f] bg-[#3d5c2e]"></span>
+            <span class="h-1.5 w-5 border border-[#5c5c5c] bg-black/50"></span>
+          </div>
+        </div>
       </div>
     </div>
   {/if}
