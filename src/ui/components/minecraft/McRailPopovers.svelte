@@ -159,8 +159,8 @@
       </div>
 
       <div>
-        <div class="mc-pop-side-row">
-          <span class="mc-pop-section-label">{t(locale, "sidebar.side")}</span>
+        <div class="mc-pop-section-label">
+          <span>{t(locale, "sidebar.side")}</span>
           <button
             type="button"
             popovertarget={sideHelpId}
@@ -172,28 +172,28 @@
           >
             <CircleHelp class="mc-pop-help-icon" aria-hidden="true" />
           </button>
-          <div id={sideHelpId} popover="hint" role="tooltip" class="toggletip">
-            <dl class="space-y-1.5 text-left">
-              <div>
-                <dt class="font-semibold text-foreground">
-                  {translateSideTag("server", locale)}
-                </dt>
-                <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpServer")}</dd>
-              </div>
-              <div>
-                <dt class="font-semibold text-foreground">
-                  {translateSideTag("client", locale)}
-                </dt>
-                <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpClient")}</dd>
-              </div>
-              <div>
-                <dt class="font-semibold text-foreground">
-                  {translateSideTag("unknown", locale)}
-                </dt>
-                <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpUnknown")}</dd>
-              </div>
-            </dl>
-          </div>
+        </div>
+        <div id={sideHelpId} popover="hint" role="tooltip" class="toggletip">
+          <dl class="space-y-1.5 text-left">
+            <div>
+              <dt class="font-semibold text-foreground">
+                {translateSideTag("server", locale)}
+              </dt>
+              <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpServer")}</dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-foreground">
+                {translateSideTag("client", locale)}
+              </dt>
+              <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpClient")}</dd>
+            </div>
+            <div>
+              <dt class="font-semibold text-foreground">
+                {translateSideTag("unknown", locale)}
+              </dt>
+              <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpUnknown")}</dd>
+            </div>
+          </dl>
         </div>
         <div class="mc-pop-chip-grid">
           <button

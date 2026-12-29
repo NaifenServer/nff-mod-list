@@ -813,21 +813,15 @@
 }
 
 .mc-pop-section-label {
-  font-size: 0.6875rem;
-  font-weight: 700;
-  color: #303030;
-  margin-bottom: 0.3125rem;
-}
-
-.mc-pop-side-row {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  min-height: 1.25rem;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #303030;
   margin-bottom: 0.3125rem;
-}
-
-.mc-pop-side-row .mc-pop-section-label {
-  margin-bottom: 0;
 }
 
 .mc-pop-help-btn {
@@ -1565,6 +1559,9 @@
   .mc-pop-help-btn {
     min-height: 2.25rem;
     min-width: 2.25rem;
+  }
+  .mc-pop-section-label {
+    min-height: 2.25rem;
   }
   .mc-kbd-hint {
     display: none;
