@@ -254,11 +254,13 @@
         role="tabpanel"
         id={`mc-tabpanel-${activeTab}`}
         aria-labelledby={`mc-tab-${activeTab}`}
+        data-companion-scroll=""
+        data-companion-surface="ledge"
         class="mc-tab-body mc-dirt-recessed mc-scroll"
       >
         {#if activeTab === "overview"}
           {#if settings.descriptionLines !== "hidden"}
-            <div class="mc-overview-desc">
+            <div data-companion-surface="ledge" class="mc-overview-desc">
               <ModDescription
                 {mod}
                 {locale}
@@ -269,12 +271,13 @@
             </div>
           {/if}
           {#if settings.showCategories && mod.categories.length > 0}
-            <div class="mc-overview-cats">
+            <div data-companion-surface="ledge" class="mc-overview-cats">
               {#each mod.categories as rawCat (rawCat)}
                 {@const catId = normalizeCategoryKey(rawCat)}
                 {@const active = store.categoryFilters.includes(catId)}
                 <button
                   type="button"
+                  data-companion-target="badge"
                   aria-pressed={active}
                   class={["mc-cat-chip", active ? "mc-chip-active" : ""].join(" ")}
                   onclick={() => {
@@ -287,19 +290,21 @@
             </div>
           {/if}
           {#if settings.showFilenames}
-            <code class="mc-overview-filename font-mono-multiline">{mod.filename}</code>
+            <code data-companion-surface="ledge" class="mc-overview-filename font-mono-multiline">{
+              mod.filename
+            }</code>
           {/if}
         {:else if activeTab === "files"}
           <dl class="mc-spec-list">
-            <div class="mc-spec-row">
+            <div data-companion-surface="row" class="mc-spec-row">
               <dt class="mc-spec-key">{t(locale, "minecraft.fieldFilename")}</dt>
               <dd class="mc-spec-val font-mono-multiline mc-spec-file">{mod.filename}</dd>
             </div>
-            <div class="mc-spec-row">
+            <div data-companion-surface="row" class="mc-spec-row">
               <dt class="mc-spec-key">{t(locale, "minecraft.fieldVersion")}</dt>
               <dd class="mc-spec-val mc-spec-ver">{mod.version}</dd>
             </div>
-            <div class="mc-spec-row">
+            <div data-companion-surface="row" class="mc-spec-row">
               <dt class="mc-spec-key">{t(locale, "minecraft.fieldSide")}</dt>
               <dd class="mc-spec-val">
                 {#if isPlugin}
@@ -314,11 +319,11 @@
                 {/if}
               </dd>
             </div>
-            <div class="mc-spec-row">
+            <div data-companion-surface="row" class="mc-spec-row">
               <dt class="mc-spec-key">{t(locale, "minecraft.fieldLoader")}</dt>
               <dd class="mc-spec-val">{mod.loader ?? activeServer.loader}</dd>
             </div>
-            <div class="mc-spec-row">
+            <div data-companion-surface="row" class="mc-spec-row">
               <dt class="mc-spec-key">{t(locale, "minecraft.fieldSynced")}</dt>
               <dd class="mc-spec-val">
                 <time datetime={activeServer.lastSyncedAt}>
@@ -330,6 +335,7 @@
           <div class="mc-spec-actions">
             <button
               type="button"
+              data-companion-surface="ledge"
               class="mc-btn mc-btn-sm"
               onclick={() => void copyText(mod.filename, "minecraft.filenameCopied")}
             >
@@ -337,6 +343,7 @@
             </button>
             <button
               type="button"
+              data-companion-surface="ledge"
               class="mc-btn mc-btn-sm"
               onclick={() =>
               void copyText(formatSingleModMarkdown(mod, locale), "minecraft.markdownCopied")}
@@ -347,7 +354,7 @@
         {:else}
           <ul class="mc-srv-presence-list">
             {#each presence as entry (entry.server.id)}
-              <li class="mc-srv-presence-row">
+              <li data-companion-surface="row" class="mc-srv-presence-row">
                 <div class="mc-srv-presence-main">
                   <McPixelIcon kind={resolveServerBlockIcon(entry.server)} size={24} />
                   <div class="mc-srv-presence-text">
@@ -375,7 +382,7 @@
                 </div>
                 {#if entry.installed}
                   {#if entry.isCurrent}
-                    <span class="mc-badge mc-badge-installed">
+                    <span data-companion-target="badge" class="mc-badge mc-badge-installed">
                       {t(locale, "minecraft.installed")}
                     </span>
                   {:else}

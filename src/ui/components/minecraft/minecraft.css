@@ -1028,9 +1028,13 @@
   display: flex;
   gap: 0.375rem;
   flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .mc-overview-filename {
+  width: fit-content;
+  max-width: 100%;
   font-family: var(--mc-mono);
   font-size: 0.75rem;
   color: #b8b8b8;
