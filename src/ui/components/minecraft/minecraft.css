@@ -325,50 +325,53 @@
 }
 
 .mc-side-server {
-  background: #123629;
-  border-color: #34d399;
-  color: #6ee7b7;
+  background: rgba(16, 62, 46, 0.45);
+  border-color: rgba(52, 211, 153, 0.34);
+  color: #82c4a9;
 }
 
 .mc-side-server.mc-side-btn:hover {
-  border-color: #a7f3d0;
+  border-color: rgba(110, 231, 183, 0.65);
+  color: #a7dfc7;
 }
 
 .mc-side-server.mc-side-active {
-  background: #34d399;
-  border-color: #a7f3d0;
-  color: #052e16;
+  background: #5bb894;
+  border-color: #a7dfc7;
+  color: #052116;
 }
 
 .mc-side-client {
-  background: #3d2808;
-  border-color: #f59e0b;
-  color: #fcd34d;
+  background: rgba(66, 44, 12, 0.45);
+  border-color: rgba(245, 158, 11, 0.34);
+  color: #d6b26f;
 }
 
 .mc-side-client.mc-side-btn:hover {
-  border-color: #fef08a;
+  border-color: rgba(252, 211, 77, 0.65);
+  color: #e8cb8e;
 }
 
 .mc-side-client.mc-side-active {
-  background: #f59e0b;
-  border-color: #fef08a;
-  color: #1f1300;
+  background: #c99132;
+  border-color: #e8cb8e;
+  color: #1a1002;
 }
 
 .mc-side-unknown {
-  background: #2f2f2f;
-  border-color: #787878;
-  color: #d4d4d4;
+  background: rgba(48, 48, 48, 0.45);
+  border-color: rgba(140, 140, 140, 0.32);
+  color: #a8a8a8;
 }
 
 .mc-side-unknown.mc-side-btn:hover {
-  border-color: #ffffff;
+  border-color: rgba(212, 212, 212, 0.6);
+  color: #d4d4d4;
 }
 
 .mc-side-unknown.mc-side-active {
-  background: #d4d4d4;
-  border-color: #ffffff;
+  background: #a8a8a8;
+  border-color: #d4d4d4;
   color: #141414;
 }
 
