@@ -161,11 +161,11 @@
   },
   "view": {
     "listLabel": "List View",
-    "listDesc": "Sidebar filters with scannable mod rows",
-    "tableLabel": "Data Table View",
-    "tableDesc": "Dense spreadsheet with sortable columns and header filters",
+    "listDesc": "Sidebar filters with scannable mod rows.",
+    "tableLabel": "Table View",
+    "tableDesc": "Dense spreadsheet with sortable columns and header filters.",
     "minecraftLabel": "Minecraft View",
-    "minecraftDesc": "Vanilla Minecraft split-pane mod browser with Options and chat console"
+    "minecraftDesc": "Vanilla Minecraft styled split-pane mod browser."
   },
   "minecraft": {
     "switchServer": "Switch Server",
