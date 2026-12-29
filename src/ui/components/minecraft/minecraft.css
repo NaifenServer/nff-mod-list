@@ -254,26 +254,32 @@
   min-width: 0;
   min-height: 0;
   max-height: inherit;
-  overflow: hidden;
   display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  overflow: clip;
 }
 
 .mc-scrollbox-viewport {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 auto;
+  width: calc(100% + 32px);
   min-height: 0;
   max-height: inherit;
   overflow-y: auto;
   overflow-x: hidden;
-  scrollbar-width: none !important;
+  scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
 .mc-scrollbox-viewport::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-  background: transparent !important;
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+}
+
+.mc-scrollbox-content {
+  min-width: 0;
 }
 
 .mc-scrollbox-track {
@@ -1709,7 +1715,7 @@
   margin-bottom: 0.25rem;
 }
 
-.mc-export-pre-viewport {
+.mc-export-pre-box > .mc-scrollbox-clip {
   max-height: 278px;
 }
 

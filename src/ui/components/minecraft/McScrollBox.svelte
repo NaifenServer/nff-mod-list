@@ -1,9 +1,11 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import {
+    computeScrollContentInsetEnd,
     computeScrollThumbMetrics,
     computeScrollTopFromDrag,
     computeScrollTopFromTrackClick,
+    SCROLLBAR_CLIP_BUFFER_PX,
     type ScrollThumbMetrics,
   } from "../../views/minecraft/scrollbar.js";
 
@@ -32,8 +34,9 @@
   } = $props();
 
   let trackEl = $state<HTMLDivElement | null>(null);
+  let contentEl = $state<HTMLDivElement | null>(null);
   let dragging = $state(false);
-  let nativeScrollbarWidth = $state(0);
+  let contentInsetEnd = $state(SCROLLBAR_CLIP_BUFFER_PX);
   let metrics = $state<ScrollThumbMetrics>({
     canScroll: false,
     thumbHeight: 0,
@@ -50,13 +53,13 @@
     const vp = viewportEl;
     if (!vp) return;
 
-    const vpStyle = getComputedStyle(vp);
-    const borderX =
-      (Number.parseFloat(vpStyle.borderLeftWidth) || 0) +
-      (Number.parseFloat(vpStyle.borderRightWidth) || 0);
-    const measuredNativeBar = Math.max(0, vp.offsetWidth - vp.clientWidth - borderX);
-    if (measuredNativeBar !== nativeScrollbarWidth) {
-      nativeScrollbarWidth = measuredNativeBar;
+    const nextInsetEnd = computeScrollContentInsetEnd({
+      bufferPx: SCROLLBAR_CLIP_BUFFER_PX,
+      offsetWidth: vp.offsetWidth,
+      clientWidth: vp.clientWidth,
+    });
+    if (nextInsetEnd !== contentInsetEnd) {
+      contentInsetEnd = nextInsetEnd;
     }
 
     let trackInnerHeight: number;
@@ -93,6 +96,7 @@
 
   $effect(() => {
     const vp = viewportEl;
+    const content = contentEl;
     if (!vp) return;
 
     syncMetrics();
@@ -100,6 +104,9 @@
     const ro =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncMetrics()) : null;
     ro?.observe(vp);
+    if (content) {
+      ro?.observe(content);
+    }
 
     const mo =
       typeof MutationObserver !== "undefined" ? new MutationObserver(() => scheduleSync()) : null;
@@ -184,19 +191,23 @@
 </script>
 
 <div class={["mc-scrollbox", compact ? "mc-scrollbox-compact" : "", outerClass].filter(Boolean).join(" ")}>
-  <div class="mc-scrollbox-clip">
+  <div class="mc-scrollbox-clip" data-companion-surface={companionSurface}>
     <div
       bind:this={viewportEl}
       {id}
       {role}
       aria-labelledby={ariaLabelledby}
-      data-companion-surface={companionSurface}
       data-companion-scroll={companionScroll ? "" : undefined}
-      class={["mc-scrollbox-viewport", viewportClass].filter(Boolean).join(" ")}
-      style={nativeScrollbarWidth > 0 ? `margin-inline-end:-${nativeScrollbarWidth}px;` : undefined}
+      class="mc-scrollbox-viewport"
       onscroll={syncMetrics}
     >
-      {@render children()}
+      <div
+        bind:this={contentEl}
+        class={["mc-scrollbox-content", viewportClass].filter(Boolean).join(" ")}
+        style={`margin-inline-end:${contentInsetEnd}px;`}
+      >
+        {@render children()}
+      </div>
     </div>
   </div>
   {#if metrics.canScroll}

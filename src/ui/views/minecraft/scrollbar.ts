@@ -1,3 +1,15 @@
+export const SCROLLBAR_CLIP_BUFFER_PX = 32;
+
+export function computeScrollContentInsetEnd(input: {
+  bufferPx: number;
+  offsetWidth: number;
+  clientWidth: number;
+}): number {
+  const buffer = Math.max(0, input.bufferPx);
+  const nativeBar = Math.max(0, input.offsetWidth - input.clientWidth);
+  return Math.max(0, buffer - nativeBar);
+}
+
 export interface ScrollThumbMetrics {
   canScroll: boolean;
   thumbHeight: number;

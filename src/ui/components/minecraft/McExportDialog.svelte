@@ -86,7 +86,7 @@
         </button>
       </div>
 
-      <McScrollBox compact class="mc-export-pre-box" viewportClass="mc-export-pre-viewport">
+      <McScrollBox compact class="mc-export-pre-box">
         <pre class="mc-export-pre">{exportText}</pre>
       </McScrollBox>
     </div>

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ModItem, ServerCatalog } from "../../../../src/domain/catalogSchema.js";
 import {
+  computeScrollContentInsetEnd,
   computeScrollThumbMetrics,
   computeScrollTopFromDrag,
   computeScrollTopFromTrackClick,
+  SCROLLBAR_CLIP_BUFFER_PX,
 } from "../../../../src/ui/views/minecraft/scrollbar.js";
 import {
   buildRailEntries,
@@ -298,5 +300,30 @@ describe("minecraft scrollbar metrics", () => {
         scrollable: 640,
       }),
     ).toBe(640);
+  });
+
+  it("computes content end inset to keep visible width stable with or without native scrollbar", () => {
+    expect(SCROLLBAR_CLIP_BUFFER_PX).toBe(32);
+    expect(
+      computeScrollContentInsetEnd({
+        bufferPx: SCROLLBAR_CLIP_BUFFER_PX,
+        offsetWidth: 400,
+        clientWidth: 400,
+      }),
+    ).toBe(32);
+    expect(
+      computeScrollContentInsetEnd({
+        bufferPx: SCROLLBAR_CLIP_BUFFER_PX,
+        offsetWidth: 400,
+        clientWidth: 383,
+      }),
+    ).toBe(15);
+    expect(
+      computeScrollContentInsetEnd({
+        bufferPx: SCROLLBAR_CLIP_BUFFER_PX,
+        offsetWidth: 400,
+        clientWidth: 360,
+      }),
+    ).toBe(0);
   });
 });
