@@ -36,7 +36,6 @@
     onSelectMod,
     onTogglePopover,
     onToggleGroup,
-    onJumpToGroup,
     onOpenServers,
     onOpenCommandPalette,
     onPrefetchCommandPalette,
@@ -55,7 +54,6 @@
     onSelectMod: (modId: string) => void;
     onTogglePopover: (kind: Exclude<McPopoverKind, null>) => void;
     onToggleGroup: (group: "mod" | "plugin") => void;
-    onJumpToGroup: (group: "mod" | "plugin") => void;
     onOpenServers: () => void;
     onOpenCommandPalette: () => void;
     onPrefetchCommandPalette?: () => void;
@@ -71,12 +69,6 @@
   export function focusSearch(): void {
     searchInputEl?.focus();
     searchInputEl?.select();
-  }
-
-  export function scrollToGroup(group: "mod" | "plugin"): void {
-    const idx = entries.findIndex((entry) => entry.kind === "header" && entry.group === group);
-    if (idx < 0) return;
-    get(virtualizer).scrollToIndex(idx, { align: "start" });
   }
 
   const locale = $derived(store.locale);
@@ -284,37 +276,6 @@
       {/if}
     </button>
   </div>
-
-  {#if store.isActiveHybrid && (store.filteredModItems.length > 0 || store.filteredPluginItems.length > 0)}
-    <div class="mc-hybrid-jumps">
-      {#if store.filteredModItems.length > 0}
-        <button
-          type="button"
-          class="mc-hybrid-jump-btn mc-hybrid-jump-mod"
-          onclick={() => {
-            onJumpToGroup("mod");
-          }}
-        >
-          <Boxes class="mc-jump-icon" aria-hidden="true" />
-          <span>{t(locale, "toolbar.modsJump", { count: store.filteredModItems.length })}</span>
-        </button>
-      {/if}
-      {#if store.filteredPluginItems.length > 0}
-        <button
-          type="button"
-          class="mc-hybrid-jump-btn mc-hybrid-jump-plugin"
-          onclick={() => {
-            onJumpToGroup("plugin");
-          }}
-        >
-          <Plug class="mc-jump-icon" aria-hidden="true" />
-          <span>{
-            t(locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })
-          }</span>
-        </button>
-      {/if}
-    </div>
-  {/if}
 
   {#if hasFilter || hasCustomSort || hasPaletteQuery || store.hasActiveFilters}
     <div class="mc-active-chips">

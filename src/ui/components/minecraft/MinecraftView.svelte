@@ -1,6 +1,5 @@
 <script lang="ts">
   import "./minecraft.css";
-  import { tick } from "svelte";
   import { getServerDisplayName } from "../../../domain/localize/names.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
@@ -36,7 +35,6 @@
 
   let railRef = $state<{
     focusSearch: () => void;
-    scrollToGroup: (group: "mod" | "plugin") => void;
   } | null>(null);
   let controlsRowEl = $state<HTMLElement | null>(null);
   let filterBtnEl = $state<HTMLButtonElement | null>(null);
@@ -122,15 +120,6 @@
       pluginsCollapsed = !pluginsCollapsed;
     }
   }
-
-  function handleJumpToGroup(group: "mod" | "plugin"): void {
-    if (group === "mod" && modsCollapsed) {
-      modsCollapsed = false;
-    } else if (group === "plugin" && pluginsCollapsed) {
-      pluginsCollapsed = false;
-    }
-    void tick().then(() => railRef?.scrollToGroup(group));
-  }
 </script>
 
 <div
@@ -156,7 +145,6 @@
         openPopover = openPopover === kind ? null : kind;
       }}
       onToggleGroup={handleToggleGroup}
-      onJumpToGroup={handleJumpToGroup}
       onOpenServers={() => {
         openPopover = null;
         serverDialogOpen = true;

@@ -15,7 +15,6 @@
 .mc-cat-chip,
 .mc-filter-chip,
 .mc-side-badge,
-.mc-hybrid-jump-btn,
 .mc-filter-view-chip-open,
 .mc-filter-view-chip-clear {
   user-select: none;
@@ -593,44 +592,6 @@
   font-family: var(--mc-mono);
   font-size: 0.6875rem;
   color: #b0b0b0;
-}
-
-.mc-hybrid-jumps {
-  display: flex;
-  gap: 0.375rem;
-  margin-top: 0.375rem;
-  flex-wrap: wrap;
-}
-
-.mc-hybrid-jump-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  border: 1px solid transparent;
-  cursor: pointer;
-}
-
-.mc-hybrid-jump-mod {
-  background: rgba(3, 105, 161, 0.28);
-  border-color: rgba(125, 211, 252, 0.55);
-  color: #bae6fd;
-}
-
-.mc-hybrid-jump-mod:hover {
-  background: rgba(3, 105, 161, 0.44);
-}
-
-.mc-hybrid-jump-plugin {
-  background: rgba(109, 40, 217, 0.28);
-  border-color: rgba(196, 181, 253, 0.55);
-  color: #ddd6fe;
-}
-
-.mc-hybrid-jump-plugin:hover {
-  background: rgba(109, 40, 217, 0.44);
 }
 
 .mc-jump-icon {
@@ -1647,7 +1608,6 @@
 .mc-filter-chip:focus-visible,
 .mc-filter-view-chip-open:focus-visible,
 .mc-filter-view-chip-clear:focus-visible,
-.mc-hybrid-jump-btn:focus-visible,
 .mc-group-header:focus-visible,
 .mc-side-btn:focus-visible,
 .mc-mod-row:focus-visible,
