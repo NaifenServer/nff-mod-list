@@ -68,29 +68,27 @@
   }}
   class="mc-dialog mc-dialog-export"
 >
-  <div class="mc-export-box mc-dirt-outer">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <h1
-        id="mc-export-title"
-        class="mc-shadow"
-        style="margin:0;font-size:0.9375rem;font-weight:800;"
-      >
-        {t(locale, "minecraft.exportTitle", { format: formatLabel, count: rows.length })}
-      </h1>
-      <button
-        type="button"
-        class="mc-btn mc-btn-sm"
-        onclick={() => {
-          open = false;
-        }}
-      >
-        {t(locale, "settings.close")}
-      </button>
+  <div class="mc-export-box">
+    <div class="mc-export-surface">
+      <div class="mc-export-head">
+        <h1 id="mc-export-title" class="mc-export-title">
+          {t(locale, "minecraft.exportTitle", { format: formatLabel, count: rows.length })}
+        </h1>
+        <button
+          type="button"
+          class="mc-btn mc-btn-sm mc-export-close"
+          onclick={() => {
+            open = false;
+          }}
+        >
+          {t(locale, "settings.close")}
+        </button>
+      </div>
+
+      <pre class="mc-export-pre mc-scroll">{exportText}</pre>
     </div>
 
-    <pre class="mc-export-pre mc-scroll">{exportText}</pre>
-
-    <div style="display:flex;justify-content:flex-end;gap:0.5rem;flex-wrap:wrap;">
+    <div class="mc-export-footer">
       <button
         type="button"
         class="mc-btn"

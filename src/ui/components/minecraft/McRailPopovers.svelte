@@ -130,7 +130,7 @@
     style:left={`${pos.x}px`}
     style:top={`${pos.y}px`}
     style:width={width !== null ? `${width}px` : undefined}
-    class="mc-panel mc-stone-popover"
+    class="mc-stone-popover"
   >
     <div class="mc-pop-body mc-scroll">
       {#if kind === "filter"}
