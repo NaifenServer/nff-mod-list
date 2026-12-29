@@ -474,7 +474,7 @@
   <div class="mc-dialog-footer">
     <button
       type="button"
-      class="mc-btn mc-btn-dark mc-opt-footer-reset"
+      class="mc-btn mc-opt-footer-btn"
       onclick={() => {
         open = false;
         store.resetSettings();
@@ -486,7 +486,7 @@
     </button>
     <button
       type="button"
-      class="mc-btn mc-opt-footer-done"
+      class="mc-btn mc-opt-footer-btn"
       onclick={() => {
         open = false;
       }}

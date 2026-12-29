@@ -337,7 +337,7 @@
             </button>
             <button
               type="button"
-              class="mc-btn mc-btn-sm mc-btn-dark"
+              class="mc-btn mc-btn-sm"
               onclick={() =>
               void copyText(formatSingleModMarkdown(mod, locale), "minecraft.markdownCopied")}
             >

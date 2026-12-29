@@ -264,7 +264,7 @@
       aria-controls={openPopover === "sort" ? popoverId : undefined}
       class={[
         "mc-btn mc-btn-icon",
-        openPopover === "sort" || hasCustomSort ? "mc-btn-active" : "mc-btn-dark",
+        openPopover === "sort" || hasCustomSort ? "mc-btn-active" : "",
       ].join(" ")}
       onclick={() => {
         onTogglePopover("sort");

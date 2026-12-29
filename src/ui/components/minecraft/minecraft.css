@@ -765,7 +765,6 @@
 
 .mc-rail-palette-btn {
   justify-content: space-between;
-  padding: 0.3125rem 0.5625rem;
 }
 
 .mc-rail-palette-label {
@@ -1472,12 +1471,8 @@
   color: #ffffa0;
 }
 
-.mc-opt-footer-reset {
-  min-width: 140px;
-}
-
-.mc-opt-footer-done {
-  min-width: 180px;
+.mc-opt-footer-btn {
+  min-width: 160px;
 }
 
 /* Export modal dialog */
