@@ -403,7 +403,8 @@
     "exported_other": "Exported {count} items: {filename}",
     "exportedMods_one": "Exported {count} mod: {filename}",
     "exportedMods_other": "Exported {count} mods: {filename}",
-    "dismiss": "Dismiss notification"
+    "dismiss": "Dismiss notification",
+    "errorTitle": "Error"
   },
   "theme": {
     "auto": "Follow system",

@@ -403,7 +403,8 @@
     "exported_other": "已导出{count}项：{filename}",
     "exportedMods_one": "已导出{count}个模组：{filename}",
     "exportedMods_other": "已导出{count}个模组：{filename}",
-    "dismiss": "忽略"
+    "dismiss": "忽略",
+    "errorTitle": "操作失败"
   },
   "theme": {
     "auto": "跟随系统",

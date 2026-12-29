@@ -70,6 +70,15 @@
   const selectedMod = $derived(resolveSelectedMod(store.filteredMods, selectedModId));
 
   $effect(() => {
+    document.documentElement.dataset.activeView = "minecraft";
+    return () => {
+      if (document.documentElement.dataset.activeView === "minecraft") {
+        delete document.documentElement.dataset.activeView;
+      }
+    };
+  });
+
+  $effect(() => {
     const serverId = activeServer?.id ?? "";
     if (serverId !== lastServerId) {
       lastServerId = serverId;

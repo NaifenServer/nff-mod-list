@@ -675,23 +675,32 @@
   onpointerleave={() => store.resumeToast()}
   onfocusin={() => store.pauseToast()}
   onfocusout={() => store.resumeToast()}
+  data-tone={store.toastTone}
+  data-priority={store.toastTone === "error" ? "important" : "ambient"}
   class={[
     "app-toast items-center gap-2 rounded-lg border bg-card px-3 py-2 text-xs font-medium text-foreground shadow-md",
     store.toastMessage ? "" : "pointer-events-none",
   ].join(" ")}
 >
   {#if store.toastMessage}
-    {#if store.toastTone === "error"}
-      <AlertCircle class="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
-    {:else}
-      <Check class="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
-    {/if}
-    <span>{store.toastMessage}</span>
+    <span class="mc-toast-chevron mc-toast-chevron-l" aria-hidden="true">&lt;</span>
+    <span class="mc-toast-icon-slot" aria-hidden="true">
+      {#if store.toastTone === "error"}
+        <AlertCircle class="size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+      {:else}
+        <Check class="size-3.5 shrink-0 text-emerald-500" aria-hidden="true" />
+      {/if}
+    </span>
+    <div class="mc-toast-body">
+      <span class="mc-toast-title">{t(store.locale, "toast.errorTitle")}</span>
+      <span class="mc-toast-text">{store.toastMessage}</span>
+    </div>
+    <span class="mc-toast-chevron mc-toast-chevron-r" aria-hidden="true">&gt;</span>
     <button
       type="button"
       onclick={() => store.dismissToast()}
       aria-label={t(store.locale, "toast.dismiss")}
-      class="touch-target-compact -mr-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+      class="mc-toast-dismiss touch-target-compact -mr-1 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
     >
       <X class="size-3.5" aria-hidden="true" />
     </button>

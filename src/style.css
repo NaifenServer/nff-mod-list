@@ -281,6 +281,23 @@
   transition-behavior: allow-discrete;
 }
 
+.mc-toast-chevron,
+.mc-toast-title {
+  display: none;
+}
+
+.mc-toast-icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.mc-toast-body {
+  display: inline-flex;
+  align-items: center;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   [popover="manual"].app-toast {
     transform: translateY(4px);

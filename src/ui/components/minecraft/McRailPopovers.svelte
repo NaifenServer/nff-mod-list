@@ -130,234 +130,242 @@
     style:left={`${pos.x}px`}
     style:top={`${pos.y}px`}
     style:width={width !== null ? `${width}px` : undefined}
-    class="mc-panel mc-stone-popover mc-scroll"
+    class="mc-panel mc-stone-popover"
   >
-    {#if kind === "filter"}
-      <div class="mc-pop-header">
-        <span>{t(locale, "minecraft.filterTitle")}</span>
-        <div class="mc-pop-header-actions">
-          <button
-            type="button"
-            class="mc-pop-chip"
-            onclick={() => {
-              onClearSides();
-              onClearCategories();
-            }}
-          >
-            {t(locale, "toolbar.reset")}
-          </button>
-          <button
-            type="button"
-            class="mc-pop-chip"
-            onclick={() => {
-              onClose();
-            }}
-          >
-            {t(locale, "minecraft.done")}
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <div class="mc-pop-section-label">
-          <span>{t(locale, "sidebar.side")}</span>
-          <button
-            type="button"
-            popovertarget={sideHelpId}
-            popovertargetaction="show"
-            {...({ interestfor: sideHelpId } as Record<string, string>)}
-            aria-label={t(locale, "sidebar.sideHelpLabel")}
-            aria-expanded="false"
-            class="mc-pop-help-btn"
-          >
-            <CircleHelp class="mc-pop-help-icon" aria-hidden="true" />
-          </button>
-        </div>
-        <div id={sideHelpId} popover="hint" role="tooltip" class="toggletip">
-          <dl class="space-y-1.5 text-left">
-            <div>
-              <dt class="font-semibold text-foreground">
-                {translateSideTag("server", locale)}
-              </dt>
-              <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpServer")}</dd>
-            </div>
-            <div>
-              <dt class="font-semibold text-foreground">
-                {translateSideTag("client", locale)}
-              </dt>
-              <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpClient")}</dd>
-            </div>
-            <div>
-              <dt class="font-semibold text-foreground">
-                {translateSideTag("unknown", locale)}
-              </dt>
-              <dd class="text-muted-foreground">{t(locale, "sidebar.sideHelpUnknown")}</dd>
-            </div>
-          </dl>
-        </div>
-        <div class="mc-pop-chip-grid">
-          <button
-            type="button"
-            aria-pressed={sideFilters.length === 0}
-            class={["mc-pop-chip", sideFilters.length === 0 ? "mc-pop-active" : ""].join(" ")}
-            onclick={() => {
-              onClearSides();
-            }}
-          >
-            {t(locale, "sidebar.all")}
-          </button>
-          {#each SIDE_FACET_ORDER as side (side)}
-            {@const active = sideFilters.includes(side)}
-            {@const dimmed = sideCounts[side] === 0 && !active}
+    <div class="mc-pop-body mc-scroll">
+      {#if kind === "filter"}
+        <div class="mc-pop-header">
+          <span>{t(locale, "minecraft.filterTitle")}</span>
+          <div class="mc-pop-header-actions">
             <button
               type="button"
-              aria-pressed={active}
-              class={[
-                "mc-pop-chip",
-                active ? "mc-pop-active" : "",
-                dimmed ? "mc-pop-dimmed" : "",
-              ].join(" ")}
+              class="mc-pop-chip"
               onclick={() => {
-                onToggleSide(side);
+                onClearSides();
+                onClearCategories();
               }}
             >
-              {translateSideTag(side, locale)} ({sideCounts[side]})
+              {t(locale, "toolbar.reset")}
             </button>
-          {/each}
+            <button
+              type="button"
+              class="mc-pop-chip"
+              onclick={() => {
+                onClose();
+              }}
+            >
+              {t(locale, "minecraft.done")}
+            </button>
+          </div>
         </div>
-      </div>
 
-      {#if availableCategories.length > 0}
-        <div>
-          <div class="mc-pop-section-label">{t(locale, "sidebar.categories")}</div>
-          {#if showCategorySearch}
-            <input
-              type="search"
-              bind:value={catSearch}
-              aria-label={t(locale, "table.filterCategoryPlaceholder")}
-              placeholder={t(locale, "table.filterCategoryPlaceholder")}
-              class="mc-pop-search"
-            />
-          {/if}
-          {#if visibleCategories.length === 0}
-            <div class="mc-pop-empty">{t(locale, "table.noFilterMatches")}</div>
-          {:else}
-            <div class="mc-pop-chip-grid">
-              {#if !catSearch.trim()}
-                <button
-                  type="button"
-                  aria-pressed={categoryFilters.length === 0}
-                  class={["mc-pop-chip", categoryFilters.length === 0 ? "mc-pop-active" : ""].join(" ")}
-                  onclick={() => {
-                    onClearCategories();
-                  }}
-                >
-                  {t(locale, "sidebar.all")}
-                </button>
-              {/if}
-              {#each visibleCategories as cat (cat.id)}
-                {@const active = categoryFilters.includes(cat.id)}
-                <button
-                  type="button"
-                  aria-pressed={active}
-                  class={["mc-pop-chip", active ? "mc-pop-active" : ""].join(" ")}
-                  onclick={() => {
-                    onToggleCategory(cat.id);
-                  }}
-                >
-                  {cat.label} ({cat.count})
-                </button>
-              {/each}
-            </div>
-          {/if}
+        <div class="mc-pop-section">
+          <div class="mc-pop-section-label">
+            <span>{t(locale, "sidebar.side")}</span>
+            <button
+              type="button"
+              popovertarget={sideHelpId}
+              popovertargetaction="show"
+              {...({ interestfor: sideHelpId } as Record<string, string>)}
+              aria-label={t(locale, "sidebar.sideHelpLabel")}
+              aria-expanded="false"
+              class="mc-pop-help-btn"
+            >
+              <CircleHelp class="mc-pop-help-icon" aria-hidden="true" />
+            </button>
+          </div>
+          <div id={sideHelpId} popover="hint" role="tooltip" class="toggletip mc-toggletip">
+            <dl class="mc-toggletip-list space-y-1.5 text-left">
+              <div class="mc-toggletip-row">
+                <dt class="mc-toggletip-term font-semibold text-foreground" data-side="server">
+                  {translateSideTag("server", locale)}
+                </dt>
+                <dd class="mc-toggletip-desc text-muted-foreground">
+                  {t(locale, "sidebar.sideHelpServer")}
+                </dd>
+              </div>
+              <div class="mc-toggletip-row">
+                <dt class="mc-toggletip-term font-semibold text-foreground" data-side="client">
+                  {translateSideTag("client", locale)}
+                </dt>
+                <dd class="mc-toggletip-desc text-muted-foreground">
+                  {t(locale, "sidebar.sideHelpClient")}
+                </dd>
+              </div>
+              <div class="mc-toggletip-row">
+                <dt class="mc-toggletip-term font-semibold text-foreground" data-side="unknown">
+                  {translateSideTag("unknown", locale)}
+                </dt>
+                <dd class="mc-toggletip-desc text-muted-foreground">
+                  {t(locale, "sidebar.sideHelpUnknown")}
+                </dd>
+              </div>
+            </dl>
+          </div>
+          <div class="mc-pop-chip-grid">
+            <button
+              type="button"
+              aria-pressed={sideFilters.length === 0}
+              class={["mc-pop-chip", sideFilters.length === 0 ? "mc-pop-active" : ""].join(" ")}
+              onclick={() => {
+                onClearSides();
+              }}
+            >
+              {t(locale, "sidebar.all")}
+            </button>
+            {#each SIDE_FACET_ORDER as side (side)}
+              {@const active = sideFilters.includes(side)}
+              {@const dimmed = sideCounts[side] === 0 && !active}
+              <button
+                type="button"
+                aria-pressed={active}
+                class={[
+                  "mc-pop-chip",
+                  active ? "mc-pop-active" : "",
+                  dimmed ? "mc-pop-dimmed" : "",
+                ].join(" ")}
+                onclick={() => {
+                  onToggleSide(side);
+                }}
+              >
+                {translateSideTag(side, locale)} ({sideCounts[side]})
+              </button>
+            {/each}
+          </div>
+        </div>
+
+        {#if availableCategories.length > 0}
+          <div class="mc-pop-section">
+            <div class="mc-pop-section-label">{t(locale, "sidebar.categories")}</div>
+            {#if showCategorySearch}
+              <input
+                type="search"
+                bind:value={catSearch}
+                aria-label={t(locale, "table.filterCategoryPlaceholder")}
+                placeholder={t(locale, "table.filterCategoryPlaceholder")}
+                class="mc-pop-search"
+              />
+            {/if}
+            {#if visibleCategories.length === 0}
+              <div class="mc-pop-empty">{t(locale, "table.noFilterMatches")}</div>
+            {:else}
+              <div class="mc-pop-chip-grid">
+                {#if !catSearch.trim()}
+                  <button
+                    type="button"
+                    aria-pressed={categoryFilters.length === 0}
+                    class={["mc-pop-chip", categoryFilters.length === 0 ? "mc-pop-active" : ""].join(" ")}
+                    onclick={() => {
+                      onClearCategories();
+                    }}
+                  >
+                    {t(locale, "sidebar.all")}
+                  </button>
+                {/if}
+                {#each visibleCategories as cat (cat.id)}
+                  {@const active = categoryFilters.includes(cat.id)}
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    class={["mc-pop-chip", active ? "mc-pop-active" : ""].join(" ")}
+                    onclick={() => {
+                      onToggleCategory(cat.id);
+                    }}
+                  >
+                    {cat.label} ({cat.count})
+                  </button>
+                {/each}
+              </div>
+            {/if}
+          </div>
+        {/if}
+      {:else}
+        <div class="mc-pop-header">
+          <span>{t(locale, "minecraft.sortTitle")}</span>
+          <div class="mc-pop-header-actions">
+            <button
+              type="button"
+              class="mc-pop-chip"
+              onclick={() => {
+                onSetSort("name", "asc");
+              }}
+            >
+              {t(locale, "minecraft.defaultSort")}
+            </button>
+            <button
+              type="button"
+              class="mc-pop-chip"
+              onclick={() => {
+                onClose();
+              }}
+            >
+              {t(locale, "minecraft.done")}
+            </button>
+          </div>
+        </div>
+
+        <div class="mc-pop-section">
+          <div class="mc-pop-section-label">{t(locale, "minecraft.sortByLabel")}</div>
+          <div class="mc-pop-chip-grid">
+            <button
+              type="button"
+              aria-pressed={sortBy === "name"}
+              class={["mc-pop-chip", sortBy === "name" ? "mc-pop-active" : ""].join(" ")}
+              onclick={() => {
+                onSetSort("name", sortDir);
+              }}
+            >
+              {t(locale, "toolbar.sortName")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortBy === "side"}
+              class={["mc-pop-chip", sortBy === "side" ? "mc-pop-active" : ""].join(" ")}
+              onclick={() => {
+                onSetSort("side", sortDir);
+              }}
+            >
+              {t(locale, "toolbar.sortSide")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortBy === "version"}
+              class={["mc-pop-chip", sortBy === "version" ? "mc-pop-active" : ""].join(" ")}
+              onclick={() => {
+                onSetSort("version", sortDir);
+              }}
+            >
+              {t(locale, "minecraft.sortVersion")}
+            </button>
+          </div>
+        </div>
+
+        <div class="mc-pop-section">
+          <div class="mc-pop-section-label">{t(locale, "minecraft.sortDirLabel")}</div>
+          <div class="mc-pop-dir-row">
+            <button
+              type="button"
+              aria-pressed={sortDir === "asc"}
+              class={["mc-pop-chip mc-pop-dir-btn", sortDir === "asc" ? "mc-pop-active" : ""].join(" ")}
+              onclick={() => {
+                onSetSort(sortBy, "asc");
+              }}
+            >
+              {t(locale, "minecraft.sortAsc")}
+            </button>
+            <button
+              type="button"
+              aria-pressed={sortDir === "desc"}
+              class={["mc-pop-chip mc-pop-dir-btn", sortDir === "desc" ? "mc-pop-active" : ""].join(" ")}
+              onclick={() => {
+                onSetSort(sortBy, "desc");
+              }}
+            >
+              {t(locale, "minecraft.sortDesc")}
+            </button>
+          </div>
         </div>
       {/if}
-    {:else}
-      <div class="mc-pop-header">
-        <span>{t(locale, "minecraft.sortTitle")}</span>
-        <div class="mc-pop-header-actions">
-          <button
-            type="button"
-            class="mc-pop-chip"
-            onclick={() => {
-              onSetSort("name", "asc");
-            }}
-          >
-            {t(locale, "minecraft.defaultSort")}
-          </button>
-          <button
-            type="button"
-            class="mc-pop-chip"
-            onclick={() => {
-              onClose();
-            }}
-          >
-            {t(locale, "minecraft.done")}
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <div class="mc-pop-section-label">{t(locale, "minecraft.sortByLabel")}</div>
-        <div class="mc-pop-chip-grid">
-          <button
-            type="button"
-            aria-pressed={sortBy === "name"}
-            class={["mc-pop-chip", sortBy === "name" ? "mc-pop-active" : ""].join(" ")}
-            onclick={() => {
-              onSetSort("name", sortDir);
-            }}
-          >
-            {t(locale, "toolbar.sortName")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={sortBy === "side"}
-            class={["mc-pop-chip", sortBy === "side" ? "mc-pop-active" : ""].join(" ")}
-            onclick={() => {
-              onSetSort("side", sortDir);
-            }}
-          >
-            {t(locale, "toolbar.sortSide")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={sortBy === "version"}
-            class={["mc-pop-chip", sortBy === "version" ? "mc-pop-active" : ""].join(" ")}
-            onclick={() => {
-              onSetSort("version", sortDir);
-            }}
-          >
-            {t(locale, "minecraft.sortVersion")}
-          </button>
-        </div>
-      </div>
-
-      <div>
-        <div class="mc-pop-section-label">{t(locale, "minecraft.sortDirLabel")}</div>
-        <div class="mc-pop-dir-row">
-          <button
-            type="button"
-            aria-pressed={sortDir === "asc"}
-            class={["mc-pop-chip mc-pop-dir-btn", sortDir === "asc" ? "mc-pop-active" : ""].join(" ")}
-            onclick={() => {
-              onSetSort(sortBy, "asc");
-            }}
-          >
-            {t(locale, "minecraft.sortAsc")}
-          </button>
-          <button
-            type="button"
-            aria-pressed={sortDir === "desc"}
-            class={["mc-pop-chip mc-pop-dir-btn", sortDir === "desc" ? "mc-pop-active" : ""].join(" ")}
-            onclick={() => {
-              onSetSort(sortBy, "desc");
-            }}
-          >
-            {t(locale, "minecraft.sortDesc")}
-          </button>
-        </div>
-      </div>
-    {/if}
+    </div>
   </div>
 {/if}

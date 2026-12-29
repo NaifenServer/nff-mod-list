@@ -417,6 +417,7 @@ export const UiLocaleCatalogSchema = z
         exportedMods_one: z.string(),
         exportedMods_other: z.string(),
         dismiss: z.string(),
+        errorTitle: z.string(),
       })
       .strict(),
     theme: z
