@@ -3,6 +3,7 @@
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
+  import McScrollBox from "./McScrollBox.svelte";
 
   let {
     open = $bindable(false),
@@ -85,7 +86,9 @@
         </button>
       </div>
 
-      <pre class="mc-export-pre mc-scroll">{exportText}</pre>
+      <McScrollBox compact class="mc-export-pre-box" viewportClass="mc-export-pre-viewport">
+        <pre class="mc-export-pre">{exportText}</pre>
+      </McScrollBox>
     </div>
 
     <div class="mc-export-footer">

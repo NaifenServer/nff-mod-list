@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ModItem, ServerCatalog } from "../../../../src/domain/catalogSchema.js";
 import {
+  computeScrollThumbMetrics,
+  computeScrollTopFromDrag,
+  computeScrollTopFromTrackClick,
+} from "../../../../src/ui/views/minecraft/scrollbar.js";
+import {
   buildRailEntries,
   computeServerPresence,
   formatSingleModMarkdown,
@@ -168,5 +173,124 @@ describe("minecraft view state helpers", () => {
     );
     expect(md).toContain("**Waystones**");
     expect(md).toContain("`v21.1.0`");
+  });
+});
+
+describe("minecraft scrollbar metrics", () => {
+  it("keeps a disabled thumb visible when content fits without scrolling", () => {
+    expect(
+      computeScrollThumbMetrics({
+        clientHeight: 200,
+        scrollHeight: 200,
+        scrollTop: 0,
+        trackInnerHeight: 196,
+      }),
+    ).toEqual({
+      canScroll: false,
+      thumbHeight: 40,
+      thumbTop: 0,
+      maxThumbTop: 0,
+      scrollable: 0,
+    });
+    expect(
+      computeScrollThumbMetrics({
+        clientHeight: 200,
+        scrollHeight: 200,
+        scrollTop: 0,
+        trackInnerHeight: 24,
+      }).thumbHeight,
+    ).toBe(24);
+  });
+
+  it("computes proportional thumb size with min-height clamp and top/mid/bottom offsets", () => {
+    const top = computeScrollThumbMetrics({
+      clientHeight: 200,
+      scrollHeight: 800,
+      scrollTop: 0,
+      trackInnerHeight: 200,
+    });
+    expect(top).toEqual({
+      canScroll: true,
+      thumbHeight: 50,
+      thumbTop: 0,
+      maxThumbTop: 150,
+      scrollable: 600,
+    });
+
+    const mid = computeScrollThumbMetrics({
+      clientHeight: 200,
+      scrollHeight: 800,
+      scrollTop: 300,
+      trackInnerHeight: 200,
+    });
+    expect(mid.thumbTop).toBe(75);
+
+    const bottom = computeScrollThumbMetrics({
+      clientHeight: 200,
+      scrollHeight: 800,
+      scrollTop: 999,
+      trackInnerHeight: 200,
+    });
+    expect(bottom.thumbTop).toBe(150);
+
+    const tiny = computeScrollThumbMetrics({
+      clientHeight: 100,
+      scrollHeight: 10000,
+      scrollTop: 0,
+      trackInnerHeight: 200,
+    });
+    expect(tiny.thumbHeight).toBe(34);
+  });
+
+  it("clamps drag and track-click scroll targets to scrollable bounds", () => {
+    expect(
+      computeScrollTopFromDrag({
+        startScrollTop: 100,
+        deltaY: 50,
+        maxThumbTop: 100,
+        scrollable: 400,
+      }),
+    ).toBe(300);
+    expect(
+      computeScrollTopFromDrag({
+        startScrollTop: 350,
+        deltaY: 100,
+        maxThumbTop: 100,
+        scrollable: 400,
+      }),
+    ).toBe(400);
+    expect(
+      computeScrollTopFromDrag({
+        startScrollTop: 50,
+        deltaY: -100,
+        maxThumbTop: 100,
+        scrollable: 400,
+      }),
+    ).toBe(0);
+
+    expect(
+      computeScrollTopFromTrackClick({
+        clickOffsetY: 0,
+        thumbHeight: 40,
+        maxThumbTop: 160,
+        scrollable: 640,
+      }),
+    ).toBe(0);
+    expect(
+      computeScrollTopFromTrackClick({
+        clickOffsetY: 100,
+        thumbHeight: 40,
+        maxThumbTop: 160,
+        scrollable: 640,
+      }),
+    ).toBe(320);
+    expect(
+      computeScrollTopFromTrackClick({
+        clickOffsetY: 400,
+        thumbHeight: 40,
+        maxThumbTop: 160,
+        scrollable: 640,
+      }),
+    ).toBe(640);
   });
 });

@@ -6,6 +6,7 @@
   import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
   import { resolveServerBlockIcon } from "../../views/minecraft/state.js";
   import McPixelIcon from "./McPixelIcon.svelte";
+  import McScrollBox from "./McScrollBox.svelte";
 
   let {
     open = $bindable(false),
@@ -60,7 +61,7 @@
     {t(locale, "minecraft.selectServerTitle")}
   </h1>
 
-  <div class="mc-mp-list-wrap mc-dirt-recessed mc-scroll">
+  <McScrollBox class="mc-mp-list-wrap mc-dirt-recessed" viewportClass="mc-mp-list-inner">
     <ul class="mc-mp-list">
       {#each store.servers as srv (srv.id)}
         {@const selected = selectedId === srv.id}
@@ -139,7 +140,7 @@
         </li>
       {/each}
     </ul>
-  </div>
+  </McScrollBox>
 
   <div class="mc-dialog-footer">
     <button

@@ -22,6 +22,7 @@
   import PlatformIcon from "../PlatformIcon.svelte";
   import McModIcon from "./McModIcon.svelte";
   import McPixelIcon from "./McPixelIcon.svelte";
+  import McScrollBox from "./McScrollBox.svelte";
   import McSideBadge from "./McSideBadge.svelte";
 
   let {
@@ -250,13 +251,14 @@
         </button>
       </div>
 
-      <div
+      <McScrollBox
         role="tabpanel"
         id={`mc-tabpanel-${activeTab}`}
-        aria-labelledby={`mc-tab-${activeTab}`}
-        data-companion-scroll=""
-        data-companion-surface="ledge"
-        class="mc-tab-body mc-dirt-recessed mc-scroll"
+        ariaLabelledby={`mc-tab-${activeTab}`}
+        companionSurface="ledge"
+        companionScroll
+        class="mc-tab-body mc-dirt-recessed"
+        viewportClass="mc-tab-body-inner"
       >
         {#if activeTab === "overview"}
           {#if settings.descriptionLines !== "hidden"}
@@ -405,7 +407,7 @@
             {/each}
           </ul>
         {/if}
-      </div>
+      </McScrollBox>
     </div>
   {:else}
     <div class="mc-no-selection">

@@ -21,6 +21,7 @@
   import LoaderIcon from "../LoaderIcon.svelte";
   import McModIcon from "./McModIcon.svelte";
   import McPixelIcon from "./McPixelIcon.svelte";
+  import McScrollBox from "./McScrollBox.svelte";
   import McSideBadge from "./McSideBadge.svelte";
 
   let {
@@ -369,10 +370,11 @@
     </div>
   {/if}
 
-  <div
-    bind:this={listEl}
-    data-companion-scroll=""
-    class="mc-mod-list mc-dirt-recessed mc-scroll"
+  <McScrollBox
+    bind:viewportEl={listEl}
+    companionScroll
+    class="mc-mod-list mc-dirt-recessed"
+    viewportClass="mc-mod-list-inner"
   >
     {#if entries.length === 0}
       <div class="mc-empty-list">
@@ -517,7 +519,7 @@
         {/each}
       </div>
     {/if}
-  </div>
+  </McScrollBox>
 
   <div class="mc-rail-bottom">
     <button

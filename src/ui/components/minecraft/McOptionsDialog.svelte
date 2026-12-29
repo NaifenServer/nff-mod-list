@@ -19,6 +19,7 @@
   import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
   import type { McOptionsSectionId } from "../../views/minecraft/types.js";
   import McOptionsCompanionPanel from "./McOptionsCompanionPanel.svelte";
+  import McScrollBox from "./McScrollBox.svelte";
 
   let {
     open = $bindable(false),
@@ -175,11 +176,12 @@
     </div>
   </div>
 
-  <div
+  <McScrollBox
     id="mc-opt-panel"
     role="tabpanel"
-    aria-labelledby={`mc-opt-tab-${section}`}
-    class="mc-opt-body mc-dirt-recessed mc-scroll"
+    ariaLabelledby={`mc-opt-tab-${section}`}
+    class="mc-opt-body mc-dirt-recessed"
+    viewportClass="mc-opt-body-inner"
   >
     {#if section === "general"}
       <div class="mc-opt-grid">
@@ -469,7 +471,7 @@
         <span class="mc-opt-key-cap">{undoRedoShortcutLabel(isMac)}</span>
       </div>
     {/if}
-  </div>
+  </McScrollBox>
 
   <div class="mc-dialog-footer">
     <button

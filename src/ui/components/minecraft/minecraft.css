@@ -241,35 +241,81 @@
   color: #a8a8a8;
 }
 
-/* Standard scrollbar styling (Firefox) + WebKit/Blink pixel scrollbars (Chrome 121+ requires separating scrollbar-color) */
-.mc-scroll {
-  --mc-scrollbar-thumb: #c0c0c0;
-  --mc-scrollbar-track: #000000;
+/* Always-visible Creative Inventory Ridged Stone scrollbar rail (McScrollBox) */
+.mc-scrollbox {
+  display: flex;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
 }
 
-@supports not selector(::-webkit-scrollbar) {
-  .mc-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: var(--mc-scrollbar-thumb) var(--mc-scrollbar-track);
-  }
+.mc-scrollbox-viewport {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
 }
 
-@supports selector(::-webkit-scrollbar) {
-  .mc-scroll::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-  .mc-scroll::-webkit-scrollbar-track {
-    background: var(--mc-scrollbar-track);
-  }
-  .mc-scroll::-webkit-scrollbar-thumb {
-    background: var(--mc-scrollbar-thumb);
-    border-right: 1px solid #808080;
-    border-bottom: 1px solid #808080;
-  }
-  .mc-scroll::-webkit-scrollbar-thumb:hover {
-    background: #e0e0e0;
-  }
+.mc-scrollbox-viewport::-webkit-scrollbar {
+  display: none;
+}
+
+.mc-scrollbox-track {
+  width: 16px;
+  flex-shrink: 0;
+  background: #8b8b8b;
+  box-shadow:
+    inset 2px 2px 0 #373737,
+    inset -2px -2px 0 #ffffff;
+  padding: 2px;
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+
+.mc-scrollbox-compact .mc-scrollbox-track {
+  width: 14px;
+}
+
+.mc-scrollbox-thumb {
+  width: 100%;
+  background-color: #c6c6c6;
+  background-image: repeating-linear-gradient(180deg, #8b8b8b 0 2px, transparent 2px 4px);
+  background-size: 6px 22px;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 #555555;
+  cursor: grab;
+  will-change: transform;
+}
+
+.mc-scrollbox-thumb:hover {
+  background-color: #d8d8d8;
+  box-shadow:
+    inset 2px 2px 0 #ffffff,
+    inset -2px -2px 0 #4a4a4a;
+}
+
+.mc-scrollbox-thumb.is-dragging {
+  cursor: grabbing;
+  background-color: #b4b4b4;
+  box-shadow:
+    inset 2px 2px 0 #e0e0e0,
+    inset -2px -2px 0 #404040;
+}
+
+.mc-scrollbox-thumb.is-disabled {
+  background-color: #7e7e7e;
+  background-image: repeating-linear-gradient(180deg, #5e5e5e 0 2px, transparent 2px 4px);
+  box-shadow:
+    inset 2px 2px 0 #9a9a9a,
+    inset -2px -2px 0 #4d4d4d;
+  cursor: default;
+  opacity: 0.72;
 }
 
 /* Unified side badges matching List View / Data Table View emerald, amber & neutral semantics */
@@ -604,9 +650,12 @@
 .mc-mod-list {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 0.25rem;
+  padding: 0;
   margin: 0.4375rem 0 0.5625rem 0;
+}
+
+.mc-mod-list-inner {
+  padding: 0.25rem;
 }
 
 .mc-empty-list {
@@ -797,12 +846,14 @@
   flex-direction: column;
 }
 
+.mc-pop-scrollbox {
+  max-height: min(65vh, 420px);
+}
+
 .mc-pop-body {
   display: flex;
   flex-direction: column;
   gap: 0.625rem;
-  max-height: min(65vh, 420px);
-  overflow-y: auto;
   padding: 0.625rem 0.6875rem;
 }
 
@@ -1051,7 +1102,10 @@
 .mc-tab-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  padding: 0;
+}
+
+.mc-tab-body-inner {
   padding: 1rem 1.125rem;
   display: flex;
   flex-direction: column;
@@ -1248,7 +1302,10 @@
 .mc-mp-list-wrap {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  padding: 0;
+}
+
+.mc-mp-list-inner {
   padding: 0.875rem 1.25rem;
   display: flex;
   flex-direction: column;
@@ -1406,7 +1463,10 @@
 .mc-opt-body {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
+  padding: 0;
+}
+
+.mc-opt-body-inner {
   padding: 1.5rem 1.75rem;
   display: flex;
   flex-direction: column;
@@ -1617,11 +1677,22 @@
 }
 
 .mc-export-head,
-.mc-export-pre {
+.mc-export-pre-box {
   position: relative;
   z-index: 1;
   margin-left: 0.875rem;
   margin-right: 0.75rem;
+}
+
+.mc-export-pre-box {
+  max-height: 280px;
+  background: rgba(235, 217, 178, 0.36);
+  border: 1px solid #d4bc90;
+  margin-bottom: 0.25rem;
+}
+
+.mc-export-pre-viewport {
+  max-height: 278px;
 }
 
 .mc-export-head {
@@ -1678,12 +1749,10 @@
 }
 
 .mc-export-pre {
-  background: rgba(235, 217, 178, 0.36);
-  border: 1px solid #d4bc90;
+  background: transparent;
+  border: 0;
   padding: 0.625rem 0.75rem;
   margin: 0;
-  max-height: 280px;
-  overflow: auto;
   font-family: var(--mc-mono);
   font-size: 0.75rem;
   line-height: 1.4;

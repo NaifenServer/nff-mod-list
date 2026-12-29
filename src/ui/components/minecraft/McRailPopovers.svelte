@@ -8,6 +8,7 @@
   import { t, translateSideTag } from "../../../i18n/messages.js";
   import { hidePopoverSafe, showPopoverSafe } from "../../shared/popover.js";
   import type { McPopoverKind } from "../../views/minecraft/types.js";
+  import McScrollBox from "./McScrollBox.svelte";
 
   let {
     id,
@@ -132,7 +133,7 @@
     style:width={width !== null ? `${width}px` : undefined}
     class="mc-stone-popover"
   >
-    <div class="mc-pop-body mc-scroll">
+    <McScrollBox compact class="mc-pop-scrollbox" viewportClass="mc-pop-body">
       {#if kind === "filter"}
         <div class="mc-pop-header">
           <span>{t(locale, "minecraft.filterTitle")}</span>
@@ -366,6 +367,6 @@
           </div>
         </div>
       {/if}
-    </div>
+    </McScrollBox>
   </div>
 {/if}
