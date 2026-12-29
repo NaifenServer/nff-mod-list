@@ -163,7 +163,7 @@
           aria-selected={section === sec.id}
           aria-controls="mc-opt-panel"
           tabindex={section === sec.id ? 0 : -1}
-          class={["mc-btn mc-btn-sm", section === sec.id ? "mc-btn-active" : "mc-btn-dark"].join(" ")}
+          class={["mc-btn mc-opt-nav-btn", section === sec.id ? "mc-btn-active" : "mc-btn-dark"].join(" ")}
           onclick={() => {
             section = sec.id;
           }}

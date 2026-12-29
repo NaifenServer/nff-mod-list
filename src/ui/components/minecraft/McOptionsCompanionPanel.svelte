@@ -314,7 +314,7 @@
     />
     <button
       type="button"
-      class="mc-btn mc-btn-sm"
+      class="mc-btn mc-opt-action-btn"
       disabled={!enabled}
       onclick={() => {
         skinFileInputRef?.click();
@@ -325,7 +325,7 @@
     {#if companionState.customSkinDataUrl}
       <button
         type="button"
-        class="mc-btn mc-btn-sm"
+        class="mc-btn mc-opt-action-btn"
         disabled={!enabled}
         onclick={() => {
           companionState.clearCustomSkin();
@@ -352,7 +352,7 @@
     />
     <button
       type="button"
-      class="mc-btn mc-btn-sm"
+      class="mc-btn mc-opt-action-btn"
       disabled={!enabled}
       onclick={() => {
         animFileInputRef?.click();
@@ -362,7 +362,7 @@
     </button>
     <button
       type="button"
-      class="mc-btn mc-btn-sm"
+      class="mc-btn mc-opt-action-btn"
       disabled={!enabled}
       onclick={handleExportAnimPack}
     >
@@ -371,7 +371,7 @@
     {#if companionState.customAnimClips}
       <button
         type="button"
-        class="mc-btn mc-btn-sm"
+        class="mc-btn mc-opt-action-btn"
         disabled={!enabled}
         onclick={() => {
           companionState.clearCustomAnimPack();
