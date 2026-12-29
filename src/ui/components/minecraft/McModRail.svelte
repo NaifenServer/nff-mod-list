@@ -89,7 +89,7 @@
     return dir === "asc" ? "↑" : "↓";
   }
 
-  const estimateHeight = $derived(isCompact ? 34 : 46);
+  const estimateHeight = $derived(isCompact ? 40 : 54);
 
   const virtualizer = createVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: 0,
@@ -401,7 +401,7 @@
             <div
               data-index={virtualRow.index}
               use:measureRow={virtualRow.index}
-              style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);padding-bottom:2px;`}
+              style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);padding-bottom:5px;`}
             >
               {#if entry.kind === "header"}
                 <button

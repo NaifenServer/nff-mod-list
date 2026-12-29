@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { HelpCircle, Monitor, Server } from "@lucide/svelte";
   import type { SideRequirement } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
   import { getSideTags, type SideTag } from "../../../domain/side.js";
@@ -44,24 +43,10 @@
           onToggleSide(tag);
         }}
       >
-        {#if tag === "server"}
-          <Server class="mc-side-icon" aria-hidden="true" />
-        {:else if tag === "client"}
-          <Monitor class="mc-side-icon" aria-hidden="true" />
-        {:else}
-          <HelpCircle class="mc-side-icon" aria-hidden="true" />
-        {/if}
         <span>{label}</span>
       </button>
     {:else}
       <span class={cls}>
-        {#if tag === "server"}
-          <Server class="mc-side-icon" aria-hidden="true" />
-        {:else if tag === "client"}
-          <Monitor class="mc-side-icon" aria-hidden="true" />
-        {:else}
-          <HelpCircle class="mc-side-icon" aria-hidden="true" />
-        {/if}
         <span>{label}</span>
       </span>
     {/if}
