@@ -177,7 +177,7 @@ describe("minecraft view state helpers", () => {
 });
 
 describe("minecraft scrollbar metrics", () => {
-  it("keeps a disabled thumb visible when content fits without scrolling", () => {
+  it("hides the thumb when content fits without scrolling", () => {
     expect(
       computeScrollThumbMetrics({
         clientHeight: 200,
@@ -187,7 +187,7 @@ describe("minecraft scrollbar metrics", () => {
       }),
     ).toEqual({
       canScroll: false,
-      thumbHeight: 40,
+      thumbHeight: 0,
       thumbTop: 0,
       maxThumbTop: 0,
       scrollable: 0,
@@ -195,11 +195,17 @@ describe("minecraft scrollbar metrics", () => {
     expect(
       computeScrollThumbMetrics({
         clientHeight: 200,
-        scrollHeight: 200,
+        scrollHeight: 201,
         scrollTop: 0,
-        trackInnerHeight: 24,
-      }).thumbHeight,
-    ).toBe(24);
+        trackInnerHeight: 196,
+      }),
+    ).toEqual({
+      canScroll: false,
+      thumbHeight: 0,
+      thumbTop: 0,
+      maxThumbTop: 0,
+      scrollable: 0,
+    });
   });
 
   it("computes proportional thumb size with min-height clamp and top/mid/bottom offsets", () => {

@@ -33,9 +33,10 @@
 
   let trackEl = $state<HTMLDivElement | null>(null);
   let dragging = $state(false);
+  let nativeScrollbarWidth = $state(0);
   let metrics = $state<ScrollThumbMetrics>({
     canScroll: false,
-    thumbHeight: 40,
+    thumbHeight: 0,
     thumbTop: 0,
     maxThumbTop: 0,
     scrollable: 0,
@@ -47,19 +48,39 @@
 
   function syncMetrics(): void {
     const vp = viewportEl;
+    if (!vp) return;
+
+    const vpStyle = getComputedStyle(vp);
+    const borderX =
+      (Number.parseFloat(vpStyle.borderLeftWidth) || 0) +
+      (Number.parseFloat(vpStyle.borderRightWidth) || 0);
+    const measuredNativeBar = Math.max(0, vp.offsetWidth - vp.clientWidth - borderX);
+    if (measuredNativeBar !== nativeScrollbarWidth) {
+      nativeScrollbarWidth = measuredNativeBar;
+    }
+
+    let trackInnerHeight: number;
     const track = trackEl;
-    if (!vp || !track) return;
-    const trackStyle = getComputedStyle(track);
-    const padY =
-      (Number.parseFloat(trackStyle.paddingTop) || 0) +
-      (Number.parseFloat(trackStyle.paddingBottom) || 0);
-    const trackInnerHeight = Math.max(0, track.clientHeight - padY);
-    metrics = computeScrollThumbMetrics({
+    if (track && track.clientHeight > 0) {
+      const trackStyle = getComputedStyle(track);
+      const padY =
+        (Number.parseFloat(trackStyle.paddingTop) || 0) +
+        (Number.parseFloat(trackStyle.paddingBottom) || 0);
+      trackInnerHeight = Math.max(0, track.clientHeight - padY);
+    } else {
+      trackInnerHeight = Math.max(0, vp.clientHeight - 4);
+    }
+
+    const next = computeScrollThumbMetrics({
       clientHeight: vp.clientHeight,
       scrollHeight: vp.scrollHeight,
       scrollTop: vp.scrollTop,
       trackInnerHeight,
     });
+    if (!next.canScroll && dragging) {
+      dragging = false;
+    }
+    metrics = next;
   }
 
   function scheduleSync(): void {
@@ -72,15 +93,13 @@
 
   $effect(() => {
     const vp = viewportEl;
-    const track = trackEl;
-    if (!vp || !track) return;
+    if (!vp) return;
 
     syncMetrics();
 
     const ro =
       typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncMetrics()) : null;
     ro?.observe(vp);
-    ro?.observe(track);
 
     const mo =
       typeof MutationObserver !== "undefined" ? new MutationObserver(() => scheduleSync()) : null;
@@ -88,7 +107,7 @@
       childList: true,
       subtree: true,
       attributes: true,
-      attributeFilter: ["style"],
+      attributeFilter: ["style", "class"],
     });
 
     return () => {
@@ -98,6 +117,21 @@
         cancelAnimationFrame(mutationRaf);
         mutationRaf = 0;
       }
+    };
+  });
+
+  $effect(() => {
+    const track = trackEl;
+    if (!track) return;
+
+    syncMetrics();
+
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => syncMetrics()) : null;
+    ro?.observe(track);
+
+    return () => {
+      ro?.disconnect();
     };
   });
 
@@ -150,38 +184,39 @@
 </script>
 
 <div class={["mc-scrollbox", compact ? "mc-scrollbox-compact" : "", outerClass].filter(Boolean).join(" ")}>
-  <div
-    bind:this={viewportEl}
-    {id}
-    {role}
-    aria-labelledby={ariaLabelledby}
-    data-companion-surface={companionSurface}
-    data-companion-scroll={companionScroll ? "" : undefined}
-    class={["mc-scrollbox-viewport", viewportClass].filter(Boolean).join(" ")}
-    onscroll={syncMetrics}
-  >
-    {@render children()}
-  </div>
-  <div
-    bind:this={trackEl}
-    class="mc-scrollbox-track"
-    aria-hidden="true"
-    onpointerdown={handleTrackPointerDown}
-  >
+  <div class="mc-scrollbox-clip">
     <div
-      class={[
-        "mc-scrollbox-thumb",
-        metrics.canScroll ? "" : "is-disabled",
-        dragging ? "is-dragging" : "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
-      style={`height:${metrics.thumbHeight}px;transform:translateY(${metrics.thumbTop}px);`}
-      onpointerdown={handleThumbPointerDown}
-      onpointermove={handleThumbPointerMove}
-      onpointerup={handleThumbPointerEnd}
-      onpointercancel={handleThumbPointerEnd}
+      bind:this={viewportEl}
+      {id}
+      {role}
+      aria-labelledby={ariaLabelledby}
+      data-companion-surface={companionSurface}
+      data-companion-scroll={companionScroll ? "" : undefined}
+      class={["mc-scrollbox-viewport", viewportClass].filter(Boolean).join(" ")}
+      style={nativeScrollbarWidth > 0 ? `margin-inline-end:-${nativeScrollbarWidth}px;` : undefined}
+      onscroll={syncMetrics}
     >
+      {@render children()}
     </div>
   </div>
+  {#if metrics.canScroll}
+    <div
+      bind:this={trackEl}
+      class="mc-scrollbox-track"
+      role="presentation"
+      aria-hidden="true"
+      onpointerdown={handleTrackPointerDown}
+    >
+      <div
+        class={["mc-scrollbox-thumb", dragging ? "is-dragging" : ""].filter(Boolean).join(" ")}
+        role="presentation"
+        style={`height:${metrics.thumbHeight}px;transform:translateY(${metrics.thumbTop}px);`}
+        onpointerdown={handleThumbPointerDown}
+        onpointermove={handleThumbPointerMove}
+        onpointerup={handleThumbPointerEnd}
+        onpointercancel={handleThumbPointerEnd}
+      >
+      </div>
+    </div>
+  {/if}
 </div>

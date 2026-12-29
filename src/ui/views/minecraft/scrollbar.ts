@@ -17,18 +17,8 @@ export function computeScrollThumbMetrics(input: {
   const scrollHeight = Math.max(0, input.scrollHeight);
   const scrollable = Math.max(0, scrollHeight - clientHeight);
 
-  if (trackInnerHeight <= 0) {
+  if (trackInnerHeight <= 0 || scrollable <= 1) {
     return { canScroll: false, thumbHeight: 0, thumbTop: 0, maxThumbTop: 0, scrollable: 0 };
-  }
-
-  if (scrollable <= 1) {
-    return {
-      canScroll: false,
-      thumbHeight: Math.min(40, trackInnerHeight),
-      thumbTop: 0,
-      maxThumbTop: 0,
-      scrollable: 0,
-    };
   }
 
   const minThumb = Math.min(34, Math.max(16, Math.floor(trackInnerHeight * 0.4)));
