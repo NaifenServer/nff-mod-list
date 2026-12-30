@@ -1,4 +1,8 @@
 <script lang="ts">
+  import {
+    formatCrossServerExportMarkdown,
+    formatCrossServerExportText,
+  } from "../../../domain/crossServer.js";
   import { formatExportMarkdown, formatExportText } from "../../../domain/exportFormat.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
@@ -18,11 +22,23 @@
   let dialogEl = $state<HTMLDialogElement | null>(null);
   const locale = $derived(store.locale);
   const server = $derived(store.activeServer);
+  const isFilterMode = $derived(store.activeMode === "filter");
   const rows = $derived(store.filteredMods);
+  const itemCount = $derived(isFilterMode ? store.filterViewResults.length : rows.length);
 
   const exportText = $derived.by(() => {
-    if (!server) return "";
     const options = { includeMachineTranslation: store.settings.translatedDesc !== "off" };
+    if (isFilterMode) {
+      return format === "markdown"
+        ? formatCrossServerExportMarkdown(
+            store.filterViewResults,
+            store.paletteQuery,
+            locale,
+            options,
+          )
+        : formatCrossServerExportText(store.filterViewResults, store.paletteQuery, locale, options);
+    }
+    if (!server) return "";
     return format === "markdown"
       ? formatExportMarkdown(server, rows, locale, options)
       : formatExportText(server, rows, locale, options);
@@ -73,7 +89,7 @@
     <div class="mc-export-surface">
       <div class="mc-export-head">
         <h1 id="mc-export-title" class="mc-export-title">
-          {t(locale, "minecraft.exportTitle", { format: formatLabel, count: rows.length })}
+          {t(locale, "minecraft.exportTitle", { format: formatLabel, count: itemCount })}
         </h1>
         <button
           type="button"

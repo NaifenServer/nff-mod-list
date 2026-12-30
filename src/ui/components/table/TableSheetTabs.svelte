@@ -12,6 +12,7 @@
     activeServerId,
     locale,
     hasActiveFilterView = false,
+    filterViewActive = false,
     filterMatchCount = 0,
     filterTotalCount = 0,
     onSelect,
@@ -23,6 +24,7 @@
     activeServerId: string;
     locale: Locale;
     hasActiveFilterView?: boolean;
+    filterViewActive?: boolean;
     filterMatchCount?: number;
     filterTotalCount?: number;
     onSelect: (serverId: string) => void;
@@ -39,9 +41,17 @@
 >
   <ul class="flex items-end gap-0.5">
     {#if hasActiveFilterView && onOpenFilterView}
-      <li class="flex shrink-0 items-stretch rounded-t-md border border-b-0 border-primary/35 bg-primary/10 text-primary">
+      <li
+        class={[
+          "flex shrink-0 items-stretch rounded-t-md border border-b-0 transition-colors",
+          filterViewActive
+            ? "z-10 border-border bg-background text-primary"
+            : "border-primary/35 bg-primary/10 text-primary",
+        ].join(" ")}
+      >
         <button
           type="button"
+          aria-current={filterViewActive ? "page" : undefined}
           onclick={onOpenFilterView}
           onpointerenter={onPrefetchFilterView}
           onfocus={onPrefetchFilterView}
@@ -69,7 +79,7 @@
     {/if}
 
     {#each servers as server (server.id)}
-      {@const active = server.id === activeServerId}
+      {@const active = !filterViewActive && server.id === activeServerId}
       {@const loaders = getServerLoaders(server)}
       <li class="shrink-0">
         <button

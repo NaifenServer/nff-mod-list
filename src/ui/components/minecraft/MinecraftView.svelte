@@ -14,6 +14,7 @@
   import McModDetailPane from "./McModDetailPane.svelte";
   import McModRail from "./McModRail.svelte";
   import McOptionsDialog from "./McOptionsDialog.svelte";
+  import McFilterView from "./McFilterView.svelte";
   import McRailPopovers from "./McRailPopovers.svelte";
   import McServerSelectDialog from "./McServerSelectDialog.svelte";
 
@@ -34,6 +35,9 @@
   const popoverId = $props.id();
 
   let railRef = $state<{
+    focusSearch: () => void;
+  } | null>(null);
+  let filterHostRef = $state<{
     focusSearch: () => void;
   } | null>(null);
   let controlsRowEl = $state<HTMLElement | null>(null);
@@ -94,6 +98,10 @@
   });
 
   export function focusSearch(): void {
+    if (store.activeMode === "filter") {
+      filterHostRef?.focusSearch();
+      return;
+    }
     railRef?.focusSearch();
   }
 
@@ -135,25 +143,22 @@
   class="mc-view-root mc-dirt-outer"
   style={`width:100%;height:100%;--mc-dirt-tile:${dirtTile};`}
 >
-  <div class="mc-shell">
-    <McModRail
-      bind:this={railRef}
+  {#if store.activeMode === "filter"}
+    <McFilterView
+      bind:this={filterHostRef}
       bind:controlsRowEl={controlsRowEl}
       bind:filterBtnEl={filterBtnEl}
       bind:sortBtnEl={sortBtnEl}
       {store}
-      {activeServer}
-      entries={railEntries}
-      selectedModId={selectedMod?.id ?? null}
       {openPopover}
       {popoverId}
-      onSelectMod={(id) => {
-        selectedModId = id;
-      }}
+      {activeTab}
       onTogglePopover={(kind) => {
         openPopover = openPopover === kind ? null : kind;
       }}
-      onToggleGroup={handleToggleGroup}
+      onChangeTab={(tab) => {
+        activeTab = tab;
+      }}
       onOpenServers={() => {
         openPopover = null;
         serverDialogOpen = true;
@@ -163,21 +168,54 @@
         onOpenCommandPalette();
       }}
       {onPrefetchCommandPalette}
-      {onPrefetchFilterView}
       onOpenOptions={() => openOptions()}
-    />
-
-    <McModDetailPane
-      {store}
-      {activeServer}
-      mod={selectedMod}
-      {activeTab}
-      onChangeTab={(tab) => {
-        activeTab = tab;
-      }}
       onJumpServer={handleSelectServer}
     />
-  </div>
+  {:else}
+    <div class="mc-shell">
+      <McModRail
+        bind:this={railRef}
+        bind:controlsRowEl={controlsRowEl}
+        bind:filterBtnEl={filterBtnEl}
+        bind:sortBtnEl={sortBtnEl}
+        {store}
+        {activeServer}
+        entries={railEntries}
+        selectedModId={selectedMod?.id ?? null}
+        {openPopover}
+        {popoverId}
+        onSelectMod={(id) => {
+          selectedModId = id;
+        }}
+        onTogglePopover={(kind) => {
+          openPopover = openPopover === kind ? null : kind;
+        }}
+        onToggleGroup={handleToggleGroup}
+        onOpenServers={() => {
+          openPopover = null;
+          serverDialogOpen = true;
+        }}
+        onOpenCommandPalette={() => {
+          openPopover = null;
+          onOpenCommandPalette();
+        }}
+        {onPrefetchCommandPalette}
+        {onPrefetchFilterView}
+        onOpenOptions={() => openOptions()}
+      />
+
+      <McModDetailPane
+        {store}
+        {activeServer}
+        mod={selectedMod}
+        {activeTab}
+        onChangeTab={(tab) => {
+          activeTab = tab;
+        }}
+        onJumpServer={handleSelectServer}
+      />
+    </div>
+  {/if}
 
   <McRailPopovers
     id={popoverId}
