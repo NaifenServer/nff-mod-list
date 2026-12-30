@@ -76,7 +76,7 @@
 </script>
 
 {#if mods.length === 0 && plugins.length === 0}
-  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
+  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs select-none">
     <p class="mb-2">{t(locale, "list.emptyHybrid")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw aria-hidden="true" />
@@ -98,7 +98,7 @@
           data-companion-sticky=""
           aria-expanded={!modsCollapsed}
           onclick={() => (modsCollapsed = !modsCollapsed)}
-          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
+          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer select-none"
         >
           <span class="flex items-center gap-2">
             {#if modsCollapsed}
@@ -154,7 +154,7 @@
           data-companion-sticky=""
           aria-expanded={!pluginsCollapsed}
           onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
-          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
+          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer select-none"
         >
           <span class="flex items-center gap-2">
             {#if pluginsCollapsed}

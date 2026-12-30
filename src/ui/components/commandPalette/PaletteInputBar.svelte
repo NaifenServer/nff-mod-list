@@ -56,7 +56,7 @@
   ].join(" ")}
 >
   {#if minecraft}
-    <span class="mcChatSlash" aria-hidden="true">/</span>
+    <span class="mcChatSlash select-none" aria-hidden="true">/</span>
   {:else}
     <Search
       aria-hidden="true"
@@ -112,7 +112,7 @@
   </div>
   {#if !model.hasHardErrors && (model.mode === "query" || model.matchedModsCount > 0)}
     <span
-      class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground"
+      class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground select-none"
     >
       <RollingNumber value={model.matchedModsCount} live />
     </span>

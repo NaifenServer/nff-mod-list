@@ -99,6 +99,7 @@
   });
 
   function handleClick(): void {
+    if (typeof window !== "undefined" && window.getSelection()?.toString().trim().length) return;
     if (locked) {
       locked = false;
       if (hovered) suppressHover = true;
@@ -127,7 +128,7 @@
       <button
         type="button"
         aria-pressed={locked}
-        class="relative w-full cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        class="relative w-full cursor-pointer text-left select-text focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         onpointerenter={(event) => {
           if (event.pointerType === "touch") return;
           hoverHeight = event.currentTarget.getBoundingClientRect().height;
@@ -151,7 +152,7 @@
         {#if hovered && hoverHeight > 0}
           <span
             aria-hidden="true"
-            class="absolute inset-x-0 top-0"
+            class="absolute inset-x-0 top-0 select-none"
             style={`height:${hoverHeight}px;`}
           ></span>
         {/if}

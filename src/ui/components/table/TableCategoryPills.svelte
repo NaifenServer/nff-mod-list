@@ -23,7 +23,7 @@
 </script>
 
 {#if categories.length === 0}
-  <span class="text-[0.6875rem] text-muted-foreground">
+  <span class="text-[0.6875rem] text-muted-foreground select-none">
     {mode === "full" ? t(locale, "table.uncategorized") : "—"}
   </span>
 {:else if mode === "full"}

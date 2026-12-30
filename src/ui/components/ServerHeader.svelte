@@ -85,7 +85,7 @@
 <div
   data-companion-surface="ledge"
   class={[
-    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none select-none",
     condensed ? "py-2.5" : "py-4",
   ].join(" ")}
 >
@@ -94,7 +94,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <h2
           class={[
-            "font-semibold tracking-tight",
+            "font-semibold tracking-tight select-text",
             condensed ? "text-base" : "text-lg",
           ].join(" ")}
         >

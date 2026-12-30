@@ -30,7 +30,7 @@
     dockAnimClass,
   ].join(" ")}
 >
-  <div class="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5 lg:px-8">
+  <div class="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between gap-2 border-b px-4 py-2.5 select-none lg:px-8">
     <div class="flex items-center gap-2">
       <ListFilter class="size-4 text-muted-foreground" aria-hidden="true" />
       <h2 class="text-sm font-semibold">{t(store.locale, "settings.navDisplay")}</h2>
@@ -54,19 +54,19 @@
   <div class="mx-auto w-full max-w-6xl flex-1 overflow-y-auto overscroll-contain px-4 py-3 lg:px-8">
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <div class="settingsDockColIn space-y-1.5" style="animation-delay: 20ms;">
-        <h3 class="text-[0.6875rem] font-semibold text-muted-foreground">
+        <h3 class="text-[0.6875rem] font-semibold text-muted-foreground select-none">
           {t(store.locale, "settings.subNamingDesc")}
         </h3>
         <ModDisplayNamingControls {store} compact={true} />
       </div>
       <div class="settingsDockColIn space-y-1.5" style="animation-delay: 65ms;">
-        <h3 class="text-[0.6875rem] font-semibold text-muted-foreground">
+        <h3 class="text-[0.6875rem] font-semibold text-muted-foreground select-none">
           {t(store.locale, "settings.subRowElements")}
         </h3>
         <ModDisplayElementControls {store} compact={true} />
       </div>
       <div class="settingsDockColIn space-y-1.5" style="animation-delay: 110ms;">
-        <h3 class="text-[0.6875rem] font-semibold text-muted-foreground">
+        <h3 class="text-[0.6875rem] font-semibold text-muted-foreground select-none">
           {t(store.locale, "settings.subPlatformLinks")}
         </h3>
         <ModDisplayLinkControls {store} compact={true} />

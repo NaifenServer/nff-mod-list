@@ -19,7 +19,7 @@
 </script>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subLanguage")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -44,19 +44,19 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subFeatures")}
   </h3>
   <div class="rounded-xl border bg-card/50 px-4 py-3">
     <div class="flex items-center justify-between gap-4">
-      <div class="space-y-1">
+      <div class="space-y-1 select-none">
         <div class="text-xs font-medium text-foreground">
           {t(store.locale, "settings.shortcuts")}
         </div>
         <button
           type="button"
           onclick={onShowShortcuts}
-          class="text-[0.6875rem] font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground cursor-pointer"
+          class="text-[0.6875rem] font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground cursor-pointer select-none"
         >
           {t(store.locale, "settings.showShortcuts")}
         </button>
@@ -71,13 +71,13 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subReset")}
   </h3>
   <div class="rounded-xl border bg-card/50 px-4 py-3">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div class="min-w-0 space-y-0.5">
-        <div class="text-xs font-medium text-foreground">
+        <div class="text-xs font-medium text-foreground select-none">
           {t(store.locale, "settings.resetTitle")}
         </div>
         <p class="text-[0.6875rem] text-muted-foreground">

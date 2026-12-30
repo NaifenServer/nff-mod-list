@@ -631,10 +631,32 @@ html[data-active-view="minecraft"] [data-focus-ring] {
     auto;
   margin: 0;
   opacity: 0;
+  user-select: none;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 160ms;
   transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
+}
+
+.mc-toast-text {
+  user-select: text;
+}
+
+kbd {
+  user-select: none;
+}
+
+[popover].tooltip {
+  user-select: none;
+}
+
+[popover].toggletip {
+  user-select: text;
+}
+
+input,
+textarea {
+  user-select: text;
 }
 
 .mc-toast-chevron,

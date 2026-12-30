@@ -25,7 +25,7 @@
 {/snippet}
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subKeybindingsGlobal")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -36,7 +36,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subKeybindingsPalette")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">

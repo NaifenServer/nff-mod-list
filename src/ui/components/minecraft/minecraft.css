@@ -28,7 +28,7 @@
   color-scheme: only dark;
 }
 
-/* Keep prose, mod names, versions, and filenames selectable; restrict user-select to buttons/controls. */
+/* Keep prose, mod names, versions, filenames, and export previews selectable; restrict user-select to chrome/controls. */
 .mc-btn,
 .mc-tab-btn,
 .mc-pop-chip,
@@ -36,8 +36,34 @@
 .mc-filter-chip,
 .mc-side-badge,
 .mc-filter-view-chip-open,
-.mc-filter-view-chip-clear {
+.mc-filter-view-chip-clear,
+.mc-rail-top,
+.mc-kbd-hint,
+.mc-empty-list,
+.mc-group-header,
+.mc-mod-row,
+.mc-rail-bottom,
+.mc-badge,
+.mc-spec-key,
+.mc-srv-current-tag,
+.mc-srv-not-installed,
+.mc-no-selection,
+.mc-stone-popover,
+.mc-mp-header,
+.mc-srv-card,
+.mc-dialog-footer,
+.mc-opt-header,
+.mc-opt-grid,
+.mc-opt-action-row,
+.mc-opt-section-title,
+.mc-opt-key-row,
+.mc-export-head,
+.mc-export-footer {
   user-select: none;
+}
+
+.mc-export-pre {
+  user-select: text;
 }
 
 /* Two-tone tiled dark dirt textures */

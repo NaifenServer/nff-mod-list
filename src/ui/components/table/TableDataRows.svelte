@@ -108,7 +108,7 @@
                 onclick={() => onToggleRow(row.id)}
                 aria-expanded={false}
                 aria-label={names.primary}
-                class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground select-none"
               >
                 <span class={["inline-flex", justCollapsed ? "rowChevronCollapse" : ""].join(" ")}>
                   <ChevronRight class="size-3.5" aria-hidden="true" />
@@ -146,7 +146,7 @@
               </div>
             {:else}
               <div class={compact ? "px-2.5 py-1" : "px-2.5 py-2"}>
-                <span class="text-[0.6875rem] text-muted-foreground">—</span>
+                <span class="text-[0.6875rem] text-muted-foreground select-none">—</span>
               </div>
             {/if}
           {:else if colId === "version"}
@@ -163,7 +163,7 @@
             </div>
           {:else if colId === "side"}
             {#if isPluginGroup}
-              <span class="text-[0.6875rem] text-muted-foreground">—</span>
+              <span class="text-[0.6875rem] text-muted-foreground select-none">—</span>
             {:else}
               <SideBadge
                 side={mod.side}

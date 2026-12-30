@@ -43,7 +43,7 @@
 />
 
 <!-- Mobile Top Header -->
-<div class="shrink-0 flex items-center justify-between border-b bg-card px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:hidden">
+<div class="shrink-0 flex items-center justify-between border-b bg-card px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 select-none lg:hidden">
   <div class="flex items-center gap-2">
     <Button
       variant="outline"
@@ -82,7 +82,7 @@
   id="sidebar-panel"
   data-companion-surface="wall"
   class={[
-    "w-full lg:w-68 lg:shrink-0 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r bg-card/60 flex flex-col justify-between p-4 gap-5",
+    "w-full lg:w-68 lg:shrink-0 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r bg-card/60 flex flex-col justify-between p-4 gap-5 select-none",
     mobileDrawerOpen ? "max-h-[55vh] overflow-y-auto" : "hidden lg:flex",
   ].join(" ")}
 >

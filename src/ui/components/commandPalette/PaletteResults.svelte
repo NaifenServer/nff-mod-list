@@ -49,7 +49,7 @@
   id="command-palette-listbox"
   role="listbox"
   aria-label={t(locale, "palette.title")}
-  class="max-h-[400px] overflow-y-auto overscroll-contain p-1.5"
+  class="max-h-[400px] overflow-y-auto overscroll-contain p-1.5 select-none"
 >
   {#if enabledItemCount === 0 && model.items.length === 0}
     <div class="commandPaletteEmpty py-10 text-center text-xs text-muted-foreground">

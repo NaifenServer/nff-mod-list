@@ -63,7 +63,7 @@
 </script>
 
 <!-- Top Bar: Active Command Palette Query + Separate In-View Search & Controls -->
-<div data-companion-surface="ledge" class="shrink-0 space-y-2.5">
+<div data-companion-surface="ledge" class="shrink-0 space-y-2.5 select-none">
   <div class="flex flex-wrap items-center gap-2">
     <div class="min-w-[240px] flex-1">
       <FilterQueryBar

@@ -28,7 +28,7 @@
 <!-- Formula / Filter Toolbar Strip -->
 <div
   data-companion-surface="ledge"
-  class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1"
+  class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1 select-none"
 >
   <search class="relative flex-1 min-w-[200px]">
     <Search

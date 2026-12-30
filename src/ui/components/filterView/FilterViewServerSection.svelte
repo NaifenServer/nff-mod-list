@@ -49,7 +49,7 @@
 <section data-companion-surface="ledge" class="rounded-xl border bg-card shadow-xs overflow-hidden">
   <div
     class={[
-      "flex items-center justify-between gap-3 px-4 py-2.5",
+      "flex items-center justify-between gap-3 px-4 py-2.5 select-none",
       !collapsed ? "border-b" : "",
     ].join(" ")}
   >
@@ -86,7 +86,7 @@
   {#if !collapsed}
     {#if hybrid}
       {#if modEntries.length > 0}
-        <div class="flex items-center gap-1.5 border-b border-sky-500/15 bg-sky-500/[0.07] px-4 py-1.5 text-[0.6875rem] font-medium text-sky-700 dark:text-sky-300">
+        <div class="flex items-center gap-1.5 border-b border-sky-500/15 bg-sky-500/[0.07] px-4 py-1.5 text-[0.6875rem] font-medium text-sky-700 dark:text-sky-300 select-none">
           {#if hasLoaderIcon(modLoader)}
             <LoaderIcon name={modLoader} size="md" />
           {:else}
@@ -115,7 +115,7 @@
       {#if pluginEntries.length > 0}
         <div
           class={[
-            "flex items-center gap-1.5 border-b border-violet-500/15 bg-violet-500/[0.07] px-4 py-1.5 text-[0.6875rem] font-medium text-violet-700 dark:text-violet-300",
+            "flex items-center gap-1.5 border-b border-violet-500/15 bg-violet-500/[0.07] px-4 py-1.5 text-[0.6875rem] font-medium text-violet-700 dark:text-violet-300 select-none",
             modEntries.length > 0 ? "border-t" : "",
           ].join(" ")}
         >
