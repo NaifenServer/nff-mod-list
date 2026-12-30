@@ -18,7 +18,7 @@
       <span class="commandPaletteHint inline-flex items-center gap-1">
         {#each hint.keys as k (k)}
           <kbd
-            class="rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
+            class="rounded border bg-background px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
           >
             {k}
           </kbd>

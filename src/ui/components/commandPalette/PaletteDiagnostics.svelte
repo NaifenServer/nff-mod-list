@@ -35,7 +35,7 @@
     </span>
     {#if extraErrorCount > 0}
       <span
-        class="shrink-0 rounded border border-destructive/35 px-1 py-0 font-mono text-[0.625rem]"
+        class="shrink-0 rounded border border-destructive/35 px-1 py-0 font-mono font-mono-trim text-[0.625rem]"
       >
         +{extraErrorCount}
       </span>

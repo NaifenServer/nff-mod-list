@@ -98,6 +98,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   let isComposing = false;
   let blinkTimer: number | null = null;
   let blinkInterval: number | null = null;
+  let fontSyncRafId: number | null = null;
   let visible = false;
 
   const clearBlink = () => {
@@ -339,7 +340,11 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   };
 
   const onFontDone = () => {
-    if (activeInput && !isComposing) syncCaret(true);
+    if (!activeInput || isComposing || fontSyncRafId !== null) return;
+    fontSyncRafId = win.requestAnimationFrame(() => {
+      fontSyncRafId = null;
+      if (activeInput && !isComposing) syncCaret(true);
+    });
   };
 
   doc.addEventListener("focusin", onFocusIn, true);
@@ -351,6 +356,10 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   return () => {
     scheduler.remove(ticker);
     clearBlink();
+    if (fontSyncRafId !== null) {
+      win.cancelAnimationFrame(fontSyncRafId);
+      fontSyncRafId = null;
+    }
     ro?.disconnect();
     if (activeInput) {
       detachActiveListeners(activeInput);

@@ -64,7 +64,9 @@
           <Badge variant="muted" class="text-[0.625rem]">{t(locale, "mod.missingZhBadge")}</Badge>
         {/if}
         {#if settings.showVersion}
-          <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
+          <span class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">v{
+              mod.version
+            }</span>
         {/if}
         {#if !hideSideBadge && settings.showSideBadges}
           <SideBadge

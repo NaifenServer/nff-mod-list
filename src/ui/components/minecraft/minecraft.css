@@ -658,7 +658,7 @@
 .mc-rail-srv-title {
   margin: 0;
   font-size: 0.875rem;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -942,7 +942,7 @@
   justify-content: space-between;
   align-items: center;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   background: var(--mc-panel-header);
   border: 0;
   box-shadow:
@@ -1114,7 +1114,7 @@
 .mc-detail-title {
   margin: 0;
   font-size: 1.375rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }
 
@@ -1456,7 +1456,7 @@
 
 .mc-srv-card-name {
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .mc-srv-card-count-wrap {
@@ -1527,7 +1527,7 @@
 .mc-opt-title {
   margin: 0;
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .mc-opt-nav-row {
@@ -1791,7 +1791,7 @@
 .mc-export-title {
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.3;
   color: #f5ecd7;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);

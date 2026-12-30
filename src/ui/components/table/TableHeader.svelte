@@ -152,7 +152,10 @@
             {loader.name}
           </Badge>
         {/each}
-        <Badge variant="outline" class="hidden font-mono text-muted-foreground md:inline-flex">
+        <Badge
+          variant="outline"
+          class="hidden font-mono font-mono-trim text-muted-foreground md:inline-flex"
+        >
           MC {server.mcVersion}
         </Badge>
       </div>
@@ -173,7 +176,7 @@
           aria-label={t(locale, "header.copyPortAria", { port: server.port })}
           data-tooltip={portCopied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
           data-tooltip-side="bottom"
-          class="touch-target-compact min-h-7 px-2 font-mono text-xs"
+          class="touch-target-compact min-h-7 px-2 font-mono font-mono-trim text-xs"
         >
           <span>{server.port}</span>
           {#if portCopied}
@@ -219,7 +222,7 @@
         <Columns3 class="size-3.5" aria-hidden="true" />
         <span>{t(locale, "table.columnsButton")}</span>
         {#if hiddenColumnCount > 0}
-          <span class="font-mono text-[0.6875rem]">
+          <span class="font-mono font-mono-trim text-[0.6875rem]">
             {allLeafColumns.length - hiddenColumnCount}/{allLeafColumns.length}
           </span>
         {/if}

@@ -19,7 +19,8 @@
   import SortControls from "./SortControls.svelte";
   import { Button } from "../shadcn/lib/button.js";
   import { Input } from "../shadcn/lib/input.js";
-  import { preloadRemoteFonts } from "../shared/fontsPreload.js";
+  import { preloadCjkFonts, preloadLatinFonts } from "../shared/fontsPreload.js";
+  import { catalogNeedsCjkFont } from "../shared/fontsSample.js";
   import { memoizeAsync, prefetchQuietly, scheduleIdlePrefetch } from "../shared/lazyPrefetch.js";
   import { setModDisplaySettings } from "../shared/modDisplaySettings.js";
   import { hidePopoverSafe, showPopoverSafe } from "../shared/popover.js";
@@ -344,6 +345,12 @@
   });
 
   $effect(() => {
+    if (store.locale === "zh-CN") {
+      void preloadCjkFonts();
+    }
+  });
+
+  $effect(() => {
     const locale = store.locale;
     if (!localeFadeReady) {
       if (!store.loading) {
@@ -389,13 +396,17 @@
       }
     });
     store.initLocale();
+    void preloadLatinFonts();
+    if (store.locale === "zh-CN") {
+      void preloadCjkFonts();
+    }
     const cleanupTheme = store.initTheme();
     store.initView();
     store.initSettings();
     shellReady = true;
     void store.load().then(() => {
-      if (store.catalog) {
-        void preloadRemoteFonts(store.catalog);
+      if (store.locale !== "zh-CN" && catalogNeedsCjkFont(store.catalog, store.locale)) {
+        void preloadCjkFonts();
       }
       if (!destroyed) {
         cancelIdlePrefetch = scheduleIdlePrefetch([
@@ -545,7 +556,7 @@
                 {:else}
                   <kbd
                     aria-hidden="true"
-                    class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+                    class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
                   >
                     /
                   </kbd>

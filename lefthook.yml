@@ -38,6 +38,8 @@ pre-push:
       glob:
         - "src/**"
         - "scripts/**"
+        - "public/fonts/**"
+        - "public/_headers"
         - "index.html"
         - "package.json"
         - "vite.config.ts"
@@ -51,6 +53,8 @@ pre-push:
         - "src/**"
         - "tests/**"
         - "scripts/**"
+        - "public/fonts/**"
+        - "public/_headers"
         - "package.json"
         - "vite.config.ts"
         - "tsconfig.json"

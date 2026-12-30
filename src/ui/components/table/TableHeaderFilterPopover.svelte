@@ -191,7 +191,9 @@
             </span>
             <span class="truncate">{opt.label}</span>
           </span>
-          <span class="shrink-0 font-mono text-[0.6875rem] text-muted-foreground">{opt.count}</span>
+          <span class="shrink-0 font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">{
+            opt.count
+          }</span>
         </button>
       {/each}
     {/if}

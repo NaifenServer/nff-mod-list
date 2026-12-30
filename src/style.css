@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/fonts.generated.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -37,10 +38,14 @@
   --weight-body: 400;
   --weight-medium: 500;
   --weight-heading: 600;
-  --font-sans-stack:
-    "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC", "Microsoft YaHei UI",
-    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, monospace, sans-serif;
+  --font-sans-fallback:
+    "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Segoe UI", system-ui, sans-serif;
+  --font-mono-fallback:
+    ui-monospace, "SFMono-Regular", "Menlo", "Consolas", "Noto Sans CJK SC", "PingFang SC",
+    "Microsoft YaHei UI", monospace;
+  --font-sans-stack: var(--font-sans-fallback);
+  --font-mono-stack: var(--font-mono-fallback);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -82,10 +87,18 @@
 }
 
 .fonts-ready {
-  --font-sans-stack:
-    "Inter", "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC",
-    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace, sans-serif;
+  --font-sans-stack: "Noto Sans SC Latin", var(--font-sans-fallback);
+  --font-mono-stack: "JetBrains Mono", var(--font-mono-fallback);
+}
+
+.cjk-fonts-ready {
+  --font-sans-stack: "Noto Sans SC", var(--font-sans-fallback);
+  --font-mono-stack: "Noto Sans SC", var(--font-mono-fallback);
+}
+
+.fonts-ready.cjk-fonts-ready {
+  --font-sans-stack: "Noto Sans SC Latin", "Noto Sans SC", var(--font-sans-fallback);
+  --font-mono-stack: "JetBrains Mono", "Noto Sans SC", var(--font-mono-fallback);
 }
 
 .dark {
@@ -186,10 +199,6 @@
   body {
     font-family: var(--font-sans);
     font-weight: var(--weight-body);
-    font-feature-settings:
-      "cv05" 1,
-      "cv08" 1,
-      "zero" 1;
     font-size-adjust: from-font;
     -webkit-font-smoothing: antialiased;
     background-color: var(--background);
@@ -253,11 +262,7 @@
 :where(:lang(zh), :lang(ja), :lang(ko)) *,
 :where([data-script="cjk"], [data-script="mixed"]) {
   text-spacing-trim: trim-start;
-  font-feature-settings:
-    "cv05" 1,
-    "cv08" 1,
-    "zero" 1,
-    "chws" 1;
+  font-feature-settings: "chws" 1;
 }
 
 /* Latin hanging punctuation where supported */
@@ -531,6 +536,14 @@ html[data-active-view="minecraft"] [data-focus-ring] {
 
 .font-mono {
   font-variant-numeric: tabular-nums;
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1;
+  font-size-adjust: none;
+}
+
+.font-mono-trim {
   line-height: 1;
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
@@ -1056,7 +1069,7 @@ textarea {
 .vtParen {
   color: #6d28d9;
   background: color-mix(in oklab, #8b5cf6 14%, transparent);
-  font-weight: 800;
+  font-weight: 700;
   border: 1px solid color-mix(in oklab, #8b5cf6 38%, transparent);
   padding: 1px 4px;
 }
@@ -1618,7 +1631,7 @@ textarea {
   align-items: flex-end;
   gap: 2px;
   font-family: var(--font-mono-stack);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted-foreground);
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
 }
@@ -1725,10 +1738,34 @@ textarea {
   font-family: var(--font-mono-stack);
 }
 
+.mcChatInputBar,
+.mcChatInputBar :is(textarea, div, span) {
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1;
+  font-size-adjust: none;
+}
+
+:where(:lang(zh), :lang(ja), :lang(ko)) :is(.font-mono, .mcChatInputBar, .mcChatInputBar *),
+:is(.font-mono, .mcChatInputBar):where(
+  :lang(zh),
+  :lang(ja),
+  :lang(ko),
+  [data-script="cjk"],
+  [data-script="mixed"]
+) {
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1,
+    "chws" 1;
+}
+
 .mcChatSlash {
   font-family: var(--font-mono-stack);
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffff55;
   flex-shrink: 0;
   line-height: 1;

@@ -17,7 +17,7 @@
 {#snippet shortcutRow(label: string, keyLabel: string)}
   <SettingsRow {label}>
     <kbd
-      class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
+      class="rounded border bg-muted px-2 py-0.5 font-mono font-mono-trim text-[0.6875rem] text-muted-foreground"
     >
       {keyLabel}
     </kbd>

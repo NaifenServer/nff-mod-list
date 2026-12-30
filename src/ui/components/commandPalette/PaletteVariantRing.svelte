@@ -37,7 +37,7 @@
   >
     <span>{t(locale, "palette.variantsHeading")}</span>
     <kbd
-      class="rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.625rem] [@media(pointer:coarse)]:hidden"
+      class="rounded border bg-muted/60 px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] [@media(pointer:coarse)]:hidden"
     >
       Tab ↻ {activeVariants.activeIdx + 1}/{activeVariants.variants.length}
     </kbd>

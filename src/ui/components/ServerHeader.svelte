@@ -106,7 +106,7 @@
             {loader.name}
           </Badge>
         {/each}
-        <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
+        <Badge variant="outline" class="font-mono font-mono-trim">MC {server.mcVersion}</Badge>
         {#if condensed}
           <span class="text-xs text-muted-foreground tabular-nums">{summaryText}</span>
         {/if}
@@ -135,7 +135,7 @@
             data-tooltip-side="bottom"
             class="touch-target-compact inline-flex min-h-6 min-w-6 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-muted cursor-pointer"
           >
-            <span class="font-mono">{server.port}</span>
+            <span class="font-mono font-mono-trim">{server.port}</span>
             {#if copied}
               <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             {:else}

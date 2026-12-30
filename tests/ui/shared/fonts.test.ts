@@ -1,12 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ModItem, PublishedCatalog } from "../../../src/domain/catalogSchema.js";
-import { FONTS_READY_CLASS, preloadRemoteFonts } from "../../../src/ui/shared/fontsPreload.js";
-import { collectLatinFontSample } from "../../../src/ui/shared/fontsSample.js";
 import {
-  FIXTURE_EN_SERVERS,
-  FIXTURE_ZH_CN_MODS,
-  FIXTURE_ZH_CN_SERVERS,
-} from "../../fixtures/i18nCatalogs.js";
+  CJK_FONTS_READY_CLASS,
+  FONTS_READY_CLASS,
+  type FontDocumentLike,
+  preloadCjkFonts,
+  preloadLatinFonts,
+} from "../../../src/ui/shared/fontsPreload.js";
+import { catalogNeedsCjkFont } from "../../../src/ui/shared/fontsSample.js";
+import { FIXTURE_EN_SERVERS, FIXTURE_ZH_CN_SERVERS } from "../../fixtures/i18nCatalogs.js";
 
 function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
   return {
@@ -14,8 +16,8 @@ function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
     generatedAt: "2026-12-11T12:00:00Z",
     servers: [
       {
-        id: "srv-1",
-        name: "HI NeoJournarutics 1.8",
+        id: "srv-en",
+        name: "Pure English Server",
         loader: "NeoForge",
         loaders: [{ kind: "mod", name: "NeoForge" }],
         mcVersion: "1.21.1",
@@ -23,25 +25,25 @@ function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
         lastSyncedAt: "2026-12-11T12:00:00Z",
         mods: [
           {
-            id: "srv-1:mod:ae2:1",
-            modId: "ae2",
-            filename: "appliedenergistics2-1.jar",
+            id: "srv-en:mod:demo:1",
+            modId: "demo-mod",
+            filename: "demo-mod-1.0.0.jar",
             source: "server",
             kind: "mod",
             loader: "NeoForge",
-            nameZh: "应用能源2",
-            nameEn: "Applied Energistics™ — Café Ω",
-            version: "1.0.0-ö",
+            nameZh: "演示模组",
+            nameEn: "Demo Mod",
+            version: "1.0.0",
             side: "both_required",
             sideDetail: "Modrinth",
             iconUrl: null,
-            description: "叶间穿行，自动化仓储。",
-            categories: ["科技", "bug-fixes"],
+            description: "Adds compact storage terminals.",
+            categories: ["storage", "utility"],
             links: { modrinth: null, curseforge: null, mcmod: null },
             searchFallbacks: {
-              modrinth: "https://modrinth.com/mods?q=ae2",
-              curseforge: "https://www.curseforge.com/minecraft/search?search=ae2",
-              mcmod: "https://search.mcmod.cn/s?key=ae2",
+              modrinth: "https://modrinth.com/mods?q=demo",
+              curseforge: "https://www.curseforge.com/minecraft/search?search=demo",
+              mcmod: "https://search.mcmod.cn/s?key=demo",
             },
           },
         ],
@@ -51,29 +53,32 @@ function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
   };
 }
 
+function makeCatalogWithMod(
+  modPatch: Partial<ModItem>,
+  serverPatch?: { id?: string; name?: string },
+) {
+  const base = makeCatalog();
+  const server = base.servers[0];
+  const mod = server?.mods[0];
+  if (!server || !mod) throw new Error("missing fixture server/mod");
+  return makeCatalog({
+    servers: [
+      {
+        ...server,
+        ...serverPatch,
+        mods: [{ ...mod, ...modPatch }],
+      },
+    ],
+  });
+}
+
 function createFakeFontDoc(options?: {
-  linkSheet?: object | null;
-  hasLink?: boolean;
   loadImpl?: (spec: string, text?: string) => Promise<Array<{ status: string }>>;
 }) {
   const classes = new Set<string>();
-  const listeners = new Map<string, Set<() => void>>();
+  const load = vi.fn(options?.loadImpl ?? (async () => [{ status: "loaded" }]));
 
-  const link =
-    options?.hasLink === false
-      ? null
-      : {
-          sheet: options?.linkSheet === undefined ? {} : options.linkSheet,
-          addEventListener(event: string, fn: () => void) {
-            if (!listeners.has(event)) listeners.set(event, new Set());
-            listeners.get(event)?.add(fn);
-          },
-          removeEventListener(event: string, fn: () => void) {
-            listeners.get(event)?.delete(fn);
-          },
-        };
-
-  const doc = {
+  const doc: FontDocumentLike = {
     documentElement: {
       classList: {
         add(cls: string) {
@@ -84,149 +89,173 @@ function createFakeFontDoc(options?: {
         },
       },
     },
-    fonts: {
-      load: vi.fn(options?.loadImpl ?? (async () => [{ status: "loaded" }])),
-    },
-    querySelector: vi.fn((selector: string) =>
-      selector === "link[data-remote-fonts]" ? link : null,
-    ),
+    fonts: { load },
   };
 
-  const emitLinkEvent = (event: string) => {
-    for (const fn of listeners.get(event) ?? []) {
-      fn();
-    }
-  };
-
-  return { doc, classes, emitLinkEvent };
+  return { doc, classes, load };
 }
 
-describe("collectLatinFontSample", () => {
-  it("returns baseline Aa0 for null or empty servers", () => {
-    expect(collectLatinFontSample(null)).toBe("Aa0");
-    expect(collectLatinFontSample(makeCatalog({ servers: [] }))).toBe("Aa0");
+describe("catalogNeedsCjkFont", () => {
+  it("returns false for null or empty catalogs", () => {
+    expect(catalogNeedsCjkFont(null, "en")).toBe(false);
+    expect(catalogNeedsCjkFont(null, "zh-CN")).toBe(false);
+    expect(catalogNeedsCjkFont(makeCatalog({ servers: [] }), "en")).toBe(false);
+    expect(catalogNeedsCjkFont(makeCatalog({ servers: [] }), "zh-CN")).toBe(false);
   });
 
-  it("collects localized server and mod text from locale files", () => {
-    const [base] = makeCatalog().servers;
-    if (!base) throw new Error("missing sample server");
-    const [baseMod] = base.mods;
-    if (!baseMod) throw new Error("missing sample mod");
-    const mod: ModItem = {
-      ...baseMod,
-      modId: "webdisplays",
-      nameEn: "WYP",
-      nameZh: null,
-      description: null,
-      filename: "x.jar",
-      version: "1",
-      categories: [],
-    };
-    const server = {
-      ...base,
-      id: "RLC",
-      name: "Old",
-      loader: "Fabric",
-      loaders: [{ kind: "mod" as const, name: "Fabric" }],
-      mcVersion: "1",
-      mods: [mod],
-    };
-    const sample = collectLatinFontSample(makeCatalog({ servers: [server] }));
-    const localizedTexts = [
-      FIXTURE_EN_SERVERS.servers.RLC ?? "",
-      FIXTURE_ZH_CN_SERVERS.servers.RLC ?? "",
-      FIXTURE_ZH_CN_MODS.modNames.webdisplays ?? "",
-      FIXTURE_ZH_CN_MODS.modDescriptions.webdisplays ?? "",
-    ];
-    for (const ch of new Set(localizedTexts.join(""))) {
-      expect(sample).toContain(ch);
-    }
+  it("returns false for pure-en catalog even when non-rendered nameZh contains CJK", () => {
+    const catalog = makeCatalog();
+    expect(catalogNeedsCjkFont(catalog, "en")).toBe(false);
   });
 
-  it("collects unique non-CJK characters across servers and mods while excluding CJK and whitespace", () => {
-    const [base] = makeCatalog().servers;
-    if (!base) throw new Error("missing sample server");
-    const [baseMod] = base.mods;
-    if (!baseMod) throw new Error("missing sample mod");
-    const sample = collectLatinFontSample(makeCatalog());
-    expect(sample.startsWith("Aa0")).toBe(true);
-    for (const ch of ["é", "ö", "Ω", "™", "—", "b", "g", "-"]) {
-      expect(sample).toContain(ch);
-    }
-    const excludedChars = new Set(
-      [
-        ...(baseMod.nameZh ?? ""),
-        ...(baseMod.description ?? ""),
-        ...baseMod.categories.flatMap((category) => [...category]),
-        " ",
-      ].filter((ch) => /\p{Script=Han}/u.test(ch) || /\s/.test(ch)),
+  it("returns true in en locale when server display name contains CJK", () => {
+    const catalog = makeCatalogWithMod({}, { id: "custom-srv", name: "生存服" });
+    expect(catalogNeedsCjkFont(catalog, "en")).toBe(true);
+  });
+
+  it("returns true in en locale when mod name, description, or category contains CJK", () => {
+    expect(catalogNeedsCjkFont(makeCatalogWithMod({ nameEn: "应用能源2" }), "en")).toBe(true);
+    expect(catalogNeedsCjkFont(makeCatalogWithMod({ description: "自动化仓储系统。" }), "en")).toBe(
+      true,
     );
-    for (const excluded of excludedChars) {
-      expect(sample).not.toContain(excluded);
-    }
-    expect(new Set(sample).size).toBe([...sample].length);
+    expect(catalogNeedsCjkFont(makeCatalogWithMod({ categories: ["自定义分类"] }), "en")).toBe(
+      true,
+    );
+  });
+
+  it("returns true in zh-CN locale when localized server, mod, or category renders CJK", () => {
+    const catalog = makeCatalogWithMod(
+      { modId: "webdisplays", nameZh: "网络显示器", categories: ["storage"] },
+      { id: "custom-srv", name: "自定义服" },
+    );
+    expect(FIXTURE_EN_SERVERS.servers.RLC).toBeDefined();
+    expect(FIXTURE_ZH_CN_SERVERS.servers.RLC).toBeDefined();
+    expect(catalogNeedsCjkFont(catalog, "zh-CN")).toBe(true);
   });
 });
 
-describe("preloadRemoteFonts", () => {
-  it("keeps fonts-ready off while loading and adds it only once all fonts resolve loaded", async () => {
+describe("preloadLatinFonts and preloadCjkFonts", () => {
+  it("loads Tier 1 Latin and mono fonts with Aa0 and makes zero CJK calls", async () => {
     let resolveLoad!: (faces: Array<{ status: string }>) => void;
     const pending = new Promise<Array<{ status: string }>>((resolve) => {
       resolveLoad = resolve;
     });
-    const { doc, classes } = createFakeFontDoc({
+    const { doc, classes, load } = createFakeFontDoc({
       loadImpl: () => pending,
     });
 
-    const promise = preloadRemoteFonts(makeCatalog(), doc);
+    const promise = preloadLatinFonts(doc);
     await Promise.resolve();
     expect(classes.has(FONTS_READY_CLASS)).toBe(false);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(load).toHaveBeenNthCalledWith(1, '400 12px "Noto Sans SC Latin"', "Aa0");
+    expect(load).toHaveBeenNthCalledWith(2, '400 12px "JetBrains Mono"', "Aa0");
 
     resolveLoad([{ status: "loaded" }]);
-    const ok = await promise;
-    expect(ok).toBe(true);
+    expect(await promise).toBe(true);
     expect(classes.has(FONTS_READY_CLASS)).toBe(true);
-    expect(doc.fonts.load).toHaveBeenCalledTimes(6);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
   });
 
-  it("does not add fonts-ready when fonts.load resolves empty, unloaded, or rejects", async () => {
-    const emptyCase = createFakeFontDoc({ loadImpl: async () => [] });
-    expect(await preloadRemoteFonts(makeCatalog(), emptyCase.doc)).toBe(false);
-    expect(emptyCase.classes.has(FONTS_READY_CLASS)).toBe(false);
+  it("loads Tier 2 CJK font with sample 中 without touching Tier 1", async () => {
+    const { doc, classes, load } = createFakeFontDoc();
 
-    const unloadedCase = createFakeFontDoc({
-      loadImpl: async () => [{ status: "loading" }],
-    });
-    expect(await preloadRemoteFonts(makeCatalog(), unloadedCase.doc)).toBe(false);
-    expect(unloadedCase.classes.has(FONTS_READY_CLASS)).toBe(false);
+    expect(await preloadCjkFonts(doc)).toBe(true);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith('400 12px "Noto Sans SC"', "中");
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
+    expect(classes.has(FONTS_READY_CLASS)).toBe(false);
+  });
 
-    const rejectedCase = createFakeFontDoc({
-      loadImpl: async () => {
-        throw new Error("network error");
+  it("isolates Tier 1 and Tier 2 failures bidirectionally in parallel zh-CN load", async () => {
+    const tier2Fails = createFakeFontDoc({
+      loadImpl: async (spec) => {
+        if (spec.includes('"Noto Sans SC"')) throw new Error("cjk failed");
+        return [{ status: "loaded" }];
       },
     });
-    expect(await preloadRemoteFonts(makeCatalog(), rejectedCase.doc)).toBe(false);
-    expect(rejectedCase.classes.has(FONTS_READY_CLASS)).toBe(false);
+    const [lat1, cjk1] = await Promise.all([
+      preloadLatinFonts(tier2Fails.doc),
+      preloadCjkFonts(tier2Fails.doc),
+    ]);
+    expect(lat1).toBe(true);
+    expect(cjk1).toBe(false);
+    expect(tier2Fails.classes.has(FONTS_READY_CLASS)).toBe(true);
+    expect(tier2Fails.classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
+
+    const tier1Fails = createFakeFontDoc({
+      loadImpl: async (spec) => {
+        if (spec.includes('"JetBrains Mono"')) return [{ status: "unloaded" }];
+        return [{ status: "loaded" }];
+      },
+    });
+    const [lat2, cjk2] = await Promise.all([
+      preloadLatinFonts(tier1Fails.doc),
+      preloadCjkFonts(tier1Fails.doc),
+    ]);
+    expect(lat2).toBe(false);
+    expect(cjk2).toBe(true);
+    expect(tier1Fails.classes.has(FONTS_READY_CLASS)).toBe(false);
+    expect(tier1Fails.classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
   });
 
-  it("waits for an unloaded remote font stylesheet link before loading fonts and aborts on error", async () => {
-    const waiting = createFakeFontDoc({ linkSheet: null });
-    const p1 = preloadRemoteFonts(makeCatalog(), waiting.doc);
-    await Promise.resolve();
-    expect(waiting.doc.fonts.load).not.toHaveBeenCalled();
-    expect(waiting.classes.has(FONTS_READY_CLASS)).toBe(false);
+  it("deduplicates concurrent calls per document and tier", async () => {
+    let resolveLoad!: (faces: Array<{ status: string }>) => void;
+    const pending = new Promise<Array<{ status: string }>>((resolve) => {
+      resolveLoad = resolve;
+    });
+    const first = createFakeFontDoc({ loadImpl: () => pending });
+    const second = createFakeFontDoc();
 
-    waiting.emitLinkEvent("load");
-    expect(await p1).toBe(true);
-    expect(waiting.doc.fonts.load).toHaveBeenCalledTimes(6);
-    expect(waiting.classes.has(FONTS_READY_CLASS)).toBe(true);
+    const p1 = preloadCjkFonts(first.doc);
+    const p2 = preloadCjkFonts(first.doc);
+    const pOther = preloadCjkFonts(second.doc);
+    expect(first.load).toHaveBeenCalledTimes(1);
+    expect(second.load).toHaveBeenCalledTimes(1);
 
-    const errored = createFakeFontDoc({ linkSheet: null });
-    const p2 = preloadRemoteFonts(makeCatalog(), errored.doc);
-    await Promise.resolve();
-    errored.emitLinkEvent("error");
-    expect(await p2).toBe(false);
-    expect(errored.doc.fonts.load).not.toHaveBeenCalled();
-    expect(errored.classes.has(FONTS_READY_CLASS)).toBe(false);
+    resolveLoad([{ status: "loaded" }]);
+    expect(await Promise.all([p1, p2, pOther])).toEqual([true, true, true]);
+  });
+
+  it("short-circuits to true when the ready class is already present on html", async () => {
+    const { doc, classes, load } = createFakeFontDoc();
+    classes.add(FONTS_READY_CLASS);
+    classes.add(CJK_FONTS_READY_CLASS);
+
+    expect(await preloadLatinFonts(doc)).toBe(true);
+    expect(await preloadCjkFonts(doc)).toBe(true);
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  it("clears failed in-flight cache entries so a subsequent call retries cleanly", async () => {
+    let attempt = 0;
+    const { doc, classes, load } = createFakeFontDoc({
+      loadImpl: async () => {
+        attempt += 1;
+        if (attempt === 1) throw new Error("transient offline");
+        if (attempt === 2) return [];
+        return [{ status: "loaded" }];
+      },
+    });
+
+    expect(await preloadCjkFonts(doc)).toBe(false);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
+
+    expect(await preloadCjkFonts(doc)).toBe(false);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
+
+    expect(await preloadCjkFonts(doc)).toBe(true);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
+    expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("works with zero link[data-remote-fonts] or querySelector dependency", async () => {
+    const { doc, classes } = createFakeFontDoc();
+    expect("querySelector" in doc).toBe(false);
+    expect(await preloadLatinFonts(doc)).toBe(true);
+    expect(await preloadCjkFonts(doc)).toBe(true);
+    expect(classes.has(FONTS_READY_CLASS)).toBe(true);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
   });
 });
