@@ -207,6 +207,34 @@
         {store.filteredMods.length} / {activeServer.mods.length}
       </span>
     {/if}
+    <div class="mc-rail-short-utils">
+      <button
+        type="button"
+        class="mc-btn mc-btn-icon mc-btn-dark mc-rail-short-util-btn"
+        aria-label={t(locale, "palette.title")}
+        data-tooltip={t(locale, "palette.title")}
+        data-tooltip-side="bottom"
+        onclick={() => {
+          onOpenCommandPalette();
+        }}
+        onpointerenter={onPrefetchCommandPalette}
+        onfocus={onPrefetchCommandPalette}
+      >
+        <McPixelIcon kind="terminal" size={13} />
+      </button>
+      <button
+        type="button"
+        class="mc-btn mc-btn-icon mc-btn-dark mc-rail-short-util-btn"
+        aria-label={t(locale, "settings.open")}
+        data-tooltip={t(locale, "settings.open")}
+        data-tooltip-side="bottom"
+        onclick={() => {
+          onOpenOptions();
+        }}
+      >
+        <McPixelIcon kind="gear" size={13} />
+      </button>
+    </div>
   </div>
 
   <div bind:this={controlsRowEl} class="mc-controls-row">

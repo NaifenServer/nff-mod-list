@@ -41,6 +41,7 @@
   let sortBtnEl = $state<HTMLButtonElement | null>(null);
 
   let selectedModId = $state<string | null>(null);
+  let narrowDetailOpen = $state(false);
   let openPopover = $state<McPopoverKind>(null);
   let activeTab = $state<McDetailTab>("overview");
   let modsCollapsed = $state(false);
@@ -68,6 +69,9 @@
   );
 
   const selectedMod = $derived(resolveSelectedMod(store.filteredMods, selectedModId));
+  const selectedIndex = $derived(
+    selectedMod ? store.filteredMods.findIndex((m) => m.id === selectedMod.id) : -1,
+  );
 
   $effect(() => {
     document.documentElement.dataset.activeView = "minecraft";
@@ -84,11 +88,14 @@
       lastServerId = serverId;
       modsCollapsed = false;
       pluginsCollapsed = false;
+      narrowDetailOpen = false;
     }
   });
 
   $effect(() => {
-    if (selectedMod && selectedMod.id !== selectedModId) {
+    if (!selectedMod) {
+      narrowDetailOpen = false;
+    } else if (selectedMod.id !== selectedModId) {
       selectedModId = selectedMod.id;
     }
   });
@@ -122,6 +129,24 @@
     }
   }
 
+  function stepMod(delta: number): void {
+    const list = store.filteredMods;
+    if (list.length === 0) return;
+    const baseIdx = selectedIndex < 0 ? 0 : selectedIndex;
+    const nextIdx = (baseIdx + delta + list.length) % list.length;
+    const next = list[nextIdx];
+    if (next) selectedModId = next.id;
+  }
+
+  function handleNarrowEscape(event: KeyboardEvent): void {
+    if (event.key !== "Escape") return;
+    if (!narrowDetailOpen || hasOpenOverlay()) return;
+    if (typeof window !== "undefined" && window.innerWidth <= 820) {
+      event.preventDefault();
+      narrowDetailOpen = false;
+    }
+  }
+
   function handleToggleGroup(group: "mod" | "plugin"): void {
     if (group === "mod") {
       modsCollapsed = !modsCollapsed;
@@ -131,11 +156,13 @@
   }
 </script>
 
+<svelte:window onkeydown={handleNarrowEscape} />
+
 <div
   class="mc-view-root mc-dirt-outer"
   style={`width:100%;height:100%;--mc-dirt-tile:${dirtTile};`}
 >
-  <div class="mc-shell">
+  <div class="mc-shell" data-narrow-view={narrowDetailOpen && selectedMod ? "detail" : "list"}>
     <McModRail
       bind:this={railRef}
       bind:controlsRowEl={controlsRowEl}
@@ -149,6 +176,7 @@
       {popoverId}
       onSelectMod={(id) => {
         selectedModId = id;
+        narrowDetailOpen = true;
       }}
       onTogglePopover={(kind) => {
         openPopover = openPopover === kind ? null : kind;
@@ -167,6 +195,15 @@
       onOpenOptions={() => openOptions()}
     />
 
+    <div
+      class="mc-narrow-scrim"
+      aria-hidden="true"
+      onclick={() => {
+        narrowDetailOpen = false;
+      }}
+    >
+    </div>
+
     <McModDetailPane
       {store}
       {activeServer}
@@ -176,6 +213,12 @@
         activeTab = tab;
       }}
       onJumpServer={handleSelectServer}
+      onBackToList={() => {
+        narrowDetailOpen = false;
+      }}
+      modPosition={selectedIndex + 1}
+      modTotal={store.filteredMods.length}
+      onStepMod={stepMod}
     />
   </div>
 

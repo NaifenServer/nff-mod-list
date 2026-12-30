@@ -32,6 +32,10 @@
     activeTab,
     onChangeTab,
     onJumpServer,
+    onBackToList,
+    modPosition = 0,
+    modTotal = 0,
+    onStepMod,
   }: {
     store: CatalogStore;
     activeServer: ServerCatalog | null;
@@ -39,6 +43,10 @@
     activeTab: McDetailTab;
     onChangeTab: (tab: McDetailTab) => void;
     onJumpServer: (serverId: string) => void;
+    onBackToList?: () => void;
+    modPosition?: number;
+    modTotal?: number;
+    onStepMod?: (delta: number) => void;
   } = $props();
 
   let tabListEl = $state<HTMLDivElement | null>(null);
@@ -121,8 +129,68 @@
   }
 </script>
 
+{#snippet platformLinksBar()}
+  {#each platformItems as item (item.key)}
+    {@const isDirect = Boolean(item.direct)}
+    {@const href = item.direct ?? item.fallback}
+    {@const tip = isDirect
+    ? t(locale, "platform.openTooltip", { platform: item.label })
+    : t(locale, "platform.searchTooltip", { platform: item.label })}
+    <a
+      {href}
+      target="_blank"
+      rel="noopener noreferrer"
+      aria-label={tip}
+      data-tooltip={tip}
+      data-tooltip-side="bottom"
+      class={[
+        "mc-btn mc-platform-btn",
+        isDirect ? `mc-btn-platform-${item.key}` : "mc-btn-dark mc-btn-fallback",
+      ].join(" ")}
+    >
+      <PlatformIcon platform={item.key} size="xs" />
+      <span>{item.label}</span>
+      {#if !isDirect}
+        <span class="mc-platform-fallback-mark" aria-hidden="true">
+          <Search class="mc-platform-fallback-icon" />
+        </span>
+      {/if}
+    </a>
+  {/each}
+{/snippet}
+
 <main class="mc-right-detail mc-dirt-mid">
   {#if mod && names && activeServer}
+    {#if onBackToList}
+      <div class="mc-detail-back-bar">
+        <button type="button" class="mc-btn mc-btn-sm" onclick={onBackToList}>
+          ← {t(locale, "minecraft.backToList")}
+        </button>
+        {#if modTotal > 0}
+          <div class="mc-detail-stepper">
+            <span class="mc-detail-stepper-count tabular-nums">{modPosition} / {modTotal}</span>
+            <button
+              type="button"
+              class="mc-btn mc-btn-icon mc-btn-dark"
+              disabled={modTotal <= 1}
+              aria-label={t(locale, "minecraft.prevMod")}
+              onclick={() => onStepMod?.(-1)}
+            >
+              ◀
+            </button>
+            <button
+              type="button"
+              class="mc-btn mc-btn-icon mc-btn-dark"
+              disabled={modTotal <= 1}
+              aria-label={t(locale, "minecraft.nextMod")}
+              onclick={() => onStepMod?.(1)}
+            >
+              ▶
+            </button>
+          </div>
+        {/if}
+      </div>
+    {/if}
     <div data-companion-surface="ledge" class="mc-detail-head">
       {#if settings.showModIcons}
         <McModIcon
@@ -166,34 +234,8 @@
     </div>
 
     {#if settings.platformLinksVisibility !== "hidden" && platformItems.length > 0}
-      <div class="mc-action-3col">
-        {#each platformItems as item (item.key)}
-          {@const isDirect = Boolean(item.direct)}
-          {@const href = item.direct ?? item.fallback}
-          {@const tip = isDirect
-          ? t(locale, "platform.openTooltip", { platform: item.label })
-          : t(locale, "platform.searchTooltip", { platform: item.label })}
-          <a
-            {href}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label={tip}
-            data-tooltip={tip}
-            data-tooltip-side="bottom"
-            class={[
-              "mc-btn mc-platform-btn",
-              isDirect ? `mc-btn-platform-${item.key}` : "mc-btn-dark mc-btn-fallback",
-            ].join(" ")}
-          >
-            <PlatformIcon platform={item.key} size="xs" />
-            <span>{item.label}</span>
-            {#if !isDirect}
-              <span class="mc-platform-fallback-mark" aria-hidden="true">
-                <Search class="mc-platform-fallback-icon" />
-              </span>
-            {/if}
-          </a>
-        {/each}
+      <div class="mc-action-3col mc-action-top">
+        {@render platformLinksBar()}
       </div>
     {/if}
 
@@ -261,6 +303,11 @@
         viewportClass="mc-tab-body-inner"
       >
         {#if activeTab === "overview"}
+          {#if settings.platformLinksVisibility !== "hidden" && platformItems.length > 0}
+            <div class="mc-action-overview">
+              {@render platformLinksBar()}
+            </div>
+          {/if}
           {#if settings.descriptionLines !== "hidden"}
             <div data-companion-surface="ledge" class="mc-overview-desc">
               <ModDescription

@@ -218,7 +218,10 @@
     "exportMarkdown": "Markdown",
     "exportCopy": "Copy All",
     "exportDownload": "Download",
-    "exportCopied": "Copied export output"
+    "exportCopied": "Copied export output",
+    "backToList": "Back",
+    "prevMod": "Previous mod",
+    "nextMod": "Next mod"
   },
   "table": {
     "columnsButton": "Columns",
