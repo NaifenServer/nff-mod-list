@@ -2,7 +2,7 @@
 
 @font-face {
   font-family: "Noto Sans SC Latin";
-  src: url("/fonts/noto-sans-sc-latin.c5e07d33.woff2") format("woff2");
+  src: url("/fonts/noto-sans-sc-latin.116d2f0e.woff2") format("woff2");
   font-weight: 350 700;
   font-style: normal;
   font-display: swap;
@@ -15,7 +15,7 @@
 
 @font-face {
   font-family: "Noto Sans SC";
-  src: url("/fonts/noto-sans-sc-cjk.38381cab.woff2") format("woff2");
+  src: url("/fonts/noto-sans-sc-cjk.92e97b38.woff2") format("woff2");
   font-weight: 350 700;
   font-style: normal;
   font-display: swap;
@@ -28,7 +28,7 @@
 
 @font-face {
   font-family: "JetBrains Mono";
-  src: url("/fonts/jetbrains-mono.c94359da.woff2") format("woff2");
+  src: url("/fonts/jetbrains-mono.ad8d971e.woff2") format("woff2");
   font-weight: 350 700;
   font-style: normal;
   font-display: swap;

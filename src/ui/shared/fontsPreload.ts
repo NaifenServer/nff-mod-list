@@ -48,6 +48,7 @@ function preloadFontTier(
     return existing;
   }
 
+  let settled = false;
   let promise!: Promise<boolean>;
   promise = (async () => {
     try {
@@ -65,13 +66,16 @@ function preloadFontTier(
     } catch {
       return false;
     } finally {
+      settled = true;
       if (inFlight.get(doc) === promise) {
         inFlight.delete(doc);
       }
     }
   })();
 
-  inFlight.set(doc, promise);
+  if (!settled) {
+    inFlight.set(doc, promise);
+  }
   return promise;
 }
 

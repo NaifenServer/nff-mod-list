@@ -176,9 +176,9 @@
           aria-label={t(locale, "header.copyPortAria", { port: server.port })}
           data-tooltip={portCopied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
           data-tooltip-side="bottom"
-          class="touch-target-compact min-h-7 px-2 font-mono font-mono-trim text-xs"
+          class="touch-target-compact min-h-7 px-2 font-mono text-xs"
         >
-          <span>{server.port}</span>
+          <span class="font-mono-trim">{server.port}</span>
           {#if portCopied}
             <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           {:else}

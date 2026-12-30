@@ -8,7 +8,6 @@ import {
   preloadLatinFonts,
 } from "../../../src/ui/shared/fontsPreload.js";
 import { catalogNeedsCjkFont } from "../../../src/ui/shared/fontsSample.js";
-import { FIXTURE_EN_SERVERS, FIXTURE_ZH_CN_SERVERS } from "../../fixtures/i18nCatalogs.js";
 
 function makeCatalog(overrides?: Partial<PublishedCatalog>): PublishedCatalog {
   return {
@@ -123,13 +122,12 @@ describe("catalogNeedsCjkFont", () => {
     );
   });
 
-  it("returns true in zh-CN locale when localized server, mod, or category renders CJK", () => {
+  it("returns true in zh-CN locale when localized fields render CJK while en stays false", () => {
     const catalog = makeCatalogWithMod(
-      { modId: "webdisplays", nameZh: "网络显示器", categories: ["storage"] },
-      { id: "custom-srv", name: "自定义服" },
+      { nameEn: "Demo Mod", nameZh: "演示模组", categories: ["storage"] },
+      { id: "pure-en-srv", name: "Pure English Server" },
     );
-    expect(FIXTURE_EN_SERVERS.servers.RLC).toBeDefined();
-    expect(FIXTURE_ZH_CN_SERVERS.servers.RLC).toBeDefined();
+    expect(catalogNeedsCjkFont(catalog, "en")).toBe(false);
     expect(catalogNeedsCjkFont(catalog, "zh-CN")).toBe(true);
   });
 });
@@ -248,6 +246,38 @@ describe("preloadLatinFonts and preloadCjkFonts", () => {
     expect(await preloadCjkFonts(doc)).toBe(true);
     expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
     expect(load).toHaveBeenCalledTimes(3);
+  });
+
+  it("supports sequential en -> zh-CN on-demand loading on the same document", async () => {
+    const { doc, classes, load } = createFakeFontDoc();
+
+    expect(await preloadLatinFonts(doc)).toBe(true);
+    expect(classes.has(FONTS_READY_CLASS)).toBe(true);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
+    expect(load).toHaveBeenCalledTimes(2);
+
+    expect(await preloadCjkFonts(doc)).toBe(true);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
+    expect(load).toHaveBeenCalledTimes(3);
+    expect(load).toHaveBeenLastCalledWith('400 12px "Noto Sans SC"', "中");
+  });
+
+  it("does not poison cache when doc.fonts.load throws synchronously", async () => {
+    let attempt = 0;
+    const { doc, classes, load } = createFakeFontDoc({
+      loadImpl: () => {
+        attempt += 1;
+        if (attempt === 1) throw new Error("sync boom");
+        return Promise.resolve([{ status: "loaded" }]);
+      },
+    });
+
+    expect(await preloadCjkFonts(doc)).toBe(false);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(false);
+
+    expect(await preloadCjkFonts(doc)).toBe(true);
+    expect(classes.has(CJK_FONTS_READY_CLASS)).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("works with zero link[data-remote-fonts] or querySelector dependency", async () => {

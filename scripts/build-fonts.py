@@ -83,16 +83,23 @@ def load_han_char_list(path: Path, expected_count: int) -> str:
     return "".join(chars)
 
 
-def gpos_feature_tags(font: TTFont) -> list[str]:
-    if "GPOS" not in font:
+def opentype_feature_tags(font: TTFont, table: str) -> list[str]:
+    if table not in font:
         return []
-    return sorted({fr.FeatureTag for fr in font["GPOS"].table.FeatureList.FeatureRecord})
+    return sorted({fr.FeatureTag for fr in font[table].table.FeatureList.FeatureRecord})
 
 
-def gsub_feature_tags(font: TTFont) -> list[str]:
-    if "GSUB" not in font:
-        return []
-    return sorted({fr.FeatureTag for fr in font["GSUB"].table.FeatureList.FeatureRecord})
+def check_rfn_family_name(font: TTFont, forbidden_token: str) -> str:
+    name_table = font["name"]
+    checked_ids = (1, 4, 6, 16)
+    for rec in name_table.names:
+        if rec.nameID in checked_ids:
+            decoded = rec.toUnicode()
+            if forbidden_token.lower() in decoded.lower():
+                raise RuntimeError(
+                    f"SIL OFL 1.1 RFN violation: nameID {rec.nameID} contains {forbidden_token!r}: {decoded!r}"
+                )
+    return name_table.getDebugName(16) or name_table.getDebugName(1) or ""
 
 
 def compact_unicode_range(codepoints: list[int]) -> str:
@@ -178,13 +185,19 @@ def format_css_rule(entry: dict[str, Any]) -> str:
         f"  font-weight: {w_min} {w_max};",
         "  font-style: normal;",
         f'  font-display: {entry["display"]};',
-        f'  ascent-override: {metrics["ascentOverride"]};',
-        f'  descent-override: {metrics["descentOverride"]};',
-        f'  line-gap-override: {metrics["lineGapOverride"]};',
-        "  unicode-range:",
-        f'    {entry["unicodeRange"]};',
-        "}",
     ]
+    if metrics["sizeAdjust"] != 1.0:
+        lines.append(f'  size-adjust: {fmt_pct(metrics["sizeAdjust"] * 100.0)};')
+    lines.extend(
+        [
+            f'  ascent-override: {metrics["ascentOverride"]};',
+            f'  descent-override: {metrics["descentOverride"]};',
+            f'  line-gap-override: {metrics["lineGapOverride"]};',
+            "  unicode-range:",
+            f'    {entry["unicodeRange"]};',
+            "}",
+        ]
+    )
     return "\n".join(lines)
 
 
@@ -238,7 +251,7 @@ def main() -> None:
             font_path = tmp_dir / f"{src_id}-raw.ttf"
             font_path.write_bytes(raw_bytes)
             raw_font = TTFont(font_path)
-            raw_gpos = gpos_feature_tags(raw_font)
+            raw_gpos = opentype_feature_tags(raw_font, "GPOS")
             chws_injected = False
 
             if src_cfg.get("injectChws") and "chws" not in raw_gpos:
@@ -254,8 +267,8 @@ def main() -> None:
             source_meta[src_id] = {
                 "chwsInjected": chws_injected,
                 "rawGpos": raw_gpos,
-                "finalGpos": gpos_feature_tags(final_font),
-                "sourceGsub": gsub_feature_tags(final_font),
+                "finalGpos": opentype_feature_tags(final_font, "GPOS"),
+                "sourceGsub": opentype_feature_tags(final_font, "GSUB"),
                 "metrics": compute_metrics(final_font, size_adjust=1.0),
             }
 
@@ -285,11 +298,7 @@ def main() -> None:
             )
             subsetter = Subsetter(options=opts)
             unicodes = parse_unicodes(out_cfg["unicodes"])
-            text = l1_chars if out_cfg.get("textFile") else ""
-            if out_cfg.get("textFile"):
-                expected_text_path = ROOT / out_cfg["textFile"]
-                if expected_text_path.resolve() != (ROOT / char_list_cfg["path"]).resolve():
-                    raise RuntimeError(f"Unsupported textFile: {out_cfg['textFile']}")
+            text = l1_chars if out_cfg.get("useCharList") else ""
             subsetter.populate(unicodes=unicodes, text=text)
             subsetter.subset(font)
 
@@ -314,6 +323,12 @@ def main() -> None:
                 if ascii_cps:
                     raise RuntimeError(f"{out_id} must exclude ASCII, found: {ascii_cps[:10]}")
 
+            internal_family_name = (
+                check_rfn_family_name(check_font, "Source")
+                if src_id == "noto-sans-sc"
+                else (check_font["name"].getDebugName(16) or check_font["name"].getDebugName(1) or "")
+            )
+
             digest = sha256_bytes(woff2_bytes)
             hash8 = digest[:8]
             filename = f"{out_id}.{hash8}.woff2"
@@ -333,6 +348,7 @@ def main() -> None:
             entry: dict[str, Any] = {
                 "id": out_id,
                 "family": out_cfg["family"],
+                "internalFamilyName": internal_family_name,
                 "source": src_id,
                 "file": filename,
                 "url": url,
@@ -346,8 +362,8 @@ def main() -> None:
                 "glyphCount": len(check_font.getGlyphOrder()),
                 "unicodeRange": unicode_range,
                 "features": {
-                    "gsub": gsub_feature_tags(check_font),
-                    "gpos": gpos_feature_tags(check_font),
+                    "gsub": opentype_feature_tags(check_font, "GSUB"),
+                    "gpos": opentype_feature_tags(check_font, "GPOS"),
                 },
                 "metrics": applied_metrics,
                 "nativeMetrics": native_metrics,

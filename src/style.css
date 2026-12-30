@@ -248,8 +248,8 @@
 
 /*
  * Unlayered bilingual typography defaults: autospace across all text surfaces,
- * CJK punctuation trimming only on CJK/mixed scopes, and Latin disambiguation
- * preserved alongside CJK `chws`.
+ * CJK punctuation trimming and `chws` on CJK/mixed scopes. Latin disambiguation
+ * (`cv05`, `cv08`, `zero`) lives on `.font-mono` and `.mcChatInputBar`.
  */
 :root,
 *,
@@ -536,11 +536,6 @@ html[data-active-view="minecraft"] [data-focus-ring] {
 
 .font-mono {
   font-variant-numeric: tabular-nums;
-  font-feature-settings:
-    "cv05" 1,
-    "cv08" 1,
-    "zero" 1;
-  font-size-adjust: none;
 }
 
 .font-mono-trim {
@@ -1738,8 +1733,7 @@ textarea {
   font-family: var(--font-mono-stack);
 }
 
-.mcChatInputBar,
-.mcChatInputBar :is(textarea, div, span) {
+:is(.font-mono, .font-mono *, .mcChatInputBar, .mcChatInputBar *) {
   font-feature-settings:
     "cv05" 1,
     "cv08" 1,
@@ -1747,8 +1741,9 @@ textarea {
   font-size-adjust: none;
 }
 
-:where(:lang(zh), :lang(ja), :lang(ko)) :is(.font-mono, .mcChatInputBar, .mcChatInputBar *),
-:is(.font-mono, .mcChatInputBar):where(
+:where(:lang(zh), :lang(ja), :lang(ko), [data-script="cjk"], [data-script="mixed"])
+  :is(.font-mono, .font-mono *, .mcChatInputBar, .mcChatInputBar *),
+:is(.font-mono, .font-mono *, .mcChatInputBar, .mcChatInputBar *):where(
   :lang(zh),
   :lang(ja),
   :lang(ko),

@@ -51,7 +51,7 @@
       "preload": false,
       "budgetBytes": 2621440,
       "unicodes": "U+3000-303F,U+FF00-FFEF",
-      "textFile": "scripts/fonts/tongyong-level1-3500.txt",
+      "useCharList": true,
       "extraLayoutFeatures": ["tnum", "chws", "vchw", "halt", "vhal", "palt"],
       "forbidAscii": true
     },

@@ -25,6 +25,8 @@ const BUDGET_BYTES: Record<string, number> = {
 const FontEntrySchema = z.object({
   id: z.string(),
   family: z.string(),
+  internalFamilyName: z.string().min(1),
+  source: z.string(),
   file: z.string().regex(/^[a-z0-9-]+\.[a-f0-9]{8}\.woff2$/),
   url: z.string().regex(/^\/fonts\/[a-z0-9-]+\.[a-f0-9]{8}\.woff2$/),
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
@@ -88,8 +90,12 @@ describe("self-hosted font contract (SPEC-0011)", () => {
       expect(data.byteLength).toBe(entry.bytes);
       const budget = BUDGET_BYTES[entry.id];
       expect(budget).toBeDefined();
+      expect(entry.budgetBytes).toBe(budget);
       expect(data.byteLength).toBeLessThanOrEqual(budget ?? 0);
       expect(data.byteLength).toBeLessThan(MAX_CF_ASSET_BYTES);
+      if (entry.source === "noto-sans-sc") {
+        expect(entry.internalFamilyName.toLowerCase()).not.toContain("source");
+      }
     }
   });
 
@@ -160,7 +166,8 @@ describe("self-hosted font contract (SPEC-0011)", () => {
 
   it("keeps /fonts/* outside wrangler.jsonc assets.run_worker_first", () => {
     const raw = readFileSync(WRANGLER_PATH, "utf-8");
-    const parsed = JSON.parse(raw) as { assets?: { run_worker_first?: string[] } };
+    const stripped = raw.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    const parsed = JSON.parse(stripped) as { assets?: { run_worker_first?: string[] } };
     const patterns = parsed.assets?.run_worker_first ?? [];
     for (const pattern of patterns) {
       expect(pattern.startsWith("/fonts")).toBe(false);
