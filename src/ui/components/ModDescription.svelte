@@ -3,6 +3,7 @@
   import type { Locale } from "../../domain/locale.js";
   import { getModDescriptionDisplay } from "../../domain/localize/descriptions.js";
   import type { TranslatedDescMode } from "../../domain/userSettings.js";
+  import BilingualText from "./BilingualText.svelte";
 
   let {
     mod,
@@ -109,7 +110,12 @@
 
 {#snippet descriptionText(text: string)}
   <span bind:this={descHost} class="block overflow-hidden">
-    <span class={clampClass}>{text}</span>
+    <BilingualText
+      {text}
+      {locale}
+      mode={lines === 1 ? "heading" : "body"}
+      class={clampClass}
+    />
   </span>
 {/snippet}
 

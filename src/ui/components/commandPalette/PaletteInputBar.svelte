@@ -9,6 +9,7 @@
     querySegmentClass,
     tokenizeQueryHighlight,
   } from "../../query/highlightSegments.js";
+  import RollingNumber from "../RollingNumber.svelte";
 
   interface Props {
     locale: Locale;
@@ -113,7 +114,7 @@
     <span
       class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground"
     >
-      {model.matchedModsCount}
+      <RollingNumber value={model.matchedModsCount} live />
     </span>
   {/if}
 </div>

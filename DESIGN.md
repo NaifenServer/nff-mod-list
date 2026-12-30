@@ -83,10 +83,11 @@ colors:
 
 ## Typography
 
-Render immediately with a CJK-first system sans stack (`PingFang SC`, `Hiragino Sans GB`, `Noto Sans CJK SC`, `Microsoft YaHei UI`, `system-ui`), upgrading progressively to `Inter` and `JetBrains Mono` once loaded.
+Render immediately with a CJK-first system sans stack (`PingFang SC`, `Hiragino Sans GB`, `Noto Sans CJK SC`, `Microsoft YaHei UI`, `system-ui`), upgrading progressively to variable `Inter` (`300..700`) and `JetBrains Mono` once loaded.
 
-- **CJK/ASCII spacing & scale**: Apply `text-autospace: normal` and `text-spacing-trim: space-all` globally. Use `rem` units for all UI font sizes rather than sub-12px pixel overrides.
-- **Line wrapping & monospace**: Balance headings (`text-wrap: balance`), cap body descriptions at `70ch`, and allow wrapping inside `code` (`overflow-wrap: anywhere`). Use trimmed single-line tabular monospace (`line-height: 1`, `text-box-trim: trim-both`) for versions, ports, and counters, and untrimmed multiline monospace (`line-height: 1.35`) for wrapping filenames and IDs.
+- **CJK/ASCII spacing & scale**: Apply `text-autospace: normal` globally, `text-spacing-trim: trim-start` on CJK/mixed scopes, and `font-size-adjust: from-font` for optical Latin/CJK parity. Preserve Latin disambiguation OpenType features (`cv05`, `cv08`, `zero`) alongside CJK `chws` on `:lang(zh)`, `:lang(ja)`, and `:lang(ko)` scopes. Use `rem` units for all UI font sizes rather than sub-12px pixel overrides.
+- **Optical adjustments**: Thin variable weights slightly in dark mode (`365` body, `470` medium, `560` heading) via `--weight-body`, `--weight-medium`, and `--weight-heading` to reduce halation on dark surfaces (Minecraft View resets weights to `400`/`500`/`600`). Scope negative display tracking (`-0.025em`) strictly to pure Latin headings and use slight positive tracking (`0.015em`) on CJK/mixed headings. Restrict `text-box-trim: trim-both` optical centering on buttons strictly to single-line pure-Latin shadcn action buttons (`[data-slot="button"][data-script="latin"]`), leaving container buttons and CJK/mixed buttons neutral (`text-box-trim: none`).
+- **Line wrapping, prose underlines & figures**: Balance headings (`text-wrap: balance`, plus `word-break: auto-phrase` for CJK/mixed), cap body descriptions at `70ch`, and allow wrapping inside `code` (`overflow-wrap: anywhere`). Render bilingual headings and descriptions through `<BilingualText>` for WCAG 3.1.2 `lang` tagging, `Intl.Segmenter` phrase boundaries with kinsoku punctuation attachment (`line-break: strict`), and Latin orphan guards. Keep CJK prose underlines uninterrupted below the em-box (`text-underline-position: under`) while pure-Latin and mixed prose links carve rounded descender gaps via 8× offscreen canvas ink-scanning (`data-underlined`); button and pill links stay excluded. Use `<RollingNumber>` (`tabular-nums` + right-aligned `1lh` rolling digit columns with `aria-hidden` visuals and `sr-only` announcements) for live counters. Use trimmed single-line tabular monospace (`line-height: 1`, `text-box-trim: trim-both`) for versions, ports, and counters, and untrimmed multiline monospace (`line-height: 1.35`) for wrapping filenames and IDs.
 
 ```yaml
 typography:
@@ -168,7 +169,7 @@ spacing:
 
 ## Elevation & Depth
 
-Hierarchy relies on tonal surface shifts and crisp `1px` `--border` strokes rather than heavy drop shadows.
+Hierarchy relies on tonal surface shifts, crisp `1px` `--border` strokes, and layered elevation shadows derived from a single shared virtual light source (`--light-x: 0.2`, `--light-y: 1`, `--shadow-color`, `--shadow-strength`, mapped to Tailwind `--shadow-2xs` through `--shadow-2xl` and `.elevated`) so cards, popovers, and dialogs share consistent lighting in both light and dark modes.
 
 - **Surfaces & sticky headers**: Separate `--card` containers from `--background` with `1px` borders and `shadow-xs`. Sticky Hybrid group headers (`z-10`) use translucent tinted fills with `backdrop-blur`.
 - **Overlays & stacking**: Modals (`CommandPalette`, `SettingsModal`) sit at `z-50` over a dimmed blurred scrim; Settings Preview mode docks non-modally at `bottom-0 z-50` below the framed live viewport. The optional desktop companion sits at `z-30` below dialogs and Top Layer popovers. Top Layer tooltips, toggletips, and bottom-right toasts use `--popover`, `1px` `--border`, and soft elevation shadows.
@@ -193,7 +194,8 @@ rounded:
 Motion stays brief (`75ms`–`200ms`) and compositor-friendly: animate opacity, transforms, and grid-row collapses rather than `font-size` or row `height`.
 
 - **Micro-interactions**: Top Layer tooltips, toggletips, and toasts enter with subtle opacity and `2px`–`4px` vertical transitions via `@starting-style`. Scroll-reactive header condensation uses hysteresis so rapid scroll jitter never flickers. Description swaps and post-load locale switches fade over `150ms ease-out`.
-- **Reduced motion**: Under `@media (prefers-reduced-motion: reduce)` or `:root[data-motion="reduce"]`, shorten Top Layer popovers to `60ms` opacity-only fades, skip dialog/palette keyframes and Web Animations, collapse remaining durations to `0ms`, and rest the companion statically in `idle`.
+- **Interactive progressive-enhancement defaults**: A single lazy-loaded damped spring scheduler (`src/ui/defaults/`) drives a traveling concentric `:focus-visible` ring (preserving square `#ffff55` styling in Minecraft View), mixed-script selection highlights normalized across Latin/CJK font metrics, and an IME-safe mirrored-div gliding caret (hiding and restoring native `caret-color: auto` during CJK composition). Native cursors are always preserved, and native focus outlines, selections, and carets remain intact before JavaScript loads, in forced-colors mode, and after teardown.
+- **Reduced motion**: Under `@media (prefers-reduced-motion: reduce)` or `:root[data-motion="reduce"]`, shorten Top Layer popovers to `60ms` opacity-only fades, skip dialog/palette keyframes and Web Animations, snap rolling digits and all spring targets immediately, collapse remaining durations to `0ms`, and rest the companion statically in `idle`.
 
 ```yaml
 motion:

@@ -7,8 +7,10 @@
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";
+  import BilingualText from "../BilingualText.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
   import ModRow from "../ModRow.svelte";
+  import RollingNumber from "../RollingNumber.svelte";
 
   let {
     group,
@@ -63,7 +65,7 @@
         <ChevronDown class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       {/if}
       <h3 class="truncate text-sm font-semibold text-foreground">
-        {getServerDisplayName(group.server, locale)}
+        <BilingualText text={getServerDisplayName(group.server, locale)} {locale} mode="heading" />
       </h3>
       <span class="inline-flex min-w-0 items-center gap-1 text-xs text-muted-foreground">
         <LoaderIcon name={group.server.loader} size="xs" />
@@ -91,7 +93,10 @@
             <Boxes class="size-3.5 shrink-0" aria-hidden="true" />
           {/if}
           <span>{t(locale, "list.modsSection", { loader: modLoader })}</span>
-          <span class="font-mono text-[0.625rem] opacity-80">{modEntries.length}</span>
+          <RollingNumber
+            value={modEntries.length}
+            class="font-mono text-[0.625rem] opacity-80"
+          />
         </div>
         {#each modEntries as entry, idx (entry.key)}
           <div class={idx > 0 ? "border-t" : ""}>
@@ -120,7 +125,10 @@
             <Plug class="size-3.5 shrink-0" aria-hidden="true" />
           {/if}
           <span>{t(locale, "list.pluginsSection", { loader: pluginLoader })}</span>
-          <span class="font-mono text-[0.625rem] opacity-80">{pluginEntries.length}</span>
+          <RollingNumber
+            value={pluginEntries.length}
+            class="font-mono text-[0.625rem] opacity-80"
+          />
         </div>
         {#each pluginEntries as entry, idx (entry.key)}
           <div class={idx > 0 ? "border-t border-violet-500/10" : ""}>

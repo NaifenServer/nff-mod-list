@@ -3,6 +3,9 @@
 .mc-view-root,
 .mc-dialog,
 .mc-stone-popover {
+  --weight-body: 400;
+  --weight-medium: 500;
+  --weight-heading: 600;
   --mc-font: var(--font-sans);
   --mc-mono: var(--font-mono);
   --mc-text: #f5f5f5;

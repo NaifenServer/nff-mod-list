@@ -8,6 +8,7 @@
   import { formatSyncTime } from "../../i18n/format.js";
   import { t, tp } from "../../i18n/messages.js";
   import { Badge } from "../shadcn/lib/badge.js";
+  import BilingualText from "./BilingualText.svelte";
   import ExportMenu from "./ExportMenu.svelte";
   import LoaderIcon from "./LoaderIcon.svelte";
 
@@ -97,7 +98,7 @@
             condensed ? "text-base" : "text-lg",
           ].join(" ")}
         >
-          {getServerDisplayName(server, locale)}
+          <BilingualText text={getServerDisplayName(server, locale)} {locale} mode="heading" />
         </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary">

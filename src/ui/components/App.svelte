@@ -381,7 +381,13 @@
   onMount(() => {
     let destroyed = false;
     let cancelIdlePrefetch: (() => void) | null = null;
+    let cleanupDefaults: (() => void) | null = null;
     const cleanupTooltips = installDelegatedTooltips(document.body);
+    void import("../defaults/index.js").then(({ installBilingualDefaults }) => {
+      if (!destroyed) {
+        cleanupDefaults = installBilingualDefaults(document.body);
+      }
+    });
     store.initLocale();
     const cleanupTheme = store.initTheme();
     store.initView();
@@ -406,6 +412,7 @@
     return () => {
       destroyed = true;
       cancelIdlePrefetch?.();
+      cleanupDefaults?.();
       cleanupTooltips();
       cleanupTheme();
     };
