@@ -150,7 +150,7 @@ typography:
 
 Desktop viewports use a viewport-locked split frame (`100dvh`, `overflow-hidden`) with a persistent `17rem` left sidebar and a scrollable virtualized main list. Mobile viewports collapse the sidebar into a safe-area-padded top bar with an expandable drawer (`max-h-[55vh]`, `Escape` dismiss).
 
-- **Full-page views**: Alternative page views (`list` default, `table` data grid, `minecraft` vanilla Minecraft split-pane browser) register in `@src/ui/views/registry.ts` and switch from Settings.
+- **Full-page views**: Alternative page views (`list` default, `table` data grid, `minecraft` vanilla Minecraft split-pane browser) register in `@src/ui/views/registry.ts` and switch from Settings. Each View hosts its own native Filter View when `activeMode === "filter"`: List View renders collapsible per-server cards beside the Sidebar, Data Table View renders an `fx` Formula Bar with a sticky `Server` column inside its spreadsheet chrome and raised Filter sheet tab, and Minecraft View renders a full-width obsidian command bar above horizontal beveled server tabs with its dark-only split-pane rail and detail pane.
 - **Touch targets**: Under `@media (pointer: coarse)`, enforce `44px` (`2.75rem`) minimum touch targets on primary controls and `36px` (`2.25rem`) on compact controls, hide `<kbd>` shortcut badges, and hide the desktop-only companion overlay.
 
 ```yaml
