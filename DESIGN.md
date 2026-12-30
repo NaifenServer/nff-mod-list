@@ -6,7 +6,7 @@ description: Bilingual (en / zh-CN) Minecraft multi-server mod directory built o
 
 # Design System
 
-**Status:** Locked | **Related:** `@AGENTS.md`, `@GLOSSARY.md`, `@docs/spec/SPEC-0001-nff-mod-list.md`, `@docs/spec/SPEC-0010-command-palette-query-builder.md`
+**Status:** Locked | **Related:** `@AGENTS.md`, `@GLOSSARY.md`, `@docs/spec/SPEC-0001-nff-mod-list.md`, `@docs/spec/SPEC-0010-command-palette-query-builder.md`, `@docs/spec/SPEC-0011-cjk-font-serving.md`, `@docs/adr/ADR-0011-self-hosted-cjk-font-serving.md`
 
 ## Overview
 
@@ -83,64 +83,64 @@ colors:
 
 ## Typography
 
-Render immediately with a CJK-first system sans stack (`PingFang SC`, `Hiragino Sans GB`, `Noto Sans CJK SC`, `Microsoft YaHei UI`, `system-ui`), upgrading progressively to variable `Inter` (`300..700`) and `JetBrains Mono` once loaded.
+Render immediately with a CJK-first system sans stack (`Noto Sans CJK SC`, `PingFang SC`, `Hiragino Sans GB`, `Microsoft YaHei UI`, `Microsoft YaHei`, `Segoe UI`, `system-ui`, `sans-serif`, dropping `Helvetica`) and a CJK-safe system mono stack (`ui-monospace`, `SFMono-Regular`, `Menlo`, `Consolas`, `Noto Sans CJK SC`, `PingFang SC`, `Microsoft YaHei UI`, `monospace`), upgrading progressively via decoupled `.fonts-ready` (Tier 1 Latin/Mono) and `.cjk-fonts-ready` (Tier 2 CJK) to self-hosted clamped variable webfonts (`350..700`): unified `Noto Sans SC Latin` + `Noto Sans SC` (`一级字表` 3,500-char CJK subset, dropping `Inter`) and `JetBrains Mono` paired with reused `Noto Sans SC` for mono CJK.
 
-- **CJK/ASCII spacing & scale**: Apply `text-autospace: normal` globally, `text-spacing-trim: trim-start` on CJK/mixed scopes, and `font-size-adjust: from-font` for optical Latin/CJK parity. Preserve Latin disambiguation OpenType features (`cv05`, `cv08`, `zero`) alongside CJK `chws` on `:lang(zh)`, `:lang(ja)`, and `:lang(ko)` scopes. Use `rem` units for all UI font sizes rather than sub-12px pixel overrides.
-- **Optical adjustments**: Thin variable weights slightly in dark mode (`365` body, `470` medium, `560` heading) via `--weight-body`, `--weight-medium`, and `--weight-heading` to reduce halation on dark surfaces (Minecraft View resets weights to `400`/`500`/`600`). Scope negative display tracking (`-0.025em`) strictly to pure Latin headings and use slight positive tracking (`0.015em`) on CJK/mixed headings. Restrict `text-box-trim: trim-both` optical centering on buttons strictly to single-line pure-Latin shadcn action buttons (`[data-slot="button"][data-script="latin"]`), leaving container buttons and CJK/mixed buttons neutral (`text-box-trim: none`).
-- **Line wrapping, prose underlines & figures**: Balance headings (`text-wrap: balance`, plus `word-break: auto-phrase` for CJK/mixed), cap body descriptions at `70ch`, and allow wrapping inside `code` (`overflow-wrap: anywhere`). Render bilingual headings and descriptions through `<BilingualText>` for WCAG 3.1.2 `lang` tagging, `Intl.Segmenter` phrase boundaries with kinsoku punctuation attachment (`line-break: strict`), and Latin orphan guards. Keep CJK prose underlines uninterrupted below the em-box (`text-underline-position: under`) while pure-Latin and mixed prose links carve rounded descender gaps via 8× offscreen canvas ink-scanning (`data-underlined`); button and pill links stay excluded. Use `<RollingNumber>` (`tabular-nums` + right-aligned `1lh` rolling digit columns with `aria-hidden` visuals and `sr-only` announcements) for live counters. Use trimmed single-line tabular monospace (`line-height: 1`, `text-box-trim: trim-both`) for versions, ports, and counters, and untrimmed multiline monospace (`line-height: 1.35`) for wrapping filenames and IDs.
+- **CJK/ASCII spacing & scale**: Apply `text-autospace: normal` globally, `text-spacing-trim: trim-start` and `chws` on CJK/mixed scopes, `font-size-adjust: from-font` on sans body (`:root, body`), and `font-size-adjust: none` on `.font-mono` / `.mcChatInputBar` so `JetBrains Mono`'s x-height never distorts inline CJK glyphs. Scope Latin disambiguation OpenType features (`cv05`, `cv08`, `zero`) strictly to `.font-mono` / `.mcChatInputBar`, preserving `chws` alongside them on CJK/mixed mono scopes (`:lang(zh)`, `:lang(ja)`, `:lang(ko)`, `[data-script="cjk"]`, `[data-script="mixed"]`). Use `rem` units for all UI font sizes rather than sub-12px pixel overrides.
+- **Optical adjustments**: Clamp variable font weights to `350..700` (light `400`/`500`/`600`, dark-mode optical thinning `365`/`470`/`560`, bold `700` with no `800` rules) via `--weight-body`, `--weight-medium`, and `--weight-heading` to reduce halation on dark surfaces (Minecraft View resets weights to `400`/`500`/`600`). Scope negative display tracking (`-0.025em`) strictly to pure Latin headings and use slight positive tracking (`0.015em`) on CJK/mixed headings. Restrict `text-box-trim: trim-both` optical centering on buttons strictly to single-line pure-Latin shadcn action buttons (`[data-slot="button"][data-script="latin"]`), leaving container buttons and CJK/mixed buttons neutral (`text-box-trim: none`).
+- **Line wrapping, prose underlines & figures**: Balance headings (`text-wrap: balance`, plus `word-break: auto-phrase` for CJK/mixed), cap body descriptions at `70ch`, and allow wrapping inside `code` (`overflow-wrap: anywhere`). Render bilingual headings and descriptions through `<BilingualText>` for WCAG 3.1.2 `lang` tagging, `Intl.Segmenter` phrase boundaries with kinsoku punctuation attachment (`line-break: strict`), and Latin orphan guards. Keep CJK prose underlines uninterrupted below the em-box (`text-underline-position: under`) while pure-Latin and mixed prose links carve rounded descender gaps via 8× offscreen canvas ink-scanning (`data-underlined`); button and pill links stay excluded. Use `<RollingNumber>` (`tabular-nums` + right-aligned `1lh` rolling digit columns with `aria-hidden` visuals and `sr-only` announcements) for live counters. Use opt-in `.font-mono-trim` (`line-height: 1`, `text-box-trim: trim-both`, `text-box-edge: cap alphabetic`) strictly for guaranteed Latin/numeric versions, ports, badges, `<kbd>`, and counters; keep plain `.font-mono` with `tabular-nums` and no global `text-box-trim` (preventing CJK clipping in `ModIcon`, `FilterQueryBar`, and `PaletteResultRow`), and use untrimmed `.font-mono-multiline` (`line-height: 1.35`) for wrapping filenames and IDs.
 
 ```yaml
 typography:
   headline-lg:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 1.125rem
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: -0.015em
   headline-md:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 1rem
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: -0.015em
   headline-sm:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.875rem
     fontWeight: 600
     lineHeight: 1.35
   body-md:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.875rem
     fontWeight: 400
     lineHeight: 1.43
   body-sm:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.75rem
     fontWeight: 400
     lineHeight: 1.4
   label-md:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.75rem
     fontWeight: 500
     lineHeight: 1.2
   label-sm:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.6875rem
     fontWeight: 500
     lineHeight: 1.2
   label-xs:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.625rem
     fontWeight: 500
     lineHeight: 1.2
   mono-inline:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontFamily: "JetBrains Mono, Noto Sans SC, ui-monospace, SFMono-Regular, Menlo, Consolas, Noto Sans CJK SC, PingFang SC, Microsoft YaHei UI, monospace"
     fontSize: 0.6875rem
     fontWeight: 400
     lineHeight: 1
     fontFeature: "tnum"
   mono-multiline:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontFamily: "JetBrains Mono, Noto Sans SC, ui-monospace, SFMono-Regular, Menlo, Consolas, Noto Sans CJK SC, PingFang SC, Microsoft YaHei UI, monospace"
     fontSize: 0.625rem
     fontWeight: 400
     lineHeight: 1.35
