@@ -1,3 +1,27 @@
+export interface UserSelectStyleLike {
+  userSelect?: string;
+  webkitUserSelect?: string;
+}
+
+/**
+ * Walks up from `el` to determine whether the nearest explicit `user-select`
+ * value disables selection (`none`), honoring nested `text`/`all`/`contain` overrides.
+ */
+export function isNonSelectableElement<T extends { parentElement: T | null }>(
+  el: T | null,
+  getStyle: (target: T) => UserSelectStyleLike,
+): boolean {
+  let curr: T | null = el;
+  while (curr) {
+    const style = getStyle(curr);
+    const val = (style.userSelect || style.webkitUserSelect || "").trim().toLowerCase();
+    if (val === "none") return true;
+    if (val === "text" || val === "all" || val === "contain") return false;
+    curr = curr.parentElement;
+  }
+  return false;
+}
+
 export interface LineBox {
   left: number;
   right: number;

@@ -1,6 +1,7 @@
 import { isReducedMotion } from "./motion.js";
 import {
   buildSelectionPolygonPath,
+  isNonSelectableElement,
   type LineBox,
   normalizeSelectionLines,
 } from "./selectionGeometry.js";
@@ -23,6 +24,38 @@ function isEditableNode(node: Node | null): boolean {
   const el = node instanceof Element ? node : node?.parentElement;
   if (!el) return false;
   return Boolean(el.closest("input, textarea"));
+}
+
+function collectSelectableRangeRects(range: Range, doc: Document, win: Window): DOMRect[] {
+  const readStyle = (el: Element) => win.getComputedStyle(el);
+  if (
+    range.startContainer === range.endContainer &&
+    range.startContainer.nodeType === Node.TEXT_NODE
+  ) {
+    if (isNonSelectableElement(range.startContainer.parentElement, readStyle)) return [];
+    return Array.from(range.getClientRects());
+  }
+
+  const rects: DOMRect[] = [];
+  const subRange = doc.createRange();
+  const walker = doc.createTreeWalker(range.commonAncestorContainer, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    if (range.intersectsNode(node) && !isNonSelectableElement(node.parentElement, readStyle)) {
+      const startOffset = node === range.startContainer ? range.startOffset : 0;
+      const endOffset =
+        node === range.endContainer ? range.endOffset : (node.nodeValue?.length ?? 0);
+      if (endOffset > startOffset) {
+        subRange.setStart(node, startOffset);
+        subRange.setEnd(node, endOffset);
+        for (const rect of subRange.getClientRects()) {
+          rects.push(rect);
+        }
+      }
+    }
+    node = walker.nextNode();
+  }
+  return rects;
 }
 
 function createLineSprings(box: LineBox): AnimatedLine {
@@ -150,7 +183,7 @@ export function installSpringSelection(doc: Document, scheduler: SpringScheduler
     }
 
     const range = sel.getRangeAt(0);
-    const lines = normalizeSelectionLines(range.getClientRects());
+    const lines = normalizeSelectionLines(collectSelectableRangeRects(range, doc, win));
     if (lines.length === 0) {
       clear();
       return;

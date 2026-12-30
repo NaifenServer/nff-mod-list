@@ -9,7 +9,9 @@ import {
 } from "../../../src/ui/defaults/script.js";
 import {
   buildSelectionPolygonPath,
+  isNonSelectableElement,
   normalizeSelectionLines,
+  type UserSelectStyleLike,
 } from "../../../src/ui/defaults/selectionGeometry.js";
 import { createSpring, snapSpring, stepSpring } from "../../../src/ui/defaults/spring.js";
 import {
@@ -198,5 +200,28 @@ describe("mixed-script selection geometry", () => {
       4,
     );
     expect((split.match(/Z/g) ?? []).length).toBe(2);
+  });
+
+  it("detects non-selectable subtrees and honors nested selectable overrides", () => {
+    interface MockEl {
+      parentElement: MockEl | null;
+      style: UserSelectStyleLike;
+    }
+    const readStyle = (el: MockEl) => el.style;
+
+    const root: MockEl = { parentElement: null, style: { userSelect: "auto" } };
+    const chrome: MockEl = { parentElement: root, style: { userSelect: "none" } };
+    const chromeChild: MockEl = { parentElement: chrome, style: { userSelect: "" } };
+    const contentInsideChrome: MockEl = { parentElement: chrome, style: { userSelect: "text" } };
+    const contentChild: MockEl = { parentElement: contentInsideChrome, style: { userSelect: "" } };
+    const webkitChrome: MockEl = { parentElement: root, style: { webkitUserSelect: "none" } };
+    const plainChild: MockEl = { parentElement: root, style: { userSelect: "" } };
+
+    expect(isNonSelectableElement(chrome, readStyle)).toBe(true);
+    expect(isNonSelectableElement(chromeChild, readStyle)).toBe(true);
+    expect(isNonSelectableElement(contentInsideChrome, readStyle)).toBe(false);
+    expect(isNonSelectableElement(contentChild, readStyle)).toBe(false);
+    expect(isNonSelectableElement(webkitChrome, readStyle)).toBe(true);
+    expect(isNonSelectableElement(plainChild, readStyle)).toBe(false);
   });
 });
