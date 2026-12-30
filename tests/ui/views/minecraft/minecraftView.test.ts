@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { ModItem, ServerCatalog } from "../../../../src/domain/catalogSchema.js";
 import {
+  buildMcFilterRailEntries,
+  resolveScopedServerId,
+  resolveSelectedFilterEntry,
+} from "../../../../src/ui/views/minecraft/filterState.js";
+import {
   computeScrollContentInsetEnd,
   computeScrollThumbMetrics,
   computeScrollTopFromDrag,
@@ -325,5 +330,77 @@ describe("minecraft scrollbar metrics", () => {
         clientWidth: 360,
       }),
     ).toBe(0);
+  });
+});
+
+describe("minecraft filter view helpers", () => {
+  it("keeps scoped server id only when it still has matches", () => {
+    expect(resolveScopedServerId(null, { s1: 2 })).toBeNull();
+    expect(resolveScopedServerId("s1", { s1: 2, s2: 0 })).toBe("s1");
+    expect(resolveScopedServerId("s2", { s1: 2, s2: 0 })).toBeNull();
+    expect(resolveScopedServerId("missing", { s1: 2 })).toBeNull();
+  });
+
+  it("builds flat entries for All, flat for non-hybrid server, and collapsible groups for hybrid", () => {
+    const modA = makeMod({ id: "a", kind: "mod" });
+    const pluginB = makeMod({ id: "b", kind: "plugin", side: "server_only" });
+    const std = makeServer({ id: "s1", loader: "Fabric", mods: [modA] });
+    const hybrid = makeServer({
+      id: "h1",
+      loader: "Forge + Paper",
+      loaders: [
+        { kind: "mod", name: "Forge" },
+        { kind: "plugin", name: "Paper" },
+      ],
+      mods: [modA, pluginB],
+    });
+    const entries = [
+      { key: "s1::a", server: std, mod: modA },
+      { key: "h1::a", server: hybrid, mod: modA },
+      { key: "h1::b", server: hybrid, mod: pluginB },
+    ];
+
+    expect(
+      buildMcFilterRailEntries({ entries, scopedServer: null }).map((item) => item.key),
+    ).toEqual(["s1::a", "h1::a", "h1::b"]);
+
+    expect(
+      buildMcFilterRailEntries({ entries, scopedServer: std }).map((item) => item.key),
+    ).toEqual(["s1::a"]);
+
+    const hybridItems = buildMcFilterRailEntries({
+      entries,
+      scopedServer: hybrid,
+      modsCollapsed: false,
+      pluginsCollapsed: false,
+    });
+    expect(hybridItems.map((item) => item.key)).toEqual([
+      "header:mod",
+      "h1::a",
+      "header:plugin",
+      "h1::b",
+    ]);
+
+    const collapsedHybrid = buildMcFilterRailEntries({
+      entries,
+      scopedServer: hybrid,
+      modsCollapsed: true,
+      pluginsCollapsed: false,
+    });
+    expect(collapsedHybrid.map((item) => item.key)).toEqual([
+      "header:mod",
+      "header:plugin",
+      "h1::b",
+    ]);
+  });
+
+  it("preserves selected filter entry when present and falls back to the first", () => {
+    const srv = makeServer({ id: "s1" });
+    const entryA = { key: "s1::a", server: srv, mod: makeMod({ id: "a" }) };
+    const entryB = { key: "s1::b", server: srv, mod: makeMod({ id: "b" }) };
+
+    expect(resolveSelectedFilterEntry([], "s1::a")).toBeNull();
+    expect(resolveSelectedFilterEntry([entryA, entryB], "s1::b")?.key).toBe("s1::b");
+    expect(resolveSelectedFilterEntry([entryA, entryB], "missing")?.key).toBe("s1::a");
   });
 });
