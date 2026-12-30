@@ -317,6 +317,7 @@
 }
 
 .mc-scrollbox-viewport {
+  position: relative;
   flex: 1 1 auto;
   width: calc(100% + 32px);
   min-height: 0;

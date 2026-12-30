@@ -9,8 +9,12 @@ import {
 } from "../../../src/ui/defaults/script.js";
 import {
   buildSelectionPolygonPath,
+  clipRectToBounds,
+  computeOverlayBounds,
+  intersectClipBoxes,
   isNonSelectableElement,
   normalizeSelectionLines,
+  translateLinesToOrigin,
   type UserSelectStyleLike,
 } from "../../../src/ui/defaults/selectionGeometry.js";
 import { createSpring, snapSpring, stepSpring } from "../../../src/ui/defaults/spring.js";
@@ -223,5 +227,86 @@ describe("mixed-script selection geometry", () => {
     expect(isNonSelectableElement(contentChild, readStyle)).toBe(false);
     expect(isNonSelectableElement(webkitChrome, readStyle)).toBe(true);
     expect(isNonSelectableElement(plainChild, readStyle)).toBe(false);
+  });
+
+  it("intersects clip boxes and clips rects to container bounds", () => {
+    const inner = { left: 10, right: 110, top: 20, bottom: 120 };
+    const outer = { left: 0, right: 100, top: 40, bottom: 200 };
+
+    expect(intersectClipBoxes(null, null)).toBeNull();
+    expect(intersectClipBoxes(inner, null)).toEqual(inner);
+    expect(intersectClipBoxes(null, outer)).toEqual(outer);
+
+    const clipped = intersectClipBoxes(inner, outer);
+    expect(clipped).toEqual({ left: 10, right: 100, top: 40, bottom: 120 });
+    if (!clipped) throw new Error("expected intersected clip box");
+
+    expect(
+      clipRectToBounds(
+        { left: 20, right: 80, top: 50, bottom: 70, width: 60, height: 20 },
+        clipped,
+      ),
+    ).toEqual({ left: 20, right: 80, top: 50, bottom: 70, width: 60, height: 20 });
+
+    expect(
+      clipRectToBounds(
+        { left: 0, right: 120, top: 30, bottom: 140, width: 120, height: 110 },
+        clipped,
+      ),
+    ).toEqual({ left: 10, right: 100, top: 40, bottom: 120, width: 90, height: 80 });
+
+    expect(
+      clipRectToBounds(
+        { left: 105, right: 150, top: 50, bottom: 70, width: 45, height: 20 },
+        clipped,
+      ),
+    ).toBeNull();
+
+    expect(
+      clipRectToBounds(
+        { left: 10, right: 10.4, top: 50, bottom: 70, width: 0.4, height: 20 },
+        clipped,
+      ),
+    ).toBeNull();
+  });
+
+  it("translates lines to host origin and clamps hosted overlay bounds", () => {
+    const shifted = translateLinesToOrigin(
+      [{ left: 120, right: 240, top: 90, bottom: 110 }],
+      100,
+      50,
+    );
+    expect(shifted).toEqual([{ left: 20, right: 140, top: 40, bottom: 60 }]);
+
+    expect(computeOverlayBounds([{ left: 1, right: 99, top: 1, bottom: 49 }], 2)).toEqual({
+      left: -1,
+      top: -1,
+      width: 102,
+      height: 52,
+    });
+
+    expect(
+      computeOverlayBounds([{ left: 1, right: 99, top: 1, bottom: 49 }], 2, {
+        width: 100,
+        height: 50,
+      }),
+    ).toEqual({
+      left: 0,
+      top: 0,
+      width: 100,
+      height: 50,
+    });
+
+    expect(
+      computeOverlayBounds([{ left: 120, right: 140, top: 60, bottom: 80 }], 2, {
+        width: 100,
+        height: 50,
+      }),
+    ).toEqual({
+      left: 118,
+      top: 58,
+      width: 0,
+      height: 0,
+    });
   });
 });

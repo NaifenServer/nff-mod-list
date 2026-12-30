@@ -318,7 +318,7 @@
       />
 
       <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
-        <div class="flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-6 md:px-9 md:py-7">
+        <div class="relative flex-1 overflow-x-hidden overflow-y-auto overscroll-contain p-6 md:px-9 md:py-7">
           <header class="mb-5 pr-8 select-none">
             <Dialog.Title class="text-lg font-semibold tracking-tight">
               {currentNavItem.label}

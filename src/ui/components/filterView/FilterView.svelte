@@ -145,19 +145,21 @@
     {onEditQuery}
   />
 {:else}
-  <div data-companion-scroll="" class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
-    {#each groups as group (group.server.id)}
-      <FilterViewServerSection
-        {group}
-        collapsed={!!collapsedServers[group.server.id]}
-        locale={store.locale}
-        selectedSides={store.sideFilters}
-        selectedCategories={store.categoryFilters}
-        onToggleCollapse={() => toggleServerCollapse(group.server.id)}
-        onSelectServer={() => onSelectServer(group.server.id)}
-        onToggleSide={(side) => store.toggleSideFilter(side)}
-        onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
-      />
-    {/each}
+  <div data-companion-scroll="" class="relative flex-1 min-h-0 overflow-y-auto pr-0.5">
+    <div class="space-y-4">
+      {#each groups as group (group.server.id)}
+        <FilterViewServerSection
+          {group}
+          collapsed={!!collapsedServers[group.server.id]}
+          locale={store.locale}
+          selectedSides={store.sideFilters}
+          selectedCategories={store.categoryFilters}
+          onToggleCollapse={() => toggleServerCollapse(group.server.id)}
+          onSelectServer={() => onSelectServer(group.server.id)}
+          onToggleSide={(side) => store.toggleSideFilter(side)}
+          onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
+        />
+      {/each}
+    </div>
   </div>
 {/if}

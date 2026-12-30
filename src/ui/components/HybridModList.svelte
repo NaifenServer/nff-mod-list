@@ -89,7 +89,7 @@
     data-companion-surface="ledge"
     data-companion-scroll=""
     onscroll={handleScroll}
-    class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
+    class="relative flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >
     {#if mods.length > 0}
       <section bind:this={modSectionEl}>
