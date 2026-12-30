@@ -55,8 +55,10 @@ pre-push:
         - "scripts/**"
         - "public/fonts/**"
         - "public/_headers"
+        - "index.html"
         - "package.json"
         - "vite.config.ts"
         - "tsconfig.json"
         - "svelte.config.ts"
+        - "wrangler.jsonc"
       run: pnpm test
