@@ -1,4 +1,4 @@
-import { isReducedMotion } from "./motion.js";
+import { hasRunningAncestorAnimation, isReducedMotion } from "./motion.js";
 import { createSpring, type SpringScheduler, snapSpring, stepSpring } from "./spring.js";
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", ""]);
@@ -100,6 +100,8 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   let blinkInterval: number | null = null;
   let fontSyncRafId: number | null = null;
   let visible = false;
+  let trackingAncestorMotion = false;
+  let trackingDeadline = 0;
 
   const clearBlink = () => {
     if (blinkTimer !== null) {
@@ -133,7 +135,32 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   };
 
   const ticker = (dt: number): boolean => {
-    if (!visible || !activeInput || isComposing) return false;
+    if (!visible || !activeInput || isComposing) {
+      trackingAncestorMotion = false;
+      return false;
+    }
+    if (trackingAncestorMotion) {
+      if (!activeInput.isConnected) {
+        hideCaret();
+        return false;
+      }
+      const pos = measureCaret(activeInput);
+      if (!pos) {
+        hideCaret();
+        return false;
+      }
+      snapSpring(x, pos.cx);
+      snapSpring(y, pos.cy);
+      snapSpring(h, pos.ch);
+      applyFrame();
+      const stillAnimating =
+        performance.now() < trackingDeadline && hasRunningAncestorAnimation(activeInput);
+      if (!stillAnimating) {
+        trackingAncestorMotion = false;
+        return false;
+      }
+      return true;
+    }
     if (isReducedMotion(doc, win)) {
       snapSpring(x);
       snapSpring(y);
@@ -150,6 +177,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
 
   const hideCaret = () => {
     visible = false;
+    trackingAncestorMotion = false;
     clearBlink();
     caretEl.removeAttribute("data-active");
     caretEl.style.opacity = "0";
@@ -237,7 +265,9 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
       snapSpring(y, pos.cy);
       snapSpring(h, pos.ch);
       applyFrame();
-      scheduler.remove(ticker);
+      if (!trackingAncestorMotion) {
+        scheduler.remove(ticker);
+      }
     } else {
       x.target = pos.cx;
       y.target = pos.cy;
@@ -326,7 +356,32 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     activeInput.addEventListener("select", onMove);
     activeInput.addEventListener("scroll", onSnapMove);
     ro?.observe(activeInput);
+    trackingAncestorMotion = false;
     syncCaret(true);
+    if (activeInput && visible && hasRunningAncestorAnimation(activeInput)) {
+      trackingAncestorMotion = true;
+      trackingDeadline = performance.now() + 1000;
+      scheduler.add(ticker);
+    }
+  };
+
+  const onAncestorMotionStart = (event: Event) => {
+    if (!activeInput || isComposing || !visible) return;
+    if (event.target instanceof Node && event.target.contains(activeInput)) {
+      trackingAncestorMotion = true;
+      trackingDeadline = performance.now() + 1000;
+      scheduler.add(ticker);
+    }
+  };
+
+  const onAncestorMotionEnd = (event: Event) => {
+    if (!activeInput || isComposing) return;
+    if (event.target instanceof Node && event.target.contains(activeInput)) {
+      syncCaret(true);
+      if (activeInput && !hasRunningAncestorAnimation(activeInput)) {
+        trackingAncestorMotion = false;
+      }
+    }
   };
 
   const onFocusOut = (event: FocusEvent) => {
@@ -349,12 +404,19 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
 
   doc.addEventListener("focusin", onFocusIn, true);
   doc.addEventListener("focusout", onFocusOut, true);
+  doc.addEventListener("animationstart", onAncestorMotionStart, true);
+  doc.addEventListener("transitionstart", onAncestorMotionStart, true);
+  doc.addEventListener("animationend", onAncestorMotionEnd, true);
+  doc.addEventListener("animationcancel", onAncestorMotionEnd, true);
+  doc.addEventListener("transitionend", onAncestorMotionEnd, true);
+  doc.addEventListener("transitioncancel", onAncestorMotionEnd, true);
   win.addEventListener("scroll", onSnapMove, true);
   win.addEventListener("resize", onSnapMove);
   doc.fonts?.addEventListener?.("loadingdone", onFontDone);
 
   return () => {
     scheduler.remove(ticker);
+    trackingAncestorMotion = false;
     clearBlink();
     if (fontSyncRafId !== null) {
       win.cancelAnimationFrame(fontSyncRafId);
@@ -367,6 +429,12 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     }
     doc.removeEventListener("focusin", onFocusIn, true);
     doc.removeEventListener("focusout", onFocusOut, true);
+    doc.removeEventListener("animationstart", onAncestorMotionStart, true);
+    doc.removeEventListener("transitionstart", onAncestorMotionStart, true);
+    doc.removeEventListener("animationend", onAncestorMotionEnd, true);
+    doc.removeEventListener("animationcancel", onAncestorMotionEnd, true);
+    doc.removeEventListener("transitionend", onAncestorMotionEnd, true);
+    doc.removeEventListener("transitioncancel", onAncestorMotionEnd, true);
     win.removeEventListener("scroll", onSnapMove, true);
     win.removeEventListener("resize", onSnapMove);
     doc.fonts?.removeEventListener?.("loadingdone", onFontDone);

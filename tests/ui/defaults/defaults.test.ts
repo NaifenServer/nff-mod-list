@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { splitRollingCharacters } from "../../../src/ui/defaults/figures.js";
+import {
+  type AnimationLike,
+  type ElementWithAnimations,
+  hasRunningAncestorAnimation,
+  isFiniteActiveAnimation,
+} from "../../../src/ui/defaults/motion.js";
 import { balanceLatinWords, segmentBilingualParts } from "../../../src/ui/defaults/rag.js";
 import {
   classifyScript,
@@ -308,5 +314,58 @@ describe("mixed-script selection geometry", () => {
       width: 0,
       height: 0,
     });
+  });
+});
+
+describe("ancestor animation detection", () => {
+  it("recognizes finite running or pending animations only", () => {
+    const runningFinite: AnimationLike = {
+      playState: "running",
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+    };
+    const pendingFinite: AnimationLike = {
+      playState: "pending",
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+    };
+    const finished: AnimationLike = {
+      playState: "finished",
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+    };
+    const paused: AnimationLike = {
+      playState: "paused",
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+    };
+    const idle: AnimationLike = {
+      playState: "idle",
+      effect: { getComputedTiming: () => ({ iterations: 1 }) },
+    };
+    const infinite: AnimationLike = {
+      playState: "running",
+      effect: { getComputedTiming: () => ({ iterations: Infinity }) },
+    };
+
+    expect(isFiniteActiveAnimation(runningFinite)).toBe(true);
+    expect(isFiniteActiveAnimation(pendingFinite)).toBe(true);
+    expect(isFiniteActiveAnimation(finished)).toBe(false);
+    expect(isFiniteActiveAnimation(paused)).toBe(false);
+    expect(isFiniteActiveAnimation(idle)).toBe(false);
+    expect(isFiniteActiveAnimation(infinite)).toBe(false);
+  });
+
+  it("walks ancestor elements and ignores missing getAnimations", () => {
+    const root: ElementWithAnimations = {
+      parentElement: null,
+      getAnimations: () => [
+        { playState: "running", effect: { getComputedTiming: () => ({ iterations: 1 }) } },
+      ],
+    };
+    const mid: ElementWithAnimations = { parentElement: root };
+    const leaf: ElementWithAnimations = { parentElement: mid, getAnimations: () => [] };
+    const staticRoot: ElementWithAnimations = { parentElement: null, getAnimations: () => [] };
+    const staticLeaf: ElementWithAnimations = { parentElement: staticRoot };
+
+    expect(hasRunningAncestorAnimation(leaf)).toBe(true);
+    expect(hasRunningAncestorAnimation(staticLeaf)).toBe(false);
+    expect(hasRunningAncestorAnimation(null)).toBe(false);
   });
 });
