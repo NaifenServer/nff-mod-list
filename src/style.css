@@ -230,22 +230,6 @@
   }
 }
 
-/* Shared virtual light elevation helper */
-.elevated {
-  --height: 4;
-  --dx: calc(var(--light-x) * var(--height) * 1px);
-  --dy: calc(var(--light-y) * var(--height) * 1px);
-  --blur-near: calc(var(--height) * 1.2px);
-  --blur-far: calc(var(--height) * 3.2px);
-  --spread: calc(var(--height) * -0.25px);
-  box-shadow:
-    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.4)),
-    var(--dx) var(--dy) var(--blur-near) var(--spread)
-    hsl(var(--shadow-color) / var(--shadow-strength)),
-    calc(var(--dx) * 1.8) calc(var(--dy) * 2.2) var(--blur-far) calc(var(--spread) * 2)
-    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.7));
-}
-
 /*
  * Unlayered bilingual typography defaults: autospace across all text surfaces,
  * CJK punctuation trimming and `chws` on CJK/mixed scopes. Latin disambiguation
@@ -290,7 +274,7 @@
 }
 
 /* Latin-only button optical vertical centering; CJK stays neutral */
-[data-slot="button"][data-script="latin"]:not([data-multiline]) {
+[data-slot="button"][data-script="latin"] {
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
 }
@@ -328,6 +312,10 @@
 :where(p, li):where(:lang(zh), :lang(ja)):not([data-script="latin"]) {
   line-break: strict;
   overflow-wrap: break-word;
+}
+
+:where(.bilingual-body) {
+  display: block;
 }
 
 .bilingual-body[data-script="cjk"] {
@@ -398,7 +386,7 @@
 }
 
 /* Prose underline baseline + ink-carved clip-path layer (excludes button/pill links) */
-:where(article, main, .prose) a:any-link:not([class*="inline-flex"]):not(.mc-btn) {
+:where(article, main, .prose) :where(a:any-link:not([class*="inline-flex"]):not(.mc-btn)) {
   text-decoration-line: underline;
   text-decoration-thickness: from-font;
   text-underline-offset: 0.11em;
@@ -407,9 +395,9 @@
 
 :where(:lang(zh), :lang(ja), :lang(ko))
   :where(article, main, .prose)
-  a:any-link:not([class*="inline-flex"]):not(.mc-btn),
+  :where(a:any-link:not([class*="inline-flex"]):not(.mc-btn)),
 :where(article, main, .prose)
-  a:any-link[data-script="cjk"]:not([class*="inline-flex"]):not(.mc-btn) {
+  :where(a:any-link[data-script="cjk"]:not([class*="inline-flex"]):not(.mc-btn)) {
   text-underline-offset: 0.22em;
   text-underline-position: under;
   text-decoration-skip-ink: none;
@@ -443,6 +431,12 @@
     outline: none;
     --tw-ring-shadow: 0 0 #0000;
   }
+
+  [data-focus-ring][data-active],
+  [data-focus-ring]:is(:popover-open, .\:popover-open) {
+    display: block;
+    will-change: transform, width, height, border-radius, opacity;
+  }
 }
 
 [data-focus-ring] {
@@ -456,12 +450,6 @@
   pointer-events: none;
   z-index: 9990;
   opacity: 0;
-}
-
-[data-focus-ring][data-active],
-[data-focus-ring]:is(:popover-open, .\:popover-open) {
-  display: block;
-  will-change: transform, width, height, border-radius, opacity;
 }
 
 html[data-active-view="minecraft"] [data-focus-ring] {
@@ -483,6 +471,10 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   .dark.has-spring-selection :where(input, textarea)::selection {
     background: color-mix(in oklab, oklch(0.72 0.15 255) 30%, transparent);
   }
+
+  [data-selection-overlay][data-active] {
+    display: block;
+  }
 }
 
 [data-selection-overlay] {
@@ -491,10 +483,6 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   inset: auto;
   pointer-events: none;
   z-index: 5;
-}
-
-[data-selection-overlay][data-active] {
-  display: block;
 }
 
 [data-selection-overlay][data-layer="modal"] {
@@ -515,8 +503,16 @@ html[data-active-view="minecraft"] [data-focus-ring] {
 }
 
 /* Mirrored-div gliding caret (IME-safe) */
-:is(input, textarea)[data-spring-caret="active"] {
-  caret-color: transparent;
+@media screen and (forced-colors: none) {
+  :is(input, textarea)[data-spring-caret="active"] {
+    caret-color: transparent;
+  }
+
+  [data-spring-caret-bar][data-active],
+  [data-spring-caret-bar]:is(:popover-open, .\:popover-open) {
+    display: block;
+    will-change: transform, height, opacity;
+  }
 }
 
 :is(input, textarea)[data-spring-caret="composing"] {
@@ -536,12 +532,6 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   pointer-events: none;
   z-index: 9991;
   opacity: 0;
-}
-
-[data-spring-caret-bar][data-active],
-[data-spring-caret-bar]:is(:popover-open, .\:popover-open) {
-  display: block;
-  will-change: transform, height, opacity;
 }
 
 .font-mono {

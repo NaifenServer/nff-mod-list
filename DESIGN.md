@@ -169,7 +169,7 @@ spacing:
 
 ## Elevation & Depth
 
-Hierarchy relies on tonal surface shifts, crisp `1px` `--border` strokes, and layered elevation shadows derived from a single shared virtual light source (`--light-x: 0.2`, `--light-y: 1`, `--shadow-color`, `--shadow-strength`, mapped to Tailwind `--shadow-2xs` through `--shadow-2xl` and `.elevated`) so cards, popovers, and dialogs share consistent lighting in both light and dark modes.
+Hierarchy relies on tonal surface shifts, crisp `1px` `--border` strokes, and layered elevation shadows derived from a single shared virtual light source (`--light-x: 0.2`, `--light-y: 1`, `--shadow-color`, `--shadow-strength`, mapped to Tailwind `--shadow-2xs` through `--shadow-2xl`) so cards, popovers, and dialogs share consistent lighting in both light and dark modes.
 
 - **Surfaces & sticky headers**: Separate `--card` containers from `--background` with `1px` borders and `shadow-xs`. Sticky Hybrid group headers (`z-10`) use translucent tinted fills with `backdrop-blur`.
 - **Overlays & stacking**: Modals (`CommandPalette`, `SettingsModal`) sit at `z-50` over a dimmed blurred scrim; Settings Preview mode docks non-modally at `bottom-0 z-50` below the framed live viewport. The optional desktop companion sits at `z-30` below dialogs and Top Layer popovers. Top Layer tooltips, toggletips, and bottom-right toasts use `--popover`, `1px` `--border`, and soft elevation shadows.
@@ -191,7 +191,7 @@ rounded:
 
 ## Motion
 
-Motion stays brief (`75ms`–`200ms`) and compositor-friendly: animate opacity, transforms, and grid-row collapses rather than `font-size` or row `height`.
+Motion stays brief (`75ms`–`200ms`) and compositor-friendly: animate opacity, transforms, and grid-row collapses rather than `font-size` or row `height`. As the sole exception, `<RollingNumber>` digit tracks use a `550ms` odometer slide (snapping immediately under reduced motion).
 
 - **Micro-interactions**: Top Layer tooltips, toggletips, and toasts enter with subtle opacity and `2px`–`4px` vertical transitions via `@starting-style`. Scroll-reactive header condensation uses hysteresis so rapid scroll jitter never flickers. Description swaps and post-load locale switches fade over `150ms ease-out`.
 - **Interactive progressive-enhancement defaults**: A single lazy-loaded damped spring scheduler (`src/ui/defaults/`) drives a traveling concentric `:focus-visible` ring (preserving square `#ffff55` styling in Minecraft View), mixed-script selection highlights normalized across Latin/CJK font metrics, and an IME-safe mirrored-div gliding caret (hiding and restoring native `caret-color: auto` during CJK composition). The selection overlay mounts inside positioned scroll containers for compositor-locked scrolling and overflow clipping (falling back to fixed viewport plus ancestor-overflow clipping for cross-container selections), snaps directly during active pointer drags, and stays normal-blended with translucent fills (no `mix-blend-mode`) so sticky `backdrop-blur` dividers keep their glass effect during text selection. The traveling focus ring and gliding caret track active ancestor CSS animations and transitions so dialogs and docks stay aligned on first open. Native cursors are always preserved, and native focus outlines, selections, and carets remain intact before JavaScript loads, in forced-colors mode, and after teardown.

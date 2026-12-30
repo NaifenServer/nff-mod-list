@@ -390,11 +390,13 @@
     let cancelIdlePrefetch: (() => void) | null = null;
     let cleanupDefaults: (() => void) | null = null;
     const cleanupTooltips = installDelegatedTooltips(document.body);
-    void import("../defaults/index.js").then(({ installBilingualDefaults }) => {
-      if (!destroyed) {
-        cleanupDefaults = installBilingualDefaults(document.body);
-      }
-    });
+    void import("../defaults/index.js")
+      .then(({ installBilingualDefaults }) => {
+        if (!destroyed) {
+          cleanupDefaults = installBilingualDefaults(document.body);
+        }
+      })
+      .catch(() => {});
     store.initLocale();
     void preloadLatinFonts();
     if (store.locale === "zh-CN") {

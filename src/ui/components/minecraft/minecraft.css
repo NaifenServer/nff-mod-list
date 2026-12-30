@@ -2259,6 +2259,55 @@
   transform: none;
 }
 
+:is(
+  .mc-search-kbd,
+  .mc-mod-row-ver,
+  .mc-rail-palette-kbd,
+  .mc-detail-ver,
+  .mc-overview-filename,
+  .mc-spec-file,
+  .mc-spec-ver,
+  .mc-opt-key-cap,
+  .mc-export-pre
+) {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1;
+  font-size-adjust: none;
+}
+
+:where(:lang(zh), :lang(ja), :lang(ko), [data-script="cjk"], [data-script="mixed"])
+  :is(
+    .mc-search-kbd,
+    .mc-mod-row-ver,
+    .mc-rail-palette-kbd,
+    .mc-detail-ver,
+    .mc-overview-filename,
+    .mc-spec-file,
+    .mc-spec-ver,
+    .mc-opt-key-cap,
+    .mc-export-pre
+  ),
+:is(
+  .mc-search-kbd,
+  .mc-mod-row-ver,
+  .mc-rail-palette-kbd,
+  .mc-detail-ver,
+  .mc-overview-filename,
+  .mc-spec-file,
+  .mc-spec-ver,
+  .mc-opt-key-cap,
+  .mc-export-pre
+):where(:lang(zh), :lang(ja), :lang(ko), [data-script="cjk"], [data-script="mixed"]) {
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1,
+    "chws" 1;
+}
+
 @media (forced-colors: active) {
   :root[data-active-view="minecraft"]
     :is([popover].tooltip, [popover].mc-toggletip, [popover="manual"].app-toast) {

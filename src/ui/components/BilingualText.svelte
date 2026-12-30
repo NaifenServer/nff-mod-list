@@ -17,7 +17,7 @@
 
   const script = $derived(classifyScript(text));
   const partLang = $derived(resolvePartLang(text, locale));
-  const parts = $derived(segmentBilingualParts(text, locale, mode));
+  const parts = $derived(segmentBilingualParts(text, mode));
 </script>
 
 <span

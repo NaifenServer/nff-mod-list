@@ -8,6 +8,7 @@
   import { getServerDisplayName } from "../../../domain/localize/names.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";
+  import BilingualText from "../BilingualText.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
   import { Badge } from "../../shadcn/lib/badge.js";
   import { Button } from "../../shadcn/lib/button.js";
@@ -144,7 +145,7 @@
       <span class="h-4 w-px shrink-0 bg-border"></span>
       <div class="flex min-w-0 items-center gap-1.5">
         <h1 class="truncate text-xs font-semibold text-foreground select-text">
-          {getServerDisplayName(server, locale)}
+          <BilingualText text={getServerDisplayName(server, locale)} {locale} mode="heading" />
         </h1>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary" class="hidden sm:inline-flex">

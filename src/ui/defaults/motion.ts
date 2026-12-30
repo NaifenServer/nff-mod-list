@@ -23,6 +23,33 @@ export function hasRunningAncestorAnimation(el: ElementWithAnimations | null): b
   return false;
 }
 
+export function installAncestorMotionListeners(
+  doc: Document,
+  onStart: (target: Node) => void,
+  onEnd: (target: Node) => void,
+): () => void {
+  const handleStart = (event: Event) => {
+    if (event.target instanceof Node) onStart(event.target);
+  };
+  const handleEnd = (event: Event) => {
+    if (event.target instanceof Node) onEnd(event.target);
+  };
+  doc.addEventListener("animationstart", handleStart, true);
+  doc.addEventListener("transitionstart", handleStart, true);
+  doc.addEventListener("animationend", handleEnd, true);
+  doc.addEventListener("animationcancel", handleEnd, true);
+  doc.addEventListener("transitionend", handleEnd, true);
+  doc.addEventListener("transitioncancel", handleEnd, true);
+  return () => {
+    doc.removeEventListener("animationstart", handleStart, true);
+    doc.removeEventListener("transitionstart", handleStart, true);
+    doc.removeEventListener("animationend", handleEnd, true);
+    doc.removeEventListener("animationcancel", handleEnd, true);
+    doc.removeEventListener("transitionend", handleEnd, true);
+    doc.removeEventListener("transitioncancel", handleEnd, true);
+  };
+}
+
 export function isReducedMotion(
   doc: Document | null = typeof document === "undefined" ? null : document,
   win: Window | null = typeof window === "undefined" ? null : window,

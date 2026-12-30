@@ -29,12 +29,7 @@ export interface LineBox {
   bottom: number;
 }
 
-export interface ClipBox {
-  left: number;
-  right: number;
-  top: number;
-  bottom: number;
-}
+export type ClipBox = LineBox;
 
 type RectLike = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
 

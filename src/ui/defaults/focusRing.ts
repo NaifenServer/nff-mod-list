@@ -1,4 +1,9 @@
-import { hasRunningAncestorAnimation, isReducedMotion } from "./motion.js";
+import { hidePopoverSafe, promotePopoverSafe } from "../shared/popover.js";
+import {
+  hasRunningAncestorAnimation,
+  installAncestorMotionListeners,
+  isReducedMotion,
+} from "./motion.js";
 import { createSpring, type SpringScheduler, snapSpring, stepSpring } from "./spring.js";
 
 const RING_OFFSET = 2;
@@ -15,29 +20,6 @@ function shouldSkipTarget(el: HTMLElement): boolean {
   if (el.getAttribute("role") === "combobox" && el.closest(".dialogContent")) return true;
   if (el.closest("[data-focus-ring]")) return true;
   return false;
-}
-
-function promotePopover(el: HTMLElement): void {
-  try {
-    if (typeof el.showPopover === "function") {
-      if (el.matches(":popover-open")) {
-        el.hidePopover();
-      }
-      el.showPopover();
-    }
-  } catch {
-    // Fallback to fixed z-index positioning when Popover API is unavailable.
-  }
-}
-
-function hidePopover(el: HTMLElement): void {
-  try {
-    if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
-      el.hidePopover();
-    }
-  } catch {
-    // Ignore when already closed or unsupported.
-  }
 }
 
 export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler): () => void {
@@ -110,7 +92,7 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     ring.removeAttribute("data-active");
     ring.style.opacity = "0";
     scheduler.remove(ticker);
-    hidePopover(ring);
+    hidePopoverSafe(ring);
   };
 
   const ticker = (dt: number): boolean => {
@@ -231,7 +213,7 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     visible = true;
     ro?.observe(target);
     ring.setAttribute("data-active", "");
-    promotePopover(ring);
+    promotePopoverSafe(ring);
     ring.style.opacity = "1";
     measureAndMove(target, wasHidden);
     if (visible && hasRunningAncestorAnimation(target)) {
@@ -239,16 +221,16 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     }
   };
 
-  const onAncestorMotionStart = (event: Event) => {
+  const onAncestorMotionStart = (target: Node) => {
     if (!visible || !activeTarget) return;
-    if (event.target instanceof Node && event.target.contains(activeTarget)) {
+    if (target.contains(activeTarget)) {
       startTrackingAncestorMotion(true);
     }
   };
 
-  const onAncestorMotionEnd = (event: Event) => {
+  const onAncestorMotionEnd = (target: Node) => {
     if (!visible || !activeTarget) return;
-    if (event.target instanceof Node && event.target.contains(activeTarget)) {
+    if (target.contains(activeTarget)) {
       measureAndMove(activeTarget, true);
       if (activeTarget && !hasRunningAncestorAnimation(activeTarget)) {
         trackingAncestorMotion = false;
@@ -298,12 +280,11 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
 
   doc.addEventListener("focusin", onFocusIn, true);
   doc.addEventListener("focusout", onFocusOut, true);
-  doc.addEventListener("animationstart", onAncestorMotionStart, true);
-  doc.addEventListener("transitionstart", onAncestorMotionStart, true);
-  doc.addEventListener("animationend", onAncestorMotionEnd, true);
-  doc.addEventListener("animationcancel", onAncestorMotionEnd, true);
-  doc.addEventListener("transitionend", onAncestorMotionEnd, true);
-  doc.addEventListener("transitioncancel", onAncestorMotionEnd, true);
+  const cleanupAncestorMotion = installAncestorMotionListeners(
+    doc,
+    onAncestorMotionStart,
+    onAncestorMotionEnd,
+  );
   win.addEventListener("pointerdown", onPointerDown, true);
   win.addEventListener("scroll", onLayoutChange, true);
   win.addEventListener("resize", onLayoutChange);
@@ -315,16 +296,11 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     snapWhileTracking = false;
     doc.removeEventListener("focusin", onFocusIn, true);
     doc.removeEventListener("focusout", onFocusOut, true);
-    doc.removeEventListener("animationstart", onAncestorMotionStart, true);
-    doc.removeEventListener("transitionstart", onAncestorMotionStart, true);
-    doc.removeEventListener("animationend", onAncestorMotionEnd, true);
-    doc.removeEventListener("animationcancel", onAncestorMotionEnd, true);
-    doc.removeEventListener("transitionend", onAncestorMotionEnd, true);
-    doc.removeEventListener("transitioncancel", onAncestorMotionEnd, true);
+    cleanupAncestorMotion();
     win.removeEventListener("pointerdown", onPointerDown, true);
     win.removeEventListener("scroll", onLayoutChange, true);
     win.removeEventListener("resize", onLayoutChange);
-    hidePopover(ring);
+    hidePopoverSafe(ring);
     ring.remove();
     root.classList.remove("has-spring-focus");
   };

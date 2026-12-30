@@ -6,9 +6,10 @@ import {
   type AnimationLike,
   type ElementWithAnimations,
   hasRunningAncestorAnimation,
+  installAncestorMotionListeners,
   isFiniteActiveAnimation,
 } from "../../../src/ui/defaults/motion.js";
-import { balanceLatinWords, segmentBilingualParts } from "../../../src/ui/defaults/rag.js";
+import { segmentBilingualParts } from "../../../src/ui/defaults/rag.js";
 import {
   classifyScript,
   hasCjk,
@@ -25,7 +26,12 @@ import {
   translateLinesToOrigin,
   type UserSelectStyleLike,
 } from "../../../src/ui/defaults/selectionGeometry.js";
-import { createSpring, snapSpring, stepSpring } from "../../../src/ui/defaults/spring.js";
+import {
+  createSpring,
+  createSpringScheduler,
+  snapSpring,
+  stepSpring,
+} from "../../../src/ui/defaults/spring.js";
 import {
   around,
   buildSolidUnderlinePath,
@@ -107,32 +113,23 @@ describe("rolling figure decomposition", () => {
   });
 });
 
-describe("bilingual rag segmentation and Latin balancing", () => {
+describe("bilingual rag segmentation", () => {
   it("segments CJK and mixed text while keeping closing punctuation attached", () => {
-    const parts = segmentBilingualParts("自动化仓储与合成系统。", "zh-CN", "body");
+    const parts = segmentBilingualParts("自动化仓储与合成系统。", "body");
     expect(parts.join("")).toBe("自动化仓储与合成系统。");
     for (const part of parts) {
       expect(part.startsWith("。")).toBe(false);
     }
 
-    const mixed = segmentBilingualParts("支持 Applied Energistics 2 模组。", "zh-CN", "heading");
+    const mixed = segmentBilingualParts("支持 Applied Energistics 2 模组。", "heading");
     expect(mixed.join("")).toBe("支持 Applied Energistics 2 模组。");
     expect(mixed.some((p) => p.includes("Applied"))).toBe(true);
     expect(mixed.some((p) => p.includes("Energistics"))).toBe(true);
   });
 
   it("prevents single-word orphans in Latin body text with non-breaking space", () => {
-    const [out] = segmentBilingualParts("Adds compact wireless storage terminals", "en", "body");
+    const [out] = segmentBilingualParts("Adds compact wireless storage terminals", "body");
     expect(out).toBe("Adds compact wireless storage\u00A0terminals");
-  });
-
-  it("balances Latin word breaks and avoids single-word orphan final lines", () => {
-    const words = ["one", "two", "three", "four", "five", "six"];
-    const widths = [30, 30, 45, 35, 35, 30];
-    const lines = balanceLatinWords(words, widths, 10, 120);
-    expect(lines.flat()).toEqual([0, 1, 2, 3, 4, 5]);
-    expect(lines.length).toBe(3);
-    expect(lines[lines.length - 1]?.length).toBeGreaterThan(1);
   });
 });
 
@@ -386,5 +383,184 @@ describe("ancestor animation detection", () => {
     expect(hasRunningAncestorAnimation(leaf)).toBe(true);
     expect(hasRunningAncestorAnimation(staticLeaf)).toBe(false);
     expect(hasRunningAncestorAnimation(null)).toBe(false);
+  });
+
+  it("registers and removes all 6 capture ancestor motion listeners", () => {
+    const prevNode = globalThis.Node;
+    class FakeNode {}
+    globalThis.Node = FakeNode as unknown as typeof Node;
+
+    try {
+      const listeners = new Map<string, Array<{ handler: (e: Event) => void; capture: boolean }>>();
+      const fakeDoc = {
+        addEventListener(type: string, handler: (e: Event) => void, capture: boolean) {
+          const list = listeners.get(type) ?? [];
+          list.push({ handler, capture });
+          listeners.set(type, list);
+        },
+        removeEventListener(type: string, handler: (e: Event) => void, capture: boolean) {
+          const list = listeners.get(type) ?? [];
+          listeners.set(
+            type,
+            list.filter((entry) => entry.handler !== handler || entry.capture !== capture),
+          );
+        },
+      } as unknown as Document;
+
+      const starts: Node[] = [];
+      const ends: Node[] = [];
+      const cleanup = installAncestorMotionListeners(
+        fakeDoc,
+        (target) => starts.push(target),
+        (target) => ends.push(target),
+      );
+
+      const expectedEvents = [
+        "animationstart",
+        "transitionstart",
+        "animationend",
+        "animationcancel",
+        "transitionend",
+        "transitioncancel",
+      ];
+      for (const type of expectedEvents) {
+        const list = listeners.get(type) ?? [];
+        expect(list).toHaveLength(1);
+        expect(list[0]?.capture).toBe(true);
+      }
+
+      const nodeTarget = new FakeNode() as unknown as Node;
+      listeners.get("animationstart")?.[0]?.handler({ target: nodeTarget } as unknown as Event);
+      listeners.get("transitionstart")?.[0]?.handler({ target: {} } as unknown as Event);
+      listeners.get("animationend")?.[0]?.handler({ target: nodeTarget } as unknown as Event);
+      listeners.get("transitioncancel")?.[0]?.handler({ target: nodeTarget } as unknown as Event);
+
+      expect(starts).toEqual([nodeTarget]);
+      expect(ends).toEqual([nodeTarget, nodeTarget]);
+
+      cleanup();
+      for (const type of expectedEvents) {
+        expect(listeners.get(type) ?? []).toHaveLength(0);
+      }
+    } finally {
+      globalThis.Node = prevNode;
+    }
+  });
+
+  it("snaps spring scheduler tickers immediately when doc dataset.motion is reduce", () => {
+    const fakeDoc = {
+      documentElement: { dataset: { motion: "reduce" } },
+    } as unknown as Document;
+    const scheduler = createSpringScheduler(fakeDoc, null);
+
+    let receivedDt = -1;
+    scheduler.add((dt) => {
+      receivedDt = dt;
+      return true;
+    });
+
+    expect(receivedDt).toBe(1);
+    scheduler.destroy();
+  });
+});
+
+function extractMediaBlocks(
+  css: string,
+  headerSubstring: string,
+): {
+  inside: string[];
+  outside: string;
+} {
+  const inside: string[] = [];
+  let outside = "";
+  let i = 0;
+
+  while (i < css.length) {
+    const idx = css.indexOf(headerSubstring, i);
+    if (idx === -1) {
+      outside += css.slice(i);
+      break;
+    }
+    outside += css.slice(i, idx);
+    const openBrace = css.indexOf("{", idx);
+    if (openBrace === -1) break;
+    let depth = 1;
+    let cursor = openBrace + 1;
+    while (cursor < css.length && depth > 0) {
+      if (css[cursor] === "{") depth += 1;
+      else if (css[cursor] === "}") depth -= 1;
+      cursor += 1;
+    }
+    inside.push(css.slice(openBrace + 1, cursor - 1));
+    i = cursor;
+  }
+
+  return { inside, outside };
+}
+
+describe("bilingual defaults CSS contracts", () => {
+  const styleCss = readFileSync(join(process.cwd(), "src", "style.css"), "utf-8");
+  const mcCss = readFileSync(
+    join(process.cwd(), "src", "ui", "components", "minecraft", "minecraft.css"),
+    "utf-8",
+  );
+
+  it("guards custom overlays and transparent caret strictly inside forced-colors: none", () => {
+    const { inside, outside } = extractMediaBlocks(
+      styleCss,
+      "@media screen and (forced-colors: none)",
+    );
+    const insideText = inside.join("\n");
+
+    const guardedTokens = [
+      "caret-color: transparent",
+      "[data-focus-ring][data-active]",
+      "[data-selection-overlay][data-active]",
+      "[data-spring-caret-bar][data-active]",
+    ];
+    for (const token of guardedTokens) {
+      expect(insideText).toContain(token);
+      expect(outside).not.toContain(token);
+    }
+  });
+
+  it("keeps baseline prose underline rules zero-specificity and .bilingual-body block-level", () => {
+    expect(styleCss).toContain(":where(.bilingual-body) {\n  display: block;\n}");
+    expect(styleCss).toContain(
+      ':where(article, main, .prose) :where(a:any-link:not([class*="inline-flex"]):not(.mc-btn))',
+    );
+    expect(styleCss).toContain(
+      ':where(article, main, .prose)\n  :where(a:any-link[data-script="cjk"]:not([class*="inline-flex"]):not(.mc-btn))',
+    );
+    expect(styleCss).toMatch(/\[data-underlined\]\s*\{\s*text-decoration-line:\s*none;\s*\}/);
+  });
+
+  it("applies font-size-adjust: none and mono OpenType features to Minecraft mono surfaces", () => {
+    const rules: Array<{ selector: string; body: string }> = [];
+    const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
+    for (const match of mcCss.matchAll(rulePattern)) {
+      rules.push({ selector: match[1] ?? "", body: match[2] ?? "" });
+    }
+
+    const targets = [".mc-export-pre", ".mc-overview-filename", ".mc-spec-file"];
+    for (const target of targets) {
+      const baseRule = rules.find(
+        (r) =>
+          r.selector.includes(target) &&
+          r.body.includes("font-size-adjust: none") &&
+          r.body.includes('"cv05" 1') &&
+          r.body.includes('"cv08" 1') &&
+          r.body.includes('"zero" 1'),
+      );
+      expect(baseRule, `missing base mono OpenType rule for ${target}`).toBeDefined();
+
+      const cjkRule = rules.find(
+        (r) =>
+          r.selector.includes(target) &&
+          r.selector.includes('[data-script="cjk"]') &&
+          r.body.includes('"chws" 1'),
+      );
+      expect(cjkRule, `missing CJK chws mono rule for ${target}`).toBeDefined();
+    }
   });
 });

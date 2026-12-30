@@ -27,25 +27,24 @@ interface HoverAnim {
   duration: number;
   totalWidth: number;
   link: HTMLAnchorElement;
-  basePath: string;
 }
 
-function isEligibleLink(el: Element): el is HTMLAnchorElement {
+function isEligibleLink(el: Element, win: Window): el is HTMLAnchorElement {
   if (!(el instanceof HTMLAnchorElement)) return false;
   if (el.closest(".mc-view-root")) return false;
   if (el.querySelector("img, svg, picture, video")) return false;
   const cls = el.className;
   if (typeof cls === "string" && cls.includes("inline-flex")) return false;
-  const style = window.getComputedStyle(el);
+  const style = win.getComputedStyle(el);
   if (style.display === "flex" || style.display === "grid") return false;
   if (style.display === "inline-flex" || style.display === "inline-grid") return false;
   if (!el.textContent?.trim()) return false;
   return true;
 }
 
-function collectTextNodes(el: HTMLElement): Text[] {
+function collectTextNodes(doc: Document, el: HTMLElement): Text[] {
   const nodes: Text[] = [];
-  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const walker = doc.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   let node = walker.nextNode();
   while (node) {
     if (node.nodeValue && node.nodeValue.length > 0) {
@@ -54,6 +53,58 @@ function collectTextNodes(el: HTMLElement): Text[] {
     node = walker.nextNode();
   }
   return nodes;
+}
+
+function sliceRunByLineRects(
+  doc: Document,
+  node: Text,
+  run: { start: number; end: number; script: "latin" | "cjk"; text: string },
+): Array<{ script: "latin" | "cjk"; text: string; rect: DOMRect }> {
+  const range = doc.createRange();
+  range.setStart(node, run.start);
+  range.setEnd(node, run.end);
+  const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0.5 && r.height > 0.5);
+  if (rects.length === 0) return [];
+  if (rects.length === 1 || run.script === "cjk") {
+    return rects.map((rect) => ({ script: run.script, text: run.text, rect }));
+  }
+
+  const buckets = rects.map(() => "");
+  const value = node.nodeValue ?? "";
+  let i = run.start;
+  while (i < run.end) {
+    const codePoint = value.codePointAt(i);
+    const step = codePoint !== undefined && codePoint > 0xffff ? 2 : 1;
+    const next = Math.min(run.end, i + step);
+    const charRange = doc.createRange();
+    charRange.setStart(node, i);
+    charRange.setEnd(node, next);
+    const charRect = Array.from(charRange.getClientRects()).find(
+      (r) => r.width > 0.1 && r.height > 0.1,
+    );
+    if (charRect) {
+      const midY = (charRect.top + charRect.bottom) / 2;
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      for (let idx = 0; idx < rects.length; idx += 1) {
+        const ref = rects[idx];
+        if (!ref) continue;
+        const refMidY = (ref.top + ref.bottom) / 2;
+        const dist = Math.abs(midY - refMidY);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = idx;
+        }
+      }
+      buckets[bestIdx] = `${buckets[bestIdx] ?? ""}${value.slice(i, next)}`;
+    }
+    i = next;
+  }
+
+  return rects.map((rect, idx) => {
+    const text = buckets[idx] || run.text;
+    return { script: run.script, text, rect };
+  });
 }
 
 function parseLengthPx(raw: string, fontSize: number, fallback: number): number {
@@ -120,6 +171,7 @@ function scanLatinInkSlices(
 
 function clearLink(link: HTMLAnchorElement): void {
   link.removeAttribute("data-underlined");
+  link.removeAttribute("data-underline-width");
   for (const name of UNDERLINE_VARS) {
     link.style.removeProperty(name);
   }
@@ -129,26 +181,31 @@ export function installBilingualUnderlines(
   root: HTMLElement,
   scheduler: SpringScheduler,
 ): () => void {
-  if (typeof document === "undefined" || typeof window === "undefined") {
+  const doc = root.ownerDocument;
+  const win = doc.defaultView ?? (typeof window === "undefined" ? null : window);
+  if (!win) {
     return () => {};
   }
 
-  const canvas = document.createElement("canvas");
+  const canvas = doc.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return () => {};
 
   const observed = new Set<HTMLAnchorElement>();
   const visible = new Set<HTMLAnchorElement>();
   const enhanced = new Set<HTMLAnchorElement>();
+  const baseYByLink = new Map<HTMLAnchorElement, number>();
   const activeAnims = new Map<HTMLAnchorElement, HoverAnim>();
-  let rafPending = false;
+  let rafId: number | null = null;
+  let scanRafId: number | null = null;
   let fontsReady = false;
   let destroyed = false;
 
   const renderLink = (link: HTMLAnchorElement) => {
-    if (!link.isConnected || !isEligibleLink(link)) {
+    if (!link.isConnected || !isEligibleLink(link, win)) {
       clearLink(link);
       enhanced.delete(link);
+      baseYByLink.delete(link);
       return;
     }
 
@@ -158,12 +215,13 @@ export function installBilingualUnderlines(
       // Pure CJK skips ink carving and keeps clean `text-underline-position: under`.
       clearLink(link);
       enhanced.delete(link);
+      baseYByLink.delete(link);
       return;
     }
 
-    const style = window.getComputedStyle(link);
+    const style = win.getComputedStyle(link);
     const fontSize = Number.parseFloat(style.fontSize) || 14;
-    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const dpr = Math.max(1, win.devicePixelRatio || 1);
     const rawThick = parseLengthPx(
       style.textDecorationThickness,
       fontSize,
@@ -180,7 +238,7 @@ export function installBilingualUnderlines(
     if (linkRect.width <= 0 || linkRect.height <= 0) return;
 
     const fontSpec = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const textNodes = collectTextNodes(link);
+    const textNodes = collectTextNodes(doc, link);
     if (textNodes.length === 0) return;
 
     const metricsCanvas = ctx;
@@ -189,7 +247,7 @@ export function installBilingualUnderlines(
     const ascent = fontMetrics.actualBoundingBoxAscent || fontSize * 0.8;
     const descent = fontMetrics.actualBoundingBoxDescent || fontSize * 0.2;
 
-    const linePaths: string[] = [];
+    const drawOps: Array<{ pieces: Array<[number, number]>; y: number }> = [];
     let maxRight = linkRect.width;
     let minY = 0;
     let maxY = linkRect.height + offset + thick * 4;
@@ -202,15 +260,7 @@ export function installBilingualUnderlines(
       // Measure baseline and line boxes per script run.
       const runRects: Array<{ script: "latin" | "cjk"; text: string; rect: DOMRect }> = [];
       for (const run of runs) {
-        const range = document.createRange();
-        range.setStart(node, run.start);
-        range.setEnd(node, run.end);
-        const rects = Array.from(range.getClientRects()).filter(
-          (r) => r.width > 0.5 && r.height > 0.5,
-        );
-        for (const rect of rects) {
-          runRects.push({ script: run.script, text: run.text, rect });
-        }
+        runRects.push(...sliceRunByLineRects(doc, node, run));
       }
 
       if (runRects.length === 0) continue;
@@ -250,18 +300,17 @@ export function installBilingualUnderlines(
 
           if (item.script === "cjk") {
             // Uninterrupted underline beneath CJK runs at shared baseline offset.
-            const pieces: Array<[number, number]> = [[x0, x1]];
-            linePaths.push(
-              isWavy
-                ? buildWavyUnderlinePath(pieces, sharedY, thick, amp)
-                : buildSolidUnderlinePath(pieces, sharedY, thick),
-            );
+            drawOps.push({ pieces: [[x0, x1]], y: sharedY });
             continue;
           }
 
-          const stripHeight = Math.max(lineHeight + offset + thick * 4, ascent + descent + 8);
           const localBaseline = lineBaseline - lineTop;
-          const localUnderlineY = localBaseline + offset;
+          const localUnderlineY = sharedY + linkRect.top - lineTop;
+          const stripHeight = Math.max(
+            lineHeight + offset + thick * 4,
+            localUnderlineY + reach + 4,
+            ascent + descent + 8,
+          );
           const slices = scanLatinInkSlices(
             ctx,
             item.text,
@@ -296,36 +345,36 @@ export function installBilingualUnderlines(
           const pieces = subtractBlockedIntervals(x0, x1, blocked, 3 * thick);
           if (shouldDropUnder(pieces, x1 - x0)) {
             const dropY = lineBottom - linkRect.top + thick * 1.5;
+            minY = Math.min(minY, dropY - thick - amp);
             maxY = Math.max(maxY, dropY + thick + amp + 2);
-            linePaths.push(
-              isWavy
-                ? buildWavyUnderlinePath([[x0, x1]], dropY, thick, amp)
-                : buildSolidUnderlinePath([[x0, x1]], dropY, thick),
-            );
+            drawOps.push({ pieces: [[x0, x1]], y: dropY });
           } else if (pieces.length > 0) {
-            linePaths.push(
-              isWavy
-                ? buildWavyUnderlinePath(pieces, sharedY, thick, amp)
-                : buildSolidUnderlinePath(pieces, sharedY, thick),
-            );
+            drawOps.push({ pieces, y: sharedY });
           }
         }
       }
     }
 
-    if (linePaths.length === 0) {
+    if (drawOps.length === 0) {
       clearLink(link);
       enhanced.delete(link);
+      baseYByLink.delete(link);
       return;
     }
 
-    const combined = linePaths.join(" ");
     const shiftY = minY < 0 ? -minY : 0;
+    const baseY = -shiftY;
+    const linePaths = drawOps.map((op) =>
+      isWavy
+        ? buildWavyUnderlinePath(op.pieces, op.y + shiftY, thick, amp)
+        : buildSolidUnderlinePath(op.pieces, op.y + shiftY, thick),
+    );
+    const combined = linePaths.join(" ");
     const width = Math.ceil(maxRight + thick);
     const height = Math.ceil(maxY + shiftY);
 
     link.style.setProperty("--underline-x", "0px");
-    link.style.setProperty("--underline-y", `${(-shiftY).toFixed(2)}px`);
+    link.style.setProperty("--underline-y", `${baseY.toFixed(2)}px`);
     link.style.setProperty("--underline-w", `${width}px`);
     link.style.setProperty("--underline-h", `${height}px`);
     link.style.setProperty(
@@ -335,14 +384,14 @@ export function installBilingualUnderlines(
     link.style.setProperty("--underline", `path("${combined}")`);
     link.setAttribute("data-underlined", "");
     link.dataset.underlineWidth = String(Math.round(totalLinkWidth));
+    baseYByLink.set(link, baseY);
     enhanced.add(link);
   };
 
   const scheduleRender = () => {
-    if (destroyed || !fontsReady || rafPending) return;
-    rafPending = true;
-    requestAnimationFrame(() => {
-      rafPending = false;
+    if (destroyed || !fontsReady || rafId !== null) return;
+    rafId = win.requestAnimationFrame(() => {
+      rafId = null;
       if (destroyed) return;
       for (const link of visible) {
         renderLink(link);
@@ -376,8 +425,8 @@ export function installBilingualUnderlines(
       : null;
 
   const startHoverAnim = (link: HTMLAnchorElement) => {
-    if (isReducedMotion() || !enhanced.has(link)) return;
-    const basePath = link.style.getPropertyValue("--underline");
+    if (isReducedMotion(doc, win) || !enhanced.has(link)) return;
+    const baseY = baseYByLink.get(link) ?? 0;
     const totalWidth = Number.parseFloat(link.dataset.underlineWidth ?? "0") || 120;
     const duration = Math.min(800, Math.max(360, (totalWidth / 1500) * 1000 + 240));
     const anim: HoverAnim = {
@@ -385,23 +434,24 @@ export function installBilingualUnderlines(
       duration,
       totalWidth,
       link,
-      basePath,
     };
     activeAnims.set(link, anim);
 
     const tick = () => {
       const current = activeAnims.get(link);
-      if (current !== anim || !link.isConnected || isReducedMotion()) {
-        link.style.removeProperty("opacity");
+      if (current !== anim || !link.isConnected || isReducedMotion(doc, win)) {
+        if (link.isConnected && enhanced.has(link)) {
+          link.style.setProperty("--underline-y", `${baseY.toFixed(2)}px`);
+        }
         if (current === anim) activeAnims.delete(link);
         return false;
       }
       const elapsed = performance.now() - anim.start;
       const t = Math.min(1, elapsed / anim.duration);
       const lift = Math.sin(t * Math.PI) * 0.25;
-      link.style.setProperty("--underline-y", `${(-lift * 4).toFixed(2)}px`);
+      link.style.setProperty("--underline-y", `${(baseY - lift * 4).toFixed(2)}px`);
       if (t >= 1) {
-        link.style.setProperty("--underline-y", "0px");
+        link.style.setProperty("--underline-y", `${baseY.toFixed(2)}px`);
         activeAnims.delete(link);
         return false;
       }
@@ -419,9 +469,20 @@ export function installBilingualUnderlines(
   };
 
   const scanLinks = () => {
+    for (const link of observed) {
+      if (!link.isConnected) {
+        io?.unobserve(link);
+        ro?.unobserve(link);
+        observed.delete(link);
+        visible.delete(link);
+        enhanced.delete(link);
+        baseYByLink.delete(link);
+        activeAnims.delete(link);
+      }
+    }
     const matches = root.querySelectorAll(LINK_SELECTOR);
     for (const el of matches) {
-      if (!isEligibleLink(el) || observed.has(el)) continue;
+      if (!isEligibleLink(el, win) || observed.has(el)) continue;
       observed.add(el);
       io?.observe(el);
       ro?.observe(el);
@@ -432,10 +493,19 @@ export function installBilingualUnderlines(
     scheduleRender();
   };
 
+  const scheduleScan = () => {
+    if (destroyed || scanRafId !== null) return;
+    scanRafId = win.requestAnimationFrame(() => {
+      scanRafId = null;
+      if (destroyed) return;
+      scanLinks();
+    });
+  };
+
   const mo =
     typeof MutationObserver !== "undefined"
       ? new MutationObserver(() => {
-          scanLinks();
+          scheduleScan();
         })
       : null;
 
@@ -448,13 +518,13 @@ export function installBilingualUnderlines(
     scheduleRender();
   };
 
-  if (document.fonts?.ready) {
-    void document.fonts.ready.then(() => {
+  if (doc.fonts?.ready) {
+    void doc.fonts.ready.then(() => {
       if (destroyed) return;
       fontsReady = true;
       scanLinks();
     });
-    document.fonts.addEventListener?.("loadingdone", onFontDone);
+    doc.fonts.addEventListener?.("loadingdone", onFontDone);
   } else {
     fontsReady = true;
     scanLinks();
@@ -462,10 +532,18 @@ export function installBilingualUnderlines(
 
   return () => {
     destroyed = true;
+    if (rafId !== null) {
+      win.cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    if (scanRafId !== null) {
+      win.cancelAnimationFrame(scanRafId);
+      scanRafId = null;
+    }
     mo?.disconnect();
     io?.disconnect();
     ro?.disconnect();
-    document.fonts?.removeEventListener?.("loadingdone", onFontDone);
+    doc.fonts?.removeEventListener?.("loadingdone", onFontDone);
     root.removeEventListener("pointerenter", onEnterOrFocus, true);
     root.removeEventListener("focusin", onEnterOrFocus, true);
     activeAnims.clear();
@@ -473,6 +551,7 @@ export function installBilingualUnderlines(
       clearLink(link);
     }
     enhanced.clear();
+    baseYByLink.clear();
     observed.clear();
     visible.clear();
   };

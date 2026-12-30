@@ -1,4 +1,3 @@
-import type { Locale } from "../../domain/locale.js";
 import { classifyScript } from "./script.js";
 
 const CLOSING_PUNCT_RE = /^[。、，！？；：」』）］】》〉.,!?;:)\]]+$/u;
@@ -85,11 +84,7 @@ function mergeKinsokuSegments(rawSegments: readonly string[]): string[] {
  * joining with kinsoku punctuation attachment, and applies orphan prevention
  * to pure Latin body paragraphs.
  */
-export function segmentBilingualParts(
-  text: string,
-  _locale: Locale,
-  mode: "heading" | "body",
-): string[] {
+export function segmentBilingualParts(text: string, mode: "heading" | "body"): string[] {
   if (!text) return [];
   const script = classifyScript(text);
 
@@ -109,62 +104,4 @@ export function segmentBilingualParts(
 
   const merged = mergeKinsokuSegments(raw);
   return merged.length > 0 ? merged : [text];
-}
-
-/**
- * Knuth-Plass style dynamic programming breaker for whitespace-separated Latin
- * words. Minimizes sum of squared slack on non-final lines and heavily penalizes
- * a single-word orphan final line.
- */
-export function balanceLatinWords(
-  words: readonly string[],
-  widths: readonly number[],
-  spaceWidth: number,
-  maxWidth: number,
-): number[][] {
-  const n = words.length;
-  if (n === 0) return [];
-  if (n === 1) return [[0]];
-
-  const dp = new Array<number>(n + 1).fill(Infinity);
-  const nextBreak = new Array<number>(n).fill(n);
-  dp[n] = 0;
-
-  const ORPHAN_PENALTY = maxWidth * maxWidth * 4;
-
-  for (let i = n - 1; i >= 0; i -= 1) {
-    let lineWidth = 0;
-    for (let j = i; j < n; j += 1) {
-      const wordWidth = widths[j] ?? 0;
-      lineWidth = j === i ? wordWidth : lineWidth + spaceWidth + wordWidth;
-      if (j > i && lineWidth > maxWidth) break;
-
-      const isLast = j === n - 1;
-      const slack = Math.max(0, maxWidth - lineWidth);
-      let cost = isLast ? 0 : slack * slack;
-      if (isLast && i === j && i > 0) {
-        cost += ORPHAN_PENALTY;
-      }
-
-      const total = cost + (dp[j + 1] ?? 0);
-      if (total < (dp[i] ?? Infinity)) {
-        dp[i] = total;
-        nextBreak[i] = j + 1;
-      }
-    }
-  }
-
-  const lines: number[][] = [];
-  let cursor = 0;
-  while (cursor < n) {
-    const end = nextBreak[cursor] ?? cursor + 1;
-    const indices: number[] = [];
-    for (let k = cursor; k < end; k += 1) {
-      indices.push(k);
-    }
-    lines.push(indices);
-    cursor = end;
-  }
-
-  return lines;
 }
