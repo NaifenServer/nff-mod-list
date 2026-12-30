@@ -11,8 +11,6 @@
   import { Separator } from "../shadcn/lib/separator.js";
   import { isMacPlatform } from "../shared/platform.js";
   import { paletteShortcutLabel } from "../shared/shortcutLabels.js";
-  import ExpandableIconButton from "./ExpandableIconButton.svelte";
-  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
   import LoaderIcon from "./LoaderIcon.svelte";
 
   let {
@@ -32,10 +30,50 @@
   } = $props();
 
   let mobileDrawerOpen = $state(false);
+  let footerEl = $state<HTMLDivElement | null>(null);
+  let paletteLabelEl = $state<HTMLSpanElement | null>(null);
+  let settingsLabelEl = $state<HTMLSpanElement | null>(null);
+  let footerFitsRow = $state(false);
   const isMac = isMacPlatform();
   const activeSidebarFilterCount = $derived(
     store.sideFilters.length + store.categoryFilters.length,
   );
+
+  $effect(() => {
+    const el = footerEl;
+    const _locale = store.locale;
+    const _drawer = mobileDrawerOpen;
+    const _hasPalette = Boolean(onOpenCommandPalette);
+    void _locale;
+    void _drawer;
+    if (!el) return;
+
+    const measure = () => {
+      const containerWidth = el.clientWidth;
+      if (containerWidth <= 0) return;
+      const settingsLabelW = settingsLabelEl?.getBoundingClientRect().width ?? 0;
+      const settingsNeeded = Math.ceil(settingsLabelW) + 42;
+      if (!_hasPalette) {
+        footerFitsRow = true;
+        return;
+      }
+      const paletteLabelW = paletteLabelEl?.getBoundingClientRect().width ?? 0;
+      const paletteNeeded = Math.ceil(paletteLabelW) + 42;
+      footerFitsRow = settingsNeeded + paletteNeeded + 6 <= containerWidth;
+    };
+
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    let cancelled = false;
+    void document.fonts?.ready.then(() => {
+      if (!cancelled) measure();
+    });
+    return () => {
+      cancelled = true;
+      ro.disconnect();
+    };
+  });
 </script>
 
 <svelte:window
@@ -46,7 +84,7 @@
   }}
 />
 
-<div class="relative z-30 shrink-0 lg:contents">
+<div class="sidebar-host relative z-30 shrink-0 lg:h-full lg:w-68">
   <!-- Mobile Top Header -->
   <div class="relative z-40 shrink-0 flex items-center justify-between gap-2 border-b bg-card px-3 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 lg:hidden">
     <div class="flex min-w-0 items-center gap-2">
@@ -112,33 +150,46 @@
     <div
       aria-hidden="true"
       onclick={() => (mobileDrawerOpen = false)}
-      class="fixed inset-0 z-30 bg-background/55 backdrop-blur-[1px] lg:hidden"
+      class="fixed inset-0 z-40 bg-background/60 backdrop-blur-[1px] lg:hidden"
     >
     </div>
   {/if}
 
-  <!-- Left Persistent Sidebar -->
+  <!-- Left Persistent Sidebar / Full-Height Slide-In Mobile Drawer -->
   <aside
     id="sidebar-panel"
     data-companion-surface="wall"
     class={[
-      "sidebar-shell w-full lg:w-68 lg:shrink-0 lg:h-full border-b lg:border-b-0 lg:border-r flex flex-col",
+      "sidebar-shell border-r flex flex-col lg:h-full lg:w-full",
       mobileDrawerOpen
-        ? "absolute inset-x-0 top-full z-40 flex max-h-[min(72dvh,calc(100dvh-4.5rem))] overflow-hidden bg-card shadow-lg lg:static lg:z-auto lg:max-h-none lg:bg-card/60 lg:shadow-none"
+        ? "sidebar-drawer-open fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(20rem,84vw)] bg-card shadow-2xl lg:static lg:z-auto lg:h-full lg:w-full lg:bg-card/60 lg:shadow-none"
         : "hidden lg:flex lg:bg-card/60",
     ].join(" ")}
   >
+    <div class="flex shrink-0 items-center justify-between gap-2 border-b pb-2.5 pt-[max(0px,env(safe-area-inset-top))] lg:hidden">
+      <span class="truncate text-sm font-semibold">{t(store.locale, "app.title")}</span>
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        onclick={() => (mobileDrawerOpen = false)}
+        aria-label={t(store.locale, "sidebar.toggle")}
+        class="touch-target-compact shrink-0"
+      >
+        <X aria-hidden="true" />
+      </Button>
+    </div>
+
     <div class="hidden lg:flex shrink-0 items-center justify-between gap-2">
       <h1 class="text-sm font-semibold tracking-tight">{t(store.locale, "app.title")}</h1>
     </div>
 
-    <div class="sidebar-sections flex-1 min-h-0 flex flex-col">
+    <div class="sidebar-sections flex flex-col">
       <!-- Server List -->
-      <section class="sidebar-section sidebar-section-servers flex flex-col min-h-0">
+      <section class="sidebar-section sidebar-section-servers flex flex-col">
         <h2 class="shrink-0 mb-1.5 px-1 text-[0.6875rem] font-medium text-muted-foreground">
           {t(store.locale, "sidebar.servers")}
         </h2>
-        <ul class="sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-1">
+        <ul class="sidebar-scroll space-y-1">
           {#if store.paletteQuery.trim().length > 0 || store.activeMode === "filter"}
             {@const filterActive = store.activeMode === "filter"}
             <li>
@@ -284,7 +335,7 @@
       <Separator class="shrink-0" />
 
       <!-- Side Requirement Multi-Select Checkboxes (Always 4 Rows) -->
-      <section class="sidebar-section sidebar-section-side flex flex-col min-h-0">
+      <section class="sidebar-section sidebar-section-side flex flex-col">
         <div class="shrink-0 mb-1.5 flex items-center justify-between px-1">
           <div class="flex items-center gap-1">
             <h2 class="text-[0.6875rem] font-medium text-muted-foreground">
@@ -336,7 +387,7 @@
             </button>
           {/if}
         </div>
-        <div class="sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain space-y-0.5">
+        <div class="sidebar-scroll space-y-0.5">
           <label
             class={[
               "touch-target flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer select-none",
@@ -386,7 +437,7 @@
       {#if store.availableCategories.length > 0}
         <Separator class="shrink-0" />
         <!-- Category Multi-Select Pills -->
-        <section class="sidebar-section sidebar-section-categories flex flex-col min-h-0">
+        <section class="sidebar-section sidebar-section-categories flex flex-col">
           <div class="shrink-0 mb-1.5 flex items-center justify-between px-1">
             <h2 class="text-[0.6875rem] font-medium text-muted-foreground">
               {
@@ -405,7 +456,7 @@
               </button>
             {/if}
           </div>
-          <div class="sidebar-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain">
+          <div class="sidebar-scroll">
             <div class="flex flex-wrap gap-1.5 py-0.5">
               {#each store.availableCategories as cat (cat.id)}
                 {@const active = store.categoryFilters.includes(cat.id)}
@@ -432,34 +483,53 @@
 
     <!-- Sidebar Footer Triggers -->
     <div class="sidebar-footer shrink-0 border-t pt-2.5">
-      <ExpandableIconGroup class="sidebar-footer-actions max-w-full flex-wrap gap-1.5">
+      <div
+        bind:this={footerEl}
+        data-footer-layout={footerFitsRow ? "row" : "stack"}
+        class="sidebar-footer-actions"
+      >
         {#if onOpenCommandPalette}
-          <ExpandableIconButton
-            label={t(store.locale, "palette.title")}
-            shortcut={paletteShortcutLabel(isMac)}
+          <Button
+            variant="outline"
             size="sm"
             onclick={() => {
               mobileDrawerOpen = false;
               onOpenCommandPalette();
             }}
-            onPrefetch={onPrefetchCommandPalette}
+            onpointerenter={onPrefetchCommandPalette}
+            onfocus={onPrefetchCommandPalette}
+            class="sidebar-footer-btn justify-start gap-1.5 px-2.5 font-normal text-muted-foreground shadow-none hover:text-accent-foreground"
           >
-            <Terminal class="size-3.5" aria-hidden="true" />
-          </ExpandableIconButton>
+            <Terminal class="size-3.5 shrink-0" aria-hidden="true" />
+            <span bind:this={paletteLabelEl} class="whitespace-nowrap">
+              {t(store.locale, "palette.title")}
+            </span>
+            <kbd
+              aria-hidden="true"
+              class="sidebar-footer-shortcut ml-auto rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+            >
+              {paletteShortcutLabel(isMac)}
+            </kbd>
+          </Button>
         {/if}
 
-        <ExpandableIconButton
-          label={t(store.locale, "settings.open")}
+        <Button
+          variant="outline"
           size="sm"
           onclick={() => {
             mobileDrawerOpen = false;
             onOpenSettings();
           }}
-          onPrefetch={onPrefetchSettings}
+          onpointerenter={onPrefetchSettings}
+          onfocus={onPrefetchSettings}
+          class="sidebar-footer-btn justify-start gap-1.5 px-2.5 font-normal text-muted-foreground shadow-none hover:text-accent-foreground"
         >
-          <Settings class="size-3.5" aria-hidden="true" />
-        </ExpandableIconButton>
-      </ExpandableIconGroup>
+          <Settings class="size-3.5 shrink-0" aria-hidden="true" />
+          <span bind:this={settingsLabelEl} class="whitespace-nowrap">
+            {t(store.locale, "settings.open")}
+          </span>
+        </Button>
+      </div>
     </div>
   </aside>
 </div>

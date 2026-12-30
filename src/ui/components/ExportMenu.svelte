@@ -15,24 +15,28 @@
   } = $props();
 </script>
 
-<div class="inline-flex max-w-full flex-wrap items-center rounded-md border bg-background p-0.5 shadow-xs">
+<div class="inline-flex shrink-0 items-center rounded-md border bg-background p-0.5 shadow-xs">
   <Button
     variant="ghost"
     size="xs"
     disabled={count === 0}
+    aria-label={t(locale, "export.textButton")}
     onclick={() => onExport("text")}
+    class="export-menu-btn touch-target-compact px-2"
   >
     <Download aria-hidden="true" />
-    <span>{t(locale, "export.textButton")}</span>
+    <span class="export-menu-label">{t(locale, "export.textButton")}</span>
   </Button>
 
   <Button
     variant="ghost"
     size="xs"
     disabled={count === 0}
+    aria-label={t(locale, "export.markdownButton")}
     onclick={() => onExport("markdown")}
+    class="export-menu-btn touch-target-compact px-2"
   >
     <FileText aria-hidden="true" />
-    <span>{t(locale, "export.markdownButton")}</span>
+    <span class="export-menu-label">{t(locale, "export.markdownButton")}</span>
   </Button>
 </div>

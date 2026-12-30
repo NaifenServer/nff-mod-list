@@ -30,15 +30,16 @@
     onclick={() => onToggleSort(field)}
     data-tooltip={sortBy === field ? sortDirectionTip : undefined}
     data-tooltip-side={sortBy === field ? "bottom" : undefined}
+    class="gap-1 px-1.5 text-[0.6875rem] sm:gap-1.5 sm:px-2.5 sm:text-xs"
   >
     {#if sortBy === field}
       {#if sortDir === "asc"}
-        <ArrowUp aria-hidden="true" />
+        <ArrowUp class="size-3 sm:size-3.5" aria-hidden="true" />
       {:else}
-        <ArrowDown aria-hidden="true" />
+        <ArrowDown class="size-3 sm:size-3.5" aria-hidden="true" />
       {/if}
     {:else}
-      <ArrowUpDown aria-hidden="true" />
+      <ArrowUpDown class="size-3 sm:size-3.5" aria-hidden="true" />
     {/if}
     <span>{t(locale, field === "name" ? "toolbar.sortName" : "toolbar.sortSide")}</span>
   </Button>
