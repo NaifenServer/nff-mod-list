@@ -24,6 +24,7 @@
     selectedSides,
     selectedCategories,
     visibleColumnCount,
+    maxCategoryPills = 2,
     expandedRowIds,
     collapsedRowIds,
     expandedCategoryRowIds,
@@ -39,6 +40,7 @@
     selectedSides: readonly SideTag[];
     selectedCategories: readonly string[];
     visibleColumnCount: number;
+    maxCategoryPills?: number;
     expandedRowIds: ReadonlySet<string>;
     collapsedRowIds: ReadonlySet<string>;
     expandedCategoryRowIds: ReadonlySet<string>;
@@ -178,6 +180,7 @@
               selectedCategories={selectedCategories}
               {locale}
               mode="cell"
+              maxVisible={maxCategoryPills}
               expanded={expandedCategoryRowIds.has(row.id)}
               onToggleCategory={(cat) => onToggleCategory(cat)}
               onToggleExpand={() => onToggleCategoryExpand(row.id)}

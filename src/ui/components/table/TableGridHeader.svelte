@@ -55,10 +55,7 @@
         <th
           scope="col"
           aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined}
-          class={[
-            "sticky top-0 z-20 min-h-8 border-b border-border border-r border-border/60 bg-muted/95 p-0 text-xs font-semibold text-foreground backdrop-blur-sm select-none last:border-r-0",
-            meta?.widthClass ?? "",
-          ].join(" ")}
+          class="sticky top-0 z-20 min-h-8 border-b border-border border-r border-border/60 bg-muted/95 p-0 text-xs font-semibold text-foreground backdrop-blur-sm select-none last:border-r-0"
         >
           {#if header.column.id === "icon"}
             <div class="min-h-8">

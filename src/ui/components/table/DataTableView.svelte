@@ -46,8 +46,13 @@
     type TableSortState,
   } from "../../views/table/state.js";
   import {
+    computeTableColumnWidths,
+    MIN_TABLE_WIDTH,
+  } from "../../views/table/columnSizing.js";
+  import {
     createTableColumns,
     type TableColumnFeatures,
+    type TableColumnId,
     tableColumnFeatures,
   } from "../../views/table/columns.js";
   import TableDataRows from "./TableDataRows.svelte";
@@ -179,10 +184,25 @@
   let lastServerId = "";
 
   let gridScrollEl = $state<HTMLDivElement | null>(null);
+  let gridWidth = $state(MIN_TABLE_WIDTH);
   let theadEl = $state<HTMLTableSectionElement | null>(null);
   let theadHeight = $state(33);
   let modGroupEl = $state<HTMLTableRowElement | null>(null);
   let pluginGroupEl = $state<HTMLTableRowElement | null>(null);
+
+  const displayedMods = $derived(collectDisplayedMods(store.isActiveHybrid, modRows, pluginRows));
+  const visibleColumnIds = $derived(
+    modTable.getVisibleLeafColumns().map((col) => col.id as TableColumnId),
+  );
+  const columnSizing = $derived(
+    computeTableColumnWidths({
+      visibleColumnIds,
+      mods: displayedMods,
+      locale,
+      showMissingZhBadge: settings.showMissingZhBadge,
+      containerWidth: gridWidth,
+    }),
+  );
 
   const filterPopoverId = $props.id();
   let activeFilterPopover = $state<{
@@ -200,6 +220,19 @@
 
   onDestroy(() => {
     clearCollapsedState();
+  });
+
+  $effect(() => {
+    const el = gridScrollEl;
+    if (!el) return;
+    const measure = () => {
+      gridWidth = Math.max(0, el.clientWidth);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
   });
 
   $effect(() => {
@@ -343,6 +376,7 @@
     onToggleSide={(side) => store.toggleSideFilter(side)}
     onToggleCategory={(category) => store.toggleCategoryFilter(category)}
     {visibleColumnCount}
+    maxCategoryPills={columnSizing.maxVisibleCategoryPills}
     {expandedRowIds}
     {collapsedRowIds}
     {expandedCategoryRowIds}
@@ -361,7 +395,7 @@
     exportDisabled={!store.activeServer || store.filteredMods.length === 0}
     onCopyPort={() => store.copyServerPort()}
     onExport={(fmt) => {
-      store.exportFiltered(fmt, collectDisplayedMods(store.isActiveHybrid, modRows, pluginRows));
+      store.exportFiltered(fmt, displayedMods);
     }}
     onShowAllColumns={handleShowAllColumns}
   />
@@ -389,7 +423,15 @@
       tabindex="0"
       class="min-h-0 flex-1 overflow-auto bg-background"
     >
-      <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
+      <table
+        style:width={`${columnSizing.totalWidth}px`}
+        class="table-fixed border-separate border-spacing-0 text-left"
+      >
+        <colgroup>
+          {#each visibleColumnIds as colId (colId)}
+            <col style:width={`${columnSizing.widths[colId]}px`} />
+          {/each}
+        </colgroup>
         <TableGridHeader
           bind:theadEl={theadEl}
           {headerGroups}
