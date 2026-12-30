@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { splitRollingCharacters } from "../../../src/ui/defaults/figures.js";
 import {
@@ -314,6 +316,23 @@ describe("mixed-script selection geometry", () => {
       width: 0,
       height: 0,
     });
+  });
+
+  it("keeps [data-selection-overlay] normal-blended so sticky backdrop-blur headers keep working", () => {
+    const css = readFileSync(join(process.cwd(), "src", "style.css"), "utf-8");
+    const blocks: string[] = [];
+    const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
+    for (const match of css.matchAll(rulePattern)) {
+      const selector = match[1] ?? "";
+      const body = match[2] ?? "";
+      if (selector.includes("[data-selection-overlay]")) {
+        blocks.push(body);
+      }
+    }
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const body of blocks) {
+      expect(body).not.toMatch(/\bmix-blend-mode\s*:/);
+    }
   });
 });
 

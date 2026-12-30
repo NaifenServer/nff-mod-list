@@ -469,18 +469,19 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   border-radius: 0;
 }
 
-/* Mixed-script spring selection highlight */
+/* Mixed-script spring selection highlight. Keep normal-blended (no mix-blend-mode)
+ * so sticky backdrop-blur Hybrid headers retain their glass blur while text is selected. */
 @media screen and (forced-colors: none) {
   html.has-spring-selection ::selection {
     background: transparent;
   }
 
   html.has-spring-selection :where(input, textarea)::selection {
-    background: #cfe5fd;
+    background: color-mix(in oklab, oklch(0.55 0.18 255) 22%, transparent);
   }
 
   .dark.has-spring-selection :where(input, textarea)::selection {
-    background: #0f3963;
+    background: color-mix(in oklab, oklch(0.72 0.15 255) 30%, transparent);
   }
 }
 
@@ -489,7 +490,6 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   position: fixed;
   inset: auto;
   pointer-events: none;
-  mix-blend-mode: multiply;
   z-index: 5;
 }
 
@@ -507,15 +507,11 @@ html[data-active-view="minecraft"] [data-focus-ring] {
 }
 
 [data-selection-overlay] path {
-  fill: #cfe5fd;
-}
-
-.dark [data-selection-overlay] {
-  mix-blend-mode: lighten;
+  fill: color-mix(in oklab, oklch(0.55 0.18 255) 22%, transparent);
 }
 
 .dark [data-selection-overlay] path {
-  fill: #0f3963;
+  fill: color-mix(in oklab, oklch(0.72 0.15 255) 30%, transparent);
 }
 
 /* Mirrored-div gliding caret (IME-safe) */
