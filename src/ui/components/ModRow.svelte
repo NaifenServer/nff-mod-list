@@ -45,7 +45,7 @@
   data-companion-surface="row"
   class={[
     "group flex flex-col transition-colors duration-150 hover:bg-muted/40 has-focus-visible:bg-muted/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between",
-    settings.listDensity === "compact" ? "gap-2 px-4 py-2.5" : "gap-3 p-4",
+    settings.listDensity === "compact" ? "gap-2 px-3 py-2.5 sm:px-4" : "gap-3 px-3 py-3 sm:p-4",
   ].join(" ")}
 >
   <div class="flex items-start gap-3 min-w-0">

@@ -17,8 +17,8 @@
     TABLE_COLUMN_LABEL_KEYS,
     type TableColumnFeatures,
   } from "../../views/table/columns.js";
-  import ExpandableIconButton from "./ExpandableIconButton.svelte";
-  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
+  import ExpandableIconButton from "../ExpandableIconButton.svelte";
+  import ExpandableIconGroup from "../ExpandableIconGroup.svelte";
 
   let {
     server,

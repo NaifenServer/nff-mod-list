@@ -5,8 +5,8 @@
   import { isHybridServer } from "../../../domain/serverConfig.js";
   import { formatSyncTime } from "../../../i18n/format.js";
   import { t, tp } from "../../../i18n/messages.js";
-  import ExpandableIconButton from "./ExpandableIconButton.svelte";
-  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
+  import ExpandableIconButton from "../ExpandableIconButton.svelte";
+  import ExpandableIconGroup from "../ExpandableIconGroup.svelte";
 
   let {
     server,

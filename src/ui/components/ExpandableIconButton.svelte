@@ -4,15 +4,19 @@
 
   let {
     label,
+    shortcut,
     disabled = false,
     size = "xs",
+    class: className = "",
     onclick,
     onPrefetch,
     children,
   }: {
     label: string;
+    shortcut?: string;
     disabled?: boolean;
     size?: "sm" | "xs";
+    class?: string;
     onclick: () => void;
     onPrefetch?: () => void;
     children: Snippet;
@@ -44,6 +48,7 @@
 
 <button
   type="button"
+  data-expandable-button=""
   {disabled}
   {onclick}
   onpointerenter={handlePointerEnter}
@@ -51,14 +56,16 @@
   onblur={handleBlur}
   aria-label={label}
   class={[
-    "touch-target-compact group inline-flex cursor-pointer items-center justify-center rounded-md border border-input bg-background px-2 font-medium text-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50",
+    "touch-target-compact group inline-flex min-w-0 max-w-full cursor-pointer items-center justify-center rounded-md border border-input bg-background px-2 font-medium text-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50",
     size === "sm" ? "min-h-7 text-xs" : "min-h-6 text-[0.6875rem]",
-  ].join(" ")}
+    className,
+  ].filter(Boolean).join(" ")}
 >
   <span class="inline-flex shrink-0 items-center justify-center">
     {@render children()}
   </span>
   <span
+    data-expandable-label=""
     class={[
       "grid transition-[grid-template-columns,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
       group
@@ -70,4 +77,17 @@
   >
     <span class="overflow-hidden whitespace-nowrap">{label}</span>
   </span>
+  {#if shortcut}
+    <span
+      data-expandable-shortcut=""
+      class="hidden shrink-0 items-center gap-1 [@media(pointer:coarse)]:hidden"
+    >
+      <kbd
+        aria-hidden="true"
+        class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+      >
+        {shortcut}
+      </kbd>
+    </span>
+  {/if}
 </button>

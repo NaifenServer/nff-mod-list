@@ -15,7 +15,7 @@
   } = $props();
 </script>
 
-<div class="inline-flex items-center rounded-md border bg-background p-0.5 shadow-xs">
+<div class="inline-flex max-w-full flex-wrap items-center rounded-md border bg-background p-0.5 shadow-xs">
   <Button
     variant="ghost"
     size="xs"

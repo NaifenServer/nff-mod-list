@@ -65,7 +65,7 @@
 <!-- Top Bar: Active Command Palette Query + Separate In-View Search & Controls -->
 <div data-companion-surface="ledge" class="shrink-0 space-y-2.5">
   <div class="flex flex-wrap items-center gap-2">
-    <div class="min-w-[240px] flex-1">
+    <div class="min-w-0 w-full sm:w-auto sm:min-w-[240px] sm:flex-1">
       <FilterQueryBar
         query={store.paletteQuery}
         locale={store.locale}
@@ -82,7 +82,7 @@
   </div>
 
   <div class="flex flex-wrap items-center justify-between gap-2">
-    <search class="relative flex-1 min-w-[200px]">
+    <search class="relative min-w-0 w-full sm:w-auto sm:min-w-[200px] sm:flex-1">
       <Search
         class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
         aria-hidden="true"

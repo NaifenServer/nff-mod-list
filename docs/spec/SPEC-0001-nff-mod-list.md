@@ -280,12 +280,14 @@ export const PublishedCatalogSchema = z.object({
 
 Implemented in [App.svelte](../../src/ui/components/App.svelte), [Sidebar.svelte](../../src/ui/components/Sidebar.svelte), and [ModVirtualList.svelte](../../src/ui/components/ModVirtualList.svelte) inside a fixed-viewport shell (`h-dvh overflow-hidden` so only the mod list and sidebar scroll, never the whole page):
 
-1. **Left Persistent Sidebar (`w-68` desktop, collapsible drawer on mobile):**
+1. **Left Persistent Sidebar (`w-68` non-scrolling desktop rail, overlay drawer on mobile):**
+   - Desktop sidebar locks to viewport height (`overflow: clip`, `container: sidebar / size`) so the sidebar container itself never scrolls; `Servers`, `Side`, and `Categories` sections scroll independently (`flex-shrink` allocation with progressive `min-block-size` floors, thin scrollbars, and sticky scrollability shadow hints).
+   - Mobile top bar shows a drawer toggle (with active filter count badge when closed), Command Palette trigger, and Settings trigger; opening the drawer overlays `<main>` (`max-h-[min(72dvh,calc(100dvh-4.5rem))]`, backdrop scrim, `Escape` dismiss) with independently scrollable sections.
    - Header: `奶粉服模组目录` (or `NFF Mod Directory` in English mode).
    - Server list: shows resolved display `name` (locale server id key, §3.4 fallback chain), `loader`, `mcVersion`, and mod count per server.
    - `端侧` multi-select checkboxes: always renders all 4 rows (`全部`, `服务端`, `客户端`, `未知端侧`) using rounded-square shadcn `Checkbox`; 0-count rows stay visible, dimmed (`opacity-45`), with `0`.
    - `模组类别` multi-select pills: localized Chinese category pills with separated monospace counts.
-   - Footer: neutral `设置` / `Settings` button opening `SettingsModal.svelte`.
+   - Footer: pinned `Command Palette` and `Settings` triggers using shared `ExpandableIconGroup`/`ExpandableIconButton`; displays stacked full-width rows (with `<kbd>` shortcut on non-coarse pointers) when desktop sidebar height is `>= 45rem`, and reduces to compact side-by-side hover-expanding icon buttons on shorter viewports and inside the mobile drawer.
 2. **Server Header Card:**
    - Server resolved display `name`, `loader` badge, `MC <version>` badge, total mod count, relative/formatted sync timestamp.
    - Port widget: displays `端口:` as plain label and `<port>` (e.g., `25565`) as a clickable copy button; clicking copies **only the port number** (`25565`) and shows an inline toast.

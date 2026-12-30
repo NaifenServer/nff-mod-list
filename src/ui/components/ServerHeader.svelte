@@ -84,12 +84,12 @@
 <div
   data-companion-surface="ledge"
   class={[
-    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
-    condensed ? "py-2.5" : "py-4",
+    "list-server-header shrink-0 rounded-xl border bg-card px-3 sm:px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+    condensed ? "py-2.5" : "py-3 sm:py-4",
   ].join(" ")}
 >
   <div class="flex flex-wrap items-start justify-between gap-3">
-    <div>
+    <div class="min-w-0 flex-1">
       <div class="flex flex-wrap items-center gap-2">
         <h2
           class={[
@@ -106,13 +106,18 @@
           </Badge>
         {/each}
         <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
-        {#if condensed}
-          <span class="text-xs text-muted-foreground tabular-nums">{summaryText}</span>
-        {/if}
+        <span
+          class={[
+            "list-server-header-inline-summary text-xs text-muted-foreground tabular-nums",
+            condensed ? "" : "hidden",
+          ].join(" ")}
+        >
+          {summaryText}
+        </span>
       </div>
       <div
         class={[
-          "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
+          "list-server-header-meta grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
           condensed ? "mt-0 grid-rows-[0fr] opacity-0" : "mt-1 grid-rows-[1fr] opacity-100",
         ].join(" ")}
       >
@@ -122,7 +127,7 @@
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center gap-2">
+    <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2">
       {#if server.port != null}
         <div class="inline-flex items-center gap-1 rounded-md border bg-background px-2 py-1 text-xs">
           <span class="text-muted-foreground">{t(locale, "header.portLabel")}</span>
