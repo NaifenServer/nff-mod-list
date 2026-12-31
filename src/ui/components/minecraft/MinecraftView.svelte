@@ -22,13 +22,11 @@
     store,
     onOpenCommandPalette,
     onPrefetchCommandPalette,
-    onPrefetchFilterView,
     onEnsureCompanionState,
   }: {
     store: CatalogStore;
     onOpenCommandPalette: () => void;
     onPrefetchCommandPalette?: () => void;
-    onPrefetchFilterView?: () => void;
     onEnsureCompanionState?: () => Promise<void>;
   } = $props();
 
@@ -97,6 +95,16 @@
     }
   });
 
+  let lastFilterViewOpen = $state(false);
+
+  $effect(() => {
+    const isFilterView = store.activeMode === "filter";
+    if (isFilterView !== lastFilterViewOpen) {
+      lastFilterViewOpen = isFilterView;
+      openPopover = null;
+    }
+  });
+
   export function focusSearch(): void {
     if (store.activeMode === "filter") {
       filterHostRef?.focusSearch();
@@ -146,22 +154,10 @@
   {#if store.activeMode === "filter"}
     <McFilterView
       bind:this={filterHostRef}
-      bind:controlsRowEl={controlsRowEl}
-      bind:filterBtnEl={filterBtnEl}
-      bind:sortBtnEl={sortBtnEl}
       {store}
-      {openPopover}
-      {popoverId}
       {activeTab}
-      onTogglePopover={(kind) => {
-        openPopover = openPopover === kind ? null : kind;
-      }}
       onChangeTab={(tab) => {
         activeTab = tab;
-      }}
-      onOpenServers={() => {
-        openPopover = null;
-        serverDialogOpen = true;
       }}
       onOpenCommandPalette={() => {
         openPopover = null;
@@ -170,6 +166,14 @@
       {onPrefetchCommandPalette}
       onOpenOptions={() => openOptions()}
       onJumpServer={handleSelectServer}
+      bind:controlsRowEl={controlsRowEl}
+      bind:filterBtnEl={filterBtnEl}
+      bind:sortBtnEl={sortBtnEl}
+      {openPopover}
+      {popoverId}
+      onTogglePopover={(kind) => {
+        openPopover = openPopover === kind ? null : kind;
+      }}
     />
   {:else}
     <div class="mc-shell">
@@ -200,7 +204,6 @@
           onOpenCommandPalette();
         }}
         {onPrefetchCommandPalette}
-        {onPrefetchFilterView}
         onOpenOptions={() => openOptions()}
       />
 

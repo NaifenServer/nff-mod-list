@@ -55,7 +55,10 @@
           onclick={onOpenFilterView}
           onpointerenter={onPrefetchFilterView}
           onfocus={onPrefetchFilterView}
-          class="touch-target-compact flex min-h-8 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap hover:bg-primary/15"
+          class={[
+            "touch-target-compact flex min-h-8 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-medium whitespace-nowrap transition-colors hover:bg-primary/15",
+            onClearFilterView ? "rounded-tl-md" : "rounded-t-md",
+          ].join(" ")}
         >
           <Filter class="size-3" aria-hidden="true" />
           <span>{t(locale, "filterView.title")}</span>
@@ -70,7 +73,7 @@
             aria-label={t(locale, "filterView.clear")}
             data-tooltip={t(locale, "filterView.clear")}
             data-tooltip-side="top"
-            class="touch-target-compact flex min-h-8 cursor-pointer items-center justify-center border-l border-primary/25 px-1.5 hover:bg-primary/20"
+            class="touch-target-compact flex min-h-8 cursor-pointer items-center justify-center rounded-tr-md border-l border-primary/25 px-1.5 transition-colors hover:bg-primary/20"
           >
             <X class="size-3" aria-hidden="true" />
           </button>

@@ -467,7 +467,6 @@
             {store}
             onOpenCommandPalette={openCommandPalette}
             onPrefetchCommandPalette={warmCommandPalette}
-            onPrefetchFilterView={warmFilterView}
             onEnsureCompanionState={ensureCompanionState}
           />
         {:else}

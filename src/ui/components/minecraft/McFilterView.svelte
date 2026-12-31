@@ -8,11 +8,8 @@
     getServerDisplayName,
     hasModLocalizedZhName,
   } from "../../../domain/localize/names.js";
-  import type { SortDir, SortField } from "../../../domain/ordering.js";
-  import type { SideTag } from "../../../domain/side.js";
-  import { t, translateSideTag } from "../../../i18n/messages.js";
+  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { querySegmentClass, tokenizeQueryHighlight } from "../../query/highlightSegments.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
@@ -23,6 +20,7 @@
   } from "../../views/minecraft/filterState.js";
   import { resolveServerBlockIcon } from "../../views/minecraft/state.js";
   import type { McDetailTab, McPopoverKind } from "../../views/minecraft/types.js";
+  import FilterQueryBar from "../filterView/FilterQueryBar.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
   import McModDetailPane from "./McModDetailPane.svelte";
   import McModIcon from "./McModIcon.svelte";
@@ -32,46 +30,40 @@
 
   let {
     store,
-    openPopover,
-    popoverId,
     activeTab,
-    controlsRowEl = $bindable<HTMLElement | null>(null),
-    filterBtnEl = $bindable<HTMLButtonElement | null>(null),
-    sortBtnEl = $bindable<HTMLButtonElement | null>(null),
-    onTogglePopover,
     onChangeTab,
-    onOpenServers,
     onOpenCommandPalette,
     onPrefetchCommandPalette,
     onOpenOptions,
     onJumpServer,
+    controlsRowEl = $bindable<HTMLElement | null>(null),
+    filterBtnEl = $bindable<HTMLButtonElement | null>(null),
+    sortBtnEl = $bindable<HTMLButtonElement | null>(null),
+    openPopover,
+    popoverId,
+    onTogglePopover,
   }: {
     store: CatalogStore;
-    openPopover: McPopoverKind;
-    popoverId: string;
     activeTab: McDetailTab;
-    controlsRowEl?: HTMLElement | null;
-    filterBtnEl?: HTMLButtonElement | null;
-    sortBtnEl?: HTMLButtonElement | null;
-    onTogglePopover: (kind: Exclude<McPopoverKind, null>) => void;
     onChangeTab: (tab: McDetailTab) => void;
-    onOpenServers: () => void;
     onOpenCommandPalette: () => void;
     onPrefetchCommandPalette?: () => void;
     onOpenOptions: () => void;
     onJumpServer: (serverId: string) => void;
+    controlsRowEl?: HTMLElement | null;
+    filterBtnEl?: HTMLButtonElement | null;
+    sortBtnEl?: HTMLButtonElement | null;
+    openPopover: McPopoverKind;
+    popoverId: string;
+    onTogglePopover: (kind: Exclude<McPopoverKind, null>) => void;
   } = $props();
 
   const isMac = isMacPlatform();
   const locale = $derived(store.locale);
   const settings = $derived(store.settings);
   const isCompact = $derived(settings.listDensity === "compact");
-  const segments = $derived(tokenizeQueryHighlight(store.paletteQuery));
   const hasFilter = $derived(store.sideFilters.length > 0 || store.categoryFilters.length > 0);
   const hasCustomSort = $derived(store.sortBy !== "name" || store.sortDir !== "asc");
-  const hasViewRefinements = $derived(
-    hasFilter || hasCustomSort || store.filterViewSearch.trim().length > 0,
-  );
 
   let listEl = $state<HTMLDivElement | null>(null);
   let searchInputEl = $state<HTMLInputElement | null>(null);
@@ -169,16 +161,6 @@
     searchInputEl?.select();
   }
 
-  function sortFieldLabel(field: SortField): string {
-    if (field === "side") return t(locale, "toolbar.sortSide");
-    if (field === "version") return t(locale, "minecraft.sortVersion");
-    return t(locale, "toolbar.sortName");
-  }
-
-  function sortDirArrow(dir: SortDir): string {
-    return dir === "asc" ? "↑" : "↓";
-  }
-
   function selectTab(serverId: string | null, event: MouseEvent): void {
     selectedServerId = serverId;
     (event.currentTarget as HTMLElement | null)?.scrollIntoView({
@@ -235,70 +217,16 @@
 </script>
 
 <div class="mc-fv-col-shell">
-  <!-- Top Full-Width Obsidian Command Bar -->
+  <!-- Row 1: Minecraft-styled shared Filter Query bar -->
   <header data-companion-surface="ledge" class="mc-fv-top-bar mc-dirt-outer">
-    <button
-      type="button"
-      class="mc-fv-cmd-bar mc-fv-cmd-bar-flex"
-      aria-label={t(locale, "filterView.editQuery")}
-      onclick={onOpenCommandPalette}
-      onpointerenter={onPrefetchCommandPalette}
-      onfocus={onPrefetchCommandPalette}
-    >
-      <span class="mc-fv-cmd-prompt" aria-hidden="true">&gt;</span>
-      {#if store.paletteQuery.trim().length > 0}
-        <span
-          data-tooltip={store.paletteQuery}
-          data-tooltip-overflow=""
-          data-tooltip-side="bottom"
-          class="mc-fv-cmd-text font-mono"
-        >
-          {#each segments as seg, i (i)}<span class={querySegmentClass(seg)}>{
-              seg.text
-            }</span>{/each}
-        </span>
-      {:else}
-        <span class="mc-fv-cmd-text mc-fv-cmd-empty">{t(locale, "filterView.noQuery")}</span>
-      {/if}
-      <kbd aria-hidden="true" class="mc-kbd-hint mc-fv-cmd-kbd">
-        {paletteShortcutLabel(isMac)}
-      </kbd>
-    </button>
-
-    <div class="mc-fv-top-actions">
-      <button
-        type="button"
-        class="mc-btn mc-btn-sm"
-        onclick={onOpenCommandPalette}
-        onpointerenter={onPrefetchCommandPalette}
-        onfocus={onPrefetchCommandPalette}
-      >
-        {t(locale, "filterView.editQuery")}
-      </button>
-      <button
-        type="button"
-        class="mc-btn mc-btn-sm mc-btn-dark"
-        onclick={onOpenServers}
-      >
-        {t(locale, "minecraft.switchServer")}
-      </button>
-      <button
-        type="button"
-        class="mc-btn mc-btn-sm mc-btn-dark"
-        aria-label={t(locale, "settings.open")}
-        onclick={onOpenOptions}
-      >
-        <McPixelIcon kind="gear" size={13} />
-      </button>
-      <button
-        type="button"
-        class="mc-btn mc-btn-sm mc-btn-dark"
-        onclick={() => store.exitFilterView(true)}
-      >
-        <McPixelIcon kind="x" size={12} />
-        <span>{t(locale, "filterView.clear")}</span>
-      </button>
-    </div>
+    <FilterQueryBar
+      query={store.paletteQuery}
+      locale={store.locale}
+      onEdit={onOpenCommandPalette}
+      onPrefetchEdit={onPrefetchCommandPalette}
+      onClear={() => store.exitFilterView(true)}
+      minecraft
+    />
   </header>
 
   <!-- Creative-Style Horizontal Server Tabs -->
@@ -388,7 +316,9 @@
             "mc-btn mc-btn-icon",
             openPopover === "filter" || hasFilter ? "mc-btn-active" : "",
           ].join(" ")}
-          onclick={() => onTogglePopover("filter")}
+          onclick={() => {
+            onTogglePopover("filter");
+          }}
         >
           <McPixelIcon kind="funnel" size={15} />
           {#if hasFilter}
@@ -406,7 +336,9 @@
             "mc-btn mc-btn-icon",
             openPopover === "sort" || hasCustomSort ? "mc-btn-active" : "",
           ].join(" ")}
-          onclick={() => onTogglePopover("sort")}
+          onclick={() => {
+            onTogglePopover("sort");
+          }}
         >
           <McPixelIcon kind="sort" size={15} />
           {#if hasCustomSort}
@@ -414,63 +346,6 @@
           {/if}
         </button>
       </div>
-
-      {#if hasViewRefinements}
-        <div class="mc-active-chips">
-          {#each store.sideFilters as side (side)}
-            {@const sideLabel = translateSideTag(side as SideTag, locale)}
-            {@const chipText = t(locale, "minecraft.chipSide", { value: sideLabel })}
-            <button
-              type="button"
-              class="mc-filter-chip"
-              aria-label={t(locale, "minecraft.removeFilter", { label: chipText })}
-              onclick={() => store.toggleSideFilter(side)}
-            >
-              <span>{chipText} ×</span>
-            </button>
-          {/each}
-
-          {#each store.categoryFilters as catId (catId)}
-            {@const catLabel =
-            store.availableCategories.find((c) => c.id === catId)?.label ?? catId}
-            {@const chipText = t(locale, "minecraft.chipCategory", { value: catLabel })}
-            <button
-              type="button"
-              class="mc-filter-chip"
-              aria-label={t(locale, "minecraft.removeFilter", { label: chipText })}
-              onclick={() => store.toggleCategoryFilter(catId)}
-            >
-              <span>{chipText} ×</span>
-            </button>
-          {/each}
-
-          {#if hasCustomSort}
-            {@const chipText = t(locale, "minecraft.chipSort", {
-              field: sortFieldLabel(store.sortBy),
-              dir: sortDirArrow(store.sortDir),
-            })}
-            <button
-              type="button"
-              class="mc-filter-chip"
-              aria-label={t(locale, "minecraft.removeFilter", { label: chipText })}
-              onclick={() => store.setSort("name", "asc")}
-            >
-              <span>{chipText} ×</span>
-            </button>
-          {/if}
-
-          <button
-            type="button"
-            class="mc-filter-chip mc-filter-reset-chip"
-            onclick={() => {
-              store.resetFilters();
-              store.setSort("name", "asc");
-            }}
-          >
-            {t(locale, "toolbar.reset")}
-          </button>
-        </div>
-      {/if}
 
       <McScrollBox
         bind:viewportEl={listEl}
@@ -633,6 +508,38 @@
           </div>
         {/if}
       </McScrollBox>
+
+      <div class="mc-rail-bottom">
+        <div class="mc-rail-bottom-utils">
+          <button
+            type="button"
+            class="mc-btn mc-btn-sm mc-btn-dark"
+            onclick={() => {
+              onOpenOptions();
+            }}
+          >
+            <McPixelIcon kind="gear" size={13} />
+            <span>{t(locale, "settings.open")}</span>
+          </button>
+          <button
+            type="button"
+            class="mc-btn mc-btn-sm mc-btn-dark mc-rail-palette-btn"
+            onclick={() => {
+              onOpenCommandPalette();
+            }}
+            onpointerenter={onPrefetchCommandPalette}
+            onfocus={onPrefetchCommandPalette}
+          >
+            <span class="mc-rail-palette-label">
+              <McPixelIcon kind="terminal" size={13} />
+              <span>{t(locale, "palette.title")}</span>
+            </span>
+            <kbd class="mc-kbd-hint mc-rail-palette-kbd">
+              {paletteShortcutLabel(isMac)}
+            </kbd>
+          </button>
+        </div>
+      </div>
     </aside>
 
     <McModDetailPane

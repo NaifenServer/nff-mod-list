@@ -33,10 +33,7 @@
 .mc-tab-btn,
 .mc-pop-chip,
 .mc-cat-chip,
-.mc-filter-chip,
 .mc-side-badge,
-.mc-filter-view-chip-open,
-.mc-filter-view-chip-clear,
 .mc-rail-top,
 .mc-kbd-hint,
 .mc-empty-list,
@@ -540,75 +537,6 @@
   color: #ffffa0;
 }
 
-.mc-filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3125rem;
-  padding: 0.125rem 0.4375rem;
-  font-size: 0.6875rem;
-  background: #253652;
-  border: 1px solid #6b8cc4;
-  color: #e0ecff;
-  cursor: pointer;
-}
-
-.mc-filter-chip:hover {
-  background: #364e73;
-}
-
-.mc-filter-reset-chip {
-  background: #383838;
-  border-color: #8c8c8c;
-  color: #f0f0f0;
-}
-
-.mc-filter-reset-chip:hover {
-  background: #4e4e4e;
-}
-
-.mc-filter-view-chip-group {
-  display: inline-flex;
-  align-items: stretch;
-  border: 1px solid #9d7cd8;
-  background: #32244d;
-  color: #ede9fe;
-}
-
-.mc-filter-view-chip-open {
-  background: transparent;
-  border: none;
-  color: inherit;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  padding: 0.125rem 0.4375rem;
-  cursor: pointer;
-}
-
-.mc-filter-view-chip-open:hover {
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.mc-filter-view-chip-clear {
-  background: transparent;
-  border: none;
-  border-left: 1px solid rgba(196, 181, 253, 0.4);
-  color: inherit;
-  padding: 0.125rem 0.3125rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.mc-filter-view-chip-clear:hover {
-  background: rgba(255, 255, 255, 0.14);
-}
-
-.mc-chip-clear-icon {
-  width: 0.75rem;
-  height: 0.75rem;
-}
-
 /* Main split shell */
 .mc-shell {
   width: 100%;
@@ -716,13 +644,6 @@
   width: 0.75rem;
   height: 0.75rem;
   flex-shrink: 0;
-}
-
-.mc-active-chips {
-  display: flex;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-  margin-top: 0.375rem;
 }
 
 .mc-mod-list {
@@ -1866,11 +1787,8 @@
   .mc-btn.mc-btn-icon,
   .mc-btn.mc-btn-sm,
   .mc-btn.mc-btn-xs,
-  .mc-filter-chip,
   .mc-cat-chip,
   .mc-side-btn,
-  .mc-filter-view-chip-open,
-  .mc-filter-view-chip-clear,
   .mc-pop-help-btn {
     min-height: 2.25rem;
     min-width: 2.25rem;
@@ -1903,7 +1821,6 @@
   .mc-pop-chip,
   .mc-side-badge,
   .mc-cat-chip,
-  .mc-filter-chip,
   .mc-mod-row.mc-selected,
   .mc-srv-card.mc-selected,
   .mc-stone-popover,
@@ -1931,9 +1848,6 @@
 .mc-pop-help-btn:focus-visible,
 .mc-pop-search:focus-visible,
 .mc-cat-chip:focus-visible,
-.mc-filter-chip:focus-visible,
-.mc-filter-view-chip-open:focus-visible,
-.mc-filter-view-chip-clear:focus-visible,
 .mc-group-header:focus-visible,
 .mc-side-btn:focus-visible,
 .mc-mod-row:focus-visible,
@@ -2266,7 +2180,7 @@
   }
 }
 
-/* Minecraft Filter View — top command bar & creative-style server tabs */
+/* Minecraft Filter View — query bar top row & creative-style server tabs */
 .mc-fv-col-shell {
   width: 100%;
   height: 100%;
@@ -2278,46 +2192,47 @@
 
 .mc-fv-top-bar {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
   padding: 0.5rem 0.75rem;
   border-bottom: 2px solid #000000;
 }
 
-.mc-fv-cmd-bar {
+.mc-fv-query-row {
   display: flex;
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.mc-fv-query-bar {
+  display: flex;
+  flex: 1;
   min-width: 0;
   align-items: center;
   gap: 0.4375rem;
   background: #0b0a09;
   border: 2px solid #595550;
   box-shadow: inset 2px 2px 0 rgba(0, 0, 0, 0.7);
-  color: #f5f5f5;
+  color: var(--mc-text);
   padding: 0.3125rem 0.5rem;
   text-align: left;
   cursor: pointer;
 }
 
-.mc-fv-cmd-bar:hover,
-.mc-fv-cmd-bar:focus-visible {
-  border-color: #ffffa0;
+.mc-fv-query-bar:hover,
+.mc-fv-query-bar:focus-visible {
+  border-color: var(--mc-accent-gold);
 }
 
-.mc-fv-cmd-bar-flex {
-  flex: 1;
-  min-width: 180px;
-}
-
-.mc-fv-cmd-prompt {
-  color: #67e8f9;
+.mc-fv-query-prompt {
+  color: var(--mc-accent-ver);
   font-family: var(--mc-mono);
   font-weight: 700;
   flex-shrink: 0;
 }
 
-.mc-fv-cmd-text {
+.mc-fv-query-text {
   min-width: 0;
   flex: 1;
   overflow: hidden;
@@ -2326,19 +2241,19 @@
   font-size: 0.75rem;
 }
 
-.mc-fv-cmd-empty {
+.mc-fv-query-empty {
   color: var(--mc-text-muted);
 }
 
-.mc-fv-cmd-kbd {
+.mc-fv-query-kbd {
   flex-shrink: 0;
+  font-family: var(--mc-mono);
+  font-size: 0.6875rem;
+  color: #d4d4d4;
 }
 
-.mc-fv-top-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem;
+.mc-fv-query-clear {
+  flex-shrink: 0;
 }
 
 .mc-fv-creative-tabs {
@@ -2448,18 +2363,16 @@
 }
 
 @media (pointer: coarse) {
-  .mc-fv-cmd-bar,
   .mc-fv-creative-tab {
     min-height: 2.25rem;
   }
 
-  .mc-fv-cmd-kbd {
-    display: none;
+  .mc-fv-query-bar {
+    min-height: 2.25rem;
   }
 }
 
 @media (forced-colors: active) {
-  .mc-fv-cmd-bar,
   .mc-fv-creative-tab {
     box-shadow: none;
     border-color: ButtonText;

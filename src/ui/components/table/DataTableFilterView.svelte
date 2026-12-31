@@ -489,17 +489,11 @@
   </header>
 
   <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
-    <!-- Spreadsheet Formula Bar (fx) -->
+    <!-- Formula Bar -->
     <div
       data-companion-surface="ledge"
-      class="flex shrink-0 items-center gap-2 border-b border-border bg-background px-3 py-1.5"
+      class="flex shrink-0 items-center border-b border-border bg-background px-3 py-1.5"
     >
-      <span
-        aria-hidden="true"
-        class="inline-flex h-6 w-8 shrink-0 items-center justify-center rounded border border-border bg-muted font-mono text-[0.6875rem] italic font-semibold text-primary"
-      >
-        fx
-      </span>
       <div class="flex min-w-0 flex-1 items-center gap-1.5 rounded border border-input bg-muted/25 px-2.5 py-1 transition-colors hover:border-ring/60">
         <button
           type="button"
