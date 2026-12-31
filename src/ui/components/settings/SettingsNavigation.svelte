@@ -29,7 +29,7 @@
   } = $props();
 </script>
 
-<aside class="flex w-full shrink-0 flex-col border-b bg-card/40 md:w-60 md:border-r md:border-b-0">
+<aside class="flex w-full shrink-0 flex-col border-b bg-card/40 select-none md:w-60 md:border-r md:border-b-0">
   <div class="p-3 pb-2">
     <search class="relative">
       <Search

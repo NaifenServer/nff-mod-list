@@ -41,7 +41,7 @@
 
 <footer
   data-companion-surface="ledge"
-  class="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground"
+  class="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground select-none"
 >
   <ExpandableIconGroup class="shrink-0 gap-1.5">
     <ExpandableIconButton

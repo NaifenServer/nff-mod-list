@@ -28,6 +28,15 @@
   --companion-tether: #10b981;
   --companion-tether-warn: #f59e0b;
   --radius: 0.625rem;
+  /* Shared virtual light source for elevation shadows */
+  --light-x: 0.2;
+  --light-y: 1;
+  --shadow-color: 240 12% 12%;
+  --shadow-strength: 0.06;
+  /* Optical variable weights */
+  --weight-body: 400;
+  --weight-medium: 500;
+  --weight-heading: 600;
   --font-sans-stack:
     "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC", "Microsoft YaHei UI",
     "Microsoft YaHei", system-ui, -apple-system, sans-serif;
@@ -64,6 +73,11 @@
     --ring: oklch(0.552 0.016 285.938);
     --companion-tether: #34d399;
     --companion-tether-warn: #fbbf24;
+    --shadow-color: 240 30% 2%;
+    --shadow-strength: 0.28;
+    --weight-body: 365;
+    --weight-medium: 470;
+    --weight-heading: 560;
   }
 }
 
@@ -95,6 +109,11 @@
   --ring: oklch(0.552 0.016 285.938);
   --companion-tether: #34d399;
   --companion-tether-warn: #fbbf24;
+  --shadow-color: 240 30% 2%;
+  --shadow-strength: 0.28;
+  --weight-body: 365;
+  --weight-medium: 470;
+  --weight-heading: 560;
 }
 
 @theme inline {
@@ -123,6 +142,40 @@
 
   --font-sans: var(--font-sans-stack);
   --font-mono: var(--font-mono-stack);
+
+  --font-weight-normal: var(--weight-body);
+  --font-weight-medium: var(--weight-medium);
+  --font-weight-semibold: var(--weight-heading);
+
+  --shadow-2xs: 0 1px 1px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.9));
+  --shadow-xs:
+    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.1)),
+    calc(var(--light-x) * 2px) calc(var(--light-y) * 2px) 2.4px -0.5px
+    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.7));
+  --shadow-sm:
+    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.2)),
+    calc(var(--light-x) * 4px) calc(var(--light-y) * 4px) 4.8px -1px
+    hsl(var(--shadow-color) / var(--shadow-strength)),
+    calc(var(--light-x) * 7.2px) calc(var(--light-y) * 8.8px) 12.8px -2px
+    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.6));
+  --shadow-md:
+    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.3)),
+    calc(var(--light-x) * 6px) calc(var(--light-y) * 6px) 7.2px -1.5px
+    hsl(var(--shadow-color) / var(--shadow-strength)),
+    calc(var(--light-x) * 10.8px) calc(var(--light-y) * 13.2px) 19.2px -3px
+    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.65));
+  --shadow-lg:
+    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.4)),
+    calc(var(--light-x) * 12px) calc(var(--light-y) * 12px) 14.4px -3px
+    hsl(var(--shadow-color) / var(--shadow-strength)),
+    calc(var(--light-x) * 21.6px) calc(var(--light-y) * 26.4px) 38.4px -6px
+    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.7));
+  --shadow-2xl:
+    0 2px 4px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.4)),
+    calc(var(--light-x) * 16px) calc(var(--light-y) * 16px) 19.2px -4px
+    hsl(var(--shadow-color) / var(--shadow-strength)),
+    calc(var(--light-x) * 28.8px) calc(var(--light-y) * 35.2px) 51.2px -8px
+    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.75));
 }
 
 @layer base {
@@ -132,6 +185,13 @@
   :root,
   body {
     font-family: var(--font-sans);
+    font-weight: var(--weight-body);
+    font-feature-settings:
+      "cv05" 1,
+      "cv08" 1,
+      "zero" 1;
+    font-size-adjust: from-font;
+    -webkit-font-smoothing: antialiased;
     background-color: var(--background);
     color: var(--foreground);
   }
@@ -161,16 +221,312 @@
   }
 }
 
+/* Shared virtual light elevation helper */
+.elevated {
+  --height: 4;
+  --dx: calc(var(--light-x) * var(--height) * 1px);
+  --dy: calc(var(--light-y) * var(--height) * 1px);
+  --blur-near: calc(var(--height) * 1.2px);
+  --blur-far: calc(var(--height) * 3.2px);
+  --spread: calc(var(--height) * -0.25px);
+  box-shadow:
+    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.4)),
+    var(--dx) var(--dy) var(--blur-near) var(--spread)
+    hsl(var(--shadow-color) / var(--shadow-strength)),
+    calc(var(--dx) * 1.8) calc(var(--dy) * 2.2) var(--blur-far) calc(var(--spread) * 2)
+    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.7));
+}
+
 /*
- * Unlayered universal rule so every text surface (including buttons, inputs,
- * badges, and portalled tooltips) applies CJK/ASCII autospace and punctuation trim.
+ * Unlayered bilingual typography defaults: autospace across all text surfaces,
+ * CJK punctuation trimming only on CJK/mixed scopes, and Latin disambiguation
+ * preserved alongside CJK `chws`.
  */
 :root,
 *,
 *::before,
 *::after {
   text-autospace: normal;
-  text-spacing-trim: space-all;
+}
+
+:where(:lang(zh), :lang(ja), :lang(ko)),
+:where(:lang(zh), :lang(ja), :lang(ko)) *,
+:where([data-script="cjk"], [data-script="mixed"]) {
+  text-spacing-trim: trim-start;
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1,
+    "chws" 1;
+}
+
+/* Latin hanging punctuation where supported */
+:where(p, blockquote, h1, h2, h3):lang(en):not([data-script="cjk"]):not([data-script="mixed"]) {
+  hanging-punctuation: first last;
+}
+
+/* Script-scoped display tracking: never negative on CJK or mixed headings */
+:where(h1, h2, [data-slot="dialog-title"]):lang(en):not([data-script="cjk"]):not(
+  [data-script="mixed"]
+):not(:has([data-script="cjk"], [data-script="mixed"])),
+:where(h1, h2, [data-slot="dialog-title"])[data-script="latin"] {
+  letter-spacing: -0.025em;
+}
+
+:where(h1, h2, h3, [data-slot="dialog-title"], .tracking-tight):where(
+  :lang(zh),
+  :lang(ja),
+  :lang(ko),
+  [data-script="cjk"],
+  [data-script="mixed"],
+  :has([data-script="cjk"], [data-script="mixed"])
+) {
+  letter-spacing: 0.015em;
+}
+
+/* Latin-only button optical vertical centering; CJK stays neutral */
+[data-slot="button"][data-script="latin"]:not([data-multiline]) {
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+}
+
+[data-slot="button"]:where(
+  :lang(zh),
+  :lang(ja),
+  :lang(ko),
+  [data-script="cjk"],
+  [data-script="mixed"]
+),
+[data-slot="button"]:where(
+    :lang(zh),
+    :lang(ja),
+    :lang(ko),
+    [data-script="cjk"],
+    [data-script="mixed"]
+  )
+  > span {
+  text-box-trim: none;
+}
+
+/* Bilingual rag & kinsoku shori */
+:where(h1, h2, h3, [data-slot="dialog-title"]):where(
+  :lang(zh),
+  :lang(ja),
+  [data-script="cjk"],
+  [data-script="mixed"],
+  :has([data-script="cjk"], [data-script="mixed"])
+) {
+  word-break: auto-phrase;
+  overflow-wrap: anywhere;
+}
+
+:where(p, li):where(:lang(zh), :lang(ja)):not([data-script="latin"]) {
+  line-break: strict;
+  overflow-wrap: break-word;
+}
+
+.bilingual-body[data-script="cjk"] {
+  text-align: justify;
+  text-justify: inter-ideograph;
+  line-break: strict;
+}
+
+.bilingual-body[data-script="mixed"] {
+  line-break: strict;
+  text-wrap: pretty;
+}
+
+.bilingual-body[data-script="latin"] {
+  text-align: start;
+  text-wrap: pretty;
+}
+
+/* Tabular figures & rolling digit counters */
+.figures {
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+
+.rolling-figures {
+  display: inline-flex;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-box-trim: none;
+  white-space: nowrap;
+}
+
+.rolling-digit-col {
+  display: inline-block;
+  height: 1lh;
+  overflow: hidden;
+  vertical-align: bottom;
+  line-height: 1.2;
+  text-box-trim: none;
+}
+
+.rolling-digit-track {
+  display: flex;
+  flex-direction: column;
+  transform: translateY(calc(var(--digit, 0) * -1lh));
+  transition: transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rolling-digit-cell {
+  display: block;
+  height: 1lh;
+  line-height: 1.2;
+  text-box-trim: none;
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="standard"]) .rolling-digit-track {
+    transition: none;
+  }
+}
+
+:root[data-motion="reduce"] .rolling-digit-track {
+  transition: none;
+}
+
+/* Prose underline baseline + ink-carved clip-path layer (excludes button/pill links) */
+:where(article, main, .prose) a:any-link:not([class*="inline-flex"]):not(.mc-btn) {
+  text-decoration-line: underline;
+  text-decoration-thickness: from-font;
+  text-underline-offset: 0.11em;
+  text-decoration-skip-ink: auto;
+}
+
+:where(:lang(zh), :lang(ja), :lang(ko))
+  :where(article, main, .prose)
+  a:any-link:not([class*="inline-flex"]):not(.mc-btn),
+:where(article, main, .prose)
+  a:any-link[data-script="cjk"]:not([class*="inline-flex"]):not(.mc-btn) {
+  text-underline-offset: 0.22em;
+  text-underline-position: under;
+  text-decoration-skip-ink: none;
+}
+
+@media screen and (forced-colors: none) {
+  :where([data-underlined]) {
+    position: relative;
+  }
+
+  [data-underlined] {
+    text-decoration-line: none;
+  }
+
+  [data-underlined]::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    inset-inline-start: var(--underline-x, 0px);
+    top: var(--underline-y, 0px);
+    width: var(--underline-w, 0px);
+    height: var(--underline-h, 0px);
+    background: var(--underline-color, currentColor);
+    clip-path: var(--underline, inset(50%));
+  }
+}
+
+/* Spring-driven focus ring overlay */
+@media screen and (forced-colors: none) {
+  html.has-spring-focus :where(a, button, input, textarea, select, [tabindex]):focus-visible {
+    outline: none;
+    --tw-ring-shadow: 0 0 #0000;
+  }
+}
+
+[data-focus-ring] {
+  display: none;
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  border: 2px solid var(--ring);
+  background: transparent;
+  pointer-events: none;
+  z-index: 9990;
+  opacity: 0;
+}
+
+[data-focus-ring][data-active],
+[data-focus-ring]:is(:popover-open, .\:popover-open) {
+  display: block;
+  will-change: transform, width, height, border-radius, opacity;
+}
+
+html[data-active-view="minecraft"] [data-focus-ring] {
+  border-color: #ffff55;
+  border-radius: 0;
+}
+
+/* Mixed-script spring selection highlight */
+@media screen and (forced-colors: none) {
+  html.has-spring-selection ::selection {
+    background: transparent;
+  }
+
+  html.has-spring-selection :where(input, textarea)::selection {
+    background: color-mix(in oklab, var(--primary) 24%, transparent);
+  }
+}
+
+[data-selection-overlay] {
+  display: none;
+  position: fixed;
+  inset: auto;
+  pointer-events: none;
+  z-index: 5;
+}
+
+[data-selection-overlay][data-active] {
+  display: block;
+}
+
+[data-selection-overlay][data-layer="modal"] {
+  z-index: 60;
+}
+
+[data-selection-overlay] path {
+  fill: color-mix(in oklab, oklch(0.55 0.18 255) 20%, transparent);
+}
+
+.dark [data-selection-overlay] path {
+  fill: color-mix(in oklab, oklch(0.72 0.15 255) 30%, transparent);
+}
+
+/* Mirrored-div gliding caret (IME-safe) */
+:is(input, textarea)[data-spring-caret="active"] {
+  caret-color: transparent;
+}
+
+:is(input, textarea)[data-spring-caret="composing"] {
+  caret-color: auto;
+}
+
+[data-spring-caret-bar] {
+  display: none;
+  position: fixed;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  width: 2px;
+  border-radius: 9999px;
+  background: var(--foreground);
+  pointer-events: none;
+  z-index: 9991;
+  opacity: 0;
+}
+
+[data-spring-caret-bar][data-active],
+[data-spring-caret-bar]:is(:popover-open, .\:popover-open) {
+  display: block;
+  will-change: transform, height, opacity;
 }
 
 .font-mono {
@@ -208,7 +564,7 @@
   line-height: 1.35;
   border-radius: var(--radius-md);
   border: 1px solid var(--border);
-  box-shadow: 0 4px 14px rgb(0 0 0 / 0.14);
+  box-shadow: var(--shadow-md);
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 140ms;
@@ -275,10 +631,32 @@
     auto;
   margin: 0;
   opacity: 0;
+  user-select: none;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 160ms;
   transition-timing-function: ease-out;
   transition-behavior: allow-discrete;
+}
+
+.mc-toast-text {
+  user-select: text;
+}
+
+kbd {
+  user-select: none;
+}
+
+[popover].tooltip {
+  user-select: none;
+}
+
+[popover].toggletip {
+  user-select: text;
+}
+
+input,
+textarea {
+  user-select: text;
 }
 
 .mc-toast-chevron,
@@ -1309,6 +1687,9 @@
 /* Minecraft View bottom-left chat-box styling for the unified Command Palette. */
 .mcPaletteContent {
   color-scheme: only dark;
+  --weight-body: 400;
+  --weight-medium: 500;
+  --weight-heading: 600;
   --popover: #0e0c0b;
   --popover-foreground: #f5f5f5;
   --foreground: #f5f5f5;

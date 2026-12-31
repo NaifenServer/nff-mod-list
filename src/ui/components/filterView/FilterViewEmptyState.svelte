@@ -15,7 +15,7 @@
   } = $props();
 </script>
 
-<div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs gap-2">
+<div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs gap-2 select-none">
   <p class="font-medium text-foreground">{t(locale, "filterView.emptyTitle")}</p>
   <p>{t(locale, "filterView.emptyHint")}</p>
   <div class="mt-2 flex flex-wrap items-center gap-2">

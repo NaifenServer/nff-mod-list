@@ -12,6 +12,7 @@
   import { isMacPlatform } from "../shared/platform.js";
   import { paletteShortcutLabel } from "../shared/shortcutLabels.js";
   import LoaderIcon from "./LoaderIcon.svelte";
+  import RollingNumber from "./RollingNumber.svelte";
 
   let {
     store,
@@ -42,7 +43,7 @@
 />
 
 <!-- Mobile Top Header -->
-<div class="shrink-0 flex items-center justify-between border-b bg-card px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 lg:hidden">
+<div class="shrink-0 flex items-center justify-between border-b bg-card px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 select-none lg:hidden">
   <div class="flex items-center gap-2">
     <Button
       variant="outline"
@@ -81,7 +82,7 @@
   id="sidebar-panel"
   data-companion-surface="wall"
   class={[
-    "w-full lg:w-68 lg:shrink-0 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r bg-card/60 flex flex-col justify-between p-4 gap-5",
+    "w-full lg:w-68 lg:shrink-0 lg:h-full lg:overflow-y-auto border-b lg:border-b-0 lg:border-r bg-card/60 flex flex-col justify-between p-4 gap-5 select-none",
     mobileDrawerOpen ? "max-h-[55vh] overflow-y-auto" : "hidden lg:flex",
   ].join(" ")}
 >
@@ -124,9 +125,11 @@
                     {t(store.locale, "filterView.title")}
                   </span>
                 </span>
-                <span class="font-mono text-[0.6875rem] text-muted-foreground">
-                  {store.filterViewResults.length}
-                </span>
+                <RollingNumber
+                  value={store.filterViewResults.length}
+                  live
+                  class="font-mono text-[0.6875rem] text-muted-foreground"
+                />
               </button>
               <button
                 type="button"
@@ -307,13 +310,12 @@
             />
             <span>{t(store.locale, "sidebar.all")}</span>
           </span>
-          <span class="font-mono text-[0.6875rem] text-muted-foreground">
-            {
-              store.activeMode === "filter"
-              ? store.filterViewPool.length
-              : (store.activeServer?.mods.length ?? 0)
-            }
-          </span>
+          <RollingNumber
+            value={store.activeMode === "filter"
+            ? store.filterViewPool.length
+            : (store.activeServer?.mods.length ?? 0)}
+            class="font-mono text-[0.6875rem] text-muted-foreground"
+          />
         </label>
 
         {#each SIDE_FACET_ORDER as side (side)}
@@ -332,7 +334,10 @@
               <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
               <span>{translateSideTag(side, store.locale)}</span>
             </span>
-            <span class="font-mono text-[0.6875rem] text-muted-foreground">{count}</span>
+            <RollingNumber
+              value={count}
+              class="font-mono text-[0.6875rem] text-muted-foreground"
+            />
           </label>
         {/each}
       </div>
@@ -375,7 +380,10 @@
               ].join(" ")}
             >
               <span>{cat.label}</span>
-              <span class="font-mono text-[0.625rem] opacity-70">{cat.count}</span>
+              <RollingNumber
+                value={cat.count}
+                class="font-mono text-[0.625rem] opacity-70"
+              />
             </button>
           {/each}
         </div>

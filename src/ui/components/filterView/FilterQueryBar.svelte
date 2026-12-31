@@ -24,7 +24,7 @@
   const isMac = isMacPlatform();
 </script>
 
-<div class="flex min-w-0 items-center gap-1.5 rounded-lg border bg-muted/40 px-3 py-1.5 transition-colors hover:border-ring/50">
+<div class="flex min-w-0 items-center gap-1.5 rounded-lg border bg-muted/40 px-3 py-1.5 transition-colors hover:border-ring/50 select-none">
   <button
     type="button"
     onclick={onEdit}

@@ -32,14 +32,14 @@
     loading="lazy"
     onerror={() => (broken = true)}
     class={[
-      "shrink-0 border bg-muted object-cover",
+      "shrink-0 border bg-muted object-cover select-none",
       size === "sm" ? "size-6 rounded-sm" : "size-10 rounded-md",
     ].join(" ")}
   />
 {:else}
   <div
     class={[
-      "shrink-0 border bg-muted/70 text-muted-foreground flex items-center justify-center font-mono font-semibold",
+      "shrink-0 border bg-muted/70 text-muted-foreground flex items-center justify-center font-mono font-semibold select-none",
       size === "sm" ? "size-6 rounded-sm text-[0.625rem]" : "size-10 rounded-md text-xs",
     ].join(" ")}
     aria-hidden="true"

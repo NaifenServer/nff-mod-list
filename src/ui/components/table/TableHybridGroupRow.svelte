@@ -38,7 +38,7 @@
       aria-expanded={!collapsed}
       onclick={onToggle}
       class={[
-        "flex w-full flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-left backdrop-blur cursor-pointer",
+        "flex w-full flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-left backdrop-blur cursor-pointer select-none",
         isPlugin
           ? "border-violet-500/20 bg-violet-500/[0.08] hover:bg-violet-500/[0.12]"
           : "border-sky-500/20 bg-sky-500/[0.08] hover:bg-sky-500/[0.12]",

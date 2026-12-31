@@ -7,6 +7,7 @@
   import { t, translateCategory } from "../../i18n/messages.js";
   import { Badge, badgeVariants } from "../shadcn/lib/badge.js";
   import { getModDisplaySettings } from "../shared/modDisplaySettings.js";
+  import BilingualText from "./BilingualText.svelte";
   import ModDescription from "./ModDescription.svelte";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
@@ -55,7 +56,7 @@
     <div class="min-w-0 space-y-1">
       <div class="flex flex-wrap items-center gap-2">
         <h3 class="text-sm font-semibold text-foreground">
-          {names.primary}
+          <BilingualText text={names.primary} {locale} mode="heading" />
         </h3>
         {#if settings.showSecondaryName && names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>

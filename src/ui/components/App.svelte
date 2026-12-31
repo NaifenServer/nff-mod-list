@@ -382,7 +382,13 @@
   onMount(() => {
     let destroyed = false;
     let cancelIdlePrefetch: (() => void) | null = null;
+    let cleanupDefaults: (() => void) | null = null;
     const cleanupTooltips = installDelegatedTooltips(document.body);
+    void import("../defaults/index.js").then(({ installBilingualDefaults }) => {
+      if (!destroyed) {
+        cleanupDefaults = installBilingualDefaults(document.body);
+      }
+    });
     store.initLocale();
     const cleanupTheme = store.initTheme();
     store.initView();
@@ -407,6 +413,7 @@
     return () => {
       destroyed = true;
       cancelIdlePrefetch?.();
+      cleanupDefaults?.();
       cleanupTooltips();
       cleanupTheme();
     };
@@ -416,11 +423,11 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if store.loading}
-  <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
+  <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground select-none">
     {t(store.locale, "app.loading")}
   </div>
 {:else if store.loadError}
-  <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
+  <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive select-text">
     {t(store.locale, "app.loadFailed", { error: store.loadError })}
   </div>
 {:else}
@@ -508,7 +515,7 @@
             <!-- Search + Quick-Jump + Sort Toolbar -->
             <div
               data-companion-surface="ledge"
-              class="shrink-0 flex flex-wrap items-center justify-between gap-2.5"
+              class="shrink-0 flex flex-wrap items-center justify-between gap-2.5 select-none"
             >
               <search class="relative flex-1 min-w-[220px]">
                 <Search
