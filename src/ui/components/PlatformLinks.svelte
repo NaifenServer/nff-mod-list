@@ -50,7 +50,7 @@
   );
 </script>
 
-<div class="inline-flex items-center gap-1.5">
+<div class="inline-flex items-center gap-1.5 select-none">
   {#each visibleItems as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}

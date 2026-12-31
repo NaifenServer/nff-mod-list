@@ -9,6 +9,7 @@
   import { hasLoaderIcon } from "../shared/loaderIcons.js";
   import LoaderIcon from "./LoaderIcon.svelte";
   import ModRow from "./ModRow.svelte";
+  import RollingNumber from "./RollingNumber.svelte";
 
   let {
     mods,
@@ -75,7 +76,7 @@
 </script>
 
 {#if mods.length === 0 && plugins.length === 0}
-  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
+  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs select-none">
     <p class="mb-2">{t(locale, "list.emptyHybrid")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw aria-hidden="true" />
@@ -88,7 +89,7 @@
     data-companion-surface="ledge"
     data-companion-scroll=""
     onscroll={handleScroll}
-    class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
+    class="relative flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >
     {#if mods.length > 0}
       <section bind:this={modSectionEl}>
@@ -97,7 +98,7 @@
           data-companion-sticky=""
           aria-expanded={!modsCollapsed}
           onclick={() => (modsCollapsed = !modsCollapsed)}
-          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
+          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-sky-500/20 bg-sky-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer select-none"
         >
           <span class="flex items-center gap-2">
             {#if modsCollapsed}
@@ -124,7 +125,7 @@
               variant="outline"
               class="border-sky-500/35 bg-sky-500/10 font-mono text-[0.625rem] text-sky-700 hover:border-sky-500/70 dark:text-sky-300 dark:hover:border-sky-400/75"
             >
-              {mods.length}
+              <RollingNumber value={mods.length} />
             </Badge>
           </span>
         </button>
@@ -153,7 +154,7 @@
           data-companion-sticky=""
           aria-expanded={!pluginsCollapsed}
           onclick={() => (pluginsCollapsed = !pluginsCollapsed)}
-          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer"
+          class="sticky top-0 z-10 flex w-full flex-wrap items-center justify-between gap-2 border-b border-violet-500/20 bg-violet-500/[0.08] px-4 py-2.5 text-left backdrop-blur cursor-pointer select-none"
         >
           <span class="flex items-center gap-2">
             {#if pluginsCollapsed}
@@ -180,7 +181,7 @@
               variant="outline"
               class="border-violet-500/35 bg-violet-500/10 font-mono text-[0.625rem] text-violet-700 hover:border-violet-500/70 dark:text-violet-300 dark:hover:border-violet-400/75"
             >
-              {plugins.length}
+              <RollingNumber value={plugins.length} />
             </Badge>
           </span>
           <span class="text-[0.6875rem] text-violet-700/90 dark:text-violet-300/90">

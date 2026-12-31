@@ -6,6 +6,7 @@
   import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/names.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
+  import BilingualText from "../BilingualText.svelte";
   import ModDescription from "../ModDescription.svelte";
   import ModIcon from "../ModIcon.svelte";
   import PlatformLinks from "../PlatformLinks.svelte";
@@ -75,7 +76,7 @@
             onclick={onCollapse}
             aria-expanded="true"
             aria-label={names.primary}
-            class="touch-target-compact mt-2 inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-primary hover:bg-accent hover:text-foreground"
+            class="touch-target-compact mt-2 inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-primary hover:bg-accent hover:text-foreground select-none"
           >
             <span class="detailChevron inline-flex">
               <ChevronDown class="size-3.5" aria-hidden="true" />
@@ -88,7 +89,9 @@
 
           <div class="min-w-0 flex-1 space-y-1.5">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="text-sm font-semibold text-foreground">{names.primary}</span>
+              <span class="text-sm font-semibold text-foreground">
+                <BilingualText text={names.primary} {locale} mode="heading" />
+              </span>
               {#if settings.showSecondaryName && names.secondary}
                 <span class="text-xs text-muted-foreground">{names.secondary}</span>
               {/if}
@@ -98,7 +101,9 @@
                 </Badge>
               {/if}
               {#if settings.showVersion}
-                <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
+                <span class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">v{
+                    mod.version
+                  }</span>
               {/if}
               {#if !isPluginGroup && settings.showSideBadges}
                 <SideBadge
@@ -114,7 +119,7 @@
               <p
                 class={[
                   "max-w-[70ch] text-xs leading-relaxed",
-                  hasDescription ? "text-foreground/90" : "text-muted-foreground",
+                  hasDescription ? "text-foreground/90" : "text-muted-foreground select-none",
                 ].join(" ")}
               >
                 <ModDescription

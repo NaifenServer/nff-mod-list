@@ -3,6 +3,9 @@
 .mc-view-root,
 .mc-dialog,
 .mc-stone-popover {
+  --weight-body: 400;
+  --weight-medium: 500;
+  --weight-heading: 600;
   --mc-font: var(--font-sans);
   --mc-mono: var(--font-mono);
   --mc-text: #f5f5f5;
@@ -25,7 +28,7 @@
   color-scheme: only dark;
 }
 
-/* Keep prose, mod names, versions, and filenames selectable; restrict user-select to buttons/controls. */
+/* Keep prose, mod names, versions, filenames, and export previews selectable; restrict user-select to chrome/controls. */
 .mc-btn,
 .mc-tab-btn,
 .mc-pop-chip,
@@ -33,8 +36,34 @@
 .mc-filter-chip,
 .mc-side-badge,
 .mc-filter-view-chip-open,
-.mc-filter-view-chip-clear {
+.mc-filter-view-chip-clear,
+.mc-rail-top,
+.mc-kbd-hint,
+.mc-empty-list,
+.mc-group-header,
+.mc-mod-row,
+.mc-rail-bottom,
+.mc-badge,
+.mc-spec-key,
+.mc-srv-current-tag,
+.mc-srv-not-installed,
+.mc-no-selection,
+.mc-stone-popover,
+.mc-mp-header,
+.mc-srv-card,
+.mc-dialog-footer,
+.mc-opt-header,
+.mc-opt-grid,
+.mc-opt-action-row,
+.mc-opt-section-title,
+.mc-opt-key-row,
+.mc-export-head,
+.mc-export-footer {
   user-select: none;
+}
+
+.mc-export-pre {
+  user-select: text;
 }
 
 /* Two-tone tiled dark dirt textures */
@@ -288,6 +317,7 @@
 }
 
 .mc-scrollbox-viewport {
+  position: relative;
   flex: 1 1 auto;
   width: calc(100% + 32px);
   min-height: 0;
@@ -629,7 +659,7 @@
 .mc-rail-srv-title {
   margin: 0;
   font-size: 0.875rem;
-  font-weight: 800;
+  font-weight: 700;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -913,7 +943,7 @@
   justify-content: space-between;
   align-items: center;
   font-size: 0.75rem;
-  font-weight: 800;
+  font-weight: 700;
   background: var(--mc-panel-header);
   border: 0;
   box-shadow:
@@ -1085,7 +1115,7 @@
 .mc-detail-title {
   margin: 0;
   font-size: 1.375rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.25;
 }
 
@@ -1427,7 +1457,7 @@
 
 .mc-srv-card-name {
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .mc-srv-card-count-wrap {
@@ -1498,7 +1528,7 @@
 .mc-opt-title {
   margin: 0;
   font-size: 1.25rem;
-  font-weight: 800;
+  font-weight: 700;
 }
 
 .mc-opt-nav-row {
@@ -1762,7 +1792,7 @@
 .mc-export-title {
   margin: 0;
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.3;
   color: #f5ecd7;
   text-shadow: 2px 2px 0 rgba(0, 0, 0, 0.72);
@@ -2227,6 +2257,55 @@
   :is([popover].tooltip, [popover].mc-toggletip, [popover="manual"].app-toast) {
   transition-duration: 0ms;
   transform: none;
+}
+
+:is(
+  .mc-search-kbd,
+  .mc-mod-row-ver,
+  .mc-rail-palette-kbd,
+  .mc-detail-ver,
+  .mc-overview-filename,
+  .mc-spec-file,
+  .mc-spec-ver,
+  .mc-opt-key-cap,
+  .mc-export-pre
+) {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1;
+  font-size-adjust: none;
+}
+
+:where(:lang(zh), :lang(ja), :lang(ko), [data-script="cjk"], [data-script="mixed"])
+  :is(
+    .mc-search-kbd,
+    .mc-mod-row-ver,
+    .mc-rail-palette-kbd,
+    .mc-detail-ver,
+    .mc-overview-filename,
+    .mc-spec-file,
+    .mc-spec-ver,
+    .mc-opt-key-cap,
+    .mc-export-pre
+  ),
+:is(
+  .mc-search-kbd,
+  .mc-mod-row-ver,
+  .mc-rail-palette-kbd,
+  .mc-detail-ver,
+  .mc-overview-filename,
+  .mc-spec-file,
+  .mc-spec-ver,
+  .mc-opt-key-cap,
+  .mc-export-pre
+):where(:lang(zh), :lang(ja), :lang(ko), [data-script="cjk"], [data-script="mixed"]) {
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1,
+    "chws" 1;
 }
 
 @media (forced-colors: active) {

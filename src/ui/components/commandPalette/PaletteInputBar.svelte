@@ -9,6 +9,7 @@
     querySegmentClass,
     tokenizeQueryHighlight,
   } from "../../query/highlightSegments.js";
+  import RollingNumber from "../RollingNumber.svelte";
 
   interface Props {
     locale: Locale;
@@ -55,7 +56,7 @@
   ].join(" ")}
 >
   {#if minecraft}
-    <span class="mcChatSlash" aria-hidden="true">/</span>
+    <span class="mcChatSlash select-none" aria-hidden="true">/</span>
   {:else}
     <Search
       aria-hidden="true"
@@ -69,7 +70,7 @@
         class="pointer-events-none absolute inset-0 z-0 flex items-center gap-1 select-none text-sm leading-5 text-muted-foreground"
       >
         <span>{placeholderParts.before}</span>{#if placeholderParts.hasKey}<kbd
-            class="rounded border bg-background px-1 py-0 font-mono text-[0.6875rem] leading-4 text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
+            class="rounded border bg-background px-1 py-0 font-mono font-mono-trim text-[0.6875rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
           >:</kbd><span class="hidden [@media(pointer:coarse)]:inline">:</span>{/if}<span>{
           placeholderParts.after
         }</span>
@@ -111,9 +112,9 @@
   </div>
   {#if !model.hasHardErrors && (model.mode === "query" || model.matchedModsCount > 0)}
     <span
-      class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground"
+      class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground select-none"
     >
-      {model.matchedModsCount}
+      <RollingNumber value={model.matchedModsCount} live />
     </span>
   {/if}
 </div>

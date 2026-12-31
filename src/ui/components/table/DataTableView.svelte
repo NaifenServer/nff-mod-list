@@ -277,6 +277,7 @@
 
   function handleRowClick(rowId: string, event: MouseEvent): void {
     if (isInteractiveRowClickTarget(event.target)) return;
+    if (typeof window !== "undefined" && window.getSelection()?.toString().trim().length) return;
     toggleRowExpand(rowId);
   }
 
@@ -387,7 +388,7 @@
       ? getServerDisplayName(store.activeServer, locale)
       : t(locale, "app.title")}
       tabindex="0"
-      class="min-h-0 flex-1 overflow-auto bg-background"
+      class="relative min-h-0 flex-1 overflow-auto bg-background"
     >
       <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
         <TableGridHeader
@@ -406,7 +407,7 @@
         {#if modRows.length === 0 && pluginRows.length === 0}
           <tbody>
             <tr>
-              <td colspan={visibleColumnCount} class="py-20 text-center">
+              <td colspan={visibleColumnCount} class="py-20 text-center select-none">
                 <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
                   <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
                   <Button variant="outline" size="sm" onclick={handleResetAll}>

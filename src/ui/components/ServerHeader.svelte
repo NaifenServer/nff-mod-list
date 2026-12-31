@@ -8,6 +8,7 @@
   import { formatSyncTime } from "../../i18n/format.js";
   import { t, tp } from "../../i18n/messages.js";
   import { Badge } from "../shadcn/lib/badge.js";
+  import BilingualText from "./BilingualText.svelte";
   import ExportMenu from "./ExportMenu.svelte";
   import LoaderIcon from "./LoaderIcon.svelte";
 
@@ -84,7 +85,7 @@
 <div
   data-companion-surface="ledge"
   class={[
-    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+    "shrink-0 rounded-xl border bg-card px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none select-none",
     condensed ? "py-2.5" : "py-4",
   ].join(" ")}
 >
@@ -93,11 +94,11 @@
       <div class="flex flex-wrap items-center gap-2">
         <h2
           class={[
-            "font-semibold tracking-tight",
+            "font-semibold tracking-tight select-text",
             condensed ? "text-base" : "text-lg",
           ].join(" ")}
         >
-          {getServerDisplayName(server, locale)}
+          <BilingualText text={getServerDisplayName(server, locale)} {locale} mode="heading" />
         </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary">
@@ -105,7 +106,7 @@
             {loader.name}
           </Badge>
         {/each}
-        <Badge variant="outline" class="font-mono">MC {server.mcVersion}</Badge>
+        <Badge variant="outline" class="font-mono font-mono-trim">MC {server.mcVersion}</Badge>
         {#if condensed}
           <span class="text-xs text-muted-foreground tabular-nums">{summaryText}</span>
         {/if}
@@ -134,7 +135,7 @@
             data-tooltip-side="bottom"
             class="touch-target-compact inline-flex min-h-6 min-w-6 items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-muted cursor-pointer"
           >
-            <span class="font-mono">{server.port}</span>
+            <span class="font-mono font-mono-trim">{server.port}</span>
             {#if copied}
               <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             {:else}

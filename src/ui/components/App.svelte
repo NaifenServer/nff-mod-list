@@ -19,7 +19,8 @@
   import SortControls from "./SortControls.svelte";
   import { Button } from "../shadcn/lib/button.js";
   import { Input } from "../shadcn/lib/input.js";
-  import { preloadRemoteFonts } from "../shared/fontsPreload.js";
+  import { preloadCjkFonts, preloadLatinFonts } from "../shared/fontsPreload.js";
+  import { catalogNeedsCjkFont } from "../shared/fontsSample.js";
   import { memoizeAsync, prefetchQuietly, scheduleIdlePrefetch } from "../shared/lazyPrefetch.js";
   import { setModDisplaySettings } from "../shared/modDisplaySettings.js";
   import { hidePopoverSafe, showPopoverSafe } from "../shared/popover.js";
@@ -344,6 +345,12 @@
   });
 
   $effect(() => {
+    if (store.locale === "zh-CN") {
+      void preloadCjkFonts();
+    }
+  });
+
+  $effect(() => {
     const locale = store.locale;
     if (!localeFadeReady) {
       if (!store.loading) {
@@ -381,15 +388,27 @@
   onMount(() => {
     let destroyed = false;
     let cancelIdlePrefetch: (() => void) | null = null;
+    let cleanupDefaults: (() => void) | null = null;
     const cleanupTooltips = installDelegatedTooltips(document.body);
+    void import("../defaults/index.js")
+      .then(({ installBilingualDefaults }) => {
+        if (!destroyed) {
+          cleanupDefaults = installBilingualDefaults(document.body);
+        }
+      })
+      .catch(() => {});
     store.initLocale();
+    void preloadLatinFonts();
+    if (store.locale === "zh-CN") {
+      void preloadCjkFonts();
+    }
     const cleanupTheme = store.initTheme();
     store.initView();
     store.initSettings();
     shellReady = true;
     void store.load().then(() => {
-      if (store.catalog) {
-        void preloadRemoteFonts(store.catalog);
+      if (store.locale !== "zh-CN" && catalogNeedsCjkFont(store.catalog, store.locale)) {
+        void preloadCjkFonts();
       }
       if (!destroyed) {
         cancelIdlePrefetch = scheduleIdlePrefetch([
@@ -406,6 +425,7 @@
     return () => {
       destroyed = true;
       cancelIdlePrefetch?.();
+      cleanupDefaults?.();
       cleanupTooltips();
       cleanupTheme();
     };
@@ -415,11 +435,11 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if store.loading}
-  <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
+  <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground select-none">
     {t(store.locale, "app.loading")}
   </div>
 {:else if store.loadError}
-  <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
+  <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive select-text">
     {t(store.locale, "app.loadFailed", { error: store.loadError })}
   </div>
 {:else}
@@ -507,7 +527,7 @@
             <!-- Search + Quick-Jump + Sort Toolbar -->
             <div
               data-companion-surface="ledge"
-              class="shrink-0 flex flex-wrap items-center justify-between gap-2.5"
+              class="shrink-0 flex flex-wrap items-center justify-between gap-2.5 select-none"
             >
               <search class="relative flex-1 min-w-[220px]">
                 <Search
@@ -538,7 +558,7 @@
                 {:else}
                   <kbd
                     aria-hidden="true"
-                    class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+                    class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
                   >
                     /
                   </kbd>

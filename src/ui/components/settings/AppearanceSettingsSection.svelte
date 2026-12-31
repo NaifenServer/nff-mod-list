@@ -49,7 +49,7 @@
 </script>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(locale, "settings.subTheme")}
   </h3>
   <div class="rounded-xl border bg-card/50 p-4">
@@ -70,7 +70,7 @@
           }}
           aria-pressed={active}
           class={[
-            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45",
+            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-45",
             active
               ? "border-primary bg-accent/60 shadow-xs"
               : disabled
@@ -101,7 +101,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(locale, "settings.subView")}
   </h3>
   <div class="rounded-xl border bg-card/50 p-4">
@@ -115,7 +115,7 @@
           onfocus={() => onPrefetchView?.(card.id)}
           aria-pressed={active}
           class={[
-            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer",
+            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer select-none",
             active
               ? "border-primary bg-accent/60 shadow-xs"
               : "border-border bg-background/60 hover:bg-muted/50",
@@ -144,7 +144,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(locale, "settings.subMotion")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">

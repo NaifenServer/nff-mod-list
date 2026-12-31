@@ -23,7 +23,7 @@
 </script>
 
 {#if categories.length === 0}
-  <span class="text-[0.6875rem] text-muted-foreground">
+  <span class="text-[0.6875rem] text-muted-foreground select-none">
     {mode === "full" ? t(locale, "table.uncategorized") : "—"}
   </span>
 {:else if mode === "full"}
@@ -67,7 +67,7 @@
         aria-label={t(locale, "table.collapseCategories")}
         class={[
           badgeVariants({ variant: "outline" }),
-          "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
+          "shrink-0 cursor-pointer px-1.5 font-mono font-mono-trim text-[0.625rem] font-normal text-muted-foreground",
         ].join(" ")}
       >
         −
@@ -101,7 +101,7 @@
         data-tooltip-side="top"
         class={[
           badgeVariants({ variant: "outline" }),
-          "shrink-0 cursor-pointer px-1.5 font-mono text-[0.625rem] font-normal text-muted-foreground",
+          "shrink-0 cursor-pointer px-1.5 font-mono font-mono-trim text-[0.625rem] font-normal text-muted-foreground",
         ].join(" ")}
       >
         +{categories.length - 2}

@@ -19,7 +19,8 @@
     "prepare": "lefthook install",
     "index:build": "node scripts/sync-zh-mcmod-index.js",
     "index:upload": "node scripts/sync-zh-mcmod-index.js --upload",
-    "locale:import": "node scripts/import-mod-locales.js"
+    "locale:import": "node scripts/import-mod-locales.js",
+    "fonts:build": "uv run scripts/build-fonts.py"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

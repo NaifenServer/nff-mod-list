@@ -63,7 +63,7 @@
 </script>
 
 <!-- Top Bar: Active Command Palette Query + Separate In-View Search & Controls -->
-<div data-companion-surface="ledge" class="shrink-0 space-y-2.5">
+<div data-companion-surface="ledge" class="shrink-0 space-y-2.5 select-none">
   <div class="flex flex-wrap items-center gap-2">
     <div class="min-w-[240px] flex-1">
       <FilterQueryBar
@@ -107,7 +107,7 @@
       {:else}
         <kbd
           aria-hidden="true"
-          class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+          class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
         >
           /
         </kbd>
@@ -145,19 +145,21 @@
     {onEditQuery}
   />
 {:else}
-  <div data-companion-scroll="" class="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
-    {#each groups as group (group.server.id)}
-      <FilterViewServerSection
-        {group}
-        collapsed={!!collapsedServers[group.server.id]}
-        locale={store.locale}
-        selectedSides={store.sideFilters}
-        selectedCategories={store.categoryFilters}
-        onToggleCollapse={() => toggleServerCollapse(group.server.id)}
-        onSelectServer={() => onSelectServer(group.server.id)}
-        onToggleSide={(side) => store.toggleSideFilter(side)}
-        onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
-      />
-    {/each}
+  <div data-companion-scroll="" class="relative flex-1 min-h-0 overflow-y-auto pr-0.5">
+    <div class="space-y-4">
+      {#each groups as group (group.server.id)}
+        <FilterViewServerSection
+          {group}
+          collapsed={!!collapsedServers[group.server.id]}
+          locale={store.locale}
+          selectedSides={store.sideFilters}
+          selectedCategories={store.categoryFilters}
+          onToggleCollapse={() => toggleServerCollapse(group.server.id)}
+          onSelectServer={() => onSelectServer(group.server.id)}
+          onToggleSide={(side) => store.toggleSideFilter(side)}
+          onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
+        />
+      {/each}
+    </div>
   </div>
 {/if}
