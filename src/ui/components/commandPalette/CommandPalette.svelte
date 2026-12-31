@@ -408,8 +408,8 @@
     showCloseButton={false}
     overlayClass={isMinecraft ? "dialogOverlay bg-black/75 backdrop-blur-[2px]" : "dialogOverlay"}
     class={isMinecraft
-    ? "dialogContent mcPaletteContent fixed left-5 bottom-4 top-auto z-50 w-[min(660px,calc(100vw-2.5rem))] translate-x-0 translate-y-0 overflow-visible overscroll-contain rounded-none border-0 bg-transparent text-white shadow-none focus:outline-none"
-    : "dialogContent fixed left-1/2 top-[12vh] z-50 w-[min(680px,92vw)] -translate-x-1/2 translate-y-0 overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"}
+    ? "dialogContent mcPaletteContent fixed left-5 right-auto bottom-4 top-auto z-50 flex max-h-[calc(100dvh-2rem)] w-[min(680px,calc(100vw-2.5rem))] translate-x-0 translate-y-0 flex-col overflow-visible overscroll-contain rounded-none border-0 bg-transparent text-white shadow-none focus:outline-none"
+    : "dialogContent commandPaletteDialog fixed inset-x-0 mx-auto top-[12dvh] bottom-auto z-50 flex max-h-[calc(88dvh-1rem)] w-[min(680px,92vw)] translate-x-0 translate-y-0 flex-col overflow-hidden overscroll-contain rounded-xl border bg-popover text-popover-foreground shadow-lg focus:outline-none"}
   >
     <Dialog.Title class="sr-only">{t(store.locale, "palette.title")}</Dialog.Title>
     <Dialog.Description class="sr-only">
@@ -428,7 +428,7 @@
         <PaletteKeyHints locale={store.locale} hints={controller.stableHints} />
       </div>
     {:else}
-      <div class="flex flex-col">
+      <div class="flex min-h-0 flex-col">
         {@render inputBar(false)}
         {@render diagnosticsStrip()}
         {@render resultsList()}

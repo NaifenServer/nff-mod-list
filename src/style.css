@@ -723,7 +723,37 @@ textarea {
   }
 }
 
-/* Command palette hover + non-spatial transitions. */
+/* Command palette layout stability + hover/non-spatial transitions. */
+.commandPaletteDialog {
+  translate: none;
+}
+
+#command-palette-listbox {
+  scrollbar-gutter: stable;
+}
+
+.commandPaletteFooter {
+  container-type: inline-size;
+}
+
+.commandPaletteHints {
+  scrollbar-width: none;
+}
+
+.commandPaletteHints::-webkit-scrollbar {
+  display: none;
+}
+
+.commandPaletteBooleanHint {
+  display: none;
+}
+
+@container (inline-size >= 38rem) {
+  .commandPaletteBooleanHint {
+    display: inline;
+  }
+}
+
 .commandPaletteRow {
   transition-property: color, background-color, border-color;
   transition-duration: 75ms;
@@ -758,10 +788,6 @@ textarea {
 
   .commandPaletteEmpty {
     animation: commandPaletteEmptyIn 140ms cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
-  }
-
-  .commandPaletteHint {
-    animation: commandPaletteHintIn 100ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .commandPaletteChevron {
@@ -1184,17 +1210,6 @@ textarea {
   from {
     opacity: 0;
     transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes commandPaletteHintIn {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
   }
   to {
     opacity: 1;
@@ -1717,9 +1732,13 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
+  min-height: 0;
 }
 
 .mcChatPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: rgba(0, 0, 0, 0.88);
   border: 2px solid #000000;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
@@ -1727,6 +1746,7 @@ textarea {
 }
 
 .mcChatInputBar {
+  flex-shrink: 0;
   background: rgba(0, 0, 0, 0.92);
   border: 2px solid #ffffff;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
@@ -1779,10 +1799,6 @@ textarea {
   .mcPaletteContent.dialogContent[data-state="closed"] {
     animation: dialogOverlayFadeOut 80ms ease-in forwards;
   }
-}
-
-.mcPaletteContent .commandPaletteHint {
-  animation: none;
 }
 
 .mcPaletteContent .commandPaletteRow {

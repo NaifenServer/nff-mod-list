@@ -20,7 +20,7 @@
   id="command-palette-diagnostic"
   role="status"
   aria-live="polite"
-  class={`commandPaletteDiag border-b select-none${pulse ? " commandPaletteDiagPulse" : ""}`}
+  class={`commandPaletteDiag shrink-0 border-b select-none${pulse ? " commandPaletteDiagPulse" : ""}`}
 >
   <button
     type="button"
