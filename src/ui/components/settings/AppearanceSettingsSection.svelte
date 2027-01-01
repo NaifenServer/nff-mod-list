@@ -58,7 +58,7 @@
         {t(locale, "settings.themeDarkOnlyNote")}
       </p>
     {/if}
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div class="grid grid-cols-3 gap-2 sm:gap-3">
       {#each themeOptions as mode (mode)}
         {@const active = isDarkOnly ? mode === "dark" : theme === mode}
         {@const disabled = isDarkOnly && mode !== "dark"}
@@ -70,7 +70,7 @@
           }}
           aria-pressed={active}
           class={[
-            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-45",
+            "flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors cursor-pointer select-none disabled:cursor-not-allowed disabled:opacity-45 sm:gap-2.5 sm:p-2.5",
             active
               ? "border-primary bg-accent/60 shadow-xs"
               : disabled
@@ -79,8 +79,8 @@
           ].join(" ")}
         >
           <ThemePreviewGraphic {mode} splitStyle="vertical" />
-          <div class="flex items-center justify-between gap-2 text-xs font-medium">
-            <span class="flex items-center gap-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs font-medium">
+            <span class="flex min-w-0 items-center gap-1.5">
               {#if mode === "light"}
                 <Sun class="size-3.5 text-muted-foreground" aria-hidden="true" />
               {:else if mode === "dark"}
@@ -105,7 +105,7 @@
     {t(locale, "settings.subView")}
   </h3>
   <div class="rounded-xl border bg-card/50 p-4">
-    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+    <div class="grid grid-cols-3 gap-2 sm:gap-3">
       {#each viewCards as card (card.id)}
         {@const active = view === card.id}
         <button
@@ -115,7 +115,7 @@
           onfocus={() => onPrefetchView?.(card.id)}
           aria-pressed={active}
           class={[
-            "flex flex-col gap-2.5 rounded-lg border p-2.5 text-left transition-colors cursor-pointer select-none",
+            "flex min-w-0 flex-col gap-2 rounded-lg border p-2 text-left transition-colors cursor-pointer select-none sm:gap-2.5 sm:p-2.5",
             active
               ? "border-primary bg-accent/60 shadow-xs"
               : "border-border bg-background/60 hover:bg-muted/50",

@@ -386,32 +386,6 @@
             </div>
           {/if}
 
-          <div class="px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground">
-            {t(locale, "table.exportSection")}
-          </div>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={exportDisabled}
-            onclick={() => runOverflowAction(() => onExport("text"))}
-            class="touch-target-compact flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Download class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{t(locale, "export.textButton")}</span>
-          </button>
-          <button
-            type="button"
-            role="menuitem"
-            disabled={exportDisabled}
-            onclick={() => runOverflowAction(() => onExport("markdown"))}
-            class="touch-target-compact flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <FileText class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span>{t(locale, "export.markdownButton")}</span>
-          </button>
-
-          <hr aria-hidden="true" class="my-1 border-border" />
-
           <div class="flex items-center justify-between px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground">
             <span>{t(locale, "table.showColumnsTitle")}</span>
             {#if hiddenColumnCount > 0}
@@ -452,6 +426,32 @@
               </span>
             </button>
           {/each}
+
+          <hr aria-hidden="true" class="my-1 border-border" />
+
+          <div class="px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground">
+            {t(locale, "table.exportSection")}
+          </div>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={exportDisabled}
+            onclick={() => runOverflowAction(() => onExport("text"))}
+            class="touch-target-compact flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Download class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>{t(locale, "export.textButton")}</span>
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            disabled={exportDisabled}
+            onclick={() => runOverflowAction(() => onExport("markdown"))}
+            class="touch-target-compact flex min-h-7 w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileText class="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span>{t(locale, "export.markdownButton")}</span>
+          </button>
         </div>
       {/if}
     </div>
