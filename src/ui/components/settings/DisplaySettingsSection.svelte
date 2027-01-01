@@ -1,30 +1,28 @@
 <script lang="ts">
-  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import ModDisplayElementControls from "./ModDisplayElementControls.svelte";
-  import ModDisplayLinkControls from "./ModDisplayLinkControls.svelte";
-  import ModDisplayNamingControls from "./ModDisplayNamingControls.svelte";
+  import { resolveModDisplayGroupHeading } from "../../shared/settingsCatalog.js";
+  import ModDisplayControlGroup from "./ModDisplayControlGroup.svelte";
 
   let { store }: { store: CatalogStore } = $props();
 </script>
 
 <section class="space-y-2">
   <h3 class="text-xs font-medium text-foreground select-none">
-    {t(store.locale, "settings.subNamingDesc")}
+    {resolveModDisplayGroupHeading(store.locale, "naming")}
   </h3>
-  <ModDisplayNamingControls {store} compact={false} />
+  <ModDisplayControlGroup {store} group="naming" compact={false} />
 </section>
 
 <section class="space-y-2">
   <h3 class="text-xs font-medium text-foreground select-none">
-    {t(store.locale, "settings.subRowElements")}
+    {resolveModDisplayGroupHeading(store.locale, "elements")}
   </h3>
-  <ModDisplayElementControls {store} compact={false} />
+  <ModDisplayControlGroup {store} group="elements" compact={false} />
 </section>
 
 <section class="space-y-2">
   <h3 class="text-xs font-medium text-foreground select-none">
-    {t(store.locale, "settings.subPlatformLinks")}
+    {resolveModDisplayGroupHeading(store.locale, "links")}
   </h3>
-  <ModDisplayLinkControls {store} compact={false} />
+  <ModDisplayControlGroup {store} group="links" compact={false} />
 </section>

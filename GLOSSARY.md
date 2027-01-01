@@ -32,7 +32,7 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Community Index**: A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping. _Avoid_: Scraper cache, dump
 
-**View**: A registered full-page presentation identified by a `PageView` id in `PAGE_VIEWS` (`src/ui/views/registry.ts`) and selected in Settings. _Avoid_: Layout, page layout (retired as View identifiers; reserve layout for visual arrangement)
+**View**: A registered full-page presentation identified by a `PageView` id in `PAGE_VIEWS` (`src/ui/shared/settingsCatalog.ts`) and selected in Settings. _Avoid_: Layout, page layout (retired as View identifiers; reserve layout for visual arrangement)
 
 **List View**: The default `list` View pairing the persistent Sidebar with the Server Header, search/sort toolbar, and virtualized Mod list or grouped Hybrid Server sections. _Avoid_: Default layout, legacy list
 

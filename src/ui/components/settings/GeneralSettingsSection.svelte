@@ -1,21 +1,21 @@
 <script lang="ts">
   import { Languages, RotateCcw } from "@lucide/svelte";
   import type { Locale } from "../../../domain/locale.js";
-  import { type MessageKey, t } from "../../../i18n/messages.js";
+  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { companionState } from "../../companion/state.svelte.js";
+  import {
+    LANGUAGE_OPTIONS,
+    resolveKeyboardShortcutsLabel,
+    resolveLanguageLabel,
+    resolveSettingsChoiceLabel,
+  } from "../../shared/settingsCatalog.js";
+  import { resetCompanionPreferences } from "../../companion/preferences.js";
   import { Button } from "../../shadcn/lib/button.js";
   import * as Select from "../../shadcn/lib/select.js";
   import { Switch } from "../../shadcn/lib/switch.js";
   import SettingsRow from "./SettingsRow.svelte";
 
   let { store, onShowShortcuts }: { store: CatalogStore; onShowShortcuts: () => void } = $props();
-
-  const languageLabelKeys: Record<Locale, MessageKey> = {
-    en: "language.en",
-    "zh-CN": "language.zhCN",
-  };
-  const languageOptions: readonly Locale[] = ["zh-CN", "en"];
 </script>
 
 <section class="space-y-2">
@@ -31,11 +31,14 @@
       >
         <Select.Trigger class="w-32" aria-label={t(store.locale, "settings.language")}>
           <Languages class="size-3.5 text-muted-foreground" aria-hidden="true" />
-          <span>{t(store.locale, languageLabelKeys[store.locale])}</span>
+          <span>{resolveLanguageLabel(store.locale, store.locale)}</span>
         </Select.Trigger>
         <Select.Content>
-          {#each languageOptions as lang (lang)}
-            <Select.Item value={lang} label={t(store.locale, languageLabelKeys[lang])} />
+          {#each LANGUAGE_OPTIONS as option (option.value)}
+            <Select.Item
+              value={option.value}
+              label={resolveSettingsChoiceLabel(store.locale, option)}
+            />
           {/each}
         </Select.Content>
       </Select.Root>
@@ -51,7 +54,7 @@
     <div class="flex items-center justify-between gap-4">
       <div class="space-y-1 select-none">
         <div class="text-xs font-medium text-foreground">
-          {t(store.locale, "settings.shortcuts")}
+          {resolveKeyboardShortcutsLabel(store.locale)}
         </div>
         <button
           type="button"
@@ -64,7 +67,7 @@
       <Switch
         checked={store.settings.keyboardShortcuts}
         onCheckedChange={(v) => store.updateSettings({ keyboardShortcuts: v })}
-        aria-label={t(store.locale, "settings.shortcuts")}
+        aria-label={resolveKeyboardShortcutsLabel(store.locale)}
       />
     </div>
   </div>
@@ -89,7 +92,7 @@
         size="sm"
         onclick={() => {
           store.resetSettings();
-          companionState.reset();
+          resetCompanionPreferences();
         }}
       >
         <RotateCcw aria-hidden="true" />

@@ -4,7 +4,15 @@
   import { isDarkOnlyView, type PageView, type ThemeMode } from "../../../domain/appearance.js";
   import type { MotionMode } from "../../../domain/userSettings.js";
   import { t, translateTheme } from "../../../i18n/messages.js";
-  import { PAGE_VIEWS } from "../../views/registry.js";
+  import {
+    isThemeModeDisabled,
+    MOTION_MODE_OPTIONS,
+    PAGE_VIEWS,
+    resolveMotionModeLabel,
+    resolveSettingsChoiceLabel,
+    resolveViewDescription,
+    resolveViewLabel,
+  } from "../../shared/settingsCatalog.js";
   import * as Select from "../../shadcn/lib/select.js";
   import ThemePreviewGraphic from "./ThemePreviewGraphic.svelte";
   import ViewPreviewGraphic from "./ViewPreviewGraphic.svelte";
@@ -42,8 +50,8 @@
   const viewCards = $derived<ViewCard[]>(
     PAGE_VIEWS.map((opt) => ({
       id: opt.id,
-      label: t(locale, opt.labelKey),
-      desc: t(locale, opt.descKey),
+      label: resolveViewLabel(locale, opt.id),
+      desc: resolveViewDescription(locale, opt.id),
     })),
   );
 </script>
@@ -61,7 +69,7 @@
     <div class="grid grid-cols-3 gap-2 sm:gap-3">
       {#each themeOptions as mode (mode)}
         {@const active = isDarkOnly ? mode === "dark" : theme === mode}
-        {@const disabled = isDarkOnly && mode !== "dark"}
+        {@const disabled = isThemeModeDisabled(view, mode)}
         <button
           type="button"
           {disabled}
@@ -156,19 +164,16 @@
       >
         <Select.Trigger class="w-32" aria-label={t(locale, "settings.motionMode")}>
           <span>
-            {
-              motionMode === "reduce"
-              ? t(locale, "settings.motionReduce")
-              : motionMode === "standard"
-                ? t(locale, "settings.motionStandard")
-                : t(locale, "settings.motionSystem")
-            }
+            {resolveMotionModeLabel(locale, motionMode)}
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="standard" label={t(locale, "settings.motionStandard")} />
-          <Select.Item value="system" label={t(locale, "settings.motionSystem")} />
-          <Select.Item value="reduce" label={t(locale, "settings.motionReduce")} />
+          {#each MOTION_MODE_OPTIONS as option (option.value)}
+            <Select.Item
+              value={option.value}
+              label={resolveSettingsChoiceLabel(locale, option)}
+            />
+          {/each}
         </Select.Content>
       </Select.Root>
     </SettingsRow>

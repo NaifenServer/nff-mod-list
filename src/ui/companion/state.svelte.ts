@@ -1,5 +1,6 @@
 import { getDefaultAnimationPack } from "./animation/compiler.js";
 import type { AnimationPackMap } from "./animation/types.js";
+import { registerCompanionRuntimeReset } from "./preferences.js";
 import { loadSkinCanvasFromUrl } from "./skin/canvas.js";
 import type { DetectedArmModel } from "./skin/png.js";
 import {
@@ -80,3 +81,4 @@ function createCompanionState() {
 }
 
 export const companionState = createCompanionState();
+registerCompanionRuntimeReset(() => companionState.reset());

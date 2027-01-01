@@ -1,18 +1,20 @@
-<script module lang="ts">
-  export type SettingsSectionId = "general" | "appearance" | "display" | "companion" | "shortcuts";
-</script>
-
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import { isReducedMotion } from "../../shared/motionPolicy.js";
+  import {
+    resolveSettingsNavItems,
+    type SettingsNavItem,
+    type SettingsSectionId,
+  } from "../../shared/settingsCatalog.js";
   import { Button } from "../../shadcn/lib/button.js";
   import * as Dialog from "../../shadcn/lib/dialog.js";
   import { memoizeAsync, prefetchQuietly } from "../../shared/lazyPrefetch.js";
   import AppearanceSettingsSection from "./AppearanceSettingsSection.svelte";
   import DisplaySettingsSection from "./DisplaySettingsSection.svelte";
   import GeneralSettingsSection from "./GeneralSettingsSection.svelte";
-  import SettingsNavigation, { type NavItem } from "./SettingsNavigation.svelte";
+  import SettingsNavigation from "./SettingsNavigation.svelte";
   import SettingsPreviewDock from "./SettingsPreviewDock.svelte";
   import ShortcutsSettingsSection from "./ShortcutsSettingsSection.svelte";
 
@@ -70,36 +72,7 @@
   let backButtonRef = $state<HTMLButtonElement | null>(null);
   let phaseTimer: ReturnType<typeof setTimeout> | undefined;
 
-  const navItems = $derived<NavItem[]>([
-    {
-      id: "general",
-      label: t(store.locale, "settings.navGeneral"),
-      keywords: "language locale shortcuts reset 语言 快捷键 重置",
-    },
-    {
-      id: "appearance",
-      label: t(store.locale, "settings.navAppearance"),
-      keywords:
-        "theme light dark follow system view list data table minecraft dirt options motion 主题 视图 列表 表格 我的世界 泥土 选项 动画",
-    },
-    {
-      id: "display",
-      label: t(store.locale, "settings.navDisplay"),
-      keywords:
-        "preview mod display secondary name missing zh description translate machine density row icons version side badges categories jar filenames platform links fallback 预览 副名称 简介 翻译 密度 图标 版本 端侧 分类 文件名 外链",
-    },
-    {
-      id: "companion",
-      label: t(store.locale, "settings.navCompanion"),
-      keywords:
-        "companion pet skin steve alex slim classic size scale shadow emote climb drag cursor scroll animation 桌面伙伴 宠物 皮肤 史蒂夫 艾莉克斯 纤细 经典 尺寸 大小 阴影 表情 攀爬 拖拽 光标 滚动 动画 naifen 奶粉",
-    },
-    {
-      id: "shortcuts",
-      label: t(store.locale, "settings.navShortcuts"),
-      keywords: "keyboard shortcuts command palette colon tab enter esc backspace undo redo 快捷键 命令面板 退格 撤销 重做",
-    },
-  ]);
+  const navItems = $derived<SettingsNavItem[]>(resolveSettingsNavItems(store.locale));
 
   const normalizedQuery = $derived(searchQuery.trim().toLowerCase());
   const filteredNavItems = $derived(
@@ -174,12 +147,7 @@
   );
 
   function shouldSkipAnimation(): boolean {
-    if (store.settings.motionMode === "reduce") return true;
-    if (store.settings.motionMode === "standard") return false;
-    return (
-      typeof window !== "undefined" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    );
+    return isReducedMotion({ motionMode: store.settings.motionMode });
   }
 
   function enterPreviewDock(): void {

@@ -487,6 +487,7 @@
             onOpenCommandPalette={openCommandPalette}
             onPrefetchCommandPalette={warmCommandPalette}
             onEnsureCompanionState={ensureCompanionState}
+            onLoadError={reportSurfaceLoadError}
           />
         {:else}
           <div class="flex h-full min-h-0 min-w-0 flex-1 bg-[#1b130d]"></div>

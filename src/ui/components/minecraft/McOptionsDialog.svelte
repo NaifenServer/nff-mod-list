@@ -1,51 +1,75 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import { PAGE_VIEW_IDS, type PageView } from "../../../domain/appearance.js";
-  import type {
-    DescriptionLines,
-    MotionMode,
-    PlatformLinksVisibility,
-    TranslatedDescMode,
-  } from "../../../domain/userSettings.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { companionState } from "../../companion/state.svelte.js";
+  import { resetCompanionPreferences } from "../../companion/preferences.js";
+  import { memoizeAsync, prefetchQuietly } from "../../shared/lazyPrefetch.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import {
-    deleteUnitShortcutLabel,
-    paletteShortcutLabel,
-    undoRedoShortcutLabel,
-  } from "../../shared/shortcutLabels.js";
+    applyModDisplaySelectValue,
+    isModDisplayControlDisabled,
+    LANGUAGE_OPTIONS,
+    MOD_DISPLAY_CONTROLS,
+    MOTION_MODE_OPTIONS,
+    nextModDisplaySelectValue,
+    nextSettingsChoiceValue,
+    nextViewId,
+    resolveKeyboardShortcutsLabel,
+    resolveLanguageLabel,
+    resolveModDisplayControlLabel,
+    resolveModDisplaySelectValueLabel,
+    resolveMotionModeLabel,
+    resolveOnOffLabel,
+    resolveSettingsSectionLabel,
+    resolveSettingsShortcuts,
+    resolveViewLabel,
+    SETTINGS_SECTIONS,
+    toggleModDisplayControl,
+    type SettingsSectionId,
+  } from "../../shared/settingsCatalog.js";
   import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
-  import type { McOptionsSectionId } from "../../views/minecraft/types.js";
-  import McOptionsCompanionPanel from "./McOptionsCompanionPanel.svelte";
   import McScrollBox from "./McScrollBox.svelte";
+
+  type McOptionsCompanionPanelComponent =
+    typeof import("./McOptionsCompanionPanel.svelte").default;
 
   let {
     open = $bindable(false),
-    section = $bindable<McOptionsSectionId>("general"),
+    section = $bindable<SettingsSectionId>("general"),
     store,
+    ensureCompanionState,
+    onLoadError,
     onOpenExport,
   }: {
     open: boolean;
-    section?: McOptionsSectionId;
+    section?: SettingsSectionId;
     store: CatalogStore;
+    ensureCompanionState?: () => Promise<void>;
+    onLoadError?: (err: unknown) => void;
     onOpenExport: (format: "text" | "markdown") => void;
   } = $props();
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let navEl = $state<HTMLDivElement | null>(null);
+  let CompanionPanelComponent = $state<McOptionsCompanionPanelComponent | null>(null);
   const isMac = isMacPlatform();
   const locale = $derived(store.locale);
   const settings = $derived(store.settings);
+  const shortcutSections = $derived(resolveSettingsShortcuts(locale, isMac));
 
-  const sections: readonly { id: McOptionsSectionId; labelKey: Parameters<typeof t>[1] }[] = [
-    { id: "general", labelKey: "settings.navGeneral" },
-    { id: "appearance", labelKey: "settings.navAppearance" },
-    { id: "display", labelKey: "settings.navDisplay" },
-    { id: "companion", labelKey: "settings.navCompanion" },
-    { id: "shortcuts", labelKey: "settings.navShortcuts" },
-  ];
+  const ensureCompanionPanel = memoizeAsync(async () => {
+    const [module] = await Promise.all([
+      import("./McOptionsCompanionPanel.svelte"),
+      ensureCompanionState?.() ?? Promise.resolve(),
+    ]);
+    CompanionPanelComponent = module.default;
+  });
+
+  function warmSection(id: SettingsSectionId): void {
+    if (id === "companion") prefetchQuietly(ensureCompanionPanel);
+  }
+
+  const sections = SETTINGS_SECTIONS;
 
   $effect(() => {
     const dialog = dialogEl;
@@ -65,10 +89,12 @@
     }
   });
 
-  function cycle<T>(list: readonly T[], current: T): T {
-    const idx = list.indexOf(current);
-    return list[(idx + 1) % list.length];
-  }
+  $effect(() => {
+    if (!open) return;
+    if (section === "companion" && !CompanionPanelComponent) {
+      void ensureCompanionPanel().catch((err) => onLoadError?.(err));
+    }
+  });
 
   function handleNavKeydown(event: KeyboardEvent): void {
     const idx = sections.findIndex((s) => s.id === section);
@@ -89,51 +115,6 @@
     void tick().then(() => {
       navEl?.querySelector<HTMLButtonElement>(`#mc-opt-tab-${nextId}`)?.focus();
     });
-  }
-
-  function viewLabel(view: PageView): string {
-    if (view === "minecraft") return t(locale, "view.minecraftLabel");
-    if (view === "table") return t(locale, "view.tableLabel");
-    return t(locale, "view.listLabel");
-  }
-
-  function motionLabel(mode: MotionMode): string {
-    if (mode === "standard") return t(locale, "settings.motionStandard");
-    if (mode === "reduce") return t(locale, "settings.motionReduce");
-    return t(locale, "settings.motionSystem");
-  }
-
-  function descLinesLabel(lines: DescriptionLines): string {
-    if (lines === "1-line") return t(locale, "settings.descOneLine");
-    if (lines === "hidden") return t(locale, "settings.descHidden");
-    return t(locale, "settings.descTwoLines");
-  }
-
-  function translatedDescLabel(mode: TranslatedDescMode): string {
-    if (mode === "hover") return t(locale, "settings.translatedHover");
-    if (mode === "off") return t(locale, "settings.translatedOff");
-    return t(locale, "settings.translatedAlways");
-  }
-
-  function platformLinksLabel(mode: PlatformLinksVisibility): string {
-    if (mode === "always") return t(locale, "settings.linksAlways");
-    if (mode === "hidden") return t(locale, "settings.linksHidden");
-    return t(locale, "settings.linksOnHover");
-  }
-
-  function toggleBool(
-    key:
-      | "keyboardShortcuts"
-      | "showModIcons"
-      | "showSecondaryName"
-      | "showMissingZhBadge"
-      | "showVersion"
-      | "showSideBadges"
-      | "showCategories"
-      | "showFilenames"
-      | "showSearchFallbacks",
-  ): void {
-    store.updateSettings({ [key]: !settings[key] });
   }
 </script>
 
@@ -168,9 +149,11 @@
           onclick={() => {
             section = sec.id;
           }}
+          onpointerenter={() => warmSection(sec.id)}
+          onfocus={() => warmSection(sec.id)}
           onkeydown={handleNavKeydown}
         >
-          {t(locale, sec.labelKey)}
+          {resolveSettingsSectionLabel(locale, sec.id)}
         </button>
       {/each}
     </div>
@@ -189,22 +172,24 @@
           type="button"
           class="mc-btn mc-opt-cycle-btn"
           onclick={() => {
-            store.setLocale(locale === "zh-CN" ? "en" : "zh-CN");
+            store.setLocale(nextSettingsChoiceValue(LANGUAGE_OPTIONS, locale));
           }}
         >
           <span>{t(locale, "settings.language")}</span>
           <span class="mc-opt-accent">
-            {t(locale, locale === "zh-CN" ? "language.zhCN" : "language.en")}
+            {resolveLanguageLabel(locale, locale)}
           </span>
         </button>
         <button
           type="button"
           class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("keyboardShortcuts")}
+          onclick={() => {
+            store.updateSettings({ keyboardShortcuts: !settings.keyboardShortcuts });
+          }}
         >
-          <span>{t(locale, "settings.shortcuts")}</span>
+          <span>{resolveKeyboardShortcutsLabel(locale)}</span>
           <span class={settings.keyboardShortcuts ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.keyboardShortcuts ? "minecraft.optOn" : "minecraft.optOff")}
+            {resolveOnOffLabel(locale, settings.keyboardShortcuts)}
           </span>
         </button>
         <button
@@ -215,7 +200,9 @@
           }}
         >
           <span>{t(locale, "settings.showShortcuts")}</span>
-          <span class="mc-opt-accent">{t(locale, "settings.navShortcuts")}</span>
+          <span class="mc-opt-accent">
+            {resolveSettingsSectionLabel(locale, "shortcuts")}
+          </span>
         </button>
         <button
           type="button"
@@ -254,218 +241,84 @@
           type="button"
           class="mc-btn mc-opt-cycle-btn"
           onclick={() => {
-            const next = cycle(PAGE_VIEW_IDS, store.view);
+            const next = nextViewId(store.view);
             if (next !== "minecraft") open = false;
             store.setView(next);
           }}
         >
           <span>{t(locale, "minecraft.optCurrentView")}</span>
-          <span class="mc-opt-accent">{viewLabel(store.view)}</span>
+          <span class="mc-opt-accent">{resolveViewLabel(locale, store.view)}</span>
         </button>
         <button
           type="button"
           class="mc-btn mc-opt-cycle-btn"
           onclick={() => {
             store.updateSettings({
-              motionMode: cycle(["system", "standard", "reduce"] as const, settings.motionMode),
+              motionMode: nextSettingsChoiceValue(MOTION_MODE_OPTIONS, settings.motionMode),
             });
           }}
         >
           <span>{t(locale, "settings.motionMode")}</span>
-          <span class="mc-opt-accent">{motionLabel(settings.motionMode)}</span>
+          <span class="mc-opt-accent">
+            {resolveMotionModeLabel(locale, settings.motionMode)}
+          </span>
         </button>
       </div>
     {:else if section === "display"}
       <div class="mc-opt-grid">
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => {
-            store.updateSettings({
-              listDensity: settings.listDensity === "comfortable" ? "compact" : "comfortable",
-            });
-          }}
-        >
-          <span>{t(locale, "settings.density")}</span>
-          <span class="mc-opt-accent">
-            {
-              t(
-                locale,
-                settings.listDensity === "comfortable"
-                  ? "settings.densityComfortable"
-                  : "settings.densityCompact",
-              )
-            }
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showModIcons")}
-        >
-          <span>{t(locale, "settings.showModIcons")}</span>
-          <span class={settings.showModIcons ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showModIcons ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showSecondaryName")}
-        >
-          <span>{t(locale, "settings.showSecondaryName")}</span>
-          <span class={settings.showSecondaryName ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showSecondaryName ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showMissingZhBadge")}
-        >
-          <span>{t(locale, "settings.showMissingZhBadge")}</span>
-          <span class={settings.showMissingZhBadge ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showMissingZhBadge ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => {
-            store.updateSettings({
-              descriptionLines: cycle(
-                ["2-lines", "1-line", "hidden"] as const,
-                settings.descriptionLines,
-              ),
-            });
-          }}
-        >
-          <span>{t(locale, "settings.descriptionLines")}</span>
-          <span class="mc-opt-accent">{descLinesLabel(settings.descriptionLines)}</span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => {
-            store.updateSettings({
-              translatedDesc: cycle(["always", "hover", "off"] as const, settings.translatedDesc),
-            });
-          }}
-        >
-          <span>{t(locale, "settings.translatedDesc")}</span>
-          <span class="mc-opt-accent">{translatedDescLabel(settings.translatedDesc)}</span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showVersion")}
-        >
-          <span>{t(locale, "settings.showVersion")}</span>
-          <span class={settings.showVersion ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showVersion ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showSideBadges")}
-        >
-          <span>{t(locale, "settings.showSideBadges")}</span>
-          <span class={settings.showSideBadges ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showSideBadges ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showCategories")}
-        >
-          <span>{t(locale, "settings.showCategories")}</span>
-          <span class={settings.showCategories ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showCategories ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => toggleBool("showFilenames")}
-        >
-          <span>{t(locale, "settings.showFilenames")}</span>
-          <span class={settings.showFilenames ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showFilenames ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          onclick={() => {
-            store.updateSettings({
-              platformLinksVisibility: cycle(
-                ["always", "hover", "hidden"] as const,
-                settings.platformLinksVisibility,
-              ),
-            });
-          }}
-        >
-          <span>{t(locale, "settings.platformLinks")}</span>
-          <span class="mc-opt-accent">{platformLinksLabel(settings.platformLinksVisibility)}</span>
-        </button>
-        <button
-          type="button"
-          class="mc-btn mc-opt-cycle-btn"
-          disabled={settings.platformLinksVisibility === "hidden"}
-          onclick={() => toggleBool("showSearchFallbacks")}
-        >
-          <span>{t(locale, "settings.showSearchFallbacks")}</span>
-          <span class={settings.showSearchFallbacks ? "mc-opt-on" : "mc-opt-off"}>
-            {t(locale, settings.showSearchFallbacks ? "minecraft.optOn" : "minecraft.optOff")}
-          </span>
-        </button>
+        {#each MOD_DISPLAY_CONTROLS as control (control.id)}
+          {@const disabled = isModDisplayControlDisabled(control, settings)}
+          {#if control.kind === "toggle"}
+            {@const checked = settings[control.setting]}
+            <button
+              type="button"
+              class="mc-btn mc-opt-cycle-btn"
+              {disabled}
+              onclick={() => store.updateSettings(toggleModDisplayControl(control, settings))}
+            >
+              <span>{resolveModDisplayControlLabel(locale, control)}</span>
+              <span class={checked ? "mc-opt-on" : "mc-opt-off"}>
+                {resolveOnOffLabel(locale, checked)}
+              </span>
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="mc-btn mc-opt-cycle-btn"
+              {disabled}
+              onclick={() =>
+              store.updateSettings(
+                applyModDisplaySelectValue(control, nextModDisplaySelectValue(control, settings)),
+              )}
+            >
+              <span>{resolveModDisplayControlLabel(locale, control)}</span>
+              <span class="mc-opt-accent">
+                {resolveModDisplaySelectValueLabel(locale, control, settings)}
+              </span>
+            </button>
+          {/if}
+        {/each}
       </div>
     {:else if section === "companion"}
-      <McOptionsCompanionPanel {store} />
+      {#if CompanionPanelComponent}
+        <CompanionPanelComponent {store} />
+      {/if}
     {:else}
-      <h2 class="mc-opt-section-title">{t(locale, "settings.subKeybindingsGlobal")}</h2>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutPalette")}</span>
-        <span class="mc-opt-key-cap">{paletteShortcutLabel(isMac)}</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutSearch")}</span>
-        <span class="mc-opt-key-cap">/</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutEsc")}</span>
-        <span class="mc-opt-key-cap">Esc</span>
-      </div>
-
-      <h2 class="mc-opt-section-title mc-opt-section-spaced">
-        {t(locale, "settings.subKeybindingsPalette")}
-      </h2>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutHintColon")}</span>
-        <span class="mc-opt-key-cap">:</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutTabFill")}</span>
-        <span class="mc-opt-key-cap">Tab</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutArrows")}</span>
-        <span class="mc-opt-key-cap">↑ / ↓</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutEnter")}</span>
-        <span class="mc-opt-key-cap">Enter</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutDeleteUnit")}</span>
-        <span class="mc-opt-key-cap">{deleteUnitShortcutLabel(isMac)}</span>
-      </div>
-      <div class="mc-opt-key-row">
-        <span>{t(locale, "settings.shortcutUndoRedo")}</span>
-        <span class="mc-opt-key-cap">{undoRedoShortcutLabel(isMac)}</span>
-      </div>
+      {#each shortcutSections as shortcutSection, index (shortcutSection.id)}
+        <h2
+          class={index === 0
+          ? "mc-opt-section-title"
+          : "mc-opt-section-title mc-opt-section-spaced"}
+        >
+          {shortcutSection.title}
+        </h2>
+        {#each shortcutSection.rows as row (row.id)}
+          <div class="mc-opt-key-row">
+            <span>{row.label}</span>
+            <span class="mc-opt-key-cap">{row.keyLabel}</span>
+          </div>
+        {/each}
+      {/each}
     {/if}
   </McScrollBox>
 
@@ -476,7 +329,7 @@
       onclick={() => {
         open = false;
         store.resetSettings();
-        companionState.reset();
+        resetCompanionPreferences();
         store.showToast(t(locale, "minecraft.optResetDone"));
       }}
     >

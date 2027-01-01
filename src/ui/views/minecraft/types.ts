@@ -2,8 +2,6 @@ import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
 
 export type McDetailTab = "overview" | "files" | "servers";
 
-export type McOptionsSectionId = "general" | "appearance" | "display" | "companion" | "shortcuts";
-
 export type McPopoverKind = "filter" | "sort" | null;
 
 export type McBlockIconKind = "grass" | "copper" | "obsidian" | "moss" | "amethyst";

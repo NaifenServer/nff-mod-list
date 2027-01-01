@@ -5,15 +5,18 @@
     CompanionSize,
     CompanionSkinPreset,
   } from "../../../domain/userSettings.js";
-  import { type MessageKey, t, tp } from "../../../i18n/messages.js";
+  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import {
-    compileAnimationPack,
-    filterPlayableAnimations,
-    MAX_ANIMATION_FILE_BYTES,
-    serializeDefaultAnimationPack,
-  } from "../../companion/animation/compiler.js";
-  import { parseUploadedSkinFile } from "../../companion/skin/canvas.js";
+    armLabel,
+    behaviorLabel,
+    detectedArmLabel,
+    exportCompanionAnimationPack,
+    importCompanionAnimationPack,
+    sizeLabel,
+    skinLabel,
+    uploadCompanionSkin,
+  } from "../../companion/assets.js";
   import { companionState } from "../../companion/state.svelte.js";
   import { Button } from "../../shadcn/lib/button.js";
   import * as Select from "../../shadcn/lib/select.js";
@@ -25,69 +28,12 @@
   let skinFileInputRef = $state<HTMLInputElement | null>(null);
   let animFileInputRef = $state<HTMLInputElement | null>(null);
 
-  const skinPresetLabelKeys: Record<CompanionSkinPreset, MessageKey> = {
-    naifen: "settings.companionPresetNaifen",
-    steve: "settings.companionPresetSteve",
-    alex: "settings.companionPresetAlex",
-  };
-
-  const armModelLabelKeys: Record<CompanionArmModel, MessageKey> = {
-    auto: "settings.companionArmsAuto",
-    classic: "settings.companionArmsClassic",
-    slim: "settings.companionArmsSlim",
-  };
-
-  const sizeLabelKeys: Record<CompanionSize, MessageKey> = {
-    small: "settings.companionSizeSmall",
-    medium: "settings.companionSizeMedium",
-    large: "settings.companionSizeLarge",
-    xlarge: "settings.companionSizeXlarge",
-  };
-
-  const behaviorLabelKeys: Record<CompanionBehavior, MessageKey> = {
-    active: "settings.companionBehaviorActive",
-    calm: "settings.companionBehaviorCalm",
-    still: "settings.companionBehaviorStill",
-  };
-
   async function handleSkinUpload(event: Event): Promise<void> {
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    const result = await parseUploadedSkinFile(file);
-    if (!result.ok) {
-      if (result.reason === "too-large") {
-        store.showToast(t(store.locale, "companion.skinErrorTooLarge"), "error");
-      } else if (result.reason === "invalid-dimensions") {
-        store.showToast(
-          t(store.locale, "companion.skinErrorDimensions", {
-            width: result.width ?? 0,
-            height: result.height ?? 0,
-          }),
-          "error",
-        );
-      } else if (result.reason === "not-png") {
-        store.showToast(t(store.locale, "companion.skinErrorNotPng"), "error");
-      } else {
-        store.showToast(t(store.locale, "companion.skinErrorDecode"), "error");
-      }
-      return;
-    }
-    const persisted = companionState.setCustomSkin(result.dataUrl, result.detectedModel);
-    if (!persisted) {
-      store.showToast(t(store.locale, "companion.skinSaveFailed"), "error");
-      return;
-    }
-    const modelLabel = t(
-      store.locale,
-      result.detectedModel === "slim"
-        ? "settings.companionArmsSlim"
-        : "settings.companionArmsClassic",
-    );
-    store.showToast(
-      t(store.locale, "companion.skinApplied", { name: file.name, model: modelLabel }),
-    );
+    await uploadCompanionSkin(file, companionState, store);
   }
 
   async function handleAnimUpload(event: Event): Promise<void> {
@@ -95,39 +41,11 @@
     const file = input.files?.[0];
     input.value = "";
     if (!file) return;
-    if (file.size > MAX_ANIMATION_FILE_BYTES) {
-      store.showToast(t(store.locale, "companion.animErrorTooLarge"), "error");
-      return;
-    }
-    try {
-      const text = await file.text();
-      const parsed: unknown = JSON.parse(text);
-      const imported = filterPlayableAnimations(compileAnimationPack(parsed));
-      const uniqueClips = new Set(Object.values(imported));
-      if (uniqueClips.size === 0) {
-        store.showToast(t(store.locale, "companion.animErrorInvalid"), "error");
-        return;
-      }
-      companionState.setCustomAnimPack(imported);
-      store.showToast(
-        tp(store.locale, "companion.animLoaded", uniqueClips.size, { name: file.name }),
-      );
-    } catch {
-      store.showToast(t(store.locale, "companion.animErrorParse"), "error");
-    }
+    await importCompanionAnimationPack(file, companionState, store);
   }
 
   function handleExportAnimPack(): void {
-    const blob = new Blob([serializeDefaultAnimationPack()], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "nff-companion.animation.json";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
-    store.showToast(t(store.locale, "companion.animExported"));
+    exportCompanionAnimationPack(store);
   }
 </script>
 
@@ -173,13 +91,13 @@
           aria-label={t(store.locale, "settings.companionPreset")}
         >
           <span>
-            {t(store.locale, skinPresetLabelKeys[store.settings.companionSkinPreset])}
+            {skinLabel(store.locale, store.settings.companionSkinPreset)}
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="naifen" label={t(store.locale, "settings.companionPresetNaifen")} />
-          <Select.Item value="steve" label={t(store.locale, "settings.companionPresetSteve")} />
-          <Select.Item value="alex" label={t(store.locale, "settings.companionPresetAlex")} />
+          <Select.Item value="naifen" label={skinLabel(store.locale, "naifen")} />
+          <Select.Item value="steve" label={skinLabel(store.locale, "steve")} />
+          <Select.Item value="alex" label={skinLabel(store.locale, "alex")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>
@@ -188,12 +106,7 @@
       label={t(store.locale, "settings.companionCustomSkin")}
       description={t(store.locale, "settings.companionCustomSkinHelp")}
       badge={companionState.customSkinDataUrl && companionState.detectedArmModel
-      ? t(
-          store.locale,
-          companionState.detectedArmModel === "slim"
-            ? "settings.companionDetectedSlim"
-            : "settings.companionDetectedClassic",
-        )
+      ? detectedArmLabel(store.locale, companionState.detectedArmModel)
       : undefined}
       dimmed={!store.settings.companionEnabled}
     >
@@ -247,13 +160,13 @@
           aria-label={t(store.locale, "settings.companionArms")}
         >
           <span>
-            {t(store.locale, armModelLabelKeys[store.settings.companionArmModel])}
+            {armLabel(store.locale, store.settings.companionArmModel)}
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="auto" label={t(store.locale, "settings.companionArmsAuto")} />
-          <Select.Item value="classic" label={t(store.locale, "settings.companionArmsClassic")} />
-          <Select.Item value="slim" label={t(store.locale, "settings.companionArmsSlim")} />
+          <Select.Item value="auto" label={armLabel(store.locale, "auto")} />
+          <Select.Item value="classic" label={armLabel(store.locale, "classic")} />
+          <Select.Item value="slim" label={armLabel(store.locale, "slim")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>
@@ -281,14 +194,14 @@
           aria-label={t(store.locale, "settings.companionSize")}
         >
           <span>
-            {t(store.locale, sizeLabelKeys[store.settings.companionSize])}
+            {sizeLabel(store.locale, store.settings.companionSize)}
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="small" label={t(store.locale, "settings.companionSizeSmall")} />
-          <Select.Item value="medium" label={t(store.locale, "settings.companionSizeMedium")} />
-          <Select.Item value="large" label={t(store.locale, "settings.companionSizeLarge")} />
-          <Select.Item value="xlarge" label={t(store.locale, "settings.companionSizeXlarge")} />
+          <Select.Item value="small" label={sizeLabel(store.locale, "small")} />
+          <Select.Item value="medium" label={sizeLabel(store.locale, "medium")} />
+          <Select.Item value="large" label={sizeLabel(store.locale, "large")} />
+          <Select.Item value="xlarge" label={sizeLabel(store.locale, "xlarge")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>
@@ -343,16 +256,13 @@
           aria-label={t(store.locale, "settings.companionBehavior")}
         >
           <span>
-            {t(store.locale, behaviorLabelKeys[store.settings.companionBehavior])}
+            {behaviorLabel(store.locale, store.settings.companionBehavior)}
           </span>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item
-            value="active"
-            label={t(store.locale, "settings.companionBehaviorActive")}
-          />
-          <Select.Item value="calm" label={t(store.locale, "settings.companionBehaviorCalm")} />
-          <Select.Item value="still" label={t(store.locale, "settings.companionBehaviorStill")} />
+          <Select.Item value="active" label={behaviorLabel(store.locale, "active")} />
+          <Select.Item value="calm" label={behaviorLabel(store.locale, "calm")} />
+          <Select.Item value="still" label={behaviorLabel(store.locale, "still")} />
         </Select.Content>
       </Select.Root>
     </SettingsRow>

@@ -1,17 +1,8 @@
-<script module lang="ts">
-  import type { SettingsSectionId } from "./SettingsModal.svelte";
-
-  export interface NavItem {
-    id: SettingsSectionId;
-    label: string;
-    keywords: string;
-  }
-</script>
-
 <script lang="ts">
   import { Bot, Keyboard, ListFilter, Palette, Search, Settings } from "@lucide/svelte";
   import type { Locale } from "../../../domain/locale.js";
   import { t } from "../../../i18n/messages.js";
+  import type { SettingsNavItem, SettingsSectionId } from "../../shared/settingsCatalog.js";
   import { Input } from "../../shadcn/lib/input.js";
 
   let {
@@ -24,7 +15,7 @@
     locale: Locale;
     searchQuery?: string;
     activeSection?: SettingsSectionId;
-    filteredNavItems: NavItem[];
+    filteredNavItems: SettingsNavItem[];
     onPrefetchSection?: (section: SettingsSectionId) => void;
   } = $props();
 </script>

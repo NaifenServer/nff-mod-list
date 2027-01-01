@@ -23,11 +23,13 @@
     onOpenCommandPalette,
     onPrefetchCommandPalette,
     onEnsureCompanionState,
+    onLoadError,
   }: {
     store: CatalogStore;
     onOpenCommandPalette: () => void;
     onPrefetchCommandPalette?: () => void;
     onEnsureCompanionState?: () => Promise<void>;
+    onLoadError?: (err: unknown) => void;
   } = $props();
 
   const popoverId = $props.id();
@@ -123,7 +125,6 @@
   export function openOptions(targetSection?: McOptionsSectionId): void {
     openPopover = null;
     if (targetSection) optionsSection = targetSection;
-    void onEnsureCompanionState?.();
     serverDialogOpen = false;
     exportDialogOpen = false;
     optionsDialogOpen = true;
@@ -297,6 +298,8 @@
     bind:open={optionsDialogOpen}
     bind:section={optionsSection}
     {store}
+    ensureCompanionState={onEnsureCompanionState}
+    {onLoadError}
     onOpenExport={(format) => {
       exportFormat = format;
       exportDialogOpen = true;
