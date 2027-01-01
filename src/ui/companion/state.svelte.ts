@@ -1,13 +1,11 @@
-import { getDefaultAnimationPack } from "./animation/compiler.js";
-import type { AnimationPackMap } from "./animation/types.js";
-import { registerCompanionRuntimeReset } from "./preferences.js";
-import { loadSkinCanvasFromUrl } from "./skin/canvas.js";
-import type { DetectedArmModel } from "./skin/png.js";
+import { type AnimationPackMap, getDefaultAnimationPack } from "./assets/animation.js";
+import { type DetectedArmModel, loadSkinCanvasFromUrl } from "./assets/skin.js";
 import {
   clearStoredCompanionSkin,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
-} from "./skin/storage.js";
+} from "./assets/skinStorage.js";
+import { registerCompanionRuntimeReset } from "./preferences.js";
 
 function createCompanionState() {
   let customSkinDataUrl = $state<string | null>(null);

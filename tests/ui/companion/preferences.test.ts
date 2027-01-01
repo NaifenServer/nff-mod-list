@@ -2,14 +2,14 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  registerCompanionRuntimeReset,
-  resetCompanionPreferences,
-} from "../../../src/ui/companion/preferences.js";
-import {
   COMPANION_SKIN_STORAGE_KEY,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
-} from "../../../src/ui/companion/skin/storage.js";
+} from "../../../src/ui/companion/assets.js";
+import {
+  registerCompanionRuntimeReset,
+  resetCompanionPreferences,
+} from "../../../src/ui/companion/preferences.js";
 
 function stubStorage(): Map<string, string> {
   const store = new Map<string, string>();
@@ -108,7 +108,7 @@ describe("companion reset helper import graph", () => {
 
     expect(graph.size).toBeGreaterThan(0);
     const forbidden = [...graph].filter((filePath) =>
-      /(?:^|\/)(?:state\.svelte\.ts|animation\/compiler\.ts|animation\/data\.ts)$/.test(
+      /(?:^|\/)(?:state\.svelte\.ts|assets\.ts|assets\/animation\.ts|assets\/animationData\.ts|assets\/skin\.ts|runtime\.ts|simulation\/|renderer\/)/.test(
         filePath.replaceAll("\\", "/"),
       ),
     );

@@ -1,9 +1,31 @@
-import type {
-  BedrockAnimationDef,
-  BedrockAnimationPack,
-  BedrockKeyframeObject,
-  Vec3,
-} from "./types.js";
+export type Vec3 = [number, number, number];
+
+export type KeyframeLerpMode = "linear" | "smooth" | "catmullrom";
+
+export interface BedrockKeyframeObject {
+  vector?: unknown;
+  post?: unknown;
+  pre?: unknown;
+  lerp_mode?: KeyframeLerpMode;
+}
+
+export type BedrockChannel = Record<string, unknown> | unknown[];
+
+export interface BedrockBoneDef {
+  rotation?: BedrockChannel;
+  position?: BedrockChannel;
+}
+
+export interface BedrockAnimationDef {
+  loop?: boolean | "hold_on_last_frame";
+  animation_length?: number;
+  bones?: Record<string, BedrockBoneDef>;
+}
+
+export interface BedrockAnimationPack {
+  format_version: string;
+  animations: Record<string, BedrockAnimationDef>;
+}
 
 function cr(v: Vec3): BedrockKeyframeObject {
   return { vector: v, lerp_mode: "catmullrom" };

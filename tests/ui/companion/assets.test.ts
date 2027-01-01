@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { t, tp } from "../../../src/i18n/messages.js";
-import { MAX_ANIMATION_FILE_BYTES } from "../../../src/ui/companion/animation/compiler.js";
 import {
   armLabel,
   behaviorLabel,
@@ -10,18 +9,13 @@ import {
   detectedArmLabel,
   exportCompanionAnimationPack,
   importCompanionAnimationPack,
+  MAX_ANIMATION_FILE_BYTES,
+  MAX_SKIN_FILE_BYTES,
   serializeCompanionAnimationExport,
   sizeLabel,
   skinLabel,
   uploadCompanionSkin,
 } from "../../../src/ui/companion/assets.js";
-import { parseUploadedSkinFile } from "../../../src/ui/companion/skin/canvas.js";
-
-vi.mock("../../../src/ui/companion/skin/canvas.js", () => ({
-  parseUploadedSkinFile: vi.fn(),
-}));
-
-const parseSkinMock = vi.mocked(parseUploadedSkinFile);
 
 function createFeedback(locale: CompanionAssetFeedback["locale"] = "en") {
   const toasts: Array<{ message: string; tone?: "error" }> = [];
@@ -43,8 +37,56 @@ function createRuntime(overrides?: Partial<CompanionAssetRuntime>) {
   return runtime;
 }
 
+function makePngHeader(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(24);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0);
+  bytes.set([0x49, 0x48, 0x44, 0x52], 12);
+  const view = new DataView(bytes.buffer);
+  view.setUint32(16, width, false);
+  view.setUint32(20, height, false);
+  return bytes;
+}
+
+function stubDecodedSkinCanvas(options: { slim: boolean; dataUrl: string }) {
+  const pixels = new Uint8ClampedArray(64 * 64 * 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    pixels[i] = 80;
+    pixels[i + 1] = 120;
+    pixels[i + 2] = 200;
+    pixels[i + 3] = 255;
+  }
+  if (options.slim) {
+    // Clear unused slim right-arm region [54, 20, 2, 12] to alpha=0.
+    for (let y = 20; y < 32; y++) {
+      for (let x = 54; x < 56; x++) {
+        const idx = (y * 64 + x) * 4;
+        pixels[idx + 3] = 0;
+      }
+    }
+  }
+  const close = vi.fn();
+  vi.stubGlobal(
+    "createImageBitmap",
+    vi.fn(async () => ({ width: 64, height: 64, close })),
+  );
+  const canvas = {
+    width: 64,
+    height: 64,
+    getContext: () => ({
+      imageSmoothingEnabled: true,
+      drawImage: vi.fn(),
+      getImageData: () => ({ data: pixels, width: 64, height: 64 }),
+      putImageData: vi.fn(),
+    }),
+    toDataURL: () => options.dataUrl,
+  };
+  vi.stubGlobal("document", {
+    createElement: vi.fn(() => canvas),
+  });
+  return { close };
+}
+
 afterEach(() => {
-  parseSkinMock.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -77,41 +119,53 @@ describe("companion option labels", () => {
 });
 
 describe("companion skin upload", () => {
-  it.each([
-    {
-      result: { ok: false as const, reason: "too-large" as const },
-      key: "companion.skinErrorTooLarge" as const,
-    },
-    {
-      result: { ok: false as const, reason: "not-png" as const },
-      key: "companion.skinErrorNotPng" as const,
-    },
-    {
-      result: { ok: false as const, reason: "decode-failed" as const },
-      key: "companion.skinErrorDecode" as const,
-    },
-  ])("reports marked error toast for $result.reason", async ({ result, key }) => {
-    parseSkinMock.mockResolvedValueOnce(result);
+  it("reports marked error toast for too-large files", async () => {
     const runtime = createRuntime();
     const { feedback, toasts } = createFeedback();
+    const file = new File([new Uint8Array(MAX_SKIN_FILE_BYTES + 1)], "huge.png", {
+      type: "image/png",
+    });
 
-    await uploadCompanionSkin(new File([], "skin.png"), runtime, feedback);
+    await uploadCompanionSkin(file, runtime, feedback);
 
     expect(runtime.setCustomSkin).not.toHaveBeenCalled();
-    expect(toasts).toEqual([{ message: t("en", key), tone: "error" }]);
+    expect(toasts).toEqual([{ message: t("en", "companion.skinErrorTooLarge"), tone: "error" }]);
+  });
+
+  it("reports marked error toast for non-PNG files", async () => {
+    const runtime = createRuntime();
+    const { feedback, toasts } = createFeedback();
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff, 0xe0])], "photo.jpg", {
+      type: "image/jpeg",
+    });
+
+    await uploadCompanionSkin(file, runtime, feedback);
+
+    expect(runtime.setCustomSkin).not.toHaveBeenCalled();
+    expect(toasts).toEqual([{ message: t("en", "companion.skinErrorNotPng"), tone: "error" }]);
+  });
+
+  it("reports marked error toast when image decoding fails", async () => {
+    const runtime = createRuntime();
+    const { feedback, toasts } = createFeedback();
+    const file = new File([new Uint8Array(makePngHeader(64, 64))], "broken.png", {
+      type: "image/png",
+    });
+
+    await uploadCompanionSkin(file, runtime, feedback);
+
+    expect(runtime.setCustomSkin).not.toHaveBeenCalled();
+    expect(toasts).toEqual([{ message: t("en", "companion.skinErrorDecode"), tone: "error" }]);
   });
 
   it("reports invalid dimensions with detected width and height", async () => {
-    parseSkinMock.mockResolvedValueOnce({
-      ok: false,
-      reason: "invalid-dimensions",
-      width: 32,
-      height: 96,
-    });
     const runtime = createRuntime();
     const { feedback, toasts } = createFeedback();
+    const file = new File([new Uint8Array(makePngHeader(32, 96))], "skin.png", {
+      type: "image/png",
+    });
 
-    await uploadCompanionSkin(new File([], "skin.png"), runtime, feedback);
+    await uploadCompanionSkin(file, runtime, feedback);
 
     expect(runtime.setCustomSkin).not.toHaveBeenCalled();
     expect(toasts).toEqual([
@@ -124,17 +178,29 @@ describe("companion skin upload", () => {
 
   it("persists an uploaded skin and reports its detected arm model", async () => {
     const cases = [
-      { detectedModel: "slim" as const, armKey: "settings.companionArmsSlim" as const },
-      { detectedModel: "classic" as const, armKey: "settings.companionArmsClassic" as const },
+      {
+        slim: true,
+        detectedModel: "slim" as const,
+        armKey: "settings.companionArmsSlim" as const,
+      },
+      {
+        slim: false,
+        detectedModel: "classic" as const,
+        armKey: "settings.companionArmsClassic" as const,
+      },
     ];
-    for (const { detectedModel, armKey } of cases) {
+    for (const { slim, detectedModel, armKey } of cases) {
       const dataUrl = `data:image/png;base64,${detectedModel}`;
-      parseSkinMock.mockResolvedValueOnce({ ok: true, dataUrl, detectedModel });
+      const { close } = stubDecodedSkinCanvas({ slim, dataUrl });
       const runtime = createRuntime();
       const { feedback, toasts } = createFeedback();
+      const file = new File([new Uint8Array(makePngHeader(64, 64))], `${detectedModel}.png`, {
+        type: "image/png",
+      });
 
-      await uploadCompanionSkin(new File([], `${detectedModel}.png`), runtime, feedback);
+      await uploadCompanionSkin(file, runtime, feedback);
 
+      expect(close).toHaveBeenCalledOnce();
       expect(runtime.setCustomSkin).toHaveBeenCalledWith(dataUrl, detectedModel);
       expect(toasts).toEqual([
         {
@@ -144,19 +210,19 @@ describe("companion skin upload", () => {
           }),
         },
       ]);
+      vi.unstubAllGlobals();
     }
   });
 
   it("reports storage failure after applying the skin to the runtime", async () => {
-    parseSkinMock.mockResolvedValueOnce({
-      ok: true,
-      dataUrl: "data:image/png;base64,AAAA",
-      detectedModel: "classic",
-    });
+    stubDecodedSkinCanvas({ slim: false, dataUrl: "data:image/png;base64,AAAA" });
     const runtime = createRuntime({ setCustomSkin: vi.fn(() => false) });
     const { feedback, toasts } = createFeedback();
+    const file = new File([new Uint8Array(makePngHeader(64, 64))], "skin.png", {
+      type: "image/png",
+    });
 
-    await uploadCompanionSkin(new File([], "skin.png"), runtime, feedback);
+    await uploadCompanionSkin(file, runtime, feedback);
 
     expect(runtime.setCustomSkin).toHaveBeenCalledOnce();
     expect(toasts).toEqual([{ message: t("en", "companion.skinSaveFailed"), tone: "error" }]);

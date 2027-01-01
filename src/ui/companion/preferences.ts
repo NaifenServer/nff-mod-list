@@ -1,4 +1,4 @@
-import { clearStoredCompanionSkin } from "./skin/storage.js";
+import { clearStoredCompanionSkin } from "./assets/skinStorage.js";
 
 type CompanionRuntimeReset = () => void;
 

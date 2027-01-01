@@ -9,7 +9,7 @@ import {
   parseKeyframeChannel,
   sampleChannel,
   serializeDefaultAnimationPack,
-} from "../../../src/ui/companion/animation/compiler.js";
+} from "../../../src/ui/companion/assets.js";
 
 describe("companion animation compiler", () => {
   it("compiles all default clips with full, short, and hyphenated keys", () => {

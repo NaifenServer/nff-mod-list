@@ -1,15 +1,43 @@
-import { DEFAULT_ANIMATION_PACK } from "./data.js";
-import type {
-  AnimationPackMap,
-  BedrockAnimationDef,
-  BedrockKeyframeObject,
-  CanonicalBoneName,
-  CompiledAnimationClip,
-  CompiledBoneTrack,
-  KeyframeLerpMode,
-  KeyframePoint,
-  Vec3,
-} from "./types.js";
+import {
+  type BedrockAnimationDef,
+  type BedrockKeyframeObject,
+  DEFAULT_ANIMATION_PACK,
+  type KeyframeLerpMode,
+  type Vec3,
+} from "./animationData.js";
+
+interface KeyframePoint {
+  t: number;
+  v: Vec3;
+  pre?: Vec3;
+  lerpMode?: KeyframeLerpMode;
+}
+
+type CanonicalBoneName =
+  | "root"
+  | "head"
+  | "torso"
+  | "leftArm"
+  | "rightArm"
+  | "leftLeg"
+  | "rightLeg"
+  | "leftLegBend"
+  | "rightLegBend";
+
+interface CompiledBoneTrack {
+  rotation: KeyframePoint[] | null;
+  position: KeyframePoint[] | null;
+}
+
+interface CompiledAnimationClip {
+  name: string;
+  shortKey?: string;
+  loop: boolean;
+  length: number;
+  bones: Partial<Record<CanonicalBoneName, CompiledBoneTrack>>;
+}
+
+export type AnimationPackMap = Record<string, CompiledAnimationClip>;
 
 export const MAX_ANIMATION_FILE_BYTES = 1024 * 1024;
 export const MAX_ANIMATION_CLIPS = 256;
@@ -24,6 +52,7 @@ function parseVec3(raw: unknown): Vec3 | null {
   if (!Array.isArray(raw) || raw.length < 3) return null;
   return [finiteNumber(raw[0]), finiteNumber(raw[1]), finiteNumber(raw[2])];
 }
+
 const BONE_ALIASES: Record<string, CanonicalBoneName> = {
   root: "root",
   all: "root",

@@ -7,14 +7,66 @@ import type {
 } from "../../domain/userSettings.js";
 import { type MessageKey, t, tp } from "../../i18n/messages.js";
 import {
+  type AnimationPackMap,
   compileAnimationPack,
   filterPlayableAnimations,
+  getDefaultAnimationPack,
+  MAX_ANIMATION_CLIPS,
   MAX_ANIMATION_FILE_BYTES,
+  MAX_KEYFRAMES_PER_TRACK,
+  normalizeBoneName,
+  parseKeyframeChannel,
+  sampleChannel,
   serializeDefaultAnimationPack,
-} from "./animation/compiler.js";
-import type { AnimationPackMap } from "./animation/types.js";
-import { parseUploadedSkinFile } from "./skin/canvas.js";
-import type { DetectedArmModel } from "./skin/png.js";
+} from "./assets/animation.js";
+import {
+  BUILTIN_SKIN_PRESETS,
+  type DetectedArmModel,
+  detectSkinArmModelFromRgba,
+  fixOpaqueSkinRgba,
+  isPngSignature,
+  isValidSkinDimensions,
+  MAX_SKIN_FILE_BYTES,
+  parsePngDimensions,
+  parseUploadedSkinFile,
+  type SkinUploadResult,
+} from "./assets/skin.js";
+import {
+  COMPANION_SKIN_STORAGE_KEY,
+  clearStoredCompanionSkin,
+  MAX_SKIN_DATA_URL_CHARS,
+  readStoredCompanionSkin,
+  saveStoredCompanionSkin,
+} from "./assets/skinStorage.js";
+
+export {
+  type AnimationPackMap,
+  BUILTIN_SKIN_PRESETS,
+  COMPANION_SKIN_STORAGE_KEY,
+  clearStoredCompanionSkin,
+  compileAnimationPack,
+  type DetectedArmModel,
+  detectSkinArmModelFromRgba,
+  filterPlayableAnimations,
+  fixOpaqueSkinRgba,
+  getDefaultAnimationPack,
+  isPngSignature,
+  isValidSkinDimensions,
+  MAX_ANIMATION_CLIPS,
+  MAX_ANIMATION_FILE_BYTES,
+  MAX_KEYFRAMES_PER_TRACK,
+  MAX_SKIN_DATA_URL_CHARS,
+  MAX_SKIN_FILE_BYTES,
+  normalizeBoneName,
+  parseKeyframeChannel,
+  parsePngDimensions,
+  parseUploadedSkinFile,
+  readStoredCompanionSkin,
+  type SkinUploadResult,
+  sampleChannel,
+  saveStoredCompanionSkin,
+  serializeDefaultAnimationPack,
+};
 
 export const COMPANION_ANIMATION_EXPORT_FILENAME = "nff-companion.animation.json";
 
