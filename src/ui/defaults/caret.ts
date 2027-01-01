@@ -1,37 +1,42 @@
-import { isReducedMotion } from "./motion.js";
+import { hidePopoverSafe, promotePopoverSafe } from "../shared/popover.js";
+import {
+  hasRunningAncestorAnimation,
+  installAncestorMotionListeners,
+  isReducedMotion,
+} from "./motion.js";
 import { createSpring, type SpringScheduler, snapSpring, stepSpring } from "./spring.js";
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", ""]);
 
 const MIRROR_STYLE_PROPS = [
-  "fontFamily",
-  "fontSize",
-  "fontWeight",
-  "fontStyle",
-  "fontFeatureSettings",
-  "fontSizeAdjust",
-  "lineHeight",
-  "letterSpacing",
-  "wordSpacing",
-  "paddingTop",
-  "paddingRight",
-  "paddingBottom",
-  "paddingLeft",
-  "borderTopWidth",
-  "borderRightWidth",
-  "borderBottomWidth",
-  "borderLeftWidth",
-  "boxSizing",
-  "textAlign",
-  "textIndent",
-  "textTransform",
+  "font-family",
+  "font-size",
+  "font-weight",
+  "font-style",
+  "font-feature-settings",
+  "font-size-adjust",
+  "line-height",
+  "letter-spacing",
+  "word-spacing",
+  "padding-top",
+  "padding-right",
+  "padding-bottom",
+  "padding-left",
+  "border-top-width",
+  "border-right-width",
+  "border-bottom-width",
+  "border-left-width",
+  "box-sizing",
+  "text-align",
+  "text-indent",
+  "text-transform",
   "direction",
-  "tabSize",
-  "wordBreak",
-  "overflowWrap",
-  "lineBreak",
-  "textSpacingTrim",
-  "textAutospace",
+  "tab-size",
+  "word-break",
+  "overflow-wrap",
+  "line-break",
+  "text-spacing-trim",
+  "text-autospace",
 ] as const;
 
 type EditableControl = HTMLInputElement | HTMLTextAreaElement;
@@ -43,27 +48,6 @@ function isEligibleInput(el: EventTarget | null): el is EditableControl {
     return TEXT_INPUT_TYPES.has((el.type || "text").toLowerCase());
   }
   return false;
-}
-
-function promotePopover(el: HTMLElement): void {
-  try {
-    if (typeof el.showPopover === "function") {
-      if (el.matches(":popover-open")) el.hidePopover();
-      el.showPopover();
-    }
-  } catch {
-    // Fallback to fixed z-index positioning.
-  }
-}
-
-function hidePopover(el: HTMLElement): void {
-  try {
-    if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
-      el.hidePopover();
-    }
-  } catch {
-    // Ignore when already closed or unsupported.
-  }
 }
 
 export function installSpringCaret(doc: Document, scheduler: SpringScheduler): () => void {
@@ -98,7 +82,10 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   let isComposing = false;
   let blinkTimer: number | null = null;
   let blinkInterval: number | null = null;
+  let fontSyncRafId: number | null = null;
   let visible = false;
+  let trackingAncestorMotion = false;
+  let trackingDeadline = 0;
 
   const clearBlink = () => {
     if (blinkTimer !== null) {
@@ -132,7 +119,32 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   };
 
   const ticker = (dt: number): boolean => {
-    if (!visible || !activeInput || isComposing) return false;
+    if (!visible || !activeInput || isComposing) {
+      trackingAncestorMotion = false;
+      return false;
+    }
+    if (trackingAncestorMotion) {
+      if (!activeInput.isConnected) {
+        hideCaret();
+        return false;
+      }
+      const pos = measureCaret(activeInput);
+      if (!pos) {
+        hideCaret();
+        return false;
+      }
+      snapSpring(x, pos.cx);
+      snapSpring(y, pos.cy);
+      snapSpring(h, pos.ch);
+      applyFrame();
+      const stillAnimating =
+        performance.now() < trackingDeadline && hasRunningAncestorAnimation(activeInput);
+      if (!stillAnimating) {
+        trackingAncestorMotion = false;
+        return false;
+      }
+      return true;
+    }
     if (isReducedMotion(doc, win)) {
       snapSpring(x);
       snapSpring(y);
@@ -149,11 +161,12 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
 
   const hideCaret = () => {
     visible = false;
+    trackingAncestorMotion = false;
     clearBlink();
     caretEl.removeAttribute("data-active");
     caretEl.style.opacity = "0";
     scheduler.remove(ticker);
-    hidePopover(caretEl);
+    hidePopoverSafe(caretEl);
   };
 
   const measureCaret = (input: EditableControl): { cx: number; cy: number; ch: number } | null => {
@@ -166,11 +179,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     if (inputRect.width <= 0 || inputRect.height <= 0) return null;
 
     for (const prop of MIRROR_STYLE_PROPS) {
-      const value = style.getPropertyValue(prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`));
-      mirror.style.setProperty(
-        prop.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`),
-        value,
-      );
+      mirror.style.setProperty(prop, style.getPropertyValue(prop));
     }
 
     const isTextArea = input instanceof HTMLTextAreaElement;
@@ -228,7 +237,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     const wasHidden = !visible;
     visible = true;
     caretEl.setAttribute("data-active", "");
-    promotePopover(caretEl);
+    promotePopoverSafe(caretEl);
     caretEl.style.backgroundColor = win.getComputedStyle(activeInput).color;
 
     if (snap || wasHidden || isReducedMotion(doc, win)) {
@@ -236,7 +245,9 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
       snapSpring(y, pos.cy);
       snapSpring(h, pos.ch);
       applyFrame();
-      scheduler.remove(ticker);
+      if (!trackingAncestorMotion) {
+        scheduler.remove(ticker);
+      }
     } else {
       x.target = pos.cx;
       y.target = pos.cy;
@@ -325,7 +336,32 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     activeInput.addEventListener("select", onMove);
     activeInput.addEventListener("scroll", onSnapMove);
     ro?.observe(activeInput);
+    trackingAncestorMotion = false;
     syncCaret(true);
+    if (activeInput && visible && hasRunningAncestorAnimation(activeInput)) {
+      trackingAncestorMotion = true;
+      trackingDeadline = performance.now() + 1000;
+      scheduler.add(ticker);
+    }
+  };
+
+  const onAncestorMotionStart = (target: Node) => {
+    if (!activeInput || isComposing || !visible) return;
+    if (target.contains(activeInput)) {
+      trackingAncestorMotion = true;
+      trackingDeadline = performance.now() + 1000;
+      scheduler.add(ticker);
+    }
+  };
+
+  const onAncestorMotionEnd = (target: Node) => {
+    if (!activeInput || isComposing) return;
+    if (target.contains(activeInput)) {
+      syncCaret(true);
+      if (activeInput && !hasRunningAncestorAnimation(activeInput)) {
+        trackingAncestorMotion = false;
+      }
+    }
   };
 
   const onFocusOut = (event: FocusEvent) => {
@@ -339,18 +375,32 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
   };
 
   const onFontDone = () => {
-    if (activeInput && !isComposing) syncCaret(true);
+    if (!activeInput || isComposing || fontSyncRafId !== null) return;
+    fontSyncRafId = win.requestAnimationFrame(() => {
+      fontSyncRafId = null;
+      if (activeInput && !isComposing) syncCaret(true);
+    });
   };
 
   doc.addEventListener("focusin", onFocusIn, true);
   doc.addEventListener("focusout", onFocusOut, true);
+  const cleanupAncestorMotion = installAncestorMotionListeners(
+    doc,
+    onAncestorMotionStart,
+    onAncestorMotionEnd,
+  );
   win.addEventListener("scroll", onSnapMove, true);
   win.addEventListener("resize", onSnapMove);
   doc.fonts?.addEventListener?.("loadingdone", onFontDone);
 
   return () => {
     scheduler.remove(ticker);
+    trackingAncestorMotion = false;
     clearBlink();
+    if (fontSyncRafId !== null) {
+      win.cancelAnimationFrame(fontSyncRafId);
+      fontSyncRafId = null;
+    }
     ro?.disconnect();
     if (activeInput) {
       detachActiveListeners(activeInput);
@@ -358,10 +408,11 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     }
     doc.removeEventListener("focusin", onFocusIn, true);
     doc.removeEventListener("focusout", onFocusOut, true);
+    cleanupAncestorMotion();
     win.removeEventListener("scroll", onSnapMove, true);
     win.removeEventListener("resize", onSnapMove);
     doc.fonts?.removeEventListener?.("loadingdone", onFontDone);
-    hidePopover(caretEl);
+    hidePopoverSafe(caretEl);
     caretEl.remove();
     mirror.remove();
   };

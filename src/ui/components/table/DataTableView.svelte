@@ -405,7 +405,7 @@
         ? getServerDisplayName(store.activeServer, locale)
         : t(locale, "app.title")}
         tabindex="0"
-        class="min-h-0 flex-1 overflow-auto bg-background"
+        class="relative min-h-0 flex-1 overflow-auto bg-background"
       >
         <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
           <TableGridHeader

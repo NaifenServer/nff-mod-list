@@ -175,7 +175,7 @@
                 <span class="truncate text-xs font-medium">{
                   getServerDisplayName(srv, store.locale)
                 }</span>
-                <span class="font-mono text-[0.6875rem] text-muted-foreground">
+                <span class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">
                   {inFilterView ? `${filterMatchCount}/${srv.mods.length}` : srv.mods.length}
                 </span>
               </div>
@@ -208,7 +208,7 @@
                   </span>
                 {/if}
                 <span>·</span>
-                <span class="font-mono">{srv.mcVersion}</span>
+                <span class="font-mono font-mono-trim">{srv.mcVersion}</span>
               </div>
               {#if hybrid}
                 <div
@@ -408,7 +408,7 @@
         <span class="flex shrink-0 items-center gap-1 [@media(pointer:coarse)]:hidden">
           <kbd
             aria-hidden="true"
-            class="rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+            class="rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground"
           >
             {paletteShortcutLabel(isMac)}
           </kbd>

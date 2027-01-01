@@ -101,7 +101,7 @@
     data-companion-surface="ledge"
     data-companion-scroll=""
     onscroll={handleScroll}
-    class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
+    class="relative flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >
     <div class="relative w-full" style={`height:${$virtualizer.getTotalSize()}px;`}>
       {#each $virtualizer.getVirtualItems() as virtualRow (virtualRow.key)}

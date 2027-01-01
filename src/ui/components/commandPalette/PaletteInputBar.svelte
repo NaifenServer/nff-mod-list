@@ -51,7 +51,7 @@
 <!-- Input Bar -->
 <div
   class={[
-    "group flex items-center gap-2.5 px-3.5 py-2.5",
+    "group flex shrink-0 items-center gap-2.5 px-3.5 py-2.5",
     minecraft ? "" : "border-b",
   ].join(" ")}
 >
@@ -70,7 +70,7 @@
         class="pointer-events-none absolute inset-0 z-0 flex items-center gap-1 select-none text-sm leading-5 text-muted-foreground"
       >
         <span>{placeholderParts.before}</span>{#if placeholderParts.hasKey}<kbd
-            class="rounded border bg-background px-1 py-0 font-mono text-[0.6875rem] leading-4 text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
+            class="rounded border bg-background px-1 py-0 font-mono font-mono-trim text-[0.6875rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
           >:</kbd><span class="hidden [@media(pointer:coarse)]:inline">:</span>{/if}<span>{
           placeholderParts.after
         }</span>
@@ -112,7 +112,7 @@
   </div>
   {#if !model.hasHardErrors && (model.mode === "query" || model.matchedModsCount > 0)}
     <span
-      class="shrink-0 rounded border bg-muted/60 px-1.5 py-0.5 font-mono text-[0.65625rem] text-muted-foreground select-none"
+      class="inline-flex h-5 shrink-0 items-center rounded border bg-muted/60 px-1.5 font-mono text-[0.65625rem] leading-none text-muted-foreground select-none"
     >
       <RollingNumber value={model.matchedModsCount} live />
     </span>

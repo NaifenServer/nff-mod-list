@@ -72,7 +72,7 @@
       aria-hidden="true"
       class={minecraft
       ? "mc-kbd-hint mc-fv-query-kbd"
-      : "hidden sm:inline-flex [@media(pointer:coarse)]:hidden shrink-0 items-center rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"}
+      : "hidden sm:inline-flex [@media(pointer:coarse)]:hidden shrink-0 items-center rounded border bg-background px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground"}
     >
       {paletteShortcutLabel(isMac)}
     </kbd>

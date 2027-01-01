@@ -1,4 +1,9 @@
-import { isReducedMotion } from "./motion.js";
+import { hidePopoverSafe, promotePopoverSafe } from "../shared/popover.js";
+import {
+  hasRunningAncestorAnimation,
+  installAncestorMotionListeners,
+  isReducedMotion,
+} from "./motion.js";
 import { createSpring, type SpringScheduler, snapSpring, stepSpring } from "./spring.js";
 
 const RING_OFFSET = 2;
@@ -15,29 +20,6 @@ function shouldSkipTarget(el: HTMLElement): boolean {
   if (el.getAttribute("role") === "combobox" && el.closest(".dialogContent")) return true;
   if (el.closest("[data-focus-ring]")) return true;
   return false;
-}
-
-function promotePopover(el: HTMLElement): void {
-  try {
-    if (typeof el.showPopover === "function") {
-      if (el.matches(":popover-open")) {
-        el.hidePopover();
-      }
-      el.showPopover();
-    }
-  } catch {
-    // Fallback to fixed z-index positioning when Popover API is unavailable.
-  }
-}
-
-function hidePopover(el: HTMLElement): void {
-  try {
-    if (typeof el.hidePopover === "function" && el.matches(":popover-open")) {
-      el.hidePopover();
-    }
-  } catch {
-    // Ignore when already closed or unsupported.
-  }
 }
 
 export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler): () => void {
@@ -60,6 +42,30 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
 
   let activeTarget: HTMLElement | null = null;
   let visible = false;
+  let trackingAncestorMotion = false;
+  let snapWhileTracking = false;
+  let trackingDeadline = 0;
+
+  const computeMetrics = (
+    target: HTMLElement,
+  ): { tx: number; ty: number; tw: number; th: number; targetRadius: number } | null => {
+    const rect = target.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return null;
+
+    const style = win.getComputedStyle(target);
+    const parsedRadius = Number.parseFloat(style.borderTopLeftRadius) || 0;
+    const isMc = root.dataset.activeView === "minecraft";
+    const clampedInner = Math.min(parsedRadius, Math.min(rect.width, rect.height) / 2);
+    const targetRadius = isMc ? 0 : clampedInner > 0 ? clampedInner + RING_OFFSET : 4;
+
+    return {
+      tx: rect.left - RING_OFFSET,
+      ty: rect.top - RING_OFFSET,
+      tw: rect.width + RING_OFFSET * 2,
+      th: rect.height + RING_OFFSET * 2,
+      targetRadius,
+    };
+  };
 
   const applyFrame = () => {
     ring.style.transform = `translate3d(${x.value.toFixed(2)}px, ${y.value.toFixed(2)}px, 0)`;
@@ -68,8 +74,72 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     ring.style.borderRadius = `${Math.max(0, r.value).toFixed(2)}px`;
   };
 
+  const ro =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => {
+          if (visible && activeTarget) {
+            measureAndMove(activeTarget, true);
+          }
+        })
+      : null;
+
+  const hide = () => {
+    if (activeTarget) ro?.unobserve(activeTarget);
+    visible = false;
+    activeTarget = null;
+    trackingAncestorMotion = false;
+    snapWhileTracking = false;
+    ring.removeAttribute("data-active");
+    ring.style.opacity = "0";
+    scheduler.remove(ticker);
+    hidePopoverSafe(ring);
+  };
+
   const ticker = (dt: number): boolean => {
     if (!visible || !activeTarget) return false;
+    if (trackingAncestorMotion) {
+      if (!activeTarget.isConnected || !matchesFocusVisible(activeTarget)) {
+        hide();
+        return false;
+      }
+      const metrics = computeMetrics(activeTarget);
+      if (!metrics) {
+        hide();
+        return false;
+      }
+      const stillAnimating =
+        performance.now() < trackingDeadline && hasRunningAncestorAnimation(activeTarget);
+      if (snapWhileTracking || isReducedMotion(doc, win)) {
+        snapSpring(x, metrics.tx);
+        snapSpring(y, metrics.ty);
+        snapSpring(w, metrics.tw);
+        snapSpring(h, metrics.th);
+        snapSpring(r, metrics.targetRadius);
+        applyFrame();
+        if (!stillAnimating) {
+          trackingAncestorMotion = false;
+          snapWhileTracking = false;
+          return false;
+        }
+        return true;
+      }
+      x.target = metrics.tx;
+      y.target = metrics.ty;
+      w.target = metrics.tw;
+      h.target = metrics.th;
+      r.target = metrics.targetRadius;
+      const a = stepSpring(x, dt);
+      const b = stepSpring(y, dt);
+      const c = stepSpring(w, dt);
+      const d = stepSpring(h, dt);
+      const e = stepSpring(r, dt);
+      applyFrame();
+      if (!stillAnimating) {
+        trackingAncestorMotion = false;
+        snapWhileTracking = false;
+      }
+      return stillAnimating || a || b || c || d || e;
+    }
     if (isReducedMotion(doc, win)) {
       snapSpring(x);
       snapSpring(y);
@@ -88,47 +158,36 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     return a || b || c || d || e;
   };
 
-  const hide = () => {
-    visible = false;
-    activeTarget = null;
-    ring.removeAttribute("data-active");
-    ring.style.opacity = "0";
-    scheduler.remove(ticker);
-    hidePopover(ring);
+  const startTrackingAncestorMotion = (snap: boolean) => {
+    trackingAncestorMotion = true;
+    snapWhileTracking = snapWhileTracking || snap;
+    trackingDeadline = performance.now() + 1000;
+    scheduler.add(ticker);
   };
 
   const measureAndMove = (target: HTMLElement, snap: boolean) => {
-    const rect = target.getBoundingClientRect();
-    if (rect.width <= 0 || rect.height <= 0) {
+    const metrics = computeMetrics(target);
+    if (!metrics) {
       hide();
       return;
     }
 
-    const style = win.getComputedStyle(target);
-    const parsedRadius = Number.parseFloat(style.borderTopLeftRadius) || 0;
-    const isMc = root.dataset.activeView === "minecraft";
-    const clampedInner = Math.min(parsedRadius, Math.min(rect.width, rect.height) / 2);
-    const targetRadius = isMc ? 0 : clampedInner > 0 ? clampedInner + RING_OFFSET : 4;
-
-    const tx = rect.left - RING_OFFSET;
-    const ty = rect.top - RING_OFFSET;
-    const tw = rect.width + RING_OFFSET * 2;
-    const th = rect.height + RING_OFFSET * 2;
-
     if (snap || isReducedMotion(doc, win)) {
-      snapSpring(x, tx);
-      snapSpring(y, ty);
-      snapSpring(w, tw);
-      snapSpring(h, th);
-      snapSpring(r, targetRadius);
+      snapSpring(x, metrics.tx);
+      snapSpring(y, metrics.ty);
+      snapSpring(w, metrics.tw);
+      snapSpring(h, metrics.th);
+      snapSpring(r, metrics.targetRadius);
       applyFrame();
-      scheduler.remove(ticker);
+      if (!trackingAncestorMotion) {
+        scheduler.remove(ticker);
+      }
     } else {
-      x.target = tx;
-      y.target = ty;
-      w.target = tw;
-      h.target = th;
-      r.target = targetRadius;
+      x.target = metrics.tx;
+      y.target = metrics.ty;
+      w.target = metrics.tw;
+      h.target = metrics.th;
+      r.target = metrics.targetRadius;
       scheduler.add(ticker);
     }
   };
@@ -145,12 +204,39 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
     }
 
     const wasHidden = !visible;
+    if (activeTarget && activeTarget !== target) {
+      ro?.unobserve(activeTarget);
+    }
+    trackingAncestorMotion = false;
+    snapWhileTracking = false;
     activeTarget = target;
     visible = true;
+    ro?.observe(target);
     ring.setAttribute("data-active", "");
-    promotePopover(ring);
+    promotePopoverSafe(ring);
     ring.style.opacity = "1";
     measureAndMove(target, wasHidden);
+    if (visible && hasRunningAncestorAnimation(target)) {
+      startTrackingAncestorMotion(wasHidden);
+    }
+  };
+
+  const onAncestorMotionStart = (target: Node) => {
+    if (!visible || !activeTarget) return;
+    if (target.contains(activeTarget)) {
+      startTrackingAncestorMotion(true);
+    }
+  };
+
+  const onAncestorMotionEnd = (target: Node) => {
+    if (!visible || !activeTarget) return;
+    if (target.contains(activeTarget)) {
+      measureAndMove(activeTarget, true);
+      if (activeTarget && !hasRunningAncestorAnimation(activeTarget)) {
+        trackingAncestorMotion = false;
+        snapWhileTracking = false;
+      }
+    }
   };
 
   const onFocusOut = () => {
@@ -194,18 +280,27 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
 
   doc.addEventListener("focusin", onFocusIn, true);
   doc.addEventListener("focusout", onFocusOut, true);
+  const cleanupAncestorMotion = installAncestorMotionListeners(
+    doc,
+    onAncestorMotionStart,
+    onAncestorMotionEnd,
+  );
   win.addEventListener("pointerdown", onPointerDown, true);
   win.addEventListener("scroll", onLayoutChange, true);
   win.addEventListener("resize", onLayoutChange);
 
   return () => {
     scheduler.remove(ticker);
+    ro?.disconnect();
+    trackingAncestorMotion = false;
+    snapWhileTracking = false;
     doc.removeEventListener("focusin", onFocusIn, true);
     doc.removeEventListener("focusout", onFocusOut, true);
+    cleanupAncestorMotion();
     win.removeEventListener("pointerdown", onPointerDown, true);
     win.removeEventListener("scroll", onLayoutChange, true);
     win.removeEventListener("resize", onLayoutChange);
-    hidePopover(ring);
+    hidePopoverSafe(ring);
     ring.remove();
     root.classList.remove("has-spring-focus");
   };

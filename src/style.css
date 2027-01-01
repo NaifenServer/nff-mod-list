@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./styles/fonts.generated.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -37,10 +38,14 @@
   --weight-body: 400;
   --weight-medium: 500;
   --weight-heading: 600;
-  --font-sans-stack:
-    "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC", "Microsoft YaHei UI",
-    "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono-stack: ui-monospace, SFMono-Regular, Menlo, monospace, sans-serif;
+  --font-sans-fallback:
+    "Noto Sans CJK SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei",
+    "Segoe UI", system-ui, sans-serif;
+  --font-mono-fallback:
+    ui-monospace, "SFMono-Regular", "Menlo", "Consolas", "Noto Sans CJK SC", "PingFang SC",
+    "Microsoft YaHei UI", monospace;
+  --font-sans-stack: var(--font-sans-fallback);
+  --font-mono-stack: var(--font-mono-fallback);
 }
 
 :root:has(> head > meta[name="color-scheme"][content="dark"]) {
@@ -82,10 +87,18 @@
 }
 
 .fonts-ready {
-  --font-sans-stack:
-    "Inter", "PingFang SC", "Hiragino Sans GB", "Helvetica", "Noto Sans CJK SC",
-    "Microsoft YaHei UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
-  --font-mono-stack: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace, sans-serif;
+  --font-sans-stack: "Noto Sans SC Latin", var(--font-sans-fallback);
+  --font-mono-stack: "JetBrains Mono", var(--font-mono-fallback);
+}
+
+.cjk-fonts-ready {
+  --font-sans-stack: "Noto Sans SC", var(--font-sans-fallback);
+  --font-mono-stack: "Noto Sans SC", var(--font-mono-fallback);
+}
+
+.fonts-ready.cjk-fonts-ready {
+  --font-sans-stack: "Noto Sans SC Latin", "Noto Sans SC", var(--font-sans-fallback);
+  --font-mono-stack: "JetBrains Mono", "Noto Sans SC", var(--font-mono-fallback);
 }
 
 .dark {
@@ -186,10 +199,6 @@
   body {
     font-family: var(--font-sans);
     font-weight: var(--weight-body);
-    font-feature-settings:
-      "cv05" 1,
-      "cv08" 1,
-      "zero" 1;
     font-size-adjust: from-font;
     -webkit-font-smoothing: antialiased;
     background-color: var(--background);
@@ -221,26 +230,10 @@
   }
 }
 
-/* Shared virtual light elevation helper */
-.elevated {
-  --height: 4;
-  --dx: calc(var(--light-x) * var(--height) * 1px);
-  --dy: calc(var(--light-y) * var(--height) * 1px);
-  --blur-near: calc(var(--height) * 1.2px);
-  --blur-far: calc(var(--height) * 3.2px);
-  --spread: calc(var(--height) * -0.25px);
-  box-shadow:
-    0 1px 2px hsl(var(--shadow-color) / calc(var(--shadow-strength) * 1.4)),
-    var(--dx) var(--dy) var(--blur-near) var(--spread)
-    hsl(var(--shadow-color) / var(--shadow-strength)),
-    calc(var(--dx) * 1.8) calc(var(--dy) * 2.2) var(--blur-far) calc(var(--spread) * 2)
-    hsl(var(--shadow-color) / calc(var(--shadow-strength) * 0.7));
-}
-
 /*
  * Unlayered bilingual typography defaults: autospace across all text surfaces,
- * CJK punctuation trimming only on CJK/mixed scopes, and Latin disambiguation
- * preserved alongside CJK `chws`.
+ * CJK punctuation trimming and `chws` on CJK/mixed scopes. Latin disambiguation
+ * (`cv05`, `cv08`, `zero`) lives on `.font-mono` and `.mcChatInputBar`.
  */
 :root,
 *,
@@ -253,11 +246,7 @@
 :where(:lang(zh), :lang(ja), :lang(ko)) *,
 :where([data-script="cjk"], [data-script="mixed"]) {
   text-spacing-trim: trim-start;
-  font-feature-settings:
-    "cv05" 1,
-    "cv08" 1,
-    "zero" 1,
-    "chws" 1;
+  font-feature-settings: "chws" 1;
 }
 
 /* Latin hanging punctuation where supported */
@@ -285,7 +274,7 @@
 }
 
 /* Latin-only button optical vertical centering; CJK stays neutral */
-[data-slot="button"][data-script="latin"]:not([data-multiline]) {
+[data-slot="button"][data-script="latin"] {
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
 }
@@ -323,6 +312,10 @@
 :where(p, li):where(:lang(zh), :lang(ja)):not([data-script="latin"]) {
   line-break: strict;
   overflow-wrap: break-word;
+}
+
+:where(.bilingual-body) {
+  display: block;
 }
 
 .bilingual-body[data-script="cjk"] {
@@ -393,7 +386,7 @@
 }
 
 /* Prose underline baseline + ink-carved clip-path layer (excludes button/pill links) */
-:where(article, main, .prose) a:any-link:not([class*="inline-flex"]):not(.mc-btn) {
+:where(article, main, .prose) :where(a:any-link:not([class*="inline-flex"]):not(.mc-btn)) {
   text-decoration-line: underline;
   text-decoration-thickness: from-font;
   text-underline-offset: 0.11em;
@@ -402,9 +395,9 @@
 
 :where(:lang(zh), :lang(ja), :lang(ko))
   :where(article, main, .prose)
-  a:any-link:not([class*="inline-flex"]):not(.mc-btn),
+  :where(a:any-link:not([class*="inline-flex"]):not(.mc-btn)),
 :where(article, main, .prose)
-  a:any-link[data-script="cjk"]:not([class*="inline-flex"]):not(.mc-btn) {
+  :where(a:any-link[data-script="cjk"]:not([class*="inline-flex"]):not(.mc-btn)) {
   text-underline-offset: 0.22em;
   text-underline-position: under;
   text-decoration-skip-ink: none;
@@ -438,6 +431,12 @@
     outline: none;
     --tw-ring-shadow: 0 0 #0000;
   }
+
+  [data-focus-ring][data-active],
+  [data-focus-ring]:is(:popover-open, .\:popover-open) {
+    display: block;
+    will-change: transform, width, height, border-radius, opacity;
+  }
 }
 
 [data-focus-ring] {
@@ -453,25 +452,28 @@
   opacity: 0;
 }
 
-[data-focus-ring][data-active],
-[data-focus-ring]:is(:popover-open, .\:popover-open) {
-  display: block;
-  will-change: transform, width, height, border-radius, opacity;
-}
-
 html[data-active-view="minecraft"] [data-focus-ring] {
   border-color: #ffff55;
   border-radius: 0;
 }
 
-/* Mixed-script spring selection highlight */
+/* Mixed-script spring selection highlight. Keep normal-blended (no mix-blend-mode)
+ * so sticky backdrop-blur Hybrid headers retain their glass blur while text is selected. */
 @media screen and (forced-colors: none) {
   html.has-spring-selection ::selection {
     background: transparent;
   }
 
   html.has-spring-selection :where(input, textarea)::selection {
-    background: color-mix(in oklab, var(--primary) 24%, transparent);
+    background: color-mix(in oklab, oklch(0.55 0.18 255) 22%, transparent);
+  }
+
+  .dark.has-spring-selection :where(input, textarea)::selection {
+    background: color-mix(in oklab, oklch(0.72 0.15 255) 30%, transparent);
+  }
+
+  [data-selection-overlay][data-active] {
+    display: block;
   }
 }
 
@@ -483,16 +485,17 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   z-index: 5;
 }
 
-[data-selection-overlay][data-active] {
-  display: block;
-}
-
 [data-selection-overlay][data-layer="modal"] {
   z-index: 60;
 }
 
+[data-selection-overlay][data-hosted] {
+  position: absolute;
+  z-index: 5;
+}
+
 [data-selection-overlay] path {
-  fill: color-mix(in oklab, oklch(0.55 0.18 255) 20%, transparent);
+  fill: color-mix(in oklab, oklch(0.55 0.18 255) 22%, transparent);
 }
 
 .dark [data-selection-overlay] path {
@@ -500,8 +503,16 @@ html[data-active-view="minecraft"] [data-focus-ring] {
 }
 
 /* Mirrored-div gliding caret (IME-safe) */
-:is(input, textarea)[data-spring-caret="active"] {
-  caret-color: transparent;
+@media screen and (forced-colors: none) {
+  :is(input, textarea)[data-spring-caret="active"] {
+    caret-color: transparent;
+  }
+
+  [data-spring-caret-bar][data-active],
+  [data-spring-caret-bar]:is(:popover-open, .\:popover-open) {
+    display: block;
+    will-change: transform, height, opacity;
+  }
 }
 
 :is(input, textarea)[data-spring-caret="composing"] {
@@ -523,14 +534,11 @@ html[data-active-view="minecraft"] [data-focus-ring] {
   opacity: 0;
 }
 
-[data-spring-caret-bar][data-active],
-[data-spring-caret-bar]:is(:popover-open, .\:popover-open) {
-  display: block;
-  will-change: transform, height, opacity;
-}
-
 .font-mono {
   font-variant-numeric: tabular-nums;
+}
+
+.font-mono-trim {
   line-height: 1;
   text-box-trim: trim-both;
   text-box-edge: cap alphabetic;
@@ -717,7 +725,37 @@ textarea {
   }
 }
 
-/* Command palette hover + non-spatial transitions. */
+/* Command palette layout stability + hover/non-spatial transitions. */
+.commandPaletteDialog {
+  translate: none;
+}
+
+#command-palette-listbox {
+  scrollbar-gutter: stable;
+}
+
+.commandPaletteFooter {
+  container-type: inline-size;
+}
+
+.commandPaletteHints {
+  scrollbar-width: none;
+}
+
+.commandPaletteHints::-webkit-scrollbar {
+  display: none;
+}
+
+.commandPaletteBooleanHint {
+  display: none;
+}
+
+@container (inline-size >= 38rem) {
+  .commandPaletteBooleanHint {
+    display: inline;
+  }
+}
+
 .commandPaletteRow {
   transition-property: color, background-color, border-color;
   transition-duration: 75ms;
@@ -752,10 +790,6 @@ textarea {
 
   .commandPaletteEmpty {
     animation: commandPaletteEmptyIn 140ms cubic-bezier(0.16, 1, 0.3, 1) 40ms backwards;
-  }
-
-  .commandPaletteHint {
-    animation: commandPaletteHintIn 100ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .commandPaletteChevron {
@@ -1058,7 +1092,7 @@ textarea {
 .vtParen {
   color: #6d28d9;
   background: color-mix(in oklab, #8b5cf6 14%, transparent);
-  font-weight: 800;
+  font-weight: 700;
   border: 1px solid color-mix(in oklab, #8b5cf6 38%, transparent);
   padding: 1px 4px;
 }
@@ -1178,17 +1212,6 @@ textarea {
   from {
     opacity: 0;
     transform: translateY(2px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes commandPaletteHintIn {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
   }
   to {
     opacity: 1;
@@ -1620,7 +1643,7 @@ textarea {
   align-items: flex-end;
   gap: 2px;
   font-family: var(--font-mono-stack);
-  font-weight: 800;
+  font-weight: 700;
   color: var(--muted-foreground);
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
 }
@@ -1711,9 +1734,13 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
+  min-height: 0;
 }
 
 .mcChatPanel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
   background: rgba(0, 0, 0, 0.88);
   border: 2px solid #000000;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.16);
@@ -1721,16 +1748,41 @@ textarea {
 }
 
 .mcChatInputBar {
+  flex-shrink: 0;
   background: rgba(0, 0, 0, 0.92);
   border: 2px solid #ffffff;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
   font-family: var(--font-mono-stack);
 }
 
+:is(.font-mono, .font-mono *, .mcChatInputBar, .mcChatInputBar *) {
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1;
+  font-size-adjust: none;
+}
+
+:where(:lang(zh), :lang(ja), :lang(ko), [data-script="cjk"], [data-script="mixed"])
+  :is(.font-mono, .font-mono *, .mcChatInputBar, .mcChatInputBar *),
+:is(.font-mono, .font-mono *, .mcChatInputBar, .mcChatInputBar *):where(
+  :lang(zh),
+  :lang(ja),
+  :lang(ko),
+  [data-script="cjk"],
+  [data-script="mixed"]
+) {
+  font-feature-settings:
+    "cv05" 1,
+    "cv08" 1,
+    "zero" 1,
+    "chws" 1;
+}
+
 .mcChatSlash {
   font-family: var(--font-mono-stack);
   font-size: 0.9375rem;
-  font-weight: 800;
+  font-weight: 700;
   color: #ffff55;
   flex-shrink: 0;
   line-height: 1;
@@ -1749,10 +1801,6 @@ textarea {
   .mcPaletteContent.dialogContent[data-state="closed"] {
     animation: dialogOverlayFadeOut 80ms ease-in forwards;
   }
-}
-
-.mcPaletteContent .commandPaletteHint {
-  animation: none;
 }
 
 .mcPaletteContent .commandPaletteRow {

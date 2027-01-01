@@ -51,7 +51,7 @@
     </div>
   </div>
 
-  <div class="mx-auto w-full max-w-6xl flex-1 overflow-y-auto overscroll-contain px-4 py-3 lg:px-8">
+  <div class="relative mx-auto w-full max-w-6xl flex-1 overflow-y-auto overscroll-contain px-4 py-3 lg:px-8">
     <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
       <div class="settingsDockColIn space-y-1.5" style="animation-delay: 20ms;">
         <h3 class="text-[0.6875rem] font-semibold text-muted-foreground select-none">

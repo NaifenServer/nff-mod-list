@@ -49,7 +49,7 @@ export interface SpringScheduler {
   destroy(): void;
 }
 
-export function createSpringScheduler(): SpringScheduler {
+export function createSpringScheduler(doc?: Document | null, win?: Window | null): SpringScheduler {
   const tickers = new Set<SpringTicker>();
   let rafId: number | null = null;
   let lastTime = 0;
@@ -70,7 +70,7 @@ export function createSpringScheduler(): SpringScheduler {
     const dt = lastTime === 0 ? 1 / 60 : (now - lastTime) / 1000;
     lastTime = now;
 
-    const reduced = isReducedMotion();
+    const reduced = isReducedMotion(doc, win);
     let keepRunning = false;
 
     for (const ticker of Array.from(tickers)) {
@@ -92,7 +92,7 @@ export function createSpringScheduler(): SpringScheduler {
   const wake = () => {
     if (destroyed || tickers.size === 0) return;
     if (rafId !== null) return;
-    if (isReducedMotion()) {
+    if (isReducedMotion(doc, win)) {
       for (const ticker of Array.from(tickers)) {
         ticker(1);
         tickers.delete(ticker);

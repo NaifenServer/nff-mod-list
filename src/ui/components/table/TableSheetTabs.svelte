@@ -62,7 +62,7 @@
         >
           <Filter class="size-3" aria-hidden="true" />
           <span>{t(locale, "filterView.title")}</span>
-          <span class="rounded bg-primary/15 px-1 py-0.5 font-mono text-[0.625rem]">
+          <span class="rounded bg-primary/15 px-1 py-0.5 font-mono font-mono-trim text-[0.625rem]">
             {filterMatchCount}/{filterTotalCount}
           </span>
         </button>
@@ -99,7 +99,7 @@
           <span>{getServerDisplayName(server, locale)}</span>
           <span
             class={[
-              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono text-[0.625rem]",
+              "inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem]",
               active ? "bg-muted text-foreground" : "bg-muted/80 text-muted-foreground",
             ].join(" ")}
           >

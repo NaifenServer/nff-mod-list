@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "weightRange": [350, 700],
+  "sources": {
+    "noto-sans-sc": {
+      "url": "https://raw.githubusercontent.com/google/fonts/2894aab31764f10f29c421bdfd2340d3b382d384/ofl/notosanssc/NotoSansSC%5Bwght%5D.ttf",
+      "sha256": "a3041811a78c361b1de50f953c805e0244951c21c5bd412f7232ef0d899af0da",
+      "cacheFile": "NotoSansSC-VF.ttf",
+      "injectChws": true,
+      "license": {
+        "url": "https://raw.githubusercontent.com/google/fonts/2894aab31764f10f29c421bdfd2340d3b382d384/ofl/notosanssc/OFL.txt",
+        "sha256": "1c05c68c34f9708415aada51f17e1b0092d2cea709bf4a94cd38114f9e73d7d9",
+        "cacheFile": "OFL-Noto-Sans-SC.txt",
+        "outputFile": "OFL-Noto-Sans-SC.txt"
+      }
+    },
+    "jetbrains-mono": {
+      "url": "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip",
+      "sha256": "6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf",
+      "cacheFile": "JetBrainsMono-2.304.zip",
+      "archiveFontMember": "fonts/variable/JetBrainsMono[wght].ttf",
+      "injectChws": false,
+      "license": {
+        "archiveMember": "OFL.txt",
+        "outputFile": "OFL-JetBrains-Mono.txt"
+      }
+    }
+  },
+  "metricsReferenceSource": "noto-sans-sc",
+  "charList": {
+    "path": "scripts/fonts/tongyong-level1-3500.txt",
+    "expectedUniqueHan": 3500,
+    "source": "State Council 2013 《通用规范汉字表》一级字表 via shengdoushi/common-standard-chinese-characters-table@9c450ebdc4680820010745a6f1078562127739bf (level-1.txt)",
+    "sha256": "79a6c710013cc86617d5db65871f59b2d67dee72415d380a2cc7145a51450fe4"
+  },
+  "outputs": [
+    {
+      "id": "noto-sans-sc-latin",
+      "source": "noto-sans-sc",
+      "family": "Noto Sans SC Latin",
+      "preload": true,
+      "budgetBytes": 61440,
+      "unicodes": "U+0020-007F,U+00A0-00FF,U+0100-017F,U+2000-206F,U+20A0-20CF,U+2122,U+2190-21BB,U+2212",
+      "extraLayoutFeatures": ["tnum", "chws", "vchw", "halt", "vhal", "palt"],
+      "forbidAscii": false
+    },
+    {
+      "id": "noto-sans-sc-cjk",
+      "source": "noto-sans-sc",
+      "family": "Noto Sans SC",
+      "preload": false,
+      "budgetBytes": 2621440,
+      "unicodes": "U+3000-303F,U+FF00-FFEF",
+      "useCharList": true,
+      "extraLayoutFeatures": ["tnum", "chws", "vchw", "halt", "vhal", "palt"],
+      "forbidAscii": true
+    },
+    {
+      "id": "jetbrains-mono",
+      "source": "jetbrains-mono",
+      "family": "JetBrains Mono",
+      "preload": true,
+      "budgetBytes": 81920,
+      "unicodes": "U+0020-007F,U+00A0-00FF,U+0100-017F,U+2000-206F,U+20A0-20CF,U+2122,U+2190-21BB,U+21E7,U+2212,U+2318,U+2325",
+      "extraLayoutFeatures": ["tnum", "cv05", "cv08", "zero"],
+      "forbidAscii": false
+    }
+  ]
+}

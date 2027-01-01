@@ -12,7 +12,8 @@ import { installBilingualUnderlines } from "./underline.js";
  */
 export function installBilingualDefaults(root: HTMLElement): () => void {
   const doc = root.ownerDocument;
-  const scheduler = createSpringScheduler();
+  const win = doc.defaultView ?? (typeof window === "undefined" ? null : window);
+  const scheduler = createSpringScheduler(doc, win);
 
   const cleanups = [
     installScriptTagger(root),

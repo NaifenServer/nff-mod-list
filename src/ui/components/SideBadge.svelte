@@ -12,11 +12,13 @@
     activeSides = [],
     locale,
     onToggleSide,
+    class: className = "",
   }: {
     side: SideRequirement;
     activeSides?: readonly SideTag[];
     locale: Locale;
     onToggleSide?: (side: SideTag) => void;
+    class?: string;
   } = $props();
 
   const variantMap: Record<SideTag, BadgeVariant> = {
@@ -34,7 +36,7 @@
   const tags = $derived(getSideTags(side));
 </script>
 
-<span class="inline-flex items-center gap-1">
+<span class={["inline-flex items-center gap-1", className].filter(Boolean).join(" ")}>
   {#each tags as tag (tag)}
     {@const label = translateSideTag(tag, locale)}
     {#if onToggleSide}

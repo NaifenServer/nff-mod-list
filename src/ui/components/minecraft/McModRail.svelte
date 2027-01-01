@@ -16,6 +16,7 @@
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
   import { resolveServerBlockIcon } from "../../views/minecraft/state.js";
   import type { McPopoverKind, McRailEntry } from "../../views/minecraft/types.js";
+  import BilingualText from "../BilingualText.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
   import McModIcon from "./McModIcon.svelte";
   import McPixelIcon from "./McPixelIcon.svelte";
@@ -179,7 +180,11 @@
       {#if activeServer}
         <McPixelIcon kind={resolveServerBlockIcon(activeServer)} size={18} />
         <h1 class="mc-shadow mc-rail-srv-title">
-          {getServerDisplayName(activeServer, locale)}
+          <BilingualText
+            text={getServerDisplayName(activeServer, locale)}
+            {locale}
+            mode="heading"
+          />
         </h1>
       {:else}
         <h1 class="mc-shadow mc-rail-srv-title">

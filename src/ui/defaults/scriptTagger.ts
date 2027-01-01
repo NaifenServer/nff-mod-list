@@ -54,6 +54,11 @@ export function installScriptTagger(root: HTMLElement): () => void {
       ? new MutationObserver((mutations) => {
           for (const mutation of mutations) {
             if (mutation.type === "childList") {
+              if (mutation.removedNodes.length > 0 && tagged.size > 0) {
+                for (const el of tagged) {
+                  if (!el.isConnected) tagged.delete(el);
+                }
+              }
               for (const node of mutation.addedNodes) {
                 scanSubtree(node, tagged);
               }

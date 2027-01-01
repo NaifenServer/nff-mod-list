@@ -11,6 +11,7 @@
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
   import LoaderIcon from "../LoaderIcon.svelte";
+  import BilingualText from "../BilingualText.svelte";
   import ModDescription from "../ModDescription.svelte";
   import ModIcon from "../ModIcon.svelte";
   import PlatformLinks from "../PlatformLinks.svelte";
@@ -99,7 +100,9 @@
 
           <div class="min-w-0 flex-1 space-y-1.5">
             <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <span class="text-sm font-semibold text-foreground">{names.primary}</span>
+              <span class="text-sm font-semibold text-foreground">
+                <BilingualText text={names.primary} {locale} mode="heading" />
+              </span>
               {#if settings.showSecondaryName && names.secondary}
                 <span class="text-xs text-muted-foreground">{names.secondary}</span>
               {/if}
@@ -109,7 +112,9 @@
                 </Badge>
               {/if}
               {#if settings.showVersion}
-                <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
+                <span class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">v{
+                    mod.version
+                  }</span>
               {/if}
               {#if !isPluginGroup && settings.showSideBadges}
                 <SideBadge

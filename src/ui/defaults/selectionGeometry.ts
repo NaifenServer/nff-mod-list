@@ -29,7 +29,90 @@ export interface LineBox {
   bottom: number;
 }
 
+export type ClipBox = LineBox;
+
 type RectLike = Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width" | "height">;
+
+/**
+ * Intersects two optional clipping boxes, returning null when neither constrains layout.
+ */
+export function intersectClipBoxes(a: ClipBox | null, b: ClipBox | null): ClipBox | null {
+  if (!a) return b;
+  if (!b) return a;
+  return {
+    left: Math.max(a.left, b.left),
+    right: Math.min(a.right, b.right),
+    top: Math.max(a.top, b.top),
+    bottom: Math.min(a.bottom, b.bottom),
+  };
+}
+
+/**
+ * Clamps a client rect to `bounds`, dropping fully hidden or degenerate (`<= 0.5px`) slivers.
+ */
+export function clipRectToBounds(rect: RectLike, bounds: ClipBox): RectLike | null {
+  const left = Math.max(rect.left, bounds.left);
+  const right = Math.min(rect.right, bounds.right);
+  const top = Math.max(rect.top, bounds.top);
+  const bottom = Math.min(rect.bottom, bounds.bottom);
+  const width = right - left;
+  const height = bottom - top;
+  if (width <= 0.5 || height <= 0.5) return null;
+  return { left, right, top, bottom, width, height };
+}
+
+/**
+ * Translates viewport-relative line boxes into coordinates relative to a host origin.
+ */
+export function translateLinesToOrigin(
+  lines: readonly LineBox[],
+  originX: number,
+  originY: number,
+): LineBox[] {
+  return lines.map((line) => ({
+    left: line.left - originX,
+    right: line.right - originX,
+    top: line.top - originY,
+    bottom: line.bottom - originY,
+  }));
+}
+
+/**
+ * Computes the SVG overlay box expanded by `pad`, optionally clamped to `maxBounds` so a hosted
+ * overlay never enlarges a scroll container's `scrollWidth` or `scrollHeight`.
+ */
+export function computeOverlayBounds(
+  boxes: readonly LineBox[],
+  pad: number,
+  maxBounds?: { width: number; height: number },
+): { left: number; top: number; width: number; height: number } {
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const box of boxes) {
+    if (box.left < minX) minX = box.left;
+    if (box.top < minY) minY = box.top;
+    if (box.right > maxX) maxX = box.right;
+    if (box.bottom > maxY) maxY = box.bottom;
+  }
+  let left = minX - pad;
+  let top = minY - pad;
+  let right = maxX + pad;
+  let bottom = maxY + pad;
+  if (maxBounds) {
+    left = Math.max(0, left);
+    top = Math.max(0, top);
+    right = Math.min(maxBounds.width, right);
+    bottom = Math.min(maxBounds.height, bottom);
+  }
+  return {
+    left,
+    top,
+    width: Math.max(0, right - left),
+    height: Math.max(0, bottom - top),
+  };
+}
 
 /**
  * Merges fragmented per-script client rects on the same visual line into one
