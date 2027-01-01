@@ -27,7 +27,7 @@
     "@lucide/svelte": "^1.96.0",
     "@oddbird/popover-polyfill": "^0.7.3",
     "@tanstack/svelte-table": "9.3.8",
-    "@tanstack/svelte-virtual": "^3.13.58",
+    "@tanstack/svelte-virtual": "^3.14.5",
     "bits-ui": "^2.20.6",
     "clsx": "^2.1.1",
     "interestfor": "^1.0.14",
