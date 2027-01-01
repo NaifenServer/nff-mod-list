@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { getServerDisplayName } from "../../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
   import { t, tp } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";

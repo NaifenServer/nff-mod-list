@@ -1,7 +1,7 @@
 import { t } from "../i18n/messages.js";
 import type { ModItem } from "./catalogSchema.js";
 import { DEFAULT_LOCALE, type Locale } from "./locale.js";
-import { getModSearchFallbacks } from "./searchFallbacks.js";
+import { getModSearchFallbacks } from "./localize/catalog.js";
 
 export function getBestModLink(
   mod: ModItem,

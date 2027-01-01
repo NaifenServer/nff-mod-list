@@ -1,7 +1,7 @@
 import { getCollator } from "../../../domain/collator.js";
 import type { CrossServerModEntry } from "../../../domain/crossServer.js";
 import type { Locale } from "../../../domain/locale.js";
-import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/names.js";
+import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
 import { translateCategory } from "../../../i18n/messages.js";
 import type { ModDisplaySettings } from "../../shared/modDisplaySettings.js";
 import type { TableColumnId } from "./columns.js";

@@ -2,12 +2,12 @@
   import { ArrowUpRight, ChevronDown } from "@lucide/svelte";
   import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { getModDescriptionDisplay } from "../../../domain/localize/descriptions.js";
   import {
+    getModDescriptionDisplay,
     getModDisplayNames,
     getServerDisplayName,
     hasModLocalizedZhName,
-  } from "../../../domain/localize/names.js";
+  } from "../../../domain/localize/catalog.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";

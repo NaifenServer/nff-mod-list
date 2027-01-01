@@ -3,7 +3,7 @@
   import { onDestroy } from "svelte";
   import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { getServerDisplayName } from "../../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";
   import { Badge } from "../../shadcn/lib/badge.js";

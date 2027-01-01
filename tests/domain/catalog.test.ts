@@ -17,13 +17,14 @@ import { formatExportMarkdown, formatExportText } from "../../src/domain/exportF
 import { getIndexBucketKey } from "../../src/domain/indexBucket.js";
 import { stripJsoncComments } from "../../src/domain/jsonc.js";
 import { getBestModLink } from "../../src/domain/links.js";
+import { getModSearchFallbacks } from "../../src/domain/localize/catalog.js";
 import { computeSideCounts, filterAndSortMods } from "../../src/domain/modFilter.js";
 import {
   isValidatedTranslation,
   normalizeDescription,
   parseBracketChinesePrefix,
 } from "../../src/domain/modText.js";
-import { buildSearchFallbacks, getModSearchFallbacks } from "../../src/domain/searchFallbacks.js";
+import { buildSearchFallbacks } from "../../src/domain/searchFallbacks.js";
 import {
   applyServerConfigOverrides,
   discoverServerConfigs,

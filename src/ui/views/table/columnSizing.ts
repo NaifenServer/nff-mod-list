@@ -1,6 +1,6 @@
 import type { ModItem } from "../../../domain/catalogSchema.js";
 import type { Locale } from "../../../domain/locale.js";
-import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/names.js";
+import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/catalog.js";
 import { translateCategory } from "../../../i18n/messages.js";
 import type { TableColumnId } from "./columns.js";
 

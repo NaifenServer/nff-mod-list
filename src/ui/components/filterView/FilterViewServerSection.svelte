@@ -2,7 +2,7 @@
   import { ArrowUpRight, Boxes, ChevronDown, ChevronRight, Plug } from "@lucide/svelte";
   import type { ServerModGroup } from "../../../domain/crossServer.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { getServerDisplayName } from "../../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";

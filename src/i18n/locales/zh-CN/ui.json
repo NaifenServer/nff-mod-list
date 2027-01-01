@@ -434,12 +434,6 @@
     "client_only": "客户端",
     "unknown": "未知端侧"
   },
-  "sideDetail": {
-    "manualOverride": "手动覆写",
-    "jarMetadata": "JAR元数据推断",
-    "pluginServerOnly": "插件：仅服务端",
-    "pluginLoaderServerOnly": "{loader}插件：仅服务端"
-  },
   "category": {
     "technology": "科技",
     "utility": "实用",

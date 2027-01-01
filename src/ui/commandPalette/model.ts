@@ -2,7 +2,7 @@ import type { ModItem, ServerCatalog } from "../../domain/catalogSchema.js";
 import { sortCrossServerEntries } from "../../domain/crossServer.js";
 import { getBestModLink } from "../../domain/links.js";
 import type { Locale } from "../../domain/locale.js";
-import { getModDisplayNames, getServerDisplayName } from "../../domain/localize/names.js";
+import { getModDisplayNames, getServerDisplayName } from "../../domain/localize/catalog.js";
 import {
   type ActiveSortField,
   type CommandCategory,

@@ -1,5 +1,4 @@
-import type { EntryKind, ModItem, SearchFallbacks } from "./catalogSchema.js";
-import { getModLocalizedName } from "./localize/names.js";
+import type { EntryKind, SearchFallbacks } from "./catalogSchema.js";
 
 export function buildSearchFallbacks(
   nameEn: string,
@@ -16,14 +15,4 @@ export function buildSearchFallbacks(
     curseforge: `https://www.curseforge.com/minecraft/search?search=${qEn}`,
     mcmod: `https://search.mcmod.cn/s?key=${qZh}`,
   };
-}
-
-export function getModSearchFallbacks(
-  mod: Pick<ModItem, "modId" | "nameEn" | "nameZh" | "kind">,
-): SearchFallbacks {
-  return buildSearchFallbacks(
-    getModLocalizedName(mod, "en"),
-    getModLocalizedName(mod, "zh-CN"),
-    mod.kind,
-  );
 }

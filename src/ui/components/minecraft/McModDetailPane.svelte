@@ -7,8 +7,8 @@
     getModDisplayNames,
     getServerDisplayName,
     hasModLocalizedZhName,
-  } from "../../../domain/localize/names.js";
-  import { getModSearchFallbacks } from "../../../domain/searchFallbacks.js";
+  } from "../../../domain/localize/catalog.js";
+  import { getModSearchFallbacks } from "../../../domain/localize/catalog.js";
   import { formatSyncTime } from "../../../i18n/format.js";
   import { t, translateCategory } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";

@@ -1,6 +1,6 @@
 <script lang="ts">
   import "./minecraft.css";
-  import { getServerDisplayName } from "../../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { getDirtTileDataUrl } from "../../views/minecraft/dirtTile.js";

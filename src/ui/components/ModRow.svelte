@@ -1,8 +1,11 @@
 <script lang="ts">
   import type { ModItem } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
-  import { getModDescriptionDisplay } from "../../domain/localize/descriptions.js";
-  import { getModDisplayNames, hasModLocalizedZhName } from "../../domain/localize/names.js";
+  import {
+    getModDescriptionDisplay,
+    getModDisplayNames,
+    hasModLocalizedZhName,
+  } from "../../domain/localize/catalog.js";
   import type { SideTag } from "../../domain/side.js";
   import { t, translateCategory } from "../../i18n/messages.js";
   import { Badge, badgeVariants } from "../shadcn/lib/badge.js";

@@ -3,7 +3,7 @@ import type { ModItem, ServerCatalog } from "./catalogSchema.js";
 import { normalizeCategoryKey } from "./categories.js";
 import { getCollator } from "./collator.js";
 import { DEFAULT_LOCALE, type Locale } from "./locale.js";
-import { getModDisplayNames } from "./localize/names.js";
+import { getModDisplayNames } from "./localize/catalog.js";
 import type { SortDir, SortField } from "./ordering.js";
 import { parseQueryPlan } from "./query/analyze.js";
 import { matchesModQuery } from "./query/match.js";

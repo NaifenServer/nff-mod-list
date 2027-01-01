@@ -74,6 +74,52 @@
           }
         }
       }
+    },
+    {
+      "includes": [
+        "src/worker/**",
+        "src/domain/catalogBuild.ts",
+        "src/domain/catalogSchema.ts",
+        "src/domain/categories.ts",
+        "src/domain/indexBucket.ts",
+        "src/domain/jsonc.ts",
+        "src/domain/modText.ts",
+        "src/domain/searchFallbacks.ts",
+        "src/domain/serverConfig.ts",
+        "src/domain/side.ts",
+        "src/domain/workerSchema.ts"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["**/*.svelte", "svelte", "svelte/*", "@lucide/svelte*"],
+                    "message": "Domain and Worker modules must stay framework-free and never import Svelte."
+                  },
+                  {
+                    "group": [
+                      "**/i18n",
+                      "**/i18n/*",
+                      "**/i18n/**",
+                      "**/locales",
+                      "**/locales/*",
+                      "**/locales/**",
+                      "**/localize",
+                      "**/localize/*",
+                      "**/localize/**"
+                    ],
+                    "message": "Worker and Worker-shared domain modules must never import frontend localization or Locale Catalog modules."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

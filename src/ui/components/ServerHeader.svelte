@@ -3,7 +3,7 @@
   import { onDestroy } from "svelte";
   import type { ServerCatalog } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
-  import { getServerDisplayName } from "../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../domain/localize/catalog.js";
   import { getServerLoaders, isHybridServer } from "../../domain/serverConfig.js";
   import { formatSyncTime } from "../../i18n/format.js";
   import { t, tp } from "../../i18n/messages.js";

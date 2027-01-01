@@ -127,33 +127,3 @@ export function translateCategory(rawCategory: string, locale: Locale = DEFAULT_
   const map = MESSAGES[locale].category as Record<string, string>;
   return map[key as CanonicalCategoryKey] ?? rawCategory;
 }
-
-export function translateSideDetail(detail: string, locale: Locale = DEFAULT_LOCALE): string {
-  if (!detail) return detail;
-  if (detail === "Manual override" || detail === "人工覆写") {
-    return t(locale, "sideDetail.manualOverride");
-  }
-  if (detail === "Inferred from JAR metadata" || detail === "JAR元数据推断") {
-    return t(locale, "sideDetail.jarMetadata");
-  }
-  if (
-    detail === "Side unverified" ||
-    detail === "待确认端侧" ||
-    detail === "Unknown" ||
-    detail === "未知端侧"
-  ) {
-    return t(locale, "side.unknown");
-  }
-  if (detail === "Plugin: server-only" || detail === "插件：仅服务端运行") {
-    return t(locale, "sideDetail.pluginServerOnly");
-  }
-  const enPluginMatch = /^(.+) plugin: server-only$/.exec(detail);
-  if (enPluginMatch) {
-    return t(locale, "sideDetail.pluginLoaderServerOnly", { loader: enPluginMatch[1] });
-  }
-  const zhPluginMatch = /^(.+) 插件：仅服务端运行$/.exec(detail);
-  if (zhPluginMatch) {
-    return t(locale, "sideDetail.pluginLoaderServerOnly", { loader: zhPluginMatch[1] });
-  }
-  return detail;
-}

@@ -4,7 +4,7 @@ import {
   evaluateCrossServerQuery,
   filterCrossServerEntries,
 } from "../../domain/crossServer.js";
-import { getServerDisplayName } from "../../domain/localize/names.js";
+import { getServerDisplayName } from "../../domain/localize/catalog.js";
 import { computeAvailableCategories, computeSideCounts } from "../../domain/modFilter.js";
 import { analyzeQuery } from "../../domain/query/analyze.js";
 import { autoCloseTrailingQuery } from "../../domain/query/apply.js";

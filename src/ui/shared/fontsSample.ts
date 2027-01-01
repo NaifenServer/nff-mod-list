@@ -1,7 +1,10 @@
 import type { PublishedCatalog } from "../../domain/catalogSchema.js";
 import type { Locale } from "../../domain/locale.js";
-import { getModLocalizedDescription } from "../../domain/localize/descriptions.js";
-import { getModLocalizedName, getServerDisplayName } from "../../domain/localize/names.js";
+import {
+  getModLocalizedDescription,
+  getModLocalizedName,
+  getServerDisplayName,
+} from "../../domain/localize/catalog.js";
 import { translateCategory } from "../../i18n/messages.js";
 import { hasCjk } from "../defaults/script.js";
 

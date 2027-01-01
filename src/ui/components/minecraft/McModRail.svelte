@@ -8,7 +8,7 @@
     getModDisplayNames,
     getServerDisplayName,
     hasModLocalizedZhName,
-  } from "../../../domain/localize/names.js";
+  } from "../../../domain/localize/catalog.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";

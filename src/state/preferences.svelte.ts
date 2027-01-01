@@ -7,7 +7,7 @@ import {
 } from "../domain/appearance.js";
 import type { ServerCatalog } from "../domain/catalogSchema.js";
 import { DEFAULT_LOCALE, type Locale } from "../domain/locale.js";
-import { getServerDisplayName } from "../domain/localize/names.js";
+import { getServerDisplayName } from "../domain/localize/catalog.js";
 import {
   DEFAULT_USER_SETTINGS,
   type MotionMode,

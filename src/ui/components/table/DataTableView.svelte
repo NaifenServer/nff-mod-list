@@ -11,7 +11,7 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import type { ModItem } from "../../../domain/catalogSchema.js";
-  import { getServerDisplayName } from "../../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import type { SideTag } from "../../../domain/side.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";

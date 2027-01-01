@@ -434,12 +434,6 @@
     "client_only": "Client",
     "unknown": "Unknown"
   },
-  "sideDetail": {
-    "manualOverride": "Manual override",
-    "jarMetadata": "Inferred from JAR metadata",
-    "pluginServerOnly": "Plugin: server-only",
-    "pluginLoaderServerOnly": "{loader} plugin: server-only"
-  },
   "category": {
     "technology": "Technology",
     "utility": "Utility",

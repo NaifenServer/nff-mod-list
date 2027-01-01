@@ -2,7 +2,7 @@
   import { Search } from "@lucide/svelte";
   import type { ModItem } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
-  import { getModSearchFallbacks } from "../../domain/searchFallbacks.js";
+  import { getModSearchFallbacks } from "../../domain/localize/catalog.js";
   import { t } from "../../i18n/messages.js";
   import PlatformIcon from "./PlatformIcon.svelte";
 

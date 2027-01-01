@@ -2,7 +2,7 @@
   import { Check, Filter, X } from "@lucide/svelte";
   import type { ServerCatalog } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { getServerDisplayName } from "../../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";
   import LoaderIcon from "../LoaderIcon.svelte";

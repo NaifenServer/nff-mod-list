@@ -4,7 +4,7 @@ import { normalizeCategoryKey } from "./categories.js";
 import { getCollator } from "./collator.js";
 import { type ExportOptions, formatExportDescription, formatModTitle } from "./exportFormat.js";
 import { DEFAULT_LOCALE, type Locale } from "./locale.js";
-import { getServerDisplayName } from "./localize/names.js";
+import { getServerDisplayName } from "./localize/catalog.js";
 import { compareMods } from "./modFilter.js";
 import type { SortDir, SortField } from "./ordering.js";
 import { parseQueryPlan } from "./query/analyze.js";

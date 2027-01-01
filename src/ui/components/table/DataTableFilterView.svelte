@@ -13,7 +13,11 @@
   } from "@lucide/svelte";
   import { onDestroy, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
-  import { getModDisplayNames, getServerDisplayName, hasModLocalizedZhName } from "../../../domain/localize/names.js";
+  import {
+    getModDisplayNames,
+    getServerDisplayName,
+    hasModLocalizedZhName,
+  } from "../../../domain/localize/catalog.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t, tp } from "../../../i18n/messages.js";

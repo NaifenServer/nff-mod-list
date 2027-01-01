@@ -3,18 +3,17 @@ import type { ThemeMode } from "../../src/domain/appearance.js";
 import { SideRequirementSchema } from "../../src/domain/catalogSchema.js";
 import { CANONICAL_CATEGORY_KEYS } from "../../src/domain/categories.js";
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from "../../src/domain/locale.js";
-import { SIDE_FACET_ORDER } from "../../src/domain/side.js";
 import {
-  translateModDescription,
-  translateModName,
-  translateServerName,
-} from "../../src/i18n/dynamic.js";
+  getModLocalizedDescription,
+  getModLocalizedName,
+  getServerDisplayName,
+} from "../../src/domain/localize/catalog.js";
+import { SIDE_FACET_ORDER } from "../../src/domain/side.js";
 import { detectBrowserLocale, resolveInitialLocale, resolveLocale } from "../../src/i18n/locale.js";
 import {
   t,
   tp,
   translateCategory,
-  translateSideDetail,
   translateSideRequirement,
   translateSideTag,
   translateTheme,
@@ -117,64 +116,61 @@ describe("i18n catalog lookups and formatting", () => {
     expect(translateCategory("Custom Override", "en")).toBe("Custom Override");
   });
 
-  it("maps domain detail tokens to fixture side detail values", () => {
-    expect(translateSideDetail("Manual override", "en")).toBe(
-      FIXTURE_EN_UI.sideDetail.manualOverride,
-    );
-    expect(translateSideDetail("Manual override", "zh-CN")).toBe(
-      FIXTURE_ZH_CN_UI.sideDetail.manualOverride,
-    );
-    expect(translateSideDetail("Inferred from JAR metadata", "en")).toBe(
-      FIXTURE_EN_UI.sideDetail.jarMetadata,
-    );
-    expect(translateSideDetail("Inferred from JAR metadata", "zh-CN")).toBe(
-      FIXTURE_ZH_CN_UI.sideDetail.jarMetadata,
-    );
-    expect(translateSideDetail("Side unverified", "en")).toBe(FIXTURE_EN_UI.side.unknown);
-    expect(translateSideDetail("Side unverified", "zh-CN")).toBe(FIXTURE_ZH_CN_UI.side.unknown);
-    expect(translateSideDetail("Unknown", "en")).toBe(FIXTURE_EN_UI.side.unknown);
-    expect(translateSideDetail("Plugin: server-only", "en")).toBe(
-      FIXTURE_EN_UI.sideDetail.pluginServerOnly,
-    );
-    expect(translateSideDetail("Plugin: server-only", "zh-CN")).toBe(
-      FIXTURE_ZH_CN_UI.sideDetail.pluginServerOnly,
-    );
-    expect(translateSideDetail("Paper plugin: server-only", "en")).toBe(
-      FIXTURE_EN_UI.sideDetail.pluginLoaderServerOnly.replace("{loader}", "Paper"),
-    );
-    expect(translateSideDetail("Paper plugin: server-only", "zh-CN")).toBe(
-      FIXTURE_ZH_CN_UI.sideDetail.pluginLoaderServerOnly.replace("{loader}", "Paper"),
-    );
-    expect(translateSideDetail("Modrinth: client=required, server=required", "zh-CN")).toBe(
-      "Modrinth: client=required, server=required",
-    );
-  });
-
   it("looks up server names by exact id per locale", () => {
     for (const id of ["RLC", "ISG1.3"] as const) {
-      expect(translateServerName(id, "en")).toBe(FIXTURE_EN_SERVERS.servers[id]);
-      expect(translateServerName(id, "zh-CN")).toBe(FIXTURE_ZH_CN_SERVERS.servers[id]);
+      expect(getServerDisplayName({ id, name: "Fallback" }, "en")).toBe(
+        FIXTURE_EN_SERVERS.servers[id],
+      );
+      expect(getServerDisplayName({ id, name: "Fallback" }, "zh-CN")).toBe(
+        FIXTURE_ZH_CN_SERVERS.servers[id],
+      );
     }
   });
 
   it("looks up zh-CN mod names and descriptions and leaves en empty", () => {
     for (const [id, name] of Object.entries(FIXTURE_ZH_CN_MODS.modNames)) {
-      expect(translateModName(id, "zh-CN")).toBe(name);
-      expect(translateModName(id, "en")).toBeNull();
+      expect(getModLocalizedName({ modId: id, nameEn: "En Name", nameZh: null }, "zh-CN")).toBe(
+        name,
+      );
+      expect(getModLocalizedName({ modId: id, nameEn: "En Name", nameZh: null }, "en")).toBe(
+        "En Name",
+      );
     }
     for (const [id, description] of Object.entries(FIXTURE_ZH_CN_MODS.modDescriptions)) {
-      expect(translateModDescription(id, "zh-CN")).toBe(description);
-      expect(translateModDescription(id, "en")).toBeNull();
+      expect(
+        getModLocalizedDescription(
+          { modId: id, description: null, translatedDescription: null },
+          "zh-CN",
+        ),
+      ).toBe(description);
+      expect(
+        getModLocalizedDescription(
+          { modId: id, description: "En description", translatedDescription: null },
+          "en",
+        ),
+      ).toBe("En description");
     }
   });
 
-  it("returns null for missing exact lookup entries without fallback", () => {
-    expect(translateServerName("missing", "en")).toBeNull();
-    expect(translateServerName("missing", "zh-CN")).toBeNull();
-    expect(translateServerName("toString", "en")).toBeNull();
-    expect(translateModName("missing", "en")).toBeNull();
-    expect(translateModName("missing", "zh-CN")).toBeNull();
-    expect(translateModDescription("missing", "en")).toBeNull();
-    expect(translateModDescription("missing", "zh-CN")).toBeNull();
+  it("falls back cleanly for missing and prototype-key lookup entries", () => {
+    expect(getServerDisplayName({ id: "missing", name: "Fallback" }, "en")).toBe("Fallback");
+    expect(getServerDisplayName({ id: "missing", name: "Fallback" }, "zh-CN")).toBe("Fallback");
+    expect(getServerDisplayName({ id: "toString", name: "Fallback" }, "en")).toBe("Fallback");
+    expect(getModLocalizedName({ modId: "missing", nameEn: "En", nameZh: null }, "en")).toBe("En");
+    expect(getModLocalizedName({ modId: "missing", nameEn: "En", nameZh: null }, "zh-CN")).toBe(
+      "En",
+    );
+    expect(
+      getModLocalizedDescription(
+        { modId: "missing", description: null, translatedDescription: null },
+        "en",
+      ),
+    ).toBeNull();
+    expect(
+      getModLocalizedDescription(
+        { modId: "missing", description: null, translatedDescription: null },
+        "zh-CN",
+      ),
+    ).toBeNull();
   });
 });

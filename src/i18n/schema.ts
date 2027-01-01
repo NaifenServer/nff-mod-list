@@ -454,14 +454,6 @@ export const UiLocaleCatalogSchema = z
         unknown: z.string(),
       })
       .strict(),
-    sideDetail: z
-      .object({
-        manualOverride: z.string(),
-        jarMetadata: z.string(),
-        pluginServerOnly: z.string(),
-        pluginLoaderServerOnly: z.string(),
-      })
-      .strict(),
     category: z
       .object({
         technology: z.string(),

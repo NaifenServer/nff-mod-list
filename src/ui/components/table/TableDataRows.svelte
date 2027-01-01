@@ -3,7 +3,7 @@
   import { FlexRender, type Row } from "@tanstack/svelte-table";
   import type { ModItem } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/names.js";
+  import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/catalog.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
   import { Badge } from "../../shadcn/lib/badge.js";

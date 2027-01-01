@@ -26,6 +26,7 @@ One owner per fact. Reference `path §section` instead of copying.
 ## 3. Non-Obvious Boundaries
 
 - `src/domain` and `src/worker` stay framework-free and never import Svelte (enforced by Biome).
+- `src/worker` runtime imports never reach `src/i18n/**`, Locale Catalog JSON, or `src/domain/localize/**` (enforced by Biome for Worker and Worker-shared domain modules, plus a runtime import-graph test under `tests/build/`).
 - `src/ui/shadcn` holds vendored primitives only, split into `components/` (`.svelte`) and `lib/` (TS exports and `*Variants.ts`).
 - `data/servers.jsonc` and `data/overrides.jsonc` never hold display names or descriptions; those live in `src/i18n/locales/<locale>/{ui,servers,mods}.json`.
 - `tests/i18n/` runs against synthetic fixtures (`tests/setup/i18nLocales.ts`), not live locale files.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Check, CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
-  import { getServerDisplayName } from "../../domain/localize/names.js";
+  import { getServerDisplayName } from "../../domain/localize/catalog.js";
   import { getServerLoaders, isHybridServer } from "../../domain/serverConfig.js";
   import { SIDE_FACET_ORDER } from "../../domain/side.js";
   import { t, translateSideTag } from "../../i18n/messages.js";
