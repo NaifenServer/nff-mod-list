@@ -45,11 +45,11 @@
 <article
   data-companion-surface="row"
   class={[
-    "group flex flex-col transition-colors duration-150 hover:bg-muted/40 has-focus-visible:bg-muted/40 motion-reduce:transition-none sm:flex-row sm:items-center sm:justify-between",
-    settings.listDensity === "compact" ? "gap-2 px-4 py-2.5" : "gap-3 p-4",
+    "group flex flex-row items-start justify-between transition-colors duration-150 hover:bg-muted/40 has-focus-visible:bg-muted/40 motion-reduce:transition-none sm:items-center",
+    settings.listDensity === "compact" ? "gap-2 px-3 py-2.5 sm:px-4" : "gap-3 px-3 py-3 sm:p-4",
   ].join(" ")}
 >
-  <div class="flex items-start gap-3 min-w-0">
+  <div class="flex flex-1 items-start gap-3 min-w-0">
     {#if settings.showModIcons}
       <ModIcon iconUrl={mod.iconUrl} name={names.primary} />
     {/if}
@@ -130,13 +130,18 @@
   {#if settings.platformLinksVisibility !== "hidden"}
     <div
       class={[
-        "shrink-0 sm:pl-3",
+        "shrink-0 pl-2 sm:pl-3",
         settings.platformLinksVisibility === "hover"
           ? "[@media(hover:hover)]:sm:opacity-0 transition-opacity duration-150 ease-out motion-reduce:transition-none [@media(hover:hover)]:sm:group-hover:opacity-100 [@media(hover:hover)]:sm:group-has-focus-visible:opacity-100"
           : "",
       ].join(" ")}
     >
-      <PlatformLinks {mod} {locale} showSearchFallbacks={settings.showSearchFallbacks} />
+      <PlatformLinks
+        {mod}
+        {locale}
+        showSearchFallbacks={settings.showSearchFallbacks}
+        responsiveCompact
+      />
     </div>
   {/if}
 </article>

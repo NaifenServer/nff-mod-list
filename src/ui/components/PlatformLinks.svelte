@@ -11,11 +11,13 @@
     locale,
     showSearchFallbacks = true,
     compact = false,
+    responsiveCompact = false,
   }: {
     mod: ModItem;
     locale: Locale;
     showSearchFallbacks?: boolean;
     compact?: boolean;
+    responsiveCompact?: boolean;
   } = $props();
 
   const fallbacks = $derived(getModSearchFallbacks(mod));
@@ -50,7 +52,14 @@
   );
 </script>
 
-<div class="inline-flex items-center gap-1.5 select-none">
+<div
+  class={[
+    "inline-flex items-center select-none",
+    responsiveCompact
+      ? "flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-1.5"
+      : "flex-wrap gap-1.5",
+  ].join(" ")}
+>
   {#each visibleItems as item (item.key)}
     {@const isDirect = Boolean(item.direct)}
     {@const href = item.direct ?? item.fallback}
@@ -66,7 +75,11 @@
       data-tooltip-side="top"
       class={[
         "relative inline-flex items-center justify-center rounded-md border text-[0.6875rem] font-medium whitespace-nowrap transition-colors",
-        compact ? "h-6.5 w-7" : "min-h-6.5 gap-1 px-2",
+        compact
+          ? "h-6.5 w-7"
+          : responsiveCompact
+            ? "h-7 w-7 sm:h-auto sm:min-h-6.5 sm:w-auto sm:gap-1 sm:px-2"
+            : "min-h-6.5 gap-1 px-2",
         isDirect
           ? item.accentClass
           : "border-dashed border-border bg-transparent text-muted-foreground opacity-80 hover:border-ring hover:text-foreground hover:opacity-100",
@@ -74,7 +87,7 @@
     >
       <PlatformIcon platform={item.key} size="xs" />
       {#if !compact}
-        <span>{item.label}</span>
+        <span class={responsiveCompact ? "hidden sm:inline" : ""}>{item.label}</span>
       {/if}
       {#if !isDirect}
         <span

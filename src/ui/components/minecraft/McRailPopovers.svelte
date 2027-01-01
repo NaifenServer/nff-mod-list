@@ -80,7 +80,10 @@
 
     const update = async () => {
       const refRect = reference.getBoundingClientRect();
-      width = Math.max(230, Math.round(refRect.width));
+      width = Math.min(
+        Math.max(230, Math.round(refRect.width)),
+        Math.max(230, window.innerWidth - 16),
+      );
       const result = await computePosition(reference, pop, {
         placement: "bottom-start",
         strategy: "fixed",

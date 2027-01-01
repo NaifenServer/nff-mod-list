@@ -218,10 +218,15 @@
     "exportMarkdown": "Markdown",
     "exportCopy": "一键复制",
     "exportDownload": "下载文件",
-    "exportCopied": "已复制导出内容"
+    "exportCopied": "已复制导出内容",
+    "backToList": "返回",
+    "prevMod": "上一个模组",
+    "nextMod": "下一个模组"
   },
   "table": {
     "columnsButton": "列",
+    "moreActions": "更多操作",
+    "exportSection": "导出",
     "showColumnsTitle": "显示列",
     "showAllColumns": "全部显示",
     "colIcon": "图标",

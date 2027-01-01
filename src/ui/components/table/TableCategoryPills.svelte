@@ -8,6 +8,7 @@
     selectedCategories,
     locale,
     mode = "full",
+    maxVisible = 2,
     expanded = false,
     onToggleCategory,
     onToggleExpand,
@@ -16,6 +17,7 @@
     selectedCategories: readonly string[];
     locale: Locale;
     mode?: "cell" | "full";
+    maxVisible?: number;
     expanded?: boolean;
     onToggleCategory: (category: string) => void;
     onToggleExpand?: () => void;
@@ -76,7 +78,7 @@
   </div>
 {:else}
   <div class="flex min-w-0 items-center gap-1 overflow-hidden">
-    {#each categories.slice(0, 2) as cat (cat)}
+    {#each categories.slice(0, maxVisible) as cat (cat)}
       {@const active = selectedCategories.includes(cat)}
       <button
         type="button"
@@ -85,26 +87,27 @@
         data-companion-target="badge"
         class={[
           badgeVariants({ variant: active ? "default" : "secondary" }),
-          "max-w-[82px] truncate cursor-pointer font-normal",
+          maxVisible > 2 ? "max-w-[140px]" : "max-w-[82px]",
+          "truncate cursor-pointer font-normal",
         ].join(" ")}
       >
         <span class="truncate">{translateCategory(cat, locale)}</span>
       </button>
     {/each}
-    {#if categories.length > 2 && onToggleExpand}
+    {#if categories.length > maxVisible && onToggleExpand}
       <button
         type="button"
         onclick={onToggleExpand}
         aria-expanded="false"
-        aria-label={t(locale, "table.expandCategories", { count: categories.length - 2 })}
-        data-tooltip={categories.slice(2).map((c) => translateCategory(c, locale)).join(" / ")}
+        aria-label={t(locale, "table.expandCategories", { count: categories.length - maxVisible })}
+        data-tooltip={categories.slice(maxVisible).map((c) => translateCategory(c, locale)).join(" / ")}
         data-tooltip-side="top"
         class={[
           badgeVariants({ variant: "outline" }),
           "shrink-0 cursor-pointer px-1.5 font-mono font-mono-trim text-[0.625rem] font-normal text-muted-foreground",
         ].join(" ")}
       >
-        +{categories.length - 2}
+        +{categories.length - maxVisible}
       </button>
     {/if}
   </div>

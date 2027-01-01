@@ -49,14 +49,14 @@
     decoding="async"
     loading="lazy"
     onerror={() => (broken = true)}
-    style={`width:${size}px;height:${size}px;`}
-    class="shrink-0 border border-black bg-black/50 object-cover select-none"
+    style={`--mc-icon-size:${size}px;`}
+    class="mc-mod-icon shrink-0 border border-black bg-black/50 object-cover select-none"
   />
 {:else}
   <div
     aria-hidden="true"
-    style={`width:${size}px;height:${size}px;background:${palette[0]};color:${palette[1]};font-size:${Math.max(11, Math.round(size * 0.44))}px;`}
-    class="shrink-0 flex items-center justify-center border border-black font-bold leading-none select-none shadow-[inset_1px_1px_0_rgba(255,255,255,0.28),inset_-1px_-1px_0_rgba(0,0,0,0.4)]"
+    style={`--mc-icon-size:${size}px;--mc-icon-font-size:${Math.max(11, Math.round(size * 0.44))}px;background:${palette[0]};color:${palette[1]};`}
+    class="mc-mod-icon shrink-0 flex items-center justify-center border border-black font-bold leading-none select-none shadow-[inset_1px_1px_0_rgba(255,255,255,0.28),inset_-1px_-1px_0_rgba(0,0,0,0.4)]"
   >
     {initial}
   </div>

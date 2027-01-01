@@ -1,15 +1,10 @@
 <script lang="ts">
-  import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import {
     ArrowDown,
     ArrowUp,
     ArrowUpDown,
     ArrowUpRight,
-    Check,
     ChevronRight,
-    Columns3,
-    Download,
-    FileText,
     Filter,
     Pencil,
     RotateCcw,
@@ -27,8 +22,7 @@
   import { Button } from "../../shadcn/lib/button.js";
   import { Input } from "../../shadcn/lib/input.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
-  import { hidePopoverSafe, showPopoverSafe } from "../../shared/popover.js";
-  import { TABLE_COLUMN_LABEL_KEYS, type TableColumnId } from "../../views/table/columns.js";
+  import type { TableColumnId } from "../../views/table/columns.js";
   import {
     COLLAPSED_ROW_SETTLE_MS,
     isInteractiveRowClickTarget,
@@ -54,15 +48,15 @@
     pruneChangedSettingsOverrides,
     storeSortKey,
   } from "../../views/table/state.js";
+  import { buildFilterColumnMenuItems } from "../../views/table/headerActions.js";
   import LoaderIcon from "../LoaderIcon.svelte";
   import ModIcon from "../ModIcon.svelte";
   import PlatformLinks from "../PlatformLinks.svelte";
   import SideBadge from "../SideBadge.svelte";
   import FilterQueryBar from "../filterView/FilterQueryBar.svelte";
-  import ExpandableIconButton from "./ExpandableIconButton.svelte";
-  import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
   import TableCategoryPills from "./TableCategoryPills.svelte";
   import TableDetailRow from "./TableDetailRow.svelte";
+  import TableHeaderActions from "./TableHeaderActions.svelte";
   import TableHeaderFilterPopover from "./TableHeaderFilterPopover.svelte";
   import TableSheetTabs from "./TableSheetTabs.svelte";
   import TableStatusBar from "./TableStatusBar.svelte";
@@ -89,15 +83,10 @@
   const matchedServerCount = $derived(Object.keys(store.filterViewServerMatchCounts).length);
 
   const baseId = $props.id();
-  const columnsMenuId = `${baseId}-cols`;
   const filterPopoverId = `${baseId}-filter`;
 
   let searchInputRef = $state<HTMLInputElement | null>(null);
   let gridScrollEl = $state<HTMLDivElement | null>(null);
-  let columnsMenuOpen = $state(false);
-  let columnsBtnEl = $state<HTMLButtonElement | null>(null);
-  let columnsMenuEl = $state<HTMLDivElement | null>(null);
-  let menuPos = $state<{ x: number; y: number }>({ x: 0, y: 0 });
   let activeFilterPopover = $state<{ kind: FilterKind; anchorEl: HTMLElement } | null>(null);
 
   let localSort = $state<TableFilterLocalSort | null>(null);
@@ -148,6 +137,9 @@
   );
   const hideableColumns = TABLE_FILTER_COLUMN_IDS.filter((id) => id !== "name");
   const hiddenColumnCount = $derived(hideableColumns.filter((id) => !colVis[id]).length);
+  const columnMenuItems = $derived(
+    buildFilterColumnMenuItems(TABLE_FILTER_COLUMN_IDS, colVis, locale, toggleColumn),
+  );
 
   function toggleColumn(colId: TableColumnId): void {
     if (colId === "name") return;
@@ -178,53 +170,6 @@
       localSort = null;
     }
     prevStoreSort = key;
-  });
-
-  $effect(() => {
-    if (!columnsMenuOpen) return;
-    const anchor = columnsBtnEl;
-    const pop = columnsMenuEl;
-    if (!anchor || !pop) return;
-
-    showPopoverSafe(pop);
-
-    void tick().then(() => {
-      pop.querySelector<HTMLButtonElement>("[role='menuitemcheckbox']:not([disabled])")?.focus();
-    });
-
-    const update = async () => {
-      const result = await computePosition(anchor, pop, {
-        placement: "bottom-end",
-        strategy: "fixed",
-        middleware: [offset(4), flip(), shift({ padding: 8 })],
-      });
-      menuPos = { x: result.x, y: result.y };
-    };
-
-    const stopAutoUpdate = autoUpdate(anchor, pop, () => {
-      void update();
-    });
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (pop.contains(target) || anchor.contains(target)) return;
-      columnsMenuOpen = false;
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        columnsMenuOpen = false;
-        anchor.focus();
-      }
-    };
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      stopAutoUpdate();
-      hidePopoverSafe(pop);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
   });
 
   const sortedEntries = $derived(
@@ -367,122 +312,35 @@
 <div class="data-table-root flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
   <header
     data-companion-surface="ledge"
-    class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1"
+    class="table-header-bar flex min-h-11 shrink-0 flex-nowrap items-center justify-between gap-2 border-b border-border bg-muted/60 px-3 py-1 select-none sm:gap-3"
   >
-    <div class="flex min-w-0 items-center gap-2.5">
-      <div class="flex shrink-0 items-center font-semibold text-foreground">
+    <div class="flex min-w-0 flex-1 items-center gap-2 sm:gap-2.5">
+      <div class="hidden shrink-0 items-center font-semibold text-foreground sm:flex">
         <span class="text-xs tracking-tight">{t(locale, "app.title")}</span>
       </div>
-      <span class="h-4 w-px shrink-0 bg-border"></span>
+      <span class="hidden h-4 w-px shrink-0 bg-border sm:block"></span>
       <div class="flex min-w-0 items-center gap-1.5">
         <h1 class="truncate text-xs font-semibold text-foreground">
           {t(locale, "filterView.title")}
         </h1>
-        <Badge variant="secondary" class="font-mono text-[0.625rem] tabular-nums">
+        <Badge variant="secondary" class="shrink-0 font-mono text-[0.625rem] tabular-nums">
           {tp(locale, "filterView.serversCount", matchedServerCount)}
         </Badge>
       </div>
     </div>
 
-    <div class="flex shrink-0 items-center gap-2">
-      <ExpandableIconGroup class="shrink-0 gap-2">
-        <ExpandableIconButton
-          label={t(locale, "export.textButton")}
-          disabled={sortedEntries.length === 0}
-          size="sm"
-          onclick={() => store.exportFiltered("text")}
-        >
-          <Download class="size-3.5" aria-hidden="true" />
-        </ExpandableIconButton>
-
-        <ExpandableIconButton
-          label={t(locale, "export.markdownButton")}
-          disabled={sortedEntries.length === 0}
-          size="sm"
-          onclick={() => store.exportFiltered("markdown")}
-        >
-          <FileText class="size-3.5" aria-hidden="true" />
-        </ExpandableIconButton>
-      </ExpandableIconGroup>
-
-      <div>
-        <Button
-          bind:ref={columnsBtnEl}
-          variant={hiddenColumnCount > 0 || columnsMenuOpen ? "secondary" : "outline"}
-          size="xs"
-          onclick={() => (columnsMenuOpen = !columnsMenuOpen)}
-          aria-haspopup="menu"
-          aria-expanded={columnsMenuOpen}
-          aria-controls={columnsMenuOpen ? columnsMenuId : undefined}
-          class="touch-target-compact min-h-7 px-2.5 text-xs"
-        >
-          <Columns3 class="size-3.5" aria-hidden="true" />
-          <span>{t(locale, "table.columnsButton")}</span>
-          {#if hiddenColumnCount > 0}
-            <span class="font-mono text-[0.6875rem] tabular-nums">
-              {TABLE_FILTER_COLUMN_IDS.length - hiddenColumnCount}/{TABLE_FILTER_COLUMN_IDS.length}
-            </span>
-          {/if}
-        </Button>
-
-        {#if columnsMenuOpen}
-          <div
-            id={columnsMenuId}
-            bind:this={columnsMenuEl}
-            popover="manual"
-            role="menu"
-            aria-label={t(locale, "table.showColumnsTitle")}
-            style:left={`${menuPos.x}px`}
-            style:top={`${menuPos.y}px`}
-            class="fixed inset-auto m-0 z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
-          >
-            <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[0.6875rem] text-muted-foreground">
-              <span>{t(locale, "table.showColumnsTitle")}</span>
-              {#if hiddenColumnCount > 0}
-                <button
-                  type="button"
-                  onclick={handleShowAllColumns}
-                  class="cursor-pointer font-medium text-primary hover:underline"
-                >
-                  {t(locale, "table.showAllColumns")}
-                </button>
-              {/if}
-            </div>
-            <div class="py-1">
-              {#each TABLE_FILTER_COLUMN_IDS as colId (colId)}
-                {@const visible = colVis[colId]}
-                {@const canHide = colId !== "name"}
-                <button
-                  type="button"
-                  role="menuitemcheckbox"
-                  aria-checked={visible}
-                  disabled={!canHide}
-                  onclick={() => toggleColumn(colId)}
-                  class="touch-target-compact flex min-h-7 w-full cursor-pointer items-center justify-between rounded-sm px-2 py-1.5 text-left hover:bg-accent hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <span class="flex items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      class={[
-                        "flex size-3.5 items-center justify-center rounded-[3px] border",
-                        visible
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-input bg-background",
-                      ].join(" ")}
-                    >
-                      {#if visible}
-                        <Check class="size-2.5 stroke-[3]" />
-                      {/if}
-                    </span>
-                    <span>{t(locale, TABLE_COLUMN_LABEL_KEYS[colId])}</span>
-                  </span>
-                </button>
-              {/each}
-            </div>
-          </div>
-        {/if}
-      </div>
-    </div>
+    <TableHeaderActions
+      {locale}
+      columns={columnMenuItems}
+      {hiddenColumnCount}
+      exportDisabled={sortedEntries.length === 0}
+      onExport={(fmt) => store.exportFiltered(fmt)}
+      onShowAllColumns={handleShowAllColumns}
+      {onOpenSettings}
+      {onOpenCommandPalette}
+      {onPrefetchSettings}
+      {onPrefetchCommandPalette}
+    />
   </header>
 
   <main class="flex min-h-0 flex-1 flex-col overflow-hidden">

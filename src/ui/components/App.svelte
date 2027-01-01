@@ -51,8 +51,10 @@
   let commandPaletteOpen = $state(false);
   let shellReady = $state(false);
   let searchInputRef = $state<HTMLInputElement | null>(null);
+  let narrowSearchOpen = $state(false);
   let headerCondensed = $state(false);
   let lastActiveServerId = "";
+  const showNarrowSearchInput = $derived(narrowSearchOpen || store.searchQuery.length > 0);
   let toastEl = $state<HTMLDivElement | null>(null);
   let stageEl = $state<HTMLDivElement | null>(null);
   let previousLocale = "";
@@ -294,8 +296,11 @@
         return;
       }
       if (store.activeServer) {
-        searchInputRef?.focus();
-        searchInputRef?.select();
+        narrowSearchOpen = true;
+        void tick().then(() => {
+          searchInputRef?.focus();
+          searchInputRef?.select();
+        });
         return;
       }
       openCommandPalette();
@@ -307,9 +312,9 @@
   }
 
   function handleListScroll(scrollTop: number, maxScroll: number): void {
-    if (!headerCondensed && scrollTop > 36 && maxScroll >= 96) {
+    if (!headerCondensed && scrollTop > 28 && maxScroll >= 72) {
       headerCondensed = true;
-    } else if (headerCondensed && (scrollTop < 12 || maxScroll < 64)) {
+    } else if (headerCondensed && (scrollTop < 10 || maxScroll < 48)) {
       headerCondensed = false;
     }
   }
@@ -338,6 +343,7 @@
     if (id !== lastActiveServerId) {
       lastActiveServerId = id;
       headerCondensed = false;
+      narrowSearchOpen = false;
     }
   });
 
@@ -486,167 +492,238 @@
           <div class="flex h-full min-h-0 min-w-0 flex-1 bg-[#1b130d]"></div>
         {/if}
       {:else}
-        <Sidebar
-          {store}
-          onOpenSettings={openSettings}
-          onOpenCommandPalette={openCommandPalette}
-          onPrefetchSettings={warmSettingsModal}
-          onPrefetchCommandPalette={warmCommandPalette}
-          onPrefetchFilterView={warmFilterView}
-        />
-
-        <main class="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden p-4 lg:p-6 gap-4">
-          {#if store.activeMode === "filter"}
-            {#if FilterViewComponent}
-              <FilterViewComponent
-                bind:this={filterViewRef}
-                {store}
-                onEditQuery={openCommandPalette}
-                onPrefetchEditQuery={warmCommandPalette}
-                onSelectServer={(serverId) => store.selectServer(serverId)}
-                onClearFilterView={() => store.exitFilterView(true)}
-              />
-            {:else}
-              <div class="flex-1 min-h-0"></div>
-            {/if}
-          {:else if store.activeServer}
-            {@const srv = store.activeServer}
-            {@const loaders = getServerLoaders(srv)}
-            {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
-            {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin"}
-
-            <ServerHeader
-              server={srv}
-              filteredCount={store.filteredMods.length}
-              condensed={headerCondensed}
-              locale={store.locale}
-              onCopyPort={() => store.copyServerPort()}
-              onExport={(fmt) => store.exportFiltered(fmt)}
+        <div class="list-stage-backdrop flex h-full min-h-0 min-w-0 flex-1 overflow-hidden">
+          <div class="list-stage-frame mx-auto flex h-full w-full max-w-[90rem] min-h-0 flex-col overflow-hidden bg-background lg:flex-row">
+            <Sidebar
+              {store}
+              onOpenSettings={openSettings}
+              onOpenCommandPalette={openCommandPalette}
+              onPrefetchSettings={warmSettingsModal}
+              onPrefetchCommandPalette={warmCommandPalette}
+              onPrefetchFilterView={warmFilterView}
             />
 
-            <!-- Search + Quick-Jump + Sort Toolbar -->
-            <div
-              data-companion-surface="ledge"
-              class="shrink-0 flex flex-wrap items-center justify-between gap-2.5 select-none"
-            >
-              <search class="relative flex-1 min-w-[220px]">
-                <Search
-                  class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  bind:ref={searchInputRef}
-                  type="search"
-                  bind:value={store.searchQuery}
-                  aria-label={store.isActiveHybrid
-                  ? t(store.locale, "toolbar.searchLabelHybrid")
-                  : t(store.locale, "toolbar.searchLabel")}
-                  placeholder={store.isActiveHybrid
-                  ? t(store.locale, "toolbar.searchPlaceholderHybrid")
-                  : t(store.locale, "toolbar.searchPlaceholder")}
-                  class="pl-8 pr-8"
-                />
-                {#if store.searchQuery}
-                  <button
-                    type="button"
-                    onclick={() => (store.searchQuery = "")}
-                    aria-label={t(store.locale, "toolbar.clearSearch")}
-                    class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
-                  >
-                    <X class="size-3.5" aria-hidden="true" />
-                  </button>
-                {:else}
-                  <kbd
-                    aria-hidden="true"
-                    class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
-                  >
-                    /
-                  </kbd>
-                {/if}
-              </search>
+            <main class="list-main flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+              <div class="list-main-inner flex h-full w-full min-h-0 flex-col">
+                {#if store.activeMode === "filter"}
+                  {#if FilterViewComponent}
+                    <FilterViewComponent
+                      bind:this={filterViewRef}
+                      {store}
+                      onEditQuery={openCommandPalette}
+                      onPrefetchEditQuery={warmCommandPalette}
+                      onSelectServer={(serverId) => store.selectServer(serverId)}
+                      onClearFilterView={() => store.exitFilterView(true)}
+                    />
+                  {:else}
+                    <div class="flex-1 min-h-0"></div>
+                  {/if}
+                {:else if store.activeServer}
+                  {@const srv = store.activeServer}
+                  {@const loaders = getServerLoaders(srv)}
+                  {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
+                  {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin"}
 
-              <div class="flex flex-wrap items-center gap-1.5">
-                {#if store.isActiveHybrid}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onclick={() => hybridListRef?.jumpToSection("mod")}
-                    class="border-sky-500/35 text-sky-700 hover:bg-sky-500/10 dark:text-sky-300"
-                  >
-                    <Boxes aria-hidden="true" />
-                    <span>{
-                      t(store.locale, "toolbar.modsJump", { count: store.filteredModItems.length })
-                    }</span>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onclick={() => hybridListRef?.jumpToSection("plugin")}
-                    class="border-violet-500/35 text-violet-700 hover:bg-violet-500/10 dark:text-violet-300"
-                  >
-                    <Plug aria-hidden="true" />
-                    <span>{
-                      t(store.locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })
-                    }</span>
-                  </Button>
-                {:else if store.hasActiveFilters}
-                  <span class="text-xs text-muted-foreground">
-                    {
-                      t(store.locale, "toolbar.showingCount", {
-                        shown: store.filteredMods.length,
-                        total: srv.mods.length,
-                      })
-                    }
-                  </span>
-                {/if}
+                  <ServerHeader
+                    server={srv}
+                    filteredCount={store.filteredMods.length}
+                    condensed={headerCondensed}
+                    locale={store.locale}
+                    onCopyPort={() => store.copyServerPort()}
+                    onExport={(fmt) => store.exportFiltered(fmt)}
+                  />
 
-                {#if store.hasActiveFilters}
-                  <Button variant="ghost" size="sm" onclick={() => store.resetFilters()}>
-                    <RotateCcw aria-hidden="true" />
-                    <span>{t(store.locale, "toolbar.reset")}</span>
-                  </Button>
-                {/if}
+                  <!-- Search + Quick-Jump + Sort Toolbar -->
+                  <div
+                    data-companion-surface="ledge"
+                    class="list-toolbar shrink-0 flex flex-nowrap items-center justify-between gap-1.5 sm:flex-wrap sm:gap-2.5 select-none"
+                  >
+                    {#if !showNarrowSearchInput}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onclick={() => {
+                          narrowSearchOpen = true;
+                          void tick().then(() => {
+                            searchInputRef?.focus();
+                            searchInputRef?.select();
+                          });
+                        }}
+                        aria-label={store.isActiveHybrid
+                        ? t(store.locale, "toolbar.searchLabelHybrid")
+                        : t(store.locale, "toolbar.searchLabel")}
+                        class="inline-flex h-8 min-w-8 flex-1 items-center justify-start gap-1.5 overflow-hidden px-2.5 font-normal text-muted-foreground sm:hidden"
+                      >
+                        <Search class="size-3.5 shrink-0" aria-hidden="true" />
+                        <span class="truncate text-xs">
+                          {
+                            store.isActiveHybrid
+                            ? t(store.locale, "toolbar.searchPlaceholderHybrid")
+                            : t(store.locale, "toolbar.searchPlaceholder")
+                          }
+                        </span>
+                      </Button>
+                    {/if}
 
-                <SortControls
-                  sortBy={store.sortBy}
-                  sortDir={store.sortDir}
-                  locale={store.locale}
-                  onToggleSort={(field) => store.toggleSort(field)}
-                />
+                    <search
+                      class={[
+                        "relative min-w-0 sm:block sm:w-auto sm:min-w-[220px] sm:flex-1",
+                        showNarrowSearchInput ? "block w-full" : "hidden",
+                      ].join(" ")}
+                    >
+                      <Search
+                        class="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+                        aria-hidden="true"
+                      />
+                      <Input
+                        bind:ref={searchInputRef}
+                        type="search"
+                        bind:value={store.searchQuery}
+                        onblur={() => {
+                          if (!store.searchQuery) narrowSearchOpen = false;
+                        }}
+                        onkeydown={(e) => {
+                          if (e.key === "Escape" && !store.searchQuery) {
+                            narrowSearchOpen = false;
+                            e.currentTarget.blur();
+                          }
+                        }}
+                        aria-label={store.isActiveHybrid
+                        ? t(store.locale, "toolbar.searchLabelHybrid")
+                        : t(store.locale, "toolbar.searchLabel")}
+                        placeholder={store.isActiveHybrid
+                        ? t(store.locale, "toolbar.searchPlaceholderHybrid")
+                        : t(store.locale, "toolbar.searchPlaceholder")}
+                        class="pl-8 pr-8"
+                      />
+                      {#if store.searchQuery}
+                        <button
+                          type="button"
+                          onclick={() => (store.searchQuery = "")}
+                          aria-label={t(store.locale, "toolbar.clearSearch")}
+                          class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer"
+                        >
+                          <X class="size-3.5" aria-hidden="true" />
+                        </button>
+                      {:else}
+                        {#if narrowSearchOpen}
+                          <button
+                            type="button"
+                            onpointerdown={(e) => e.preventDefault()}
+                            onclick={() => {
+                              narrowSearchOpen = false;
+                              searchInputRef?.blur();
+                            }}
+                            aria-label={t(store.locale, "toolbar.clearSearch")}
+                            class="touch-target-compact absolute right-1 top-1/2 -translate-y-1/2 inline-flex min-h-6 min-w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground cursor-pointer sm:hidden"
+                          >
+                            <X class="size-3.5" aria-hidden="true" />
+                          </button>
+                        {/if}
+                        <kbd
+                          aria-hidden="true"
+                          class="pointer-events-none hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+                        >
+                          /
+                        </kbd>
+                      {/if}
+                    </search>
+
+                    <div
+                      class={[
+                        "shrink-0 items-center gap-1 sm:flex sm:flex-wrap sm:gap-1.5",
+                        showNarrowSearchInput ? "hidden sm:flex" : "flex flex-nowrap",
+                      ].join(" ")}
+                    >
+                      {#if store.isActiveHybrid}
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onclick={() => hybridListRef?.jumpToSection("mod")}
+                          class="gap-1 border-sky-500/35 px-1.5 text-[0.6875rem] text-sky-700 hover:bg-sky-500/10 sm:gap-1.5 sm:px-2.5 sm:text-xs dark:text-sky-300"
+                        >
+                          <Boxes class="size-3 sm:size-3.5" aria-hidden="true" />
+                          <span>{
+                            t(store.locale, "toolbar.modsJump", { count: store.filteredModItems.length })
+                          }</span>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onclick={() => hybridListRef?.jumpToSection("plugin")}
+                          class="gap-1 border-violet-500/35 px-1.5 text-[0.6875rem] text-violet-700 hover:bg-violet-500/10 sm:gap-1.5 sm:px-2.5 sm:text-xs dark:text-violet-300"
+                        >
+                          <Plug class="size-3 sm:size-3.5" aria-hidden="true" />
+                          <span>{
+                            t(store.locale, "toolbar.pluginsJump", { count: store.filteredPluginItems.length })
+                          }</span>
+                        </Button>
+                      {:else if store.hasActiveFilters}
+                        <span class="hidden text-xs text-muted-foreground sm:inline">
+                          {
+                            t(store.locale, "toolbar.showingCount", {
+                              shown: store.filteredMods.length,
+                              total: srv.mods.length,
+                            })
+                          }
+                        </span>
+                      {/if}
+
+                      {#if store.hasActiveFilters}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onclick={() => store.resetFilters()}
+                          class="px-2 sm:px-2.5"
+                        >
+                          <RotateCcw aria-hidden="true" />
+                          <span class="hidden sm:inline">{t(store.locale, "toolbar.reset")}</span>
+                        </Button>
+                      {/if}
+
+                      <SortControls
+                        sortBy={store.sortBy}
+                        sortDir={store.sortDir}
+                        locale={store.locale}
+                        onToggleSort={(field) => store.toggleSort(field)}
+                      />
+                    </div>
+                  </div>
+
+                  {#if store.isActiveHybrid}
+                    <HybridModList
+                      bind:this={hybridListRef}
+                      mods={store.filteredModItems}
+                      plugins={store.filteredPluginItems}
+                      {modLoader}
+                      {pluginLoader}
+                      serverId={srv.id}
+                      locale={store.locale}
+                      selectedSides={store.sideFilters}
+                      selectedCategories={store.categoryFilters}
+                      onToggleSide={(side) => store.toggleSideFilter(side)}
+                      onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
+                      onResetFilters={() => store.resetFilters()}
+                      onScrollChange={handleListScroll}
+                    />
+                  {:else}
+                    <ModVirtualList
+                      mods={store.filteredMods}
+                      serverId={srv.id}
+                      locale={store.locale}
+                      selectedSides={store.sideFilters}
+                      selectedCategories={store.categoryFilters}
+                      onToggleSide={(side) => store.toggleSideFilter(side)}
+                      onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
+                      onResetFilters={() => store.resetFilters()}
+                      onScrollChange={handleListScroll}
+                    />
+                  {/if}
+                {/if}
               </div>
-            </div>
-
-            {#if store.isActiveHybrid}
-              <HybridModList
-                bind:this={hybridListRef}
-                mods={store.filteredModItems}
-                plugins={store.filteredPluginItems}
-                {modLoader}
-                {pluginLoader}
-                serverId={srv.id}
-                locale={store.locale}
-                selectedSides={store.sideFilters}
-                selectedCategories={store.categoryFilters}
-                onToggleSide={(side) => store.toggleSideFilter(side)}
-                onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
-                onResetFilters={() => store.resetFilters()}
-                onScrollChange={handleListScroll}
-              />
-            {:else}
-              <ModVirtualList
-                mods={store.filteredMods}
-                serverId={srv.id}
-                locale={store.locale}
-                selectedSides={store.sideFilters}
-                selectedCategories={store.categoryFilters}
-                onToggleSide={(side) => store.toggleSideFilter(side)}
-                onToggleCategory={(cat) => store.toggleCategoryFilter(cat)}
-                onResetFilters={() => store.resetFilters()}
-                onScrollChange={handleListScroll}
-              />
-            {/if}
-          {/if}
-        </main>
+            </main>
+          </div>
+        </div>
       {/if}
 
       {#if store.settings.companionEnabled}

@@ -210,11 +210,16 @@ export const UiLocaleCatalogSchema = z
         exportCopy: z.string(),
         exportDownload: z.string(),
         exportCopied: z.string(),
+        backToList: z.string(),
+        prevMod: z.string(),
+        nextMod: z.string(),
       })
       .strict(),
     table: z
       .object({
         columnsButton: z.string(),
+        moreActions: z.string(),
+        exportSection: z.string(),
         showColumnsTitle: z.string(),
         showAllColumns: z.string(),
         colIcon: z.string(),
