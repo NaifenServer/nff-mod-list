@@ -1,66 +1,65 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import * as ts from "typescript";
+import { parseSync } from "oxc-parser";
 import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const WORKER_ENTRY = resolve(REPO_ROOT, "src/worker/index.ts");
 const FORBIDDEN_ROOTS = ["src/i18n", "src/domain/localize"] as const;
 
-function isTypeOnlyImport(node: ts.ImportDeclaration): boolean {
-  const clause = node.importClause;
-  if (!clause) return false;
-  if (clause.isTypeOnly) return true;
-  if (clause.name) return false;
-  const bindings = clause.namedBindings;
-  if (!bindings) return false;
-  if (ts.isNamespaceImport(bindings)) return false;
-  return bindings.elements.length > 0 && bindings.elements.every((element) => element.isTypeOnly);
-}
-
-function isTypeOnlyExport(node: ts.ExportDeclaration): boolean {
-  if (node.isTypeOnly) return true;
-  const clause = node.exportClause;
-  return (
-    clause !== undefined &&
-    ts.isNamedExports(clause) &&
-    clause.elements.length > 0 &&
-    clause.elements.every((element) => element.isTypeOnly)
-  );
+function collectDynamicImportSpecifiers(node: unknown, specifiers: string[]): void {
+  if (Array.isArray(node)) {
+    for (const child of node) collectDynamicImportSpecifiers(child, specifiers);
+    return;
+  }
+  if (typeof node !== "object" || node === null) return;
+  const record = node as Record<string, unknown>;
+  if (record.type === "ImportExpression") {
+    const source = record.source as Record<string, unknown> | undefined;
+    if (source?.type === "Literal" && typeof source.value === "string") {
+      specifiers.push(source.value);
+    } else if (
+      source?.type === "TemplateLiteral" &&
+      Array.isArray(source.expressions) &&
+      source.expressions.length === 0
+    ) {
+      const quasis = source.quasis as Array<{ value?: { cooked?: string | null; raw?: string } }>;
+      const value = quasis[0]?.value;
+      if (typeof value?.cooked === "string") specifiers.push(value.cooked);
+      else if (typeof value?.raw === "string") specifiers.push(value.raw);
+    }
+  }
+  for (const [key, child] of Object.entries(record)) {
+    if (key !== "parent") collectDynamicImportSpecifiers(child, specifiers);
+  }
 }
 
 function extractRuntimeImportSpecifiers(source: string, filePath: string): string[] {
-  const sourceFile = ts.createSourceFile(
-    filePath,
-    source,
-    ts.ScriptTarget.ESNext,
-    true,
-    filePath.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
-  );
+  const parsed = parseSync(filePath, source, {
+    lang: filePath.endsWith(".tsx") ? "tsx" : "ts",
+  });
   const specifiers: string[] = [];
 
-  const visit = (node: ts.Node): void => {
-    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)) {
-      if (!isTypeOnlyImport(node)) specifiers.push(node.moduleSpecifier.text);
-    } else if (
-      ts.isExportDeclaration(node) &&
-      node.moduleSpecifier !== undefined &&
-      ts.isStringLiteral(node.moduleSpecifier)
-    ) {
-      if (!isTypeOnlyExport(node)) specifiers.push(node.moduleSpecifier.text);
-    } else if (
-      ts.isCallExpression(node) &&
-      node.expression.kind === ts.SyntaxKind.ImportKeyword &&
-      node.arguments.length === 1 &&
-      ts.isStringLiteralLike(node.arguments[0])
-    ) {
-      specifiers.push(node.arguments[0].text);
+  for (const declaration of parsed.module.staticImports) {
+    const { entries } = declaration;
+    if (entries.length === 0 || entries.some((entry) => !entry.isType)) {
+      specifiers.push(declaration.moduleRequest.value);
     }
-    ts.forEachChild(node, visit);
-  };
-
-  visit(sourceFile);
+  }
+  for (const declaration of parsed.module.staticExports) {
+    const { entries } = declaration;
+    if (entries.length > 0 && entries.every((entry) => entry.isType)) continue;
+    const seen = new Set<string>();
+    for (const entry of declaration.entries) {
+      if (entry.moduleRequest === null || entry.isType) continue;
+      const specifier = entry.moduleRequest.value;
+      if (seen.has(specifier)) continue;
+      seen.add(specifier);
+      specifiers.push(specifier);
+    }
+  }
+  collectDynamicImportSpecifiers(parsed.program, specifiers);
   return specifiers;
 }
 
