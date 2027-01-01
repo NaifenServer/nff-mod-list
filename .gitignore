@@ -18,4 +18,4 @@ docs/tix/
 
 # Local-only catalog generator & output (prod serves /catalog.json from R2)
 scripts/build-local-catalog.py
-public/catalog.json
+public/catalog.example.json

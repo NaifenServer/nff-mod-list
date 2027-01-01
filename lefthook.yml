@@ -1,27 +1,36 @@
 min_version: 1.7.0
 glob_matcher: doublestar
 
-# Hooks stay thin: pre-commit formats and validates staged files; pre-push runs
-# static checks and conditional build/test gates.
+# All static tooling is reached through scripts/dev/check.ts: `pnpm fix` auto-fixes,
+# `pnpm check` validates read-only. Hooks stay thin: pre-commit dispatches by target
+# with the staged file list, pre-push runs the dispatcher plus the build/test gates
+# the dispatcher does not own.
+
 pre-commit:
   parallel: false
   commands:
-    biome:
-      glob: "**/*.{ts,js,json,jsonc,css,html,md,yml,yaml}"
-      run: pnpm exec biome check --write --no-errors-on-unmatched --files-ignore-unknown=true {staged_files}
+    ts:
+      glob: "**/*.{js,ts,json,jsonc,css,html}"
+      run: pnpm fix --ts --files {staged_files}
       stage_fixed: true
-    svelte:
-      glob: "**/*.svelte"
-      run: pnpm exec dprint fmt --allow-no-files {staged_files}
+    svelte-yaml:
+      glob: "**/*.{svelte,yaml,yml}"
+      run: pnpm fix --svelte --yml --files {staged_files}
+      stage_fixed: true
+    markdown:
+      glob: "**/*.md"
+      run: pnpm fix --md --files {staged_files}
       stage_fixed: true
     config:
       glob: "data/*.jsonc"
       run: pnpm exec vitest run tests/domain/config.test.ts
 
 pre-push:
-  # Serialized to avoid CPU oversubscription across Biome, tsc, svelte-check,
-  # Vite build, and Vitest workers. `actionlint` requires a binary on PATH and
-  # fails `pnpm check` if missing.
+  # Serialized on purpose: the dispatcher parallelizes its own checks, and the build
+  # and test gates below are themselves multi-threaded (Vite/Rollup build, Vitest
+  # forks, workerd), so running hooks concurrently oversubscribes the CPU.
+  # `actionlint` requires a binary on PATH and fails `pnpm check` if missing. All
+  # static tooling is reached through scripts/dev/check.ts.
   parallel: false
   commands:
     static:
@@ -61,4 +70,4 @@ pre-push:
         - "tsconfig.json"
         - "svelte.config.ts"
         - "wrangler.jsonc"
-      run: pnpm test
+      run: pnpm test --worker && pnpm test --unit --maxWorkers=50%

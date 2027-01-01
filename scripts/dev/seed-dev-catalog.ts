@@ -322,14 +322,17 @@ export function createDevCatalogFixture(now = DEFAULT_GENERATED_AT): PublishedCa
 }
 
 async function main(): Promise<void> {
-  const outPath = path.join(REPO_ROOT, "public", "catalog.json");
+  const verbose = process.argv.includes("-v") || process.argv.includes("--verbose");
+  const outPath = path.join(REPO_ROOT, "public", "catalog.example.json");
   await fs.mkdir(path.dirname(outPath), { recursive: true });
   const fixture = createDevCatalogFixture();
   await fs.writeFile(outPath, `${JSON.stringify(fixture, null, 2)}\n`, "utf8");
   const entries = fixture.servers.reduce((total, server) => total + server.mods.length, 0);
-  console.log(
-    `[seeded] wrote dev catalog fixture (${fixture.servers.length} servers, ${entries} entries) to ${outPath}`,
-  );
+  if (verbose) {
+    console.log(
+      `[seeded] wrote dev catalog fixture (${fixture.servers.length} servers, ${entries} entries) to ${outPath}`,
+    );
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

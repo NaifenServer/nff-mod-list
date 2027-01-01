@@ -16,7 +16,7 @@ Three CSS invariants in `src/style.css` directly constrain candidate selection:
 
 ## 2. Licensing & Web Self-Hosting / Subsetting Matrix
 
-Because `nff-mod-list` evaluates CI-built, subsetted `.woff2` self-hosting (478 unique CJK chars in the baseline union across `ui.json`, all `zh-CN` locales, and `public/catalog.json`, per `docs/tix/TIX-0011-cjk-font-serving/map.md`), **subsetting and redistribution permissions are a hard gating criterion**.
+Because `nff-mod-list` evaluates CI-built, subsetted `.woff2` self-hosting (478 unique CJK chars in the baseline union across `ui.json`, all `zh-CN` locales, and `public/catalog.example.json`, per `docs/tix/TIX-0011-cjk-font-serving/map.md`), **subsetting and redistribution permissions are a hard gating criterion**.
 
 | Family | License | Commercial / Web Use | Self-Hosted `@font-face` | Subsetting / Binary Modification | Reserved Font Name (RFN) & Key Restrictions | Primary Source |
 | --- | --- | --- | --- | --- | --- | --- |

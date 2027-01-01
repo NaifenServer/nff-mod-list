@@ -4,7 +4,7 @@
 
 Primary-source investigation of W3C CSS Fonts Level 4/5, W3C CSS Font Loading API Level 3, W3C CSS Inline Layout Level 3, W3C CSS Text Level 4, MDN, Gecko/Firefox source & Bugzilla, `fonttools`/`pyftsubset`, and `cn-font-split` for delivering CJK sans and mono webfonts with zero mid-scroll Firefox FOIT / WebRender tile-invalidation reflows (issue #6).
 
-**Repo Baseline Read:** `src/style.css`, `src/ui/shared/fontsPreload.ts`, `src/ui/shared/fontsSample.ts`, `src/ui/components/ModVirtualList.svelte`, `src/ui/components/commandPalette/PaletteInputBar.svelte`, `docs/spec/SPEC-0010-command-palette-query-builder.md`, `docs/tix/TIX-0011-cjk-font-serving/map.md`, and `index.html`. Measured baseline unique CJK characters from `TIX-0011` map: `ui.json` 419, all `zh-CN` locales 427, `public/catalog.json` 133, union **478**.
+**Repo Baseline Read:** `src/style.css`, `src/ui/shared/fontsPreload.ts`, `src/ui/shared/fontsSample.ts`, `src/ui/components/ModVirtualList.svelte`, `src/ui/components/commandPalette/PaletteInputBar.svelte`, `docs/spec/SPEC-0010-command-palette-query-builder.md`, `docs/tix/TIX-0011-cjk-font-serving/map.md`, and `index.html`. Measured baseline unique CJK characters from `TIX-0011` map: `ui.json` 419, all `zh-CN` locales 427, `public/catalog.example.json` 133, union **478**.
 
 ## Executive Summary
 

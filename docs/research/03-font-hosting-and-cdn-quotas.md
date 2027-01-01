@@ -52,7 +52,7 @@ Production deploys for `nff-mod-list` run via Git-connected **Workers Builds** (
 - **Build timeout:** **20 minutes** per build
 - **Log retention:** **90 days**
 
-If CI runs build-time font subsetting (e.g., `cn-font-split` / Python `fonttools` / `pyftsubset`), keeping source font downloads cached or pre-split avoids inflating build minutes and stays comfortably inside the 20-minute timeout and 20 GB disk cap. Note that `public/` currently contains only `catalog.json` (gitignored dev seed, ~775 KB) and `favicon.svg` (2.7 KB), and Vite emits hashed assets into `dist/`.
+If CI runs build-time font subsetting (e.g., `cn-font-split` / Python `fonttools` / `pyftsubset`), keeping source font downloads cached or pre-split avoids inflating build minutes and stays comfortably inside the 20-minute timeout and 20 GB disk cap. Note that `public/` currently contains only `catalog.example.json` (gitignored dev seed, ~775 KB) and `favicon.svg` (2.7 KB), and Vite emits hashed assets into `dist/`.
 
 ### 2.3 Immutable `Cache-Control` and CORS via `public/_headers`
 

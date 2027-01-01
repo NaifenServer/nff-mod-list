@@ -10,7 +10,7 @@ This specification defines the self-hosted, zero-cost, bilingual (`en` base + `z
 
 ### 1.1 In Scope
 
-- Reproducible font build script `scripts/build-fonts.py` (`pnpm fonts:build`), pinned upstream font-build config, canonical `《通用规范汉字表》一级字表` 3,500-character UTF-8 text file, and SIL OFL 1.1 license notices.
+- Reproducible font build script `scripts/build-fonts.py` (`pnpm compile`), pinned upstream font-build config, canonical `《通用规范汉字表》一级字表` 3,500-character UTF-8 text file, and SIL OFL 1.1 license notices.
 - Three committed script-hashed `.woff2` binaries in `public/fonts/<name>.<hash8>.woff2`, auto-generated `src/styles/fonts.generated.css`, and machine-readable `src/styles/fonts.manifest.json`.
 - `public/_headers` scoped strictly to `/fonts/*` immutable caching and CORS.
 - `index.html` cleanup (removing Google Fonts tags) and script-synced Tier-1 `<link rel="preload">` block.
@@ -57,14 +57,14 @@ This specification defines the self-hosted, zero-cost, bilingual (`en` base + `z
 | `public/fonts/noto-sans-sc-cjk.<hash8>.woff2` | `"Noto Sans SC"` | `350 700` | `swap` | `《通用规范汉字表》一级字表` (3,500 hanzi, ~99.48% coverage), CJK Symbols & Punctuation `U+3000-303F`, Halfwidth & Fullwidth Forms `U+FF00-FFEF` | ~1.4–2.2 MB | `<= 2.5 MB` | No (Tier 2 JS) |
 | `public/fonts/jetbrains-mono.<hash8>.woff2` | `"JetBrains Mono"` | `350 700` | `swap` | Latin monospace subset | ~30–45 KB | `<= 80 KB` | Yes (Tier 1) |
 
-- Baseline measured unique CJK counts in the repository are `ui.json`: 419, all `zh-CN` locales: 427, `public/catalog.json`: 133, union: 478; the immutable 3,500-char `一级字表` subset is decoupled from catalog and `Locale Catalog` churn so cache keys remain stable across deploys.
+- Baseline measured unique CJK counts in the repository are `ui.json`: 419, all `zh-CN` locales: 427, `public/catalog.example.json`: 133, union: 478; the immutable 3,500-char `一级字表` subset is decoupled from catalog and `Locale Catalog` churn so cache keys remain stable across deploys.
 
 ---
 
 ## 4. Font Build Pipeline, Artifact Pinning & Licensing
 
 - **Artifact ownership**: Commit the 3 prebuilt script-hashed `.woff2` files under `public/fonts/`, auto-generated `src/styles/fonts.generated.css`, and `src/styles/fonts.manifest.json` in the repository. `pnpm build`, `pnpm dev`, GitHub Actions CI, and Cloudflare Workers Builds remain fast, deterministic, offline-safe, and Node-only.
-- **Reproducible script**: Run `scripts/build-fonts.py` via `pnpm fonts:build` (`uv run scripts/build-fonts.py`) using PEP 723 inline pinned dependencies (`fonttools`, `brotli`, `chws_tool`).
+- **Reproducible script**: Run `scripts/build-fonts.py` via `pnpm compile` (`uv run scripts/build-fonts.py`) using PEP 723 inline pinned dependencies (`fonttools`, `brotli`, `chws_tool`).
 - **Upstream pinning & licensing**:
   - Pin exact upstream release URLs and SHA-256 checksums in a committed font-build config/manifest for raw `Noto Sans SC` VF and `JetBrains Mono` VF.
   - Prefer `notofonts/noto-cjk` / Google Fonts TTF VF over CFF2 after pre-lock binary verification (§7.2) confirming `.woff2` size, 12–14 px 96 DPI Windows DirectWrite clarity, `OS/2.sxHeight`, and `OFL.txt` no-RFN terms; fall back to Adobe `Source Han Sans SC` 2.005R TTF VF with an internal `name`-table rename per SIL OFL 1.1 RFN `'Source'` if required.
