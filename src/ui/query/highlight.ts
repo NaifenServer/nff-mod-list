@@ -8,13 +8,7 @@ import { analyzeQuery } from "../../domain/query/analyze.js";
 import type { QueryAnalysis, QuerySection } from "../../domain/query/types.js";
 
 export type QuerySegmentKind =
-  | "plain"
-  | "section"
-  | "specifier"
-  | "operator"
-  | "paren"
-  | "valueKeyword"
-  | "error";
+  "plain" | "section" | "specifier" | "operator" | "paren" | "valueKeyword" | "error";
 
 export interface QuerySegment {
   kind: QuerySegmentKind;

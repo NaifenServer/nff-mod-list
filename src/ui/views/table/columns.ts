@@ -16,14 +16,7 @@ import { type MessageKey, translateCategory } from "../../../i18n/messages.js";
 import ModIcon from "../../components/ModIcon.svelte";
 
 export type TableColumnId =
-  | "icon"
-  | "name"
-  | "secondaryName"
-  | "version"
-  | "side"
-  | "categories"
-  | "filename"
-  | "links";
+  "icon" | "name" | "secondaryName" | "version" | "side" | "categories" | "filename" | "links";
 
 export const TABLE_COLUMN_LABEL_KEYS: Record<TableColumnId, MessageKey> = {
   icon: "table.colIcon",

@@ -7,13 +7,7 @@ export type McPopoverKind = "filter" | "sort" | null;
 export type McBlockIconKind = "grass" | "copper" | "obsidian" | "moss" | "amethyst";
 
 export type McPixelIconKind =
-  | McBlockIconKind
-  | "funnel"
-  | "sort"
-  | "gear"
-  | "terminal"
-  | "search"
-  | "x";
+  McBlockIconKind | "funnel" | "sort" | "gear" | "terminal" | "search" | "x";
 
 export type McRailEntry =
   | {

@@ -31,8 +31,7 @@ export type CategoryFilterSource = ReadonlyArray<{ id: string; label: string; co
 export const COLLAPSED_ROW_SETTLE_MS = 180;
 
 type HeaderSortAction =
-  | { kind: "store"; field: ActiveSortField }
-  | { kind: "local"; sorting: SortingState };
+  { kind: "store"; field: ActiveSortField } | { kind: "local"; sorting: SortingState };
 
 interface RowTogglePlan {
   expanded: boolean;

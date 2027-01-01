@@ -260,10 +260,7 @@ export type ModDisplayToggleSettingKey =
   | "showSearchFallbacks";
 
 export type ModDisplaySelectSettingKey =
-  | "descriptionLines"
-  | "translatedDesc"
-  | "listDensity"
-  | "platformLinksVisibility";
+  "descriptionLines" | "translatedDesc" | "listDensity" | "platformLinksVisibility";
 
 export type ModDisplaySettingKey = ModDisplayToggleSettingKey | ModDisplaySelectSettingKey;
 

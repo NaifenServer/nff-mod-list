@@ -1,6 +1,5 @@
 export type RollingChar =
-  | { kind: "digit"; digit: number; key: string }
-  | { kind: "literal"; char: string; key: string };
+  { kind: "digit"; digit: number; key: string } | { kind: "literal"; char: string; key: string };
 
 /**
  * Splits a number or formatted numeric string into characters keyed from the

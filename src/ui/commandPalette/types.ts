@@ -6,13 +6,7 @@ import type { QueryAnalysis } from "../../domain/query/types.js";
 import type { SideTag } from "../../domain/side.js";
 
 export type PaletteMode =
-  | "root"
-  | "actions"
-  | "sorts"
-  | "filters"
-  | "filter-values"
-  | "query"
-  | "search";
+  "root" | "actions" | "sorts" | "filters" | "filter-values" | "query" | "search";
 
 export type PaletteActionId =
   | "reset-filters"

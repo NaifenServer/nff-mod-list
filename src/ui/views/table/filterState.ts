@@ -8,11 +8,7 @@ import type { TableColumnId } from "./columns.js";
 import { buildSettingsColumnVisibility } from "./controller.svelte.js";
 
 export type TableFilterLocalSortKey =
-  | "server"
-  | "secondaryName"
-  | "version"
-  | "categories"
-  | "filename";
+  "server" | "secondaryName" | "version" | "categories" | "filename";
 
 export interface TableFilterLocalSort {
   key: TableFilterLocalSortKey;
