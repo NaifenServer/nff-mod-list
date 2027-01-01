@@ -47,7 +47,7 @@
     "@vitejs/devtools": "^0.9.2",
     "dprint": "^0.67.2",
     "knip": "^6.59.0",
-    "lefthook": "^2.3.2",
+    "lefthook": "^2.3.3",
     "svelte-check": "^4.8.2",
     "tailwindcss": "4.3.5",
     "typescript": "^6.0.3",
