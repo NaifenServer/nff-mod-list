@@ -44,7 +44,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "4.3.5",
     "@types/node": "^26.6.6",
-    "@vitejs/devtools": "^0.9.2",
+    "@vitejs/devtools": "^0.9.3",
     "dprint": "^0.67.2",
     "knip": "^6.59.0",
     "lefthook": "^2.3.3",
