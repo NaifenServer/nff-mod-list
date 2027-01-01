@@ -1,4 +1,28 @@
-export function syncPaletteMirrorScroll(
+import { tick } from "svelte";
+import type {
+  PaletteCaretLineInfo,
+  PaletteSessionHost,
+  PaletteSessionStateInput,
+} from "./session.svelte.js";
+
+export interface DomPaletteHostOptions {
+  isMac: boolean;
+  getState: () => PaletteSessionStateInput;
+  onClose: () => void;
+  resetFilters: () => void;
+  copyServerPort: () => Promise<void> | void;
+  exportFiltered: (format: "text" | "markdown") => void;
+  cycleTheme: () => void;
+  applyQuery: (query: string) => void;
+  openSettings: () => void;
+  openExternal?: (url: string) => void;
+  getInputEl: () => HTMLTextAreaElement | null;
+  getMirrorEl: () => HTMLDivElement | null;
+  getListEl: () => HTMLDivElement | null;
+  getVariantGridEl: () => HTMLDivElement | null;
+}
+
+function syncMirrorScroll(
   inputEl: HTMLTextAreaElement | null,
   mirrorEl: HTMLDivElement | null,
 ): void {
@@ -7,54 +31,17 @@ export function syncPaletteMirrorScroll(
   mirrorEl.scrollTop = inputEl.scrollTop;
 }
 
-export function resizePaletteInput(
-  inputEl: HTMLTextAreaElement | null,
-  mirrorEl: HTMLDivElement | null,
-): void {
+function resizeInput(inputEl: HTMLTextAreaElement | null, mirrorEl: HTMLDivElement | null): void {
   if (!inputEl) return;
   inputEl.style.height = "auto";
   inputEl.style.height = `${inputEl.scrollHeight}px`;
-  syncPaletteMirrorScroll(inputEl, mirrorEl);
+  syncMirrorScroll(inputEl, mirrorEl);
 }
 
-/** Focuses the palette input and selects the given range (used during dialog open). */
-export function focusPaletteInputSelection(
+function getCaretLineInfo(
   inputEl: HTMLTextAreaElement | null,
   mirrorEl: HTMLDivElement | null,
-  start: number,
-  end: number,
-): void {
-  if (!inputEl) return;
-  resizePaletteInput(inputEl, mirrorEl);
-  inputEl.focus();
-  inputEl.setSelectionRange(start, end);
-}
-
-/** Positions the caret after a draft mutation and returns the clamped caret offset. */
-export function positionPaletteInputCaret(
-  inputEl: HTMLTextAreaElement,
-  mirrorEl: HTMLDivElement | null,
-  position: number,
-  maxLength: number,
-): number {
-  resizePaletteInput(inputEl, mirrorEl);
-  inputEl.focus();
-  const caret = Math.min(Math.max(position, 0), maxLength);
-  inputEl.setSelectionRange(caret, caret);
-  return caret;
-}
-
-export function scrollPaletteItemIntoView(container: HTMLDivElement | null, id: string): void {
-  if (!container) return;
-  const target = container.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`);
-  target?.scrollIntoView({ block: "nearest" });
-}
-
-/** Returns the wrapped visual line containing the caret, when the textarea has multiple lines. */
-export function getPaletteCaretLineInfo(
-  inputEl: HTMLTextAreaElement | null,
-  mirrorEl: HTMLDivElement | null,
-): { line: number; total: number } | null {
+): PaletteCaretLineInfo | null {
   if (!inputEl || !mirrorEl) return null;
   const lineHeight = Number.parseFloat(getComputedStyle(inputEl).lineHeight);
   if (!Number.isFinite(lineHeight) || lineHeight <= 0) return null;
@@ -91,11 +78,7 @@ export function getPaletteCaretLineInfo(
   return { line, total };
 }
 
-/** Measures whether the Query Variants subgrid overflows and needs A/B/C/D compression. */
-export function measurePaletteVariantOverflow(
-  grid: HTMLDivElement | null,
-  list: HTMLDivElement | null,
-): boolean {
+function measureVariantOverflow(grid: HTMLDivElement | null, list: HTMLDivElement | null): boolean {
   if (!grid || !list) return false;
   grid.classList.add("variantRowsMeasuring");
   try {
@@ -116,4 +99,61 @@ export function measurePaletteVariantOverflow(
   } finally {
     grid.classList.remove("variantRowsMeasuring");
   }
+}
+
+/** Creates the production DOM and store adapter for {@link PaletteSessionHost}. */
+export function createDomPaletteHost(options: DomPaletteHostOptions): PaletteSessionHost {
+  const openExternal =
+    options.openExternal ?? ((url: string) => window.open(url, "_blank", "noopener,noreferrer"));
+
+  return {
+    isMac: options.isMac,
+    getState: options.getState,
+    onClose: options.onClose,
+    resetFilters: options.resetFilters,
+    copyServerPort: options.copyServerPort,
+    exportFiltered: options.exportFiltered,
+    cycleTheme: options.cycleTheme,
+    applyQuery: options.applyQuery,
+    openSettings: options.openSettings,
+    openExternal,
+    getInputSelection: () => {
+      const inputEl = options.getInputEl();
+      if (!inputEl) return null;
+      return { start: inputEl.selectionStart, end: inputEl.selectionEnd };
+    },
+    focusInputSelection: (start, end) => {
+      const inputEl = options.getInputEl();
+      if (!inputEl) return;
+      resizeInput(inputEl, options.getMirrorEl());
+      inputEl.focus();
+      inputEl.setSelectionRange(start, end);
+    },
+    positionInputCaret: (position, maxLength) => {
+      const inputEl = options.getInputEl();
+      if (!inputEl) return null;
+      resizeInput(inputEl, options.getMirrorEl());
+      inputEl.focus();
+      const caret = Math.min(Math.max(position, 0), maxLength);
+      inputEl.setSelectionRange(caret, caret);
+      return caret;
+    },
+    resizeInput: () => resizeInput(options.getInputEl(), options.getMirrorEl()),
+    syncMirrorScroll: () => syncMirrorScroll(options.getInputEl(), options.getMirrorEl()),
+    getCaretLineInfo: () => getCaretLineInfo(options.getInputEl(), options.getMirrorEl()),
+    scrollItemIntoView: (id) => {
+      const container = options.getListEl();
+      if (!container) return;
+      const target = container.querySelector<HTMLElement>(`[data-item-id="${CSS.escape(id)}"]`);
+      target?.scrollIntoView({ block: "nearest" });
+    },
+    measureVariantOverflow: () =>
+      measureVariantOverflow(options.getVariantGridEl(), options.getListEl()),
+    afterRender: (fn) => {
+      void tick().then(fn);
+    },
+    scheduleFrame: (fn) => {
+      requestAnimationFrame(fn);
+    },
+  };
 }

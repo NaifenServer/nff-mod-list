@@ -153,18 +153,3 @@ export interface PaletteKeyHint {
   keys: string[];
   label: string;
 }
-
-/** Side effects a palette item may trigger; supplied by the component that owns the store. */
-export interface PaletteOpHost {
-  resetFilters: () => void;
-  copyServerPort: () => Promise<void> | void;
-  exportFiltered: (format: "text" | "markdown") => void;
-  cycleTheme: () => void;
-  applyQuery: (query: string) => void;
-  openSettings: () => void;
-  openExternal: (url: string) => void;
-}
-
-export type PaletteOpOutcome =
-  | { type: "fill"; nextInput: string; caret?: number }
-  | { type: "done"; close: boolean };

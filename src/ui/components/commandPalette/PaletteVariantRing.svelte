@@ -4,8 +4,9 @@
   import type {
     ActiveVariantRing,
     PaletteItem,
+    VariantFormulaToken,
+    VariantMeaningPart,
   } from "../../commandPalette/types.js";
-  import { formulaTokenClass, meaningPartClass } from "../../commandPalette/view.js";
 
   interface Props {
     locale: Locale;
@@ -28,6 +29,39 @@
     onPointerMove,
     onExecute,
   }: Props = $props();
+
+  function formulaTokenClass(token: VariantFormulaToken): string {
+    const base =
+      token.kind === "paren"
+        ? "vt vtParen"
+        : token.kind === "slot"
+          ? "vt vtSlot"
+          : token.text === "NOT"
+            ? "vt vtNot"
+            : token.text === "OR"
+              ? "vt vtOr"
+              : "vt vtAnd";
+    return token.diff ? `${base} vtDiff` : base;
+  }
+
+  function meaningPartClass(part: VariantMeaningPart): string {
+    switch (part.kind) {
+      case "exclude":
+        return "mpExclude";
+      case "include":
+        return "mpInclude";
+      case "and":
+        return "mpAnd";
+      case "or":
+        return "mpOr";
+      case "paren":
+        return "mpParen";
+      case "val":
+        return "mpVal";
+      case "punct":
+        return "mpPunct";
+    }
+  }
 </script>
 
 <div role="group" aria-labelledby="cmd-group-query-variants">

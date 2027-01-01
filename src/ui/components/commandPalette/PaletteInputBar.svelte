@@ -3,7 +3,6 @@
   import type { Locale } from "../../../domain/locale.js";
   import { t } from "../../../i18n/messages.js";
   import type { PaletteModelResult } from "../../commandPalette/types.js";
-  import { buildPlaceholderParts } from "../../commandPalette/view.js";
   import {
     highlightAnalyzedQuery,
     queryActiveSegmentIndexes,
@@ -40,6 +39,19 @@
     onCaretSync,
     onMirrorScroll,
   }: Props = $props();
+
+  const PLACEHOLDER_TOKEN = "__KEY__";
+
+  function buildPlaceholderParts(loc: Locale) {
+    const template = t(loc, "palette.inputPlaceholder", { key: PLACEHOLDER_TOKEN });
+    const idx = template.indexOf(PLACEHOLDER_TOKEN);
+    if (idx === -1) return { before: template, hasKey: false, after: "" };
+    return {
+      before: template.slice(0, idx),
+      hasKey: true,
+      after: template.slice(idx + PLACEHOLDER_TOKEN.length),
+    };
+  }
 
   const highlightSegments = $derived(highlightAnalyzedQuery(model.analysis));
   const activeHighlightIndexes = $derived(
