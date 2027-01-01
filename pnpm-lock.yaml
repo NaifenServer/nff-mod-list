@@ -116,8 +116,8 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0
       '@lucide/svelte':
-        specifier: ^1.63.0
-        version: 1.89.0(svelte@5.60.2)
+        specifier: ^1.96.0
+        version: 1.96.0(svelte@5.60.2)
       '@oddbird/popover-polyfill':
         specifier: ^0.7.3
         version: 0.7.3
@@ -529,8 +529,8 @@ packages:
     peerDependencies:
       zod: ^4.0.0
 
-  '@lucide/svelte@1.89.0':
-    resolution: {integrity: sha512-O1343lq1/N/Iwi8z43ceUpa/7ZatvZYJf7EZNfCgQKlQ4pDXjpsDnEScpQDkDT8zFWCGdCYu+sET1503f/5nAw==}
+  '@lucide/svelte@1.96.0':
+    resolution: {integrity: sha512-09vECdzXYnTJjpWJ4UXd0o8ASHncTxHi8nF9RyIx/E0s8JK51PQIbr2+Unbu8PpnDDR7PJmDEb9CktdepF/ulA==}
     peerDependencies:
       svelte: ^5
 
@@ -2295,7 +2295,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@lucide/svelte@1.89.0(svelte@5.60.2)':
+  '@lucide/svelte@1.96.0(svelte@5.60.2)':
     dependencies:
       svelte: 5.60.2
 
