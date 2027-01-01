@@ -18,14 +18,6 @@ export type McFilterRailEntry =
       isPlugin: boolean;
     };
 
-export function resolveScopedServerId(
-  selectedServerId: string | null,
-  matchCounts: Readonly<Record<string, number>>,
-): string | null {
-  if (!selectedServerId) return null;
-  return (matchCounts[selectedServerId] ?? 0) > 0 ? selectedServerId : null;
-}
-
 export function buildMcFilterRailEntries(input: {
   entries: readonly CrossServerModEntry[];
   scopedServer: ServerCatalog | null;

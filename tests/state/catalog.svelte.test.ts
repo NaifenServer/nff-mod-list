@@ -297,4 +297,123 @@ describe("catalog store terminology migration", () => {
     expect(store.locale).toBe("en");
     expect(document.documentElement.lang).toBe("en");
   });
+
+  it("scopes Filter View server selection, reflects AND Server into paletteQuery, and preserves eligible tabs", async () => {
+    const makeMod = (id: string, nameEn: string, side: ModItem["side"], cat: string): ModItem => ({
+      id,
+      modId: id,
+      filename: `${id}.jar`,
+      source: "server",
+      kind: "mod",
+      loader: "Fabric",
+      nameZh: null,
+      nameEn,
+      version: "1.0.0",
+      side,
+      sideDetail: "Test",
+      iconUrl: null,
+      description: null,
+      categories: [cat],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: {
+        modrinth: `https://modrinth.com/mods?q=${id}`,
+        curseforge: `https://www.curseforge.com/minecraft/search?search=${id}`,
+        mcmod: `https://search.mcmod.cn/s?key=${id}`,
+      },
+    });
+    const catalog: PublishedCatalog = {
+      schemaVersion: 1,
+      generatedAt: "2026-12-20T00:00:00.000Z",
+      servers: [
+        {
+          id: "srv-a",
+          name: "Alpha",
+          loader: "Fabric",
+          mcVersion: "1.21.1",
+          port: null,
+          lastSyncedAt: "2026-12-20T00:00:00.000Z",
+          mods: [makeMod("alpha-mod", "Alpha Mod", "both_required", "technology")],
+        },
+        {
+          id: "srv-b",
+          name: "Beta",
+          loader: "Forge",
+          mcVersion: "1.20.1",
+          port: null,
+          lastSyncedAt: "2026-12-20T00:00:00.000Z",
+          mods: [makeMod("beta-mod", "Beta Mod", "server_only", "magic")],
+        },
+        {
+          id: "srv-c",
+          name: "Gamma",
+          loader: "NeoForge",
+          mcVersion: "1.21.1",
+          port: null,
+          lastSyncedAt: "2026-12-20T00:00:00.000Z",
+          mods: [makeMod("gamma-mod", "Gamma Mod", "client_optional", "utility")],
+        },
+      ],
+    };
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      json: async () => catalog,
+    }));
+
+    const store = createCatalogStore();
+    await store.load();
+
+    // Limiting via OR restricts filterViewServers to matching servers only.
+    store.applyQuery('Filters:(Server:"Alpha" OR Server:"Beta")');
+    expect(store.filterViewServers.map((s) => s.id)).toEqual(["srv-a", "srv-b"]);
+    expect(store.filterViewPinnedServerId).toBeNull();
+    expect(store.filterViewResults.length).toBe(2);
+
+    // Selecting Alpha reflects AND Server:"Alpha" into paletteQuery while keeping Beta tab visible.
+    store.toggleFilterViewServer("srv-a");
+    expect(store.paletteQuery).toBe(
+      'Filters:((Server:"Alpha" OR Server:"Beta") AND Server:"Alpha")',
+    );
+    expect(store.filterViewServers.map((s) => s.id)).toEqual(["srv-a", "srv-b"]);
+    expect(store.filterViewBaseServerMatchCounts).toEqual({ "srv-a": 1, "srv-b": 1 });
+    expect(store.filterViewResults.map((e) => e.server.id)).toEqual(["srv-a"]);
+    expect(store.filterViewPool.map((e) => e.server.id)).toEqual(["srv-a"]);
+    expect(store.sideCounts.server).toBe(1);
+    expect(store.sideCounts.client).toBe(1);
+    expect(store.availableCategories.map((c) => c.id)).toEqual(["technology"]);
+
+    // Switching to Beta replaces Alpha instead of chaining AND Server:"Alpha" AND Server:"Beta".
+    store.toggleFilterViewServer("srv-b");
+    expect(store.paletteQuery).toBe(
+      'Filters:((Server:"Alpha" OR Server:"Beta") AND Server:"Beta")',
+    );
+    expect(store.filterViewResults.map((e) => e.server.id)).toEqual(["srv-b"]);
+
+    // Toggling Beta off restores base query.
+    store.toggleFilterViewServer("srv-b");
+    expect(store.paletteQuery).toBe('Filters:(Server:"Alpha" OR Server:"Beta")');
+    expect(store.filterViewResults.length).toBe(2);
+
+    // Calling openFilterView() while already in filter mode clears server-tab scope.
+    store.setFilterViewServer("srv-a");
+    expect(store.filterViewScopedServer?.id).toBe("srv-a");
+    store.openFilterView();
+    expect(store.filterViewScopedServer).toBeNull();
+
+    // Negation query excludes Gamma from filterViewServers.
+    store.applyQuery('Filters:(NOT Server:"Gamma")');
+    expect(store.filterViewScopedServer).toBeNull();
+    expect(store.filterViewServers.map((s) => s.id)).toEqual(["srv-a", "srv-b"]);
+
+    // Single-server query pins that server and avoids duplicate AND Server:"...".
+    store.applyQuery('Filters:(Server:"Alpha")');
+    expect(store.filterViewServers.map((s) => s.id)).toEqual(["srv-a"]);
+    expect(store.filterViewPinnedServerId).toBe("srv-a");
+    store.toggleFilterViewServer("srv-a");
+    expect(store.paletteQuery).toBe('Filters:(Server:"Alpha")');
+
+    // selectServer still exits Filter View into server mode.
+    store.selectServer("srv-b");
+    expect(store.activeMode).toBe("server");
+    expect(store.activeServer?.id).toBe("srv-b");
+  });
 });

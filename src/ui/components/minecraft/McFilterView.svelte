@@ -15,7 +15,6 @@
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
   import {
     buildMcFilterRailEntries,
-    resolveScopedServerId,
     resolveSelectedFilterEntry,
   } from "../../views/minecraft/filterState.js";
   import { resolveServerBlockIcon } from "../../views/minecraft/state.js";
@@ -67,23 +66,15 @@
 
   let listEl = $state<HTMLDivElement | null>(null);
   let searchInputEl = $state<HTMLInputElement | null>(null);
-  let selectedServerId = $state<string | null>(null);
   let selectedEntryKey = $state<string | null>(null);
   let modsCollapsed = $state(false);
   let pluginsCollapsed = $state(false);
   let lastEffectiveServerId: string | null = null;
 
-  const matchedServers = $derived(
-    store.servers.filter((srv) => (store.filterViewServerMatchCounts[srv.id] ?? 0) > 0),
-  );
-  const effectiveServerId = $derived(
-    resolveScopedServerId(selectedServerId, store.filterViewServerMatchCounts),
-  );
-  const scopedServer = $derived(
-    effectiveServerId
-      ? (matchedServers.find((srv) => srv.id === effectiveServerId) ?? null)
-      : null,
-  );
+  const matchedServers = $derived(store.filterViewServers);
+  const scopedServer = $derived(store.filterViewActiveServer);
+  const pinnedServerId = $derived(store.filterViewPinnedServerId);
+  const effectiveServerId = $derived(scopedServer?.id ?? null);
   const railEntries = $derived(
     buildMcFilterRailEntries({
       entries: store.filterViewResults,
@@ -162,7 +153,11 @@
   }
 
   function selectTab(serverId: string | null, event: MouseEvent): void {
-    selectedServerId = serverId;
+    if (serverId === null) {
+      store.setFilterViewServer(null);
+    } else if (serverId !== pinnedServerId) {
+      store.toggleFilterViewServer(serverId);
+    }
     (event.currentTarget as HTMLElement | null)?.scrollIntoView({
       block: "nearest",
       inline: "nearest",
@@ -229,35 +224,40 @@
     />
   </header>
 
-  <!-- Creative-Style Horizontal Server Tabs -->
+  <!-- Creative-Style Horizontal Server Filter Tabs -->
   <nav
     data-companion-surface="ledge"
     class="mc-fv-creative-tabs mc-dirt-outer"
     aria-label={t(locale, "filterView.matchedServersAria")}
   >
-    <button
-      type="button"
-      aria-current={scopedServer === null ? "true" : undefined}
-      class={["mc-fv-creative-tab", scopedServer === null ? "mc-active" : ""].join(" ")}
-      onclick={(event) => selectTab(null, event)}
-    >
-      <span>{t(locale, "sidebar.all")}</span>
-      <span class="mc-fv-tab-count tabular-nums">{store.filterViewResults.length}</span>
-    </button>
+    {#if !pinnedServerId}
+      <button
+        type="button"
+        aria-pressed={scopedServer === null}
+        class={["mc-fv-creative-tab", scopedServer === null ? "mc-active" : ""].join(" ")}
+        onclick={(event) => selectTab(null, event)}
+      >
+        <span>{t(locale, "sidebar.all")}</span>
+        <span class="mc-fv-tab-count tabular-nums">{store.filterViewBaseResults.length}</span>
+      </button>
+    {/if}
 
     {#each matchedServers as srv (srv.id)}
       {@const active = scopedServer?.id === srv.id}
+      {@const count = store.filterViewBaseServerMatchCounts[srv.id] ?? 0}
       <button
         type="button"
-        aria-current={active ? "true" : undefined}
-        class={["mc-fv-creative-tab", active ? "mc-active" : ""].join(" ")}
+        aria-pressed={active}
+        class={[
+          "mc-fv-creative-tab",
+          active ? "mc-active" : "",
+          count === 0 ? "mc-fv-tab-empty" : "",
+        ].join(" ")}
         onclick={(event) => selectTab(srv.id, event)}
       >
         <McPixelIcon kind={resolveServerBlockIcon(srv)} size={14} />
         <span class="mc-fv-tab-label">{getServerDisplayName(srv, locale)}</span>
-        <span class="mc-fv-tab-count tabular-nums">
-          {store.filterViewServerMatchCounts[srv.id] ?? 0}
-        </span>
+        <span class="mc-fv-tab-count tabular-nums">{count}</span>
       </button>
     {/each}
   </nav>

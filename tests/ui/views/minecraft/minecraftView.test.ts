@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { ModItem, ServerCatalog } from "../../../../src/domain/catalogSchema.js";
 import {
   buildMcFilterRailEntries,
-  resolveScopedServerId,
   resolveSelectedFilterEntry,
 } from "../../../../src/ui/views/minecraft/filterState.js";
 import {
@@ -334,13 +333,6 @@ describe("minecraft scrollbar metrics", () => {
 });
 
 describe("minecraft filter view helpers", () => {
-  it("keeps scoped server id only when it still has matches", () => {
-    expect(resolveScopedServerId(null, { s1: 2 })).toBeNull();
-    expect(resolveScopedServerId("s1", { s1: 2, s2: 0 })).toBe("s1");
-    expect(resolveScopedServerId("s2", { s1: 2, s2: 0 })).toBeNull();
-    expect(resolveScopedServerId("missing", { s1: 2 })).toBeNull();
-  });
-
   it("builds flat entries for All, flat for non-hybrid server, and collapsible groups for hybrid", () => {
     const modA = makeMod({ id: "a", kind: "mod" });
     const pluginB = makeMod({ id: "b", kind: "plugin", side: "server_only" });

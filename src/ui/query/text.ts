@@ -1,4 +1,5 @@
 import { findQuerySections } from "../../domain/query/sections.js";
+import { formatQuotedQueryValue } from "../../domain/query/serverScope.js";
 import type { QuerySection, QuerySectionKind } from "../../domain/query/types.js";
 
 export function clampCaret(input: string, caret: number | undefined): number {
@@ -6,7 +7,7 @@ export function clampCaret(input: string, caret: number | undefined): number {
 }
 
 export function formatQuotedValue(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  return formatQuotedQueryValue(value);
 }
 
 export function unescapeQuoted(raw: string): string {

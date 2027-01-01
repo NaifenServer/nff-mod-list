@@ -1095,14 +1095,18 @@
   </main>
 
   <TableSheetTabs
-    servers={store.servers}
+    servers={store.filterViewServers}
     activeServerId={store.activeServer?.id ?? ""}
     {locale}
     hasActiveFilterView={true}
     filterViewActive={true}
     filterMatchCount={store.filterViewResults.length}
     filterTotalCount={store.filterViewPool.length}
+    filterServerMatchCounts={store.filterViewBaseServerMatchCounts}
+    activeFilterServerId={store.filterViewActiveServer?.id ?? null}
+    pinnedFilterServerId={store.filterViewPinnedServerId}
     onSelect={(id) => store.selectServer(id)}
+    onSelectFilterServer={(id) => store.toggleFilterViewServer(id)}
     onOpenFilterView={() => store.openFilterView()}
     {onPrefetchFilterView}
     onClearFilterView={() => store.exitFilterView(true)}

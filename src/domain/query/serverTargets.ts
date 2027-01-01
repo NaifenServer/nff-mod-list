@@ -4,7 +4,7 @@ import { getServerNameCandidates } from "../searchCandidates.js";
 import { resolveSideAlias } from "./aliases.js";
 import type { QueryNode } from "./types.js";
 
-function serverValueTargetsServer(
+export function serverValueTargetsServer(
   rawValue: string,
   server: ServerCatalog,
   allServers: readonly ServerCatalog[],
@@ -25,10 +25,10 @@ function serverValueTargetsServer(
   const partialMatches = allServers.filter((srv) =>
     getServerNameCandidates(srv, locale).some((name) => name.toLowerCase().includes(q)),
   );
-  if (partialMatches.length === 1) {
-    return partialMatches[0].id === server.id;
+  if (partialMatches.length > 0) {
+    return partialMatches.some((srv) => srv.id === server.id);
   }
-  return null;
+  return false;
 }
 
 function evalServerConstraint(
@@ -108,4 +108,27 @@ export function extractServerTargetsFromQuery(
 
 export function hasStructuredPredicates(node: QueryNode | null): boolean {
   return node !== null;
+}
+
+/**
+ * Returns the server id if the query already has a top-level positive `AND` `Server:` conjunct
+ * uniquely matching a single server.
+ */
+export function resolvePinnedServerId(
+  node: QueryNode | null,
+  servers: readonly ServerCatalog[],
+  locale: Locale = DEFAULT_LOCALE,
+): string | null {
+  if (!node) return null;
+  if (node.type === "and") {
+    return (
+      resolvePinnedServerId(node.left, servers, locale) ??
+      resolvePinnedServerId(node.right, servers, locale)
+    );
+  }
+  if (node.type !== "field" || node.field !== "server") return null;
+  const matches = servers.filter(
+    (srv) => serverValueTargetsServer(node.value, srv, servers, locale) === true,
+  );
+  return matches.length === 1 ? matches[0].id : null;
 }
