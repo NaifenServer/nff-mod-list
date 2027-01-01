@@ -22,14 +22,11 @@
   import type { SideTag } from "../../../domain/side.js";
   import { t, tp } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { querySegmentClass, tokenizeQueryHighlight } from "../../query/highlightSegments.js";
   import { Badge } from "../../shadcn/lib/badge.js";
   import { Button } from "../../shadcn/lib/button.js";
   import { Input } from "../../shadcn/lib/input.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
-  import { isMacPlatform } from "../../shared/platform.js";
   import { hidePopoverSafe, showPopoverSafe } from "../../shared/popover.js";
-  import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
   import { TABLE_COLUMN_LABEL_KEYS, type TableColumnId } from "../../views/table/columns.js";
   import {
     COLLAPSED_ROW_SETTLE_MS,
@@ -60,6 +57,7 @@
   import ModIcon from "../ModIcon.svelte";
   import PlatformLinks from "../PlatformLinks.svelte";
   import SideBadge from "../SideBadge.svelte";
+  import FilterQueryBar from "../filterView/FilterQueryBar.svelte";
   import ExpandableIconButton from "./ExpandableIconButton.svelte";
   import ExpandableIconGroup from "./ExpandableIconGroup.svelte";
   import TableCategoryPills from "./TableCategoryPills.svelte";
@@ -87,8 +85,6 @@
   const locale = $derived(store.locale);
   const getSettings = getModDisplaySettings();
   const settings = $derived(getSettings());
-  const isMac = isMacPlatform();
-  const segments = $derived(tokenizeQueryHighlight(store.paletteQuery));
   const matchedServerCount = $derived(Object.keys(store.filterViewServerMatchCounts).length);
 
   const baseId = $props.id();
@@ -494,49 +490,14 @@
       data-companion-surface="ledge"
       class="flex shrink-0 items-center border-b border-border bg-background px-3 py-1.5"
     >
-      <div class="flex min-w-0 flex-1 items-center gap-1.5 rounded border border-input bg-muted/25 px-2.5 py-1 transition-colors hover:border-ring/60">
-        <button
-          type="button"
-          onclick={() => onOpenCommandPalette?.()}
-          onpointerenter={onPrefetchCommandPalette}
-          onfocus={onPrefetchCommandPalette}
-          aria-label={t(locale, "filterView.editQuery")}
-          class="touch-target flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded text-left"
-        >
-          {#if store.paletteQuery.trim().length > 0}
-            <span
-              data-tooltip={store.paletteQuery}
-              data-tooltip-overflow=""
-              data-tooltip-side="bottom"
-              class="min-w-0 flex-1 truncate font-mono font-mono-multiline text-xs text-foreground"
-            >
-              {#each segments as segment, index (index)}<span class={querySegmentClass(segment)}>{
-                  segment.text
-                }</span>{/each}
-            </span>
-          {:else}
-            <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-              {t(locale, "filterView.noQuery")}
-            </span>
-          {/if}
-          <kbd
-            aria-hidden="true"
-            class="hidden shrink-0 items-center rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground sm:inline-flex [@media(pointer:coarse)]:hidden"
-          >
-            {paletteShortcutLabel(isMac)}
-          </kbd>
-        </button>
-
-        <button
-          type="button"
-          onclick={() => store.exitFilterView(true)}
-          aria-label={t(locale, "filterView.clear")}
-          data-tooltip={t(locale, "filterView.clear")}
-          data-tooltip-side="bottom"
-          class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded text-muted-foreground hover:bg-muted hover:text-foreground"
-        >
-          <X class="size-3.5" aria-hidden="true" />
-        </button>
+      <div class="flex min-w-0 flex-1">
+        <FilterQueryBar
+          query={store.paletteQuery}
+          locale={locale}
+          onEdit={() => onOpenCommandPalette?.()}
+          onPrefetchEdit={onPrefetchCommandPalette}
+          onClear={() => store.exitFilterView(true)}
+        />
       </div>
     </div>
 
