@@ -2,7 +2,12 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModItem, PublishedCatalog } from "../../src/domain/catalogSchema.js";
 import { DEFAULT_USER_SETTINGS, type UserSettings } from "../../src/domain/userSettings.js";
 import { createCatalogStore } from "../../src/state/catalog.svelte.js";
-import { FIXTURE_EN_SERVERS, FIXTURE_EN_UI } from "../fixtures/i18nCatalogs.js";
+import {
+  FIXTURE_EN_SERVERS,
+  FIXTURE_EN_UI,
+  FIXTURE_ZH_CN_SERVERS,
+  FIXTURE_ZH_CN_UI,
+} from "../fixtures/i18nCatalogs.js";
 
 function createStorage(entries: Record<string, string>): Storage {
   const values = new Map(Object.entries(entries));
@@ -264,7 +269,7 @@ describe("catalog store terminology migration", () => {
     expect(classes.has("dark")).toBe(true);
     expect(meta.content).toBe("dark");
 
-    // resetSettings from minecraft switches view to list before resetting theme to auto
+    // resetSettings atomically switches from minecraft to list and resets theme to auto
     reloaded.resetSettings();
     expect(reloaded.view).toBe("list");
     expect(reloaded.theme).toBe("auto");
@@ -415,5 +420,227 @@ describe("catalog store terminology migration", () => {
     store.selectServer("srv-b");
     expect(store.activeMode).toBe("server");
     expect(store.activeServer?.id).toBe("srv-b");
+  });
+
+  it("resets preferences atomically, clears owned keys, and leaves companion skin storage", () => {
+    const storage = createStorage({});
+    vi.stubGlobal("window", {
+      localStorage: storage,
+      matchMedia: () => ({
+        matches: false,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    const classes = new Set<string>();
+    const attributes = new Map<string, string>();
+    const meta = { content: "light dark" };
+    vi.stubGlobal("document", {
+      title: "",
+      documentElement: {
+        lang: "",
+        classList: {
+          toggle: (name: string, force?: boolean) => {
+            const next = force ?? !classes.has(name);
+            if (next) classes.add(name);
+            else classes.delete(name);
+            return next;
+          },
+        },
+        setAttribute: (name: string, value: string) => {
+          attributes.set(name, value);
+        },
+        removeAttribute: (name: string) => {
+          attributes.delete(name);
+        },
+      },
+      querySelector: (selector: string) => (selector === 'meta[name="color-scheme"]' ? meta : null),
+    });
+    vi.stubGlobal("navigator", { languages: ["en-US"], language: "en-US" });
+
+    const store = createCatalogStore();
+    store.initTheme();
+    store.initView();
+    store.initSettings();
+    store.initLocale();
+    store.setView("table");
+    store.setTheme("dark");
+    store.updateSettings({ motionMode: "reduce", translatedDesc: "off" });
+    store.setLocale("zh-CN");
+    storage.setItem("nff-prefs", '{"motionMode":"reduce"}');
+    storage.setItem("nff-layout", "default");
+    storage.setItem("nff-companion-skin", "data:image/png;base64,AAAA");
+
+    expect(store.view).toBe("table");
+    expect(store.theme).toBe("dark");
+    expect(store.locale).toBe("zh-CN");
+    expect(attributes.get("data-motion")).toBe("reduce");
+
+    const setItem = vi.spyOn(storage, "setItem");
+    const removeItem = vi.spyOn(storage, "removeItem");
+    store.resetSettings();
+
+    expect(setItem).not.toHaveBeenCalled();
+    expect(removeItem.mock.calls.map(([key]) => key)).not.toContain("nff-companion-skin");
+    expect(removeItem.mock.calls.map(([key]) => key)).not.toContain("nff-locale");
+    expect(store.view).toBe("list");
+    expect(store.theme).toBe("auto");
+    expect(store.locale).toBe("zh-CN");
+    expect(store.settings).toEqual(DEFAULT_USER_SETTINGS);
+    expect(storage.getItem("nff-settings")).toBeNull();
+    expect(storage.getItem("nff-prefs")).toBeNull();
+    expect(storage.getItem("nff-view")).toBeNull();
+    expect(storage.getItem("nff-layout")).toBeNull();
+    expect(storage.getItem("nff-theme")).toBeNull();
+    expect(storage.getItem("nff-locale")).toBe("zh-CN");
+    expect(storage.getItem("nff-companion-skin")).toBe("data:image/png;base64,AAAA");
+    expect(document.documentElement.lang).toBe("zh-CN");
+    expect(document.title).toBe(FIXTURE_ZH_CN_UI.app.title);
+    expect(classes.has("dark")).toBe(false);
+    expect(meta.content).toBe("light dark");
+    expect(attributes.has("data-motion")).toBe(false);
+  });
+
+  it("updates locale document title and lang through store locale switches", async () => {
+    const storage = createStorage({});
+    vi.stubGlobal("window", { localStorage: storage });
+    vi.stubGlobal("navigator", { languages: ["zh-CN"], language: "zh-CN" });
+    vi.stubGlobal("document", { title: "", documentElement: { lang: "" } });
+    const catalog: PublishedCatalog = {
+      schemaVersion: 1,
+      generatedAt: "2026-12-20T00:00:00.000Z",
+      servers: [
+        {
+          id: "ISG1.3",
+          name: "stale-server-name",
+          loader: "Forge",
+          mcVersion: "1.16.5",
+          port: null,
+          lastSyncedAt: "2026-12-20T00:00:00.000Z",
+          mods: [],
+        },
+      ],
+    };
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      json: async () => catalog,
+    }));
+
+    const store = createCatalogStore();
+    store.initLocale();
+    await store.load();
+    expect(store.locale).toBe("zh-CN");
+    store.syncDocumentTitle();
+    expect(document.documentElement.lang).toBe("zh-CN");
+    expect(document.title).toBe(
+      `${FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"]} | ${FIXTURE_ZH_CN_UI.app.title}`,
+    );
+
+    store.setLocale("en");
+    expect(store.locale).toBe("en");
+    expect(storage.getItem("nff-locale")).toBe("en");
+    expect(document.documentElement.lang).toBe("en");
+    expect(document.title).toBe(
+      `${FIXTURE_EN_SERVERS.servers["ISG1.3"]} | ${FIXTURE_EN_UI.app.title}`,
+    );
+  });
+
+  it("derives server-mode filtered mods, plugin split, counts, and active filter state", async () => {
+    const makeMod = (
+      id: string,
+      nameEn: string,
+      side: ModItem["side"],
+      category: string,
+      kind: ModItem["kind"],
+    ): ModItem => ({
+      id,
+      modId: id,
+      filename: `${id}.jar`,
+      source: "server",
+      kind,
+      loader: "Fabric",
+      nameZh: null,
+      nameEn,
+      version: "1.0.0",
+      side,
+      sideDetail: "Test",
+      iconUrl: null,
+      description: null,
+      categories: [category],
+      links: { modrinth: null, curseforge: null, mcmod: null },
+      searchFallbacks: {
+        modrinth: `https://modrinth.com/mods?q=${id}`,
+        curseforge: `https://www.curseforge.com/minecraft/search?search=${id}`,
+        mcmod: `https://search.mcmod.cn/s?key=${id}`,
+      },
+    });
+    const catalog: PublishedCatalog = {
+      schemaVersion: 1,
+      generatedAt: "2026-12-20T00:00:00.000Z",
+      servers: [
+        {
+          id: "srv-1",
+          name: "Server One",
+          loader: "Fabric",
+          mcVersion: "1.21.1",
+          port: null,
+          lastSyncedAt: "2026-12-20T00:00:00.000Z",
+          mods: [
+            makeMod("alpha-mod", "Alpha", "both_required", "technology", "mod"),
+            makeMod("beta-mod", "Beta", "server_only", "magic", "mod"),
+            makeMod("gamma-plugin", "Gamma", "server_only", "utility", "plugin"),
+          ],
+        },
+      ],
+    };
+    vi.stubGlobal("fetch", async () => ({
+      ok: true,
+      json: async () => catalog,
+    }));
+
+    const store = createCatalogStore();
+    await store.load();
+
+    expect(store.filteredMods.map((m) => m.id)).toEqual(["alpha-mod", "beta-mod", "gamma-plugin"]);
+    expect(store.filteredModItems.map((m) => m.id)).toEqual(["alpha-mod", "beta-mod"]);
+    expect(store.filteredPluginItems.map((m) => m.id)).toEqual(["gamma-plugin"]);
+    expect(store.sideCounts).toEqual({ server: 3, client: 1, unknown: 0 });
+    expect(store.availableCategories.map((c) => c.id).sort()).toEqual([
+      "magic",
+      "technology",
+      "utility",
+    ]);
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.isActiveHybrid).toBe(true);
+
+    store.searchQuery = "alpha";
+    expect(store.hasActiveFilters).toBe(true);
+    expect(store.filteredMods.map((m) => m.id)).toEqual(["alpha-mod"]);
+
+    store.searchQuery = "";
+    store.toggleSideFilter("client");
+    expect(store.sideFilters).toEqual(["client"]);
+    expect(store.filteredMods.map((m) => m.id)).toEqual(["alpha-mod"]);
+    expect(store.filteredPluginItems).toEqual([]);
+
+    store.resetFilters();
+    expect(store.hasActiveFilters).toBe(false);
+    expect(store.filteredMods).toHaveLength(3);
+
+    store.toggleCategoryFilter("magic");
+    expect(store.categoryFilters).toEqual(["magic"]);
+    expect(store.filteredMods.map((m) => m.id)).toEqual(["beta-mod"]);
+
+    store.resetFilters();
+    store.setSort("name", "desc");
+    expect(store.sortBy).toBe("name");
+    expect(store.sortDir).toBe("desc");
+    expect(store.filteredMods.map((m) => m.id)).toEqual(["gamma-plugin", "beta-mod", "alpha-mod"]);
+
+    store.setSort("side", "asc");
+    expect(store.sortBy).toBe("side");
+    expect(store.sortDir).toBe("asc");
   });
 });

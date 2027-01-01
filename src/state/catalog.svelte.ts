@@ -1,25 +1,36 @@
-import type { PageView } from "../domain/appearance.js";
 import {
   type ModItem,
   type PublishedCatalog,
   PublishedCatalogSchema,
   type ServerCatalog,
 } from "../domain/catalogSchema.js";
+import {
+  type CrossServerModEntry,
+  evaluateCrossServerQuery,
+  filterCrossServerEntries,
+  sortCrossServerEntries,
+} from "../domain/crossServer.js";
 import type { Locale } from "../domain/locale.js";
+import {
+  computeAvailableCategories,
+  computeSideCounts,
+  filterAndSortMods,
+} from "../domain/modFilter.js";
+import { parseQueryPlan } from "../domain/query/analyze.js";
+import { applyServerFilterToQuery } from "../domain/query/serverScope.js";
+import {
+  resolveEffectiveServerPool,
+  resolvePinnedServerId,
+} from "../domain/query/serverTargets.js";
+import { isHybridServer } from "../domain/serverConfig.js";
 import { t } from "../i18n/messages.js";
-import { createCatalogDerivations } from "./catalogDerivations.svelte.js";
-import { syncDocumentTitle as applyDocumentTitle } from "./documentEffects.js";
 import {
   copyServerPort as copyServerPortAction,
   exportFiltered as exportFilteredAction,
 } from "./exportActions.js";
 import { createFilterController } from "./filter.svelte.js";
-import { createLocaleController } from "./locale.svelte.js";
-import { createSettingsController } from "./settings.svelte.js";
-import { clearPreferencesStorage } from "./storage.js";
-import { createThemeController } from "./theme.svelte.js";
+import { createPreferencesController } from "./preferences.svelte.js";
 import { createToastController } from "./toast.svelte.js";
-import { createViewController } from "./view.svelte.js";
 
 export function createCatalogStore() {
   let catalog = $state<PublishedCatalog | null>(null);
@@ -27,83 +38,181 @@ export function createCatalogStore() {
   let loadError = $state<string | null>(null);
 
   const filterController = createFilterController();
-  const viewController = createViewController();
-  const themeController = createThemeController({
-    getView: () => viewController.view,
-  });
-  const settingsController = createSettingsController();
-  const localeController = createLocaleController();
+  const preferences = createPreferencesController();
   const toastController = createToastController();
 
-  const derivations = createCatalogDerivations({
-    get catalog() {
-      return catalog;
-    },
-    get activeServerId() {
-      return filterController.activeServerId;
-    },
-    get activeMode() {
-      return filterController.activeMode;
-    },
-    get basePaletteQuery() {
-      return filterController.basePaletteQuery;
-    },
-    get filterViewServerId() {
-      return filterController.filterViewServerId;
-    },
-    get filterViewSearch() {
-      return filterController.filterViewSearch;
-    },
-    get sideFilters() {
-      return filterController.sideFilters;
-    },
-    get categoryFilters() {
-      return filterController.categoryFilters;
-    },
-    get sortBy() {
-      return filterController.sortBy;
-    },
-    get sortDir() {
-      return filterController.sortDir;
-    },
-    get locale() {
-      return localeController.locale;
-    },
-    get searchQuery() {
-      return filterController.searchQuery;
-    },
+  const servers = $derived<ServerCatalog[]>(catalog?.servers ?? []);
+
+  const activeServer = $derived<ServerCatalog | null>(
+    servers.find((s) => s.id === filterController.activeServerId) ?? servers[0] ?? null,
+  );
+
+  const hasFilterView = $derived(
+    filterController.activeMode === "filter" || filterController.basePaletteQuery.trim().length > 0,
+  );
+
+  const filterViewBasePlan = $derived(
+    hasFilterView ? parseQueryPlan(filterController.basePaletteQuery) : null,
+  );
+
+  const filterViewBasePool = $derived<CrossServerModEntry[]>(
+    hasFilterView
+      ? evaluateCrossServerQuery(servers, filterController.basePaletteQuery, preferences.locale)
+      : [],
+  );
+
+  const filterViewBasePoolCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of filterViewBasePool) {
+      counts[entry.server.id] = (counts[entry.server.id] ?? 0) + 1;
+    }
+    return counts;
   });
 
+  const filterViewServers = $derived.by(() => {
+    const explicitPool = resolveEffectiveServerPool(
+      filterViewBasePlan?.filter ?? null,
+      servers,
+      preferences.locale,
+    );
+    const candidates = explicitPool ?? servers;
+    return candidates.filter((srv) => (filterViewBasePoolCounts[srv.id] ?? 0) > 0);
+  });
+
+  const filterViewPinnedServerId = $derived.by(() => {
+    const pinned = resolvePinnedServerId(
+      filterViewBasePlan?.filter ?? null,
+      servers,
+      preferences.locale,
+    );
+    return pinned && filterViewServers.some((srv) => srv.id === pinned) ? pinned : null;
+  });
+
+  const filterViewScopedServer = $derived<ServerCatalog | null>(
+    filterController.filterViewServerId &&
+      filterController.filterViewServerId !== filterViewPinnedServerId
+      ? (filterViewServers.find((srv) => srv.id === filterController.filterViewServerId) ?? null)
+      : null,
+  );
+
+  const filterViewActiveServer = $derived<ServerCatalog | null>(
+    filterViewScopedServer ??
+      (filterViewPinnedServerId
+        ? (filterViewServers.find((srv) => srv.id === filterViewPinnedServerId) ?? null)
+        : null),
+  );
+
+  const effectivePaletteQuery = $derived(
+    filterViewScopedServer
+      ? applyServerFilterToQuery(
+          filterController.basePaletteQuery,
+          filterViewScopedServer,
+          preferences.locale,
+          servers,
+        )
+      : filterController.basePaletteQuery,
+  );
+
+  const filterViewBaseResults = $derived<CrossServerModEntry[]>(
+    filterCrossServerEntries(filterViewBasePool, {
+      viewSearch: filterController.filterViewSearch,
+      sideFilters: filterController.sideFilters,
+      categoryFilters: filterController.categoryFilters,
+      locale: preferences.locale,
+    }),
+  );
+
+  const filterViewBaseServerMatchCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of filterViewBaseResults) {
+      counts[entry.server.id] = (counts[entry.server.id] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  const filterViewPool = $derived<CrossServerModEntry[]>(
+    filterViewScopedServer
+      ? filterViewBasePool.filter((entry) => entry.server.id === filterViewScopedServer.id)
+      : filterViewBasePool,
+  );
+
+  const filterViewResults = $derived<CrossServerModEntry[]>(
+    sortCrossServerEntries(
+      filterViewScopedServer
+        ? filterViewBaseResults.filter((entry) => entry.server.id === filterViewScopedServer.id)
+        : filterViewBaseResults,
+      filterController.sortBy,
+      filterController.sortDir,
+      preferences.locale,
+    ),
+  );
+
+  const filterViewServerMatchCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of filterViewResults) {
+      counts[entry.server.id] = (counts[entry.server.id] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  const sideCounts = $derived(
+    computeSideCounts(
+      filterController.activeMode === "filter"
+        ? filterViewPool.map((entry) => entry.mod)
+        : (activeServer?.mods ?? []),
+    ),
+  );
+
+  const availableCategories = $derived(
+    computeAvailableCategories(
+      filterController.activeMode === "filter"
+        ? filterViewPool.map((entry) => entry.mod)
+        : (activeServer?.mods ?? []),
+      preferences.locale,
+    ),
+  );
+
+  const filteredMods = $derived(
+    filterAndSortMods(activeServer?.mods ?? [], {
+      query: filterController.searchQuery,
+      sideFilters: filterController.sideFilters,
+      categoryFilters: filterController.categoryFilters,
+      sortBy: filterController.sortBy,
+      sortDir: filterController.sortDir,
+      locale: preferences.locale,
+      server: activeServer ?? undefined,
+    }),
+  );
+
+  const isActiveHybrid = $derived(activeServer ? isHybridServer(activeServer) : false);
+
+  const filteredModItems = $derived(filteredMods.filter((m) => m.kind !== "plugin"));
+
+  const filteredPluginItems = $derived(filteredMods.filter((m) => m.kind === "plugin"));
+
+  const hasActiveFilters = $derived(
+    filterController.searchQuery.trim().length > 0 ||
+      filterController.sideFilters.length > 0 ||
+      filterController.categoryFilters.length > 0,
+  );
+
   function syncDocumentTitle(
-    nextLocale: Locale = localeController.locale,
-    server: ServerCatalog | null = derivations.activeServer,
+    nextLocale: Locale = preferences.locale,
+    server: ServerCatalog | null = activeServer,
   ): void {
-    applyDocumentTitle(nextLocale, server);
+    preferences.syncDocumentTitle(nextLocale, server);
   }
 
   function initLocale(): void {
-    localeController.initLocale(derivations.activeServer);
+    preferences.initLocale(activeServer);
   }
 
   function setLocale(next: Locale): void {
-    localeController.setLocale(next, derivations.activeServer);
-  }
-
-  function initView(): void {
-    viewController.initView();
-    themeController.syncDocumentTheme(viewController.view);
-  }
-
-  function setView(next: PageView): void {
-    viewController.setView(next);
-    themeController.syncDocumentTheme(next);
+    preferences.setLocale(next, activeServer);
   }
 
   function resetSettings(): void {
-    viewController.setView("list");
-    themeController.setTheme("auto");
-    settingsController.resetSettings();
-    clearPreferencesStorage();
+    preferences.resetSettings();
   }
 
   async function load(): Promise<void> {
@@ -122,7 +231,7 @@ export function createCatalogStore() {
       }
     } catch (err) {
       loadError =
-        err instanceof Error ? err.message : t(localeController.locale, "app.loadErrorFallback");
+        err instanceof Error ? err.message : t(preferences.locale, "app.loadErrorFallback");
     } finally {
       loading = false;
     }
@@ -130,8 +239,8 @@ export function createCatalogStore() {
 
   function copyServerPort(): Promise<boolean> {
     return copyServerPortAction({
-      server: derivations.activeServer,
-      locale: localeController.locale,
+      server: activeServer,
+      locale: preferences.locale,
       showToast: toastController.showToast,
     });
   }
@@ -141,13 +250,13 @@ export function createCatalogStore() {
       format,
       modsOverride,
       activeMode: filterController.activeMode,
-      filterViewResults: derivations.filterViewResults,
-      paletteQuery: derivations.effectivePaletteQuery,
-      locale: localeController.locale,
-      activeServer: derivations.activeServer,
-      filteredMods: derivations.filteredMods,
-      isActiveHybrid: derivations.isActiveHybrid,
-      translatedDesc: settingsController.settings.translatedDesc,
+      filterViewResults,
+      paletteQuery: effectivePaletteQuery,
+      locale: preferences.locale,
+      activeServer,
+      filteredMods,
+      isActiveHybrid,
+      translatedDesc: preferences.settings.translatedDesc,
       showToast: toastController.showToast,
     });
   }
@@ -163,13 +272,13 @@ export function createCatalogStore() {
       return loadError;
     },
     get servers() {
-      return derivations.servers;
+      return servers;
     },
     get activeMode() {
       return filterController.activeMode;
     },
     get activeServer() {
-      return derivations.activeServer;
+      return activeServer;
     },
     get searchQuery() {
       return filterController.searchQuery;
@@ -178,25 +287,25 @@ export function createCatalogStore() {
       filterController.searchQuery = v;
     },
     get paletteQuery() {
-      return derivations.effectivePaletteQuery;
+      return effectivePaletteQuery;
     },
     get filterViewServers() {
-      return derivations.filterViewServers;
+      return filterViewServers;
     },
     get filterViewBaseResults() {
-      return derivations.filterViewBaseResults;
+      return filterViewBaseResults;
     },
     get filterViewBaseServerMatchCounts() {
-      return derivations.filterViewBaseServerMatchCounts;
+      return filterViewBaseServerMatchCounts;
     },
     get filterViewScopedServer() {
-      return derivations.filterViewScopedServer;
+      return filterViewScopedServer;
     },
     get filterViewActiveServer() {
-      return derivations.filterViewActiveServer;
+      return filterViewActiveServer;
     },
     get filterViewPinnedServerId() {
-      return derivations.filterViewPinnedServerId;
+      return filterViewPinnedServerId;
     },
     get filterViewSearch() {
       return filterController.filterViewSearch;
@@ -205,13 +314,13 @@ export function createCatalogStore() {
       filterController.filterViewSearch = v;
     },
     get filterViewPool() {
-      return derivations.filterViewPool;
+      return filterViewPool;
     },
     get filterViewResults() {
-      return derivations.filterViewResults;
+      return filterViewResults;
     },
     get filterViewServerMatchCounts() {
-      return derivations.filterViewServerMatchCounts;
+      return filterViewServerMatchCounts;
     },
     applyQuery: filterController.applyQuery,
     openFilterView: filterController.openFilterView,
@@ -231,16 +340,16 @@ export function createCatalogStore() {
       return filterController.sortDir;
     },
     get theme() {
-      return themeController.theme;
+      return preferences.theme;
     },
     get view() {
-      return viewController.view;
+      return preferences.view;
     },
     get locale() {
-      return localeController.locale;
+      return preferences.locale;
     },
     get settings() {
-      return settingsController.settings;
+      return preferences.settings;
     },
     get toastMessage() {
       return toastController.toastMessage;
@@ -249,31 +358,31 @@ export function createCatalogStore() {
       return toastController.toastTone;
     },
     get sideCounts() {
-      return derivations.sideCounts;
+      return sideCounts;
     },
     get availableCategories() {
-      return derivations.availableCategories;
+      return availableCategories;
     },
     get filteredMods() {
-      return derivations.filteredMods;
+      return filteredMods;
     },
     get hasActiveFilters() {
-      return derivations.hasActiveFilters;
+      return hasActiveFilters;
     },
     get isActiveHybrid() {
-      return derivations.isActiveHybrid;
+      return isActiveHybrid;
     },
     get filteredModItems() {
-      return derivations.filteredModItems;
+      return filteredModItems;
     },
     get filteredPluginItems() {
-      return derivations.filteredPluginItems;
+      return filteredPluginItems;
     },
-    initTheme: themeController.initTheme,
-    initView,
+    initTheme: preferences.initTheme,
+    initView: preferences.initView,
     initLocale,
-    initSettings: settingsController.initSettings,
-    updateSettings: settingsController.updateSettings,
+    initSettings: preferences.initSettings,
+    updateSettings: preferences.updateSettings,
     resetSettings,
     setLocale,
     syncDocumentTitle,
@@ -286,9 +395,9 @@ export function createCatalogStore() {
     toggleSort: filterController.toggleSort,
     setSort: filterController.setSort,
     resetFilters: filterController.resetFilters,
-    setTheme: themeController.setTheme,
-    cycleTheme: themeController.cycleTheme,
-    setView,
+    setTheme: preferences.setTheme,
+    cycleTheme: preferences.cycleTheme,
+    setView: preferences.setView,
     copyServerPort,
     exportFiltered,
     showToast: toastController.showToast,
