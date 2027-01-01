@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Settings2, Terminal } from "@lucide/svelte";
+  import { Settings, Terminal } from "@lucide/svelte";
   import type { ServerCatalog } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
   import { isHybridServer } from "../../../domain/serverConfig.js";
@@ -43,14 +43,14 @@
   data-companion-surface="ledge"
   class="flex min-h-9 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-border bg-muted/60 px-3 py-1 text-[0.6875rem] text-muted-foreground select-none"
 >
-  <ExpandableIconGroup class="shrink-0 gap-1.5">
+  <ExpandableIconGroup class="table-desktop-only shrink-0 gap-1.5">
     <ExpandableIconButton
       label={t(locale, "settings.open")}
       size="xs"
       onclick={onOpenSettings}
       onPrefetch={onPrefetchSettings}
     >
-      <Settings2 class="size-3" aria-hidden="true" />
+      <Settings class="size-3" aria-hidden="true" />
     </ExpandableIconButton>
     {#if onOpenCommandPalette}
       <ExpandableIconButton

@@ -416,6 +416,10 @@
         store.exportFiltered(fmt, displayedMods);
       }}
       onShowAllColumns={handleShowAllColumns}
+      {onOpenSettings}
+      {onOpenCommandPalette}
+      {onPrefetchSettings}
+      {onPrefetchCommandPalette}
     />
 
     <main class="flex min-h-0 flex-1 flex-col overflow-hidden">

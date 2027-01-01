@@ -225,6 +225,8 @@
   },
   "table": {
     "columnsButton": "列",
+    "moreActions": "更多操作",
+    "exportSection": "导出",
     "showColumnsTitle": "显示列",
     "showAllColumns": "全部显示",
     "colIcon": "图标",

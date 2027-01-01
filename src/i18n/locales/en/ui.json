@@ -225,6 +225,8 @@
   },
   "table": {
     "columnsButton": "Columns",
+    "moreActions": "More actions",
+    "exportSection": "Export",
     "showColumnsTitle": "Visible Columns",
     "showAllColumns": "Show All",
     "colIcon": "Icon",

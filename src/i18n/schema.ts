@@ -218,6 +218,8 @@ export const UiLocaleCatalogSchema = z
     table: z
       .object({
         columnsButton: z.string(),
+        moreActions: z.string(),
+        exportSection: z.string(),
         showColumnsTitle: z.string(),
         showAllColumns: z.string(),
         colIcon: z.string(),
