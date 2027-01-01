@@ -33,7 +33,7 @@
     "interestfor": "^1.0.14",
     "svelte": "^5.57.3",
     "tailwind-merge": "^3.7.0",
-    "tailwind-variants": "^4.0.1",
+    "tailwind-variants": "^4.2.2",
     "zod": "^4.6.7"
   },
   "devDependencies": {
