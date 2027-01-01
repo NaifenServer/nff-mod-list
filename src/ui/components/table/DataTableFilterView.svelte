@@ -19,6 +19,7 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { getModDisplayNames, getServerDisplayName, hasModLocalizedZhName } from "../../../domain/localize/names.js";
+  import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t, tp } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
@@ -490,7 +491,7 @@
       data-companion-surface="ledge"
       class="flex shrink-0 items-center border-b border-border bg-background px-3 py-1.5"
     >
-      <div class="flex min-w-0 flex-1">
+      <div class="min-w-0 flex-1">
         <FilterQueryBar
           query={store.paletteQuery}
           locale={locale}
@@ -888,10 +889,12 @@
                     <button
                       type="button"
                       onclick={() => store.selectServer(entry.server.id)}
-                      class="group flex w-full min-w-0 cursor-pointer items-center justify-between gap-1 rounded px-1 py-0.5 text-left transition-colors hover:bg-accent"
+                      class="group flex min-h-6 w-full min-w-0 cursor-pointer items-center justify-between gap-1 rounded px-1 py-0.5 text-left transition-colors hover:bg-accent"
                     >
                       <span class="flex min-w-0 items-center gap-1.5">
-                        <LoaderIcon name={entry.server.loader} size="xs" />
+                        {#each getServerLoaders(entry.server) as loader (`${loader.kind}:${loader.name}`)}
+                          <LoaderIcon name={loader.name} size="xs" />
+                        {/each}
                         <span
                           class="truncate text-[0.6875rem] font-medium text-foreground"
                           data-tooltip={getServerDisplayName(entry.server, locale)}

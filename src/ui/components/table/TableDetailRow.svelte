@@ -8,6 +8,7 @@
     getServerDisplayName,
     hasModLocalizedZhName,
   } from "../../../domain/localize/names.js";
+  import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
   import LoaderIcon from "../LoaderIcon.svelte";
@@ -131,7 +132,9 @@
                     onclick={() => onSelectServer(server.id)}
                     class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
                   >
-                    <LoaderIcon name={server.loader} size="xs" />
+                    {#each getServerLoaders(server) as loader (`${loader.kind}:${loader.name}`)}
+                      <LoaderIcon name={loader.name} size="xs" />
+                    {/each}
                     <span>{getServerDisplayName(server, locale)}</span>
                     <ArrowUpRight class="size-3" aria-hidden="true" />
                   </button>
@@ -139,7 +142,9 @@
                   <span
                     class="inline-flex items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground"
                   >
-                    <LoaderIcon name={server.loader} size="xs" />
+                    {#each getServerLoaders(server) as loader (`${loader.kind}:${loader.name}`)}
+                      <LoaderIcon name={loader.name} size="xs" />
+                    {/each}
                     <span>{getServerDisplayName(server, locale)}</span>
                   </span>
                 {/if}
