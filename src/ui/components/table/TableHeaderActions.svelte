@@ -202,7 +202,7 @@
   {/if}
 
   <!-- Desktop Controls (> 51.25rem) -->
-  <div class="table-desktop-only shrink-0 items-center gap-2">
+  <div class="table-desktop-only flex shrink-0 items-center gap-2">
     <ExpandableIconGroup class="shrink-0 gap-2">
       <ExpandableIconButton
         label={t(locale, "export.textButton")}
