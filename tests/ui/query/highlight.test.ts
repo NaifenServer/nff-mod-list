@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { analyzeQuery } from "../../../src/domain/query/analyze.js";
 import {
+  highlightAnalyzedQuery,
+  type QuerySegment,
   queryActiveSegmentIndexes,
   querySegmentClass,
-  querySegmentIndexAt,
   tokenizeQueryHighlight,
-} from "../../../src/ui/query/highlightSegments.js";
-import type { QuerySegment } from "../../../src/ui/query/highlightTypes.js";
+} from "../../../src/ui/query/highlight.js";
 
 function structuralColors(segments: QuerySegment[]): Array<number | undefined> {
   return segments
@@ -162,6 +163,46 @@ describe("tokenizeQueryHighlight", () => {
       expect(colors[index]).not.toBe(colors[index - 1]);
     }
   });
+  it("highlights a precomputed QueryAnalysis snapshot directly", () => {
+    const input = 'Filters:(Mod:* AND Side:"Server") AND Sorts:(Name:ASC)';
+    const analysis = analyzeQuery(input, 0);
+    expect(highlightAnalyzedQuery(analysis)).toEqual(tokenizeQueryHighlight(input, 0));
+
+    const emptyAnalysis = analyzeQuery("");
+    expect(highlightAnalyzedQuery(emptyAnalysis)).toEqual([]);
+
+    const zhAnalysis = analyzeQuery("排序：(名称：升序)");
+    expect(highlightAnalyzedQuery(zhAnalysis)).toEqual([
+      { kind: "section", text: "排序：", colorIndex: 0 },
+      { kind: "paren", text: "(", colorIndex: 3 },
+      { kind: "specifier", text: "名称：", colorIndex: 1 },
+      { kind: "valueKeyword", text: "升序" },
+      { kind: "paren", text: ")", colorIndex: 3 },
+    ]);
+
+    const spacedAnalysis = analyzeQuery('筛选 ： (类别:"冒险")');
+    expect(
+      highlightAnalyzedQuery(spacedAnalysis)
+        .map((s) => s.text)
+        .join(""),
+    ).toBe('筛选 ： (类别:"冒险")');
+
+    // Proves highlightAnalyzedQuery reads snapshot fields directly instead of re-analyzing input.
+    const snapshotWithCustomError = Object.freeze({
+      ...zhAnalysis,
+      hardDiagnostics: Object.freeze([
+        Object.freeze({
+          code: "unknownFacet" as const,
+          tier: "immediate" as const,
+          start: 4,
+          end: 7,
+        }),
+      ]),
+    });
+    expect(
+      highlightAnalyzedQuery(snapshotWithCustomError).filter((s) => s.kind === "error"),
+    ).toEqual([{ kind: "error", text: "名称：" }]);
+  });
 });
 
 describe("querySegmentClass", () => {
@@ -179,13 +220,14 @@ describe("querySegmentClass", () => {
   });
 });
 
-describe("querySegmentIndexAt and queryActiveSegmentIndexes", () => {
+describe("queryActiveSegmentIndexes", () => {
   it("returns the token touched by the caret and matches paren pairs", () => {
     const segments = tokenizeQueryHighlight('Filters:(Side:"server")');
-    expect(querySegmentIndexAt(segments, 0)).toBe(-1);
-    expect(querySegmentIndexAt(segments, 3)).toBe(0);
-    expect(querySegmentIndexAt(segments, 8)).toBe(0);
-    expect(querySegmentIndexAt(segments, 9)).toBe(1);
+    expect(queryActiveSegmentIndexes(segments, 0)).toEqual([]);
+    expect(queryActiveSegmentIndexes(segments, 3)).toEqual([0]);
+    expect(queryActiveSegmentIndexes(segments, 8)).toEqual([1, 4]);
+    expect(queryActiveSegmentIndexes(segments, 9)).toEqual([1, 4]);
+    expect(queryActiveSegmentIndexes(segments, 12)).toEqual([2]);
 
     const nested = tokenizeQueryHighlight("((a))");
     expect(queryActiveSegmentIndexes(nested, 0)).toEqual([0, 4]);

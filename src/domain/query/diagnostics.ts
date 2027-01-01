@@ -2,33 +2,6 @@ import { t } from "../../i18n/messages.js";
 import type { Locale } from "../locale.js";
 import type { QueryDiagnostic } from "./types.js";
 
-export function selectPrimaryDiagnostic(
-  diagnostics: readonly QueryDiagnostic[],
-  caret?: number,
-): QueryDiagnostic | null {
-  if (diagnostics.length === 0) return null;
-  if (caret === undefined) return diagnostics[0];
-
-  let best = diagnostics[0];
-  let bestDist =
-    caret >= best.start && caret <= best.end
-      ? 0
-      : Math.min(Math.abs(caret - best.start), Math.abs(caret - best.end));
-
-  for (let i = 1; i < diagnostics.length; i += 1) {
-    const candidate = diagnostics[i];
-    const dist =
-      caret >= candidate.start && caret <= candidate.end
-        ? 0
-        : Math.min(Math.abs(caret - candidate.start), Math.abs(caret - candidate.end));
-    if (dist < bestDist || (dist === bestDist && candidate.start < best.start)) {
-      best = candidate;
-      bestDist = dist;
-    }
-  }
-  return best;
-}
-
 export function formatQueryDiagnostic(diagnostic: QueryDiagnostic, locale: Locale): string {
   const params = diagnostic.params ?? {};
   switch (diagnostic.code) {

@@ -1,73 +1,37 @@
-import type { ActiveSortField, CommandCategory, FilterFacet } from "../ordering.js";
-import { resolveCommandCategoryAlias, resolveQueryField, resolveSortField } from "./aliases.js";
+import { resolveCommandCategoryAlias, resolveQueryField, resolveSortField } from "../aliases.js";
+import type { QueryToken } from "../types.js";
 
-export type QueryToken =
-  | { type: "lparen"; start: number; end: number; raw: string }
-  | { type: "rparen"; start: number; end: number; raw: string }
-  | { type: "and"; start: number; end: number; raw: string }
-  | { type: "or"; start: number; end: number; raw: string }
-  | { type: "not"; start: number; end: number; raw: string }
-  | { type: "dropped-binary"; start: number; end: number; raw: string }
-  | { type: "dropped-negation"; start: number; end: number; raw: string }
-  | {
-      type: "facet";
-      start: number;
-      end: number;
-      rawKey: string;
-      field: FilterFacet | null;
-      sortField: ActiveSortField | null;
-      categoryAlias: CommandCategory | null;
-      value: string;
-      valueStart: number;
-      valueEnd: number;
-      quoted: boolean;
-      quoteClosed: boolean;
-      wildcard: boolean;
-      singleQuoted: boolean;
-      hasValue: boolean;
+export function unescapeDoubleQuoted(raw: string): string {
+  let out = "";
+  for (let i = 0; i < raw.length; i += 1) {
+    if (raw[i] === "\\" && i + 1 < raw.length) {
+      i += 1;
+      out += raw[i];
+      continue;
     }
-  | {
-      type: "single-quote";
-      start: number;
-      end: number;
-      raw: string;
-    }
-  | {
-      type: "dangling-quote";
-      start: number;
-      end: number;
-      raw: string;
-      value: string;
-      closed: boolean;
-    }
-  | {
-      type: "word";
-      start: number;
-      end: number;
-      raw: string;
-    };
+    out += raw[i];
+  }
+  return out;
+}
 
-export function readDoubleQuotedSpan(
+function readDoubleQuotedSpan(
   input: string,
   start: number,
   limit = input.length,
 ): { end: number; value: string; closed: boolean } {
   let i = start + 1;
-  let value = "";
   while (i < limit) {
     const ch = input[i];
     if (ch === "\\" && i + 1 < limit) {
-      value += input[i + 1];
       i += 2;
       continue;
     }
     if (ch === '"') {
-      return { end: i + 1, value, closed: true };
+      return { end: i + 1, value: unescapeDoubleQuoted(input.slice(start + 1, i)), closed: true };
     }
-    value += ch;
     i += 1;
   }
-  return { end: limit, value, closed: false };
+  return { end: limit, value: unescapeDoubleQuoted(input.slice(start + 1, limit)), closed: false };
 }
 
 function readSingleQuoted(input: string, start: number, limit: number): number {

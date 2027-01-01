@@ -1,9 +1,8 @@
 import type { FilterFacet } from "../../domain/ordering.js";
-import { lexQuerySegment } from "../../domain/query/lexer.js";
-import type { QueryAnalysis } from "../../domain/query/types.js";
+import type { QueryAnalysis, QueryToken } from "../../domain/query/types.js";
 import { t } from "../../i18n/messages.js";
-import { findActiveSection, isInsideDoubleQuotes, unescapeQuoted } from "../query/text.js";
 import { countFilteredCrossServer } from "./context.js";
+import { findActiveSection, findEnclosingQuoteToken } from "./editor.js";
 import type {
   ActiveVariantRing,
   PaletteContextInput,
@@ -46,7 +45,7 @@ type VariantId = "not-and" | "not-and-group" | "not-or-group" | "not-or" | "and"
 
 interface VariantClauseRef {
   field: FilterFacet;
-  rawValue: string;
+  value: string;
   rawClause: string;
 }
 
@@ -63,10 +62,8 @@ function buildVariantRingForPair(
   const locale = ctx.locale;
   const before = input.slice(0, blockStart);
   const after = input.slice(blockEnd);
-  const shortA =
-    clauseA.rawValue === "*" ? "*" : unescapeQuoted(clauseA.rawValue.replace(/^"|"$/g, ""));
-  const shortB =
-    clauseB.rawValue === "*" ? "*" : unescapeQuoted(clauseB.rawValue.replace(/^"|"$/g, ""));
+  const shortA = clauseA.value;
+  const shortB = clauseB.value;
 
   const kwExclude = { kind: "exclude" as const, text: t(locale, "palette.variantKwExclude") };
   const kwInclude = { kind: "include" as const, text: t(locale, "palette.variantKwInclude") };
@@ -229,41 +226,52 @@ type FilterInnerToken =
       start: number;
       end: number;
       field: FilterFacet;
-      rawValue: string;
+      value: string;
       rawClause: string;
     }
   | { type: "other"; start: number; end: number };
 
-function tokenizeFilterInner(inner: string): FilterInnerToken[] {
-  return lexQuerySegment(inner, 0, inner.length).map((tok): FilterInnerToken => {
-    if (tok.type === "lparen") return { type: "lparen", start: tok.start, end: tok.end };
-    if (tok.type === "rparen") return { type: "rparen", start: tok.start, end: tok.end };
-    if (tok.type === "not") return { type: "not", start: tok.start, end: tok.end };
-    if (tok.type === "and" || tok.type === "or") {
-      return {
+function mapFilterInnerTokens(
+  input: string,
+  tokens: readonly QueryToken[],
+  contentStart: number,
+  contentEnd: number,
+): FilterInnerToken[] {
+  const result: FilterInnerToken[] = [];
+  for (const tok of tokens) {
+    if (tok.start < contentStart || tok.end > contentEnd) continue;
+    if (tok.type === "lparen") {
+      result.push({ type: "lparen", start: tok.start, end: tok.end });
+    } else if (tok.type === "rparen") {
+      result.push({ type: "rparen", start: tok.start, end: tok.end });
+    } else if (tok.type === "not") {
+      result.push({ type: "not", start: tok.start, end: tok.end });
+    } else if (tok.type === "and" || tok.type === "or") {
+      result.push({
         type: "binop",
         op: tok.type === "and" ? "AND" : "OR",
         start: tok.start,
         end: tok.end,
-      };
-    }
-    if (
+      });
+    } else if (
       tok.type === "facet" &&
       tok.field &&
       ((tok.wildcard && (tok.field === "mod" || tok.field === "plugin")) ||
         (tok.quoted && tok.quoteClosed && tok.value.length > 0))
     ) {
-      return {
+      result.push({
         type: "clause",
         start: tok.start,
         end: tok.end,
         field: tok.field,
-        rawValue: inner.slice(tok.valueStart, tok.valueEnd),
-        rawClause: inner.slice(tok.start, tok.end),
-      };
+        value: tok.wildcard ? "*" : tok.value,
+        rawClause: input.slice(tok.start, tok.end),
+      });
+    } else {
+      result.push({ type: "other", start: tok.start, end: tok.end });
     }
-    return { type: "other", start: tok.start, end: tok.end };
-  });
+  }
+  return result;
 }
 
 export function findVariantRingAtCaret(
@@ -272,11 +280,12 @@ export function findVariantRingAtCaret(
   caret: number,
   analysis: QueryAnalysis,
 ): ActiveVariantRing | null {
-  if (analysis.hasHardErrors || isInsideDoubleQuotes(input, caret)) return null;
-  const sec = findActiveSection(input, caret);
+  if (analysis.hasHardErrors || findEnclosingQuoteToken(analysis.tokens, caret) !== null) {
+    return null;
+  }
+  const sec = findActiveSection(analysis.sections, caret);
   if (sec?.kind !== "filters") return null;
-  const inner = input.slice(sec.contentStart, sec.contentEnd);
-  const tokens = tokenizeFilterInner(inner);
+  const tokens = mapFilterInnerTokens(input, analysis.tokens, sec.contentStart, sec.contentEnd);
   if (tokens.length < 3) return null;
 
   const openToClose = new Map<number, number>();
@@ -349,10 +358,10 @@ export function findVariantRingAtCaret(
         family: "not",
         grouped: true,
         activeId: op.op === "AND" ? "not-and-group" : "not-or-group",
-        blockStart: sec.contentStart + t0.start,
-        blockEnd: sec.contentStart + tokens[idx + 5].end,
-        opStart: sec.contentStart + op.start,
-        opEnd: sec.contentStart + op.end,
+        blockStart: t0.start,
+        blockEnd: tokens[idx + 5].end,
+        opStart: op.start,
+        opEnd: op.end,
         clauseA: a,
         clauseB: b,
       });
@@ -375,10 +384,10 @@ export function findVariantRingAtCaret(
         family: "not",
         grouped: false,
         activeId: op.op === "AND" ? "not-and" : "not-or",
-        blockStart: sec.contentStart + t0.start,
-        blockEnd: sec.contentStart + b.end,
-        opStart: sec.contentStart + op.start,
-        opEnd: sec.contentStart + op.end,
+        blockStart: t0.start,
+        blockEnd: b.end,
+        opStart: op.start,
+        opEnd: op.end,
         clauseA: a,
         clauseB: b,
       });
@@ -400,10 +409,10 @@ export function findVariantRingAtCaret(
           family: "same-field",
           grouped: false,
           activeId: op.op === "AND" ? "and" : "or",
-          blockStart: sec.contentStart + t0.start,
-          blockEnd: sec.contentStart + b.end,
-          opStart: sec.contentStart + op.start,
-          opEnd: sec.contentStart + op.end,
+          blockStart: t0.start,
+          blockEnd: b.end,
+          opStart: op.start,
+          opEnd: op.end,
           clauseA: t0,
           clauseB: b,
         });

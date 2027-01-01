@@ -1,6 +1,10 @@
 import { analyzeQuery } from "../../domain/query/analyze.js";
-import { structuredUnitDelete } from "../query/unitDelete.js";
-import { handleOperatorAutoCapOnSpace, handleQuoteOvertype } from "./editor.js";
+import type { QueryAnalysis } from "../../domain/query/types.js";
+import {
+  handleOperatorAutoCapOnSpace,
+  handleQuoteOvertype,
+  structuredUnitDelete,
+} from "./editor.js";
 import { applyTabCompletion } from "./operations.js";
 import type { ActiveVariantRing, PaletteItem, PaletteModelResult } from "./types.js";
 
@@ -12,6 +16,7 @@ export interface PaletteKeyInput {
 export interface PaletteKeyContext {
   isMac: boolean;
   searchValue: string;
+  analysis?: QueryAnalysis;
   caretIndex: number;
   selectionEnd: number;
   input: PaletteKeyInput | null;
@@ -54,7 +59,7 @@ export function resolvePaletteKeydown(
       : event.ctrlKey && !event.altKey && !event.metaKey;
     if (unitMod && ctx.input) {
       const result = structuredUnitDelete(
-        ctx.searchValue,
+        ctx.analysis ?? ctx.searchValue,
         ctx.input.selectionStart ?? ctx.caretIndex,
         ctx.input.selectionEnd ?? ctx.selectionEnd,
       );
@@ -66,7 +71,7 @@ export function resolvePaletteKeydown(
   // Quote overtype: `"` right before closing `"` inside quotes advances past it.
   if (event.key === '"' && !event.ctrlKey && !event.metaKey && !event.altKey && ctx.input) {
     const overtype = handleQuoteOvertype(
-      ctx.searchValue,
+      ctx.analysis ?? ctx.searchValue,
       ctx.input.selectionStart ?? ctx.caretIndex,
       ctx.input.selectionEnd ?? ctx.selectionEnd,
     );
@@ -80,7 +85,7 @@ export function resolvePaletteKeydown(
     const start = ctx.input.selectionStart ?? ctx.caretIndex;
     const end = ctx.input.selectionEnd ?? ctx.selectionEnd;
     if (start === end) {
-      const autoCap = handleOperatorAutoCapOnSpace(ctx.searchValue, start);
+      const autoCap = handleOperatorAutoCapOnSpace(ctx.analysis ?? ctx.searchValue, start);
       if (autoCap) {
         return { type: "apply-draft", nextInput: autoCap.nextInput, caret: autoCap.caret };
       }

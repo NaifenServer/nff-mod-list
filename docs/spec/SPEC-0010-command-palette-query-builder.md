@@ -12,7 +12,7 @@ This specification supersedes [SPEC-0004](./SPEC-0004-command-palette-query-sect
 
 - Shared query parsing, evaluation, and pool scoping in `src/domain/query/*.ts`.
 - Palette suggestion model, cursor-local completion/rewriting, `Query Variants`, and dynamic footer hints in `src/ui/commandPalette/*.ts`.
-- Shared syntax highlighting tokens and caret-active span calculation in `src/ui/query/highlightSegments.ts` and `highlightErrors.ts` (consumed by both `CommandPalette.svelte` and read-only `FilterQueryBar.svelte`).
+- Shared syntax highlighting tokens and caret-active span calculation in `src/ui/query/highlight.ts` (consumed by both `CommandPalette.svelte` and read-only `FilterQueryBar.svelte`).
 - Command Palette UI behavior, inline diagnostic strip, Formula-first `M1` subgrid variant rows, `<kbd>:</kbd>` empty placeholder, and keyboard/undo/IME handlers in `src/ui/components/commandPalette/CommandPalette.svelte` and its subcomponents.
 - Palette shortcut listing updates in `src/ui/components/settings/SettingsModal.svelte` (`settings.subKeybindingsPalette`).
 - Bilingual copy and strict key/`{placeholders}` parity in `src/i18n/locales/en/ui.json` and `src/i18n/locales/zh-CN/ui.json`.
@@ -222,5 +222,5 @@ Diagnostic strip fix-first messages (strict key and `{placeholders}` parity in `
 ## 8. Implementation & Documentation Sync Checklist
 
 - Update `DESIGN.md` in the implementation PR (deferred from spec authoring so `DESIGN.md` matches shipped code): replace `SPEC-0004` references with `SPEC-0010`, document `.queryTokenValueKeyword`, paint-only `.queryTokenError`, compact single-line diagnostic strip, `<kbd>:</kbd>` empty placeholder, and Formula-first `M1` subgrid `Query Variants` rows; verify with `pnpm design:lint`.
-- Add/update focused Vitest suites covering `src/domain/query/*.ts` (`tests/domain/query.test.ts`), `src/ui/query/highlightSegments.ts` and `highlightErrors.ts` (`tests/ui/query/highlight.test.ts`), `src/ui/commandPalette/*.ts` (`tests/ui/commandPalette/commandPalette.test.ts`), and locale fixture/parity checks (`tests/fixtures/i18nCatalogs.ts`, `tests/i18n/`).
+- Add/update focused Vitest suites covering `src/domain/query/*.ts` (`tests/domain/query.test.ts`), `src/ui/query/highlight.ts` (`tests/ui/query/highlight.test.ts`), `src/ui/commandPalette/*.ts` (`tests/ui/commandPalette/commandPalette.test.ts`), and locale fixture/parity checks (`tests/fixtures/i18nCatalogs.ts`, `tests/i18n/`).
 - Run `pnpm verify` (`pnpm check && pnpm test && pnpm build`) and smoke the Command Palette interactively in a real browser via `pnpm dev` across desktop/narrow widths, light/dark themes, reduced motion, and both `en` and `zh-CN` locales.

@@ -1,4 +1,50 @@
-import type { ActiveSortField, FilterFacet, SortDir } from "../ordering.js";
+import type { ActiveSortField, CommandCategory, FilterFacet, SortDir } from "../ordering.js";
+
+export type QueryToken =
+  | { type: "lparen"; start: number; end: number; raw: string }
+  | { type: "rparen"; start: number; end: number; raw: string }
+  | { type: "and"; start: number; end: number; raw: string }
+  | { type: "or"; start: number; end: number; raw: string }
+  | { type: "not"; start: number; end: number; raw: string }
+  | { type: "dropped-binary"; start: number; end: number; raw: string }
+  | { type: "dropped-negation"; start: number; end: number; raw: string }
+  | {
+      type: "facet";
+      start: number;
+      end: number;
+      rawKey: string;
+      field: FilterFacet | null;
+      sortField: ActiveSortField | null;
+      categoryAlias: CommandCategory | null;
+      value: string;
+      valueStart: number;
+      valueEnd: number;
+      quoted: boolean;
+      quoteClosed: boolean;
+      wildcard: boolean;
+      singleQuoted: boolean;
+      hasValue: boolean;
+    }
+  | {
+      type: "single-quote";
+      start: number;
+      end: number;
+      raw: string;
+    }
+  | {
+      type: "dangling-quote";
+      start: number;
+      end: number;
+      raw: string;
+      value: string;
+      closed: boolean;
+    }
+  | {
+      type: "word";
+      start: number;
+      end: number;
+      raw: string;
+    };
 
 export type QuerySectionKind = "filters" | "sorts";
 
@@ -47,11 +93,16 @@ export interface QueryDiagnostic {
 }
 
 export interface QueryAnalysis {
-  plan: QueryPlan;
-  sections: QuerySection[];
-  diagnostics: QueryDiagnostic[];
-  hardDiagnostics: QueryDiagnostic[];
-  hasHardErrors: boolean;
-  primaryError: QueryDiagnostic | null;
-  extraErrorCount: number;
+  readonly input: string;
+  readonly tokens: readonly QueryToken[];
+  readonly sections: readonly QuerySection[];
+  readonly filterSection: QuerySection | null;
+  readonly sortSection: QuerySection | null;
+  readonly plan: QueryPlan;
+  readonly diagnostics: readonly QueryDiagnostic[];
+  readonly hardDiagnostics: readonly QueryDiagnostic[];
+  readonly hasHardErrors: boolean;
+  readonly primaryError: QueryDiagnostic | null;
+  readonly extraErrorCount: number;
+  readonly applyQuery: string;
 }

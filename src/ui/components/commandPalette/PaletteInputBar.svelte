@@ -5,10 +5,10 @@
   import type { PaletteModelResult } from "../../commandPalette/types.js";
   import { buildPlaceholderParts } from "../../commandPalette/view.js";
   import {
+    highlightAnalyzedQuery,
     queryActiveSegmentIndexes,
     querySegmentClass,
-    tokenizeQueryHighlight,
-  } from "../../query/highlightSegments.js";
+  } from "../../query/highlight.js";
   import RollingNumber from "../RollingNumber.svelte";
 
   interface Props {
@@ -41,7 +41,7 @@
     onMirrorScroll,
   }: Props = $props();
 
-  const highlightSegments = $derived(tokenizeQueryHighlight(searchValue, caretIndex));
+  const highlightSegments = $derived(highlightAnalyzedQuery(model.analysis));
   const activeHighlightIndexes = $derived(
     queryActiveSegmentIndexes(highlightSegments, caretIndex),
   );

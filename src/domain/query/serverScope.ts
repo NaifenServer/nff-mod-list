@@ -5,9 +5,12 @@ import { getServerDisplayName } from "../localize/catalog.js";
 import { FACET_LABEL_KEYS, SECTION_WRAPPER_KEYS } from "./aliases.js";
 import { parseQueryPlan } from "./analyze.js";
 import { canonicalizeQueryForApply } from "./apply.js";
+import { unescapeDoubleQuoted } from "./internal/lexer.js";
 import { findQuerySections } from "./sections.js";
 import { resolvePinnedServerId } from "./serverTargets.js";
 import type { QueryNode } from "./types.js";
+
+export { unescapeDoubleQuoted };
 
 export function formatQuotedQueryValue(value: string): string {
   return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;

@@ -1,6 +1,5 @@
-import { resolveQueryField, resolveQuerySectionKind, resolveSortField } from "./aliases.js";
-import type { QueryToken } from "./lexer.js";
-import type { QueryDiagnostic, QueryNode } from "./types.js";
+import { resolveQueryField, resolveQuerySectionKind, resolveSortField } from "../aliases.js";
+import type { QueryDiagnostic, QueryNode, QueryToken } from "../types.js";
 
 function isAtEndOfInput(input: string, index: number): boolean {
   return input.slice(index).trim().length === 0;

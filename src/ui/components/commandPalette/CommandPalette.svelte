@@ -32,8 +32,8 @@
     resolveSelectionMove,
     resolveVariantKey,
   } from "../../commandPalette/view.js";
+  import { isAtDeletableUnitBoundary } from "../../commandPalette/editor.js";
   import { isMacPlatform } from "../../shared/platform.js";
-  import { isAtDeletableUnitBoundary } from "../../query/unitDelete.js";
   import * as Dialog from "../../shadcn/lib/dialog.js";
   import PaletteDiagnostics from "./PaletteDiagnostics.svelte";
   import PaletteInputBar from "./PaletteInputBar.svelte";
@@ -88,7 +88,7 @@
   const selectedItem = $derived(resolveSelectedItem(enabledItems, controller.selectedId));
   const selectedDomId = $derived(resolveSelectedDomId(selectedItem));
   const canDeleteUnit = $derived(
-    isAtDeletableUnitBoundary(draft.searchValue, draft.caretIndex, draft.selectionEnd),
+    isAtDeletableUnitBoundary(model.analysis, draft.caretIndex, draft.selectionEnd),
   );
 
   $effect(() => {
@@ -308,6 +308,7 @@
     const decision = resolvePaletteKeydown(event, {
       isMac,
       searchValue: draft.searchValue,
+      analysis: model.analysis,
       caretIndex: draft.caretIndex,
       selectionEnd: draft.selectionEnd,
       input: inputEl

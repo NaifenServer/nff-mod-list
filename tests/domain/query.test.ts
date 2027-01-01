@@ -8,18 +8,14 @@ import {
   resolveSortDirection,
   resolveSortField,
 } from "../../src/domain/query/aliases.js";
-import { analyzeQuery, parseQueryPlan, parseSearchQuery } from "../../src/domain/query/analyze.js";
+import { analyzeQuery, parseQueryPlan } from "../../src/domain/query/analyze.js";
 import { autoCloseTrailingQuery, canonicalizeQueryForApply } from "../../src/domain/query/apply.js";
-import {
-  formatQueryDiagnostic,
-  selectPrimaryDiagnostic,
-} from "../../src/domain/query/diagnostics.js";
+import { formatQueryDiagnostic } from "../../src/domain/query/diagnostics.js";
 import { matchesModQuery } from "../../src/domain/query/match.js";
 import { findQuerySections } from "../../src/domain/query/sections.js";
 import { applyServerFilterToQuery } from "../../src/domain/query/serverScope.js";
 import {
   extractServerTargetsFromQuery,
-  hasStructuredPredicates,
   resolveEffectiveServerPool,
   resolvePinnedServerId,
 } from "../../src/domain/query/serverTargets.js";
@@ -172,15 +168,14 @@ describe("strict query grammar parsing and matching", () => {
   });
 
   it("evaluates boolean precedence () > NOT > AND > OR and recursive NOT", () => {
-    const ast = parseSearchQuery('端侧："服务端" AND Category:"冒险"');
+    const ast = parseQueryPlan('端侧："服务端" AND Category:"冒险"').filter;
     expect(ast).not.toBeNull();
-    expect(hasStructuredPredicates(ast)).toBe(true);
     const matched = sampleMods.filter((mod) =>
       ast ? matchesModQuery(mod, ast, { server: sampleServers[0] }) : false,
     );
     expect(matched.map((m) => m.id)).toEqual(["twilightforest"]);
 
-    const prec = parseSearchQuery('(Category:"性能优化" OR Plugin:*) AND NOT Side:"Client"');
+    const prec = parseQueryPlan('(Category:"性能优化" OR Plugin:*) AND NOT Side:"Client"').filter;
     expect(prec).not.toBeNull();
     expect(
       sampleMods
@@ -189,7 +184,7 @@ describe("strict query grammar parsing and matching", () => {
         .sort(),
     ).toEqual(["essentialsx", "lithium"]);
 
-    const doubleNot = parseSearchQuery('NOT NOT Side:"Server"');
+    const doubleNot = parseQueryPlan('NOT NOT Side:"Server"').filter;
     expect(doubleNot).not.toBeNull();
     expect(
       sampleMods
@@ -210,42 +205,42 @@ describe("strict query grammar parsing and matching", () => {
       nameEn: 'Quote "Test" Mod',
       side: "both_required",
     });
-    const ast1 = parseSearchQuery("Mod:\"Create: Steam 'n' Rails\"");
+    const ast1 = parseQueryPlan("Mod:\"Create: Steam 'n' Rails\"").filter;
     expect(ast1).not.toBeNull();
     expect(ast1 && matchesModQuery(colonMod, ast1)).toBe(true);
 
-    const ast2 = parseSearchQuery('Mod:"Quote \\"Test\\" Mod"');
+    const ast2 = parseQueryPlan('Mod:"Quote \\"Test\\" Mod"').filter;
     expect(ast2).not.toBeNull();
     expect(ast2 && matchesModQuery(quoteMod, ast2)).toBe(true);
 
-    expect(parseSearchQuery("Mod:*")).toMatchObject({
+    expect(parseQueryPlan("Mod:*").filter).toMatchObject({
       type: "field",
       field: "mod",
       wildcard: true,
     });
-    expect(parseSearchQuery("Plugin:*")).toMatchObject({
+    expect(parseQueryPlan("Plugin:*").filter).toMatchObject({
       type: "field",
       field: "plugin",
       wildcard: true,
     });
-    expect(parseSearchQuery("模组:*")).toMatchObject({
+    expect(parseQueryPlan("模组:*").filter).toMatchObject({
       type: "field",
       field: "mod",
       wildcard: true,
     });
-    expect(parseSearchQuery("插件:*")).toMatchObject({
+    expect(parseQueryPlan("插件:*").filter).toMatchObject({
       type: "field",
       field: "plugin",
       wildcard: true,
     });
 
-    const catSpace = parseSearchQuery('Category: "adventure"');
+    const catSpace = parseQueryPlan('Category: "adventure"').filter;
     expect(catSpace).not.toBeNull();
     expect(
       sampleMods.filter((m) => (catSpace ? matchesModQuery(m, catSpace) : false)).map((m) => m.id),
     ).toEqual(["twilightforest"]);
 
-    const modSpace = parseSearchQuery('Mod: "Lithium"');
+    const modSpace = parseQueryPlan('Mod: "Lithium"').filter;
     expect(modSpace).toMatchObject({ type: "field", field: "mod", value: "Lithium" });
     expect(analyzeQuery("Mod: ", 5).hasHardErrors).toBe(false);
     expect(
@@ -295,26 +290,26 @@ describe("strict query grammar parsing and matching", () => {
   });
 
   it("rejects dropped legacy operators, prefix negation, single quotes, unquoted values, and bare text nodes", () => {
-    expect(parseSearchQuery("Side:Server")).toBeNull();
-    expect(parseSearchQuery('-Side:"Client"')).toBeNull();
-    expect(parseSearchQuery('!Side:"Client"')).toBeNull();
-    expect(parseSearchQuery("Side:'Server'")).toBeNull();
-    expect(parseSearchQuery('Category:"冒险" && Side:"Server"')).not.toBeNull();
+    expect(parseQueryPlan("Side:Server").filter).toBeNull();
+    expect(parseQueryPlan('-Side:"Client"').filter).toBeNull();
+    expect(parseQueryPlan('!Side:"Client"').filter).toBeNull();
+    expect(parseQueryPlan("Side:'Server'").filter).toBeNull();
+    expect(parseQueryPlan('Category:"冒险" && Side:"Server"').filter).not.toBeNull();
     expect(
       analyzeQuery('Category:"冒险" && Side:"Server"').diagnostics.map((d) => d.code),
     ).toContain("droppedBinaryOperator");
     expect(
       analyzeQuery('Category:"冒险" || Side:"Server"').diagnostics.map((d) => d.code),
     ).toContain("droppedBinaryOperator");
-    expect(parseSearchQuery("lithium")).toBeNull();
-    expect(parseSearchQuery("Filters:(lithium)")).toBeNull();
+    expect(parseQueryPlan("lithium").filter).toBeNull();
+    expect(parseQueryPlan("Filters:(lithium)").filter).toBeNull();
     expect(analyzeQuery("Filters:(lithium)").hardDiagnostics.map((d) => d.code)).toEqual([
       "bareWordInFilter",
     ]);
   });
 
   it("handles server pool subtraction for negated and mixed Server clauses", () => {
-    const negatedOnly = parseSearchQuery('NOT Server:"NCraft"');
+    const negatedOnly = parseQueryPlan('NOT Server:"NCraft"').filter;
     expect(negatedOnly).not.toBeNull();
     if (negatedOnly) {
       expect(resolveEffectiveServerPool(negatedOnly, sampleServers)?.map((s) => s.id)).toEqual([
@@ -325,13 +320,13 @@ describe("strict query grammar parsing and matching", () => {
       ]);
     }
 
-    const mixed = parseSearchQuery('Server:"Fallback ISG" AND NOT Server:"NCraft"');
+    const mixed = parseQueryPlan('Server:"Fallback ISG" AND NOT Server:"NCraft"').filter;
     expect(mixed).not.toBeNull();
     if (mixed) {
       expect(extractServerTargetsFromQuery(mixed, sampleServers).map((s) => s.id)).toEqual(["isg"]);
     }
 
-    const union = parseSearchQuery('Server:"Fallback ISG" OR Server:"NCraft"');
+    const union = parseQueryPlan('Server:"Fallback ISG" OR Server:"NCraft"').filter;
     expect(union).not.toBeNull();
     if (union) {
       expect(extractServerTargetsFromQuery(union, sampleServers).map((s) => s.id)).toEqual([
@@ -340,20 +335,20 @@ describe("strict query grammar parsing and matching", () => {
       ]);
     }
 
-    const negGroup = parseSearchQuery('NOT (Server:"Fallback ISG" OR Server:"NCraft")');
+    const negGroup = parseQueryPlan('NOT (Server:"Fallback ISG" OR Server:"NCraft")').filter;
     expect(negGroup).not.toBeNull();
     if (negGroup) {
       expect(resolveEffectiveServerPool(negGroup, sampleServers)).toEqual([]);
     }
 
-    const sideAliasAst = parseSearchQuery('Server："服务端"');
+    const sideAliasAst = parseQueryPlan('Server："服务端"').filter;
     expect(sideAliasAst).not.toBeNull();
     if (sideAliasAst) {
       expect(resolveEffectiveServerPool(sideAliasAst, sampleServers)).toBeNull();
       expect(extractServerTargetsFromQuery(sideAliasAst, sampleServers)).toEqual([]);
     }
 
-    const unmatchedAst = parseSearchQuery('Server:"DoesNotExist"');
+    const unmatchedAst = parseQueryPlan('Server:"DoesNotExist"').filter;
     expect(unmatchedAst).not.toBeNull();
     if (unmatchedAst) {
       expect(resolveEffectiveServerPool(unmatchedAst, sampleServers)).toEqual([]);
@@ -368,7 +363,7 @@ describe("strict query grammar parsing and matching", () => {
         name: "Other",
       },
     ];
-    const partialAst = parseSearchQuery('Server:"ATM"');
+    const partialAst = parseQueryPlan('Server:"ATM"').filter;
     expect(partialAst).not.toBeNull();
     if (partialAst) {
       // Exact match takes precedence over partial match.
@@ -377,7 +372,7 @@ describe("strict query grammar parsing and matching", () => {
       ]);
       expect(resolvePinnedServerId(partialAst, partialServers)).toBe("atm");
     }
-    const multiPartialAst = parseSearchQuery('Server:"AT"');
+    const multiPartialAst = parseQueryPlan('Server:"AT"').filter;
     expect(multiPartialAst).not.toBeNull();
     if (multiPartialAst) {
       expect(resolveEffectiveServerPool(multiPartialAst, partialServers)?.map((s) => s.id)).toEqual(
@@ -403,7 +398,7 @@ describe("strict query grammar parsing and matching", () => {
       name: "ATM 9",
     };
     const mod = makeMod({ id: "jei", nameEn: "JEI" });
-    const ast = parseSearchQuery('Server:"ATM"');
+    const ast = parseQueryPlan('Server:"ATM"').filter;
     expect(ast).not.toBeNull();
     if (ast) {
       expect(
@@ -574,7 +569,44 @@ describe("structured diagnostics and tiers", () => {
         FIXTURE_EN_UI.palette.errUnknownFacet.replace("{key}", "Foo"),
       );
     }
-    expect(selectPrimaryDiagnostic(analysis.hardDiagnostics, undefined)?.code).toBe("unknownFacet");
+    expect(analyzeQuery("Filters:(Foo:\"bar\" && Mod:'x')").primaryError?.code).toBe(
+      "unknownFacet",
+    );
+    expect(analyzeQuery("Filters:(Foo:\"bar\" && Mod:'x')", 27).primaryError?.code).toBe(
+      "singleQuotedValue",
+    );
+  });
+
+  it("returns an immutable QueryAnalysis snapshot with single-pass tokens, section refs, and applyQuery", () => {
+    const input = 'Filters:(Side:"Server") AND Sorts:(Name:ASC)';
+    const analysis = analyzeQuery(input, 0);
+    expect(analysis.input).toBe(input);
+    expect(analysis.filterSection).toBe(analysis.sections[0]);
+    expect(analysis.sortSection).toBe(analysis.sections[1]);
+    expect(analysis.applyQuery).toBe(input);
+    expect(analysis.tokens.length).toBeGreaterThan(0);
+    for (let i = 1; i < analysis.tokens.length; i += 1) {
+      expect(analysis.tokens[i].start).toBeGreaterThanOrEqual(analysis.tokens[i - 1].end);
+    }
+    expect(Object.isFrozen(analysis)).toBe(true);
+    expect(Object.isFrozen(analysis.tokens)).toBe(true);
+    expect(Object.isFrozen(analysis.sections)).toBe(true);
+    expect(Object.isFrozen(analysis.diagnostics)).toBe(true);
+    expect(Object.isFrozen(analysis.hardDiagnostics)).toBe(true);
+    expect(Object.isFrozen(analysis.plan)).toBe(true);
+    expect(Object.isFrozen(analysis.tokens[0])).toBe(true);
+    expect(Object.isFrozen(analysis.sections[0])).toBe(true);
+
+    const emptyWrapper = analyzeQuery("筛选:() AND 排序:()");
+    expect(emptyWrapper.filterSection?.kind).toBe("filters");
+    expect(emptyWrapper.sortSection?.kind).toBe("sorts");
+    expect(emptyWrapper.applyQuery).toBe("");
+
+    const unclosed = analyzeQuery('Filters:(Server:"NCraft"', 10);
+    expect(unclosed.filterSection?.closed).toBe(false);
+    expect(unclosed.sortSection).toBeNull();
+    expect(unclosed.applyQuery).toBe('Filters:(Server:"NCraft")');
+    expect(unclosed.primaryError).toBeNull();
   });
 
   it("auto-closes safe trailing quotes and parens and clears empty wrappers on apply", () => {
@@ -702,13 +734,13 @@ describe("localized display name matching", () => {
       translatedDescription: "不应匹配的机翻",
     });
     const jeiZhName = FIXTURE_ZH_CN_MODS.modNames.jei;
-    const staleFacet = parseSearchQuery('Mod:"旧JEI名"');
-    const resolvedFacet = parseSearchQuery(`Mod:"${jeiZhName}"`);
-    const secondaryFacet = parseSearchQuery('Mod:"Just Enough Items"');
-    const crowdinDesc = parseSearchQuery(
+    const staleFacet = parseQueryPlan('Mod:"旧JEI名"').filter;
+    const resolvedFacet = parseQueryPlan(`Mod:"${jeiZhName}"`).filter;
+    const secondaryFacet = parseQueryPlan('Mod:"Just Enough Items"').filter;
+    const crowdinDesc = parseQueryPlan(
       `Mod:"${plainFixtureText(FIXTURE_ZH_CN_MODS.modDescriptions.jei)}"`,
-    );
-    const staleDesc = parseSearchQuery('Mod:"Stale English description"');
+    ).filter;
+    const staleDesc = parseQueryPlan('Mod:"Stale English description"').filter;
     expect(staleFacet && matchesModQuery(jei, staleFacet, { locale: "zh-CN" })).toBe(false);
     expect(resolvedFacet && matchesModQuery(jei, resolvedFacet, { locale: "zh-CN" })).toBe(true);
     expect(secondaryFacet && matchesModQuery(jei, secondaryFacet, { locale: "zh-CN" })).toBe(true);
@@ -724,9 +756,9 @@ describe("localized display name matching", () => {
       lastSyncedAt: "2026-12-10T00:00:00Z",
       mods: [jei],
     };
-    const staleServer = parseSearchQuery('Server:"Raw RLC"');
-    const resolvedServer = parseSearchQuery(`Server:"${FIXTURE_EN_SERVERS.servers.RLC}"`);
-    const zhServer = parseSearchQuery(`Server:"${FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"]}"`);
+    const staleServer = parseQueryPlan('Server:"Raw RLC"').filter;
+    const resolvedServer = parseQueryPlan(`Server:"${FIXTURE_EN_SERVERS.servers.RLC}"`).filter;
+    const zhServer = parseQueryPlan(`Server:"${FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"]}"`).filter;
     expect(
       staleServer && matchesModQuery(jei, staleServer, { server: rlcServer, locale: "en" }),
     ).toBe(false);
@@ -749,8 +781,8 @@ describe("localized display name matching", () => {
       description: "English fallback summary",
       translatedDescription: "机翻中文摘要",
     });
-    const mcimAst = parseSearchQuery('Mod:"机翻中文摘要"');
-    const enAst = parseSearchQuery('Mod:"English fallback summary"');
+    const mcimAst = parseQueryPlan('Mod:"机翻中文摘要"').filter;
+    const enAst = parseQueryPlan('Mod:"English fallback summary"').filter;
     expect(mcimAst && matchesModQuery(unlocalized, mcimAst, { locale: "zh-CN" })).toBe(true);
     expect(enAst && matchesModQuery(unlocalized, enAst, { locale: "zh-CN" })).toBe(true);
     expect(mcimAst && matchesModQuery(unlocalized, mcimAst, { locale: "en" })).toBe(false);

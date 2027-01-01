@@ -11,13 +11,15 @@ import {
 } from "../../domain/ordering.js";
 import {
   COMMAND_CATEGORY_ALIAS_LIST,
+  COMMAND_CATEGORY_LABEL_KEYS,
   FIELD_ALIAS_LIST,
   resolveCommandCategoryAlias,
   SORT_DIRECTION_ALIAS_LIST,
 } from "../../domain/query/aliases.js";
 import { analyzeQuery } from "../../domain/query/analyze.js";
-import { autoCloseTrailingQuery, canonicalizeQueryForApply } from "../../domain/query/apply.js";
-import { findFirstColonIndex, findQuerySections } from "../../domain/query/sections.js";
+import { canonicalizeQueryForApply } from "../../domain/query/apply.js";
+import { findFirstColonIndex } from "../../domain/query/sections.js";
+import { formatQuotedQueryValue } from "../../domain/query/serverScope.js";
 import type { QueryAnalysis } from "../../domain/query/types.js";
 import {
   getModSearchCandidates,
@@ -26,29 +28,25 @@ import {
 } from "../../domain/searchCandidates.js";
 import { SIDE_FACET_ORDER } from "../../domain/side.js";
 import { t, translateSideTag, translateTheme } from "../../i18n/messages.js";
-import { analyzeEditContext, type EditContext } from "../query/editContext.js";
-import {
-  hasTrailingBinaryOperator,
-  matchTrailingSortClause,
-  resolveSortPair,
-} from "../query/grammar.js";
-import { clampCaret, formatQuotedValue } from "../query/text.js";
 import { getBestModLink } from "../shared/catalogPresentation.js";
 import { evaluatePaletteMatches, withEffectiveServerContext } from "./context.js";
 import {
+  analyzeEditContext,
   buildFacetHeaderEdit,
   buildFacetValueEdit,
   buildSortDirectionEdit,
   buildSortFieldEdit,
-  handleOperatorAutoCapOnSpace,
-} from "./editor.js";
-import {
-  COMMAND_CATEGORY_LABEL_KEYS,
+  clampCaret,
+  type EditContext,
   facetLabel,
+  handleOperatorAutoCapOnSpace,
+  hasCompletedSortBeforeCaret,
+  hasTrailingBinaryOpBeforeCaret,
+  prepareFacetHeaderEditContext,
   sectionWrapperLabel,
   sortDirectionLabel,
   sortFieldLabel,
-} from "./labels.js";
+} from "./editor.js";
 import type {
   ActiveVariantRing,
   PaletteContextInput,
@@ -192,7 +190,8 @@ function buildAvailableActions(ctx: PaletteContextInput, filterTerm: string): Pa
 
 function buildSortFieldItems(
   ctx: PaletteContextInput,
-  caret: number,
+  analysis: QueryAnalysis,
+  editCtx: EditContext,
   filterTerm: string,
 ): PaletteItem[] {
   const locale = ctx.locale;
@@ -206,7 +205,7 @@ function buildSortFieldItems(
     const secondary = active
       ? t(locale, "palette.sortCurrent", { dir: sortDirectionLabel(locale, ctx.sortDir) })
       : undefined;
-    const edit = buildSortFieldEdit(ctx.inputValue, caret, locale, field);
+    const edit = buildSortFieldEdit(analysis, editCtx, locale, field);
     return {
       id: `sort:${field}`,
       groupId: "sorts",
@@ -225,7 +224,8 @@ function buildSortFieldItems(
 
 function buildSortDirectionItems(
   ctx: PaletteContextInput,
-  caret: number,
+  analysis: QueryAnalysis,
+  editCtx: EditContext,
   field: ActiveSortField,
   rawKey: string | undefined,
   filterTerm: string,
@@ -238,7 +238,7 @@ function buildSortDirectionItems(
   );
   return dirs.map((dir) => {
     const dirLabel = sortDirectionLabel(ctx.locale, dir);
-    const edit = buildSortDirectionEdit(ctx.inputValue, caret, ctx.locale, field, dir, rawKey);
+    const edit = buildSortDirectionEdit(analysis, editCtx, ctx.locale, field, dir, rawKey);
     return {
       id: `sort-dir:${field}:${dir}`,
       groupId: "sort-directions",
@@ -257,15 +257,19 @@ function buildSortDirectionItems(
 
 function buildFilterFacetItems(
   ctx: PaletteContextInput,
-  caret: number,
+  analysis: QueryAnalysis,
+  editCtx: EditContext,
   filterTerm: string,
 ): PaletteItem[] {
-  return FILTER_FACET_ORDER.filter((facet) =>
+  const matchedFacets = FILTER_FACET_ORDER.filter((facet) =>
     matchesSearchCandidates(filterTerm, [
       facetLabel(ctx.locale, facet),
       ...FIELD_ALIAS_LIST[facet],
     ]),
-  ).map((facet) => {
+  );
+  const preparedEdit =
+    matchedFacets.length > 0 ? prepareFacetHeaderEditContext(analysis, editCtx) : null;
+  return matchedFacets.map((facet) => {
     const label = facetLabel(ctx.locale, facet);
     let trailingText: string | undefined;
     if (facet === "server") trailingText = String(ctx.servers.length);
@@ -280,7 +284,7 @@ function buildFilterFacetItems(
         (ctx.activeServer?.mods ?? []).filter((m) => m.kind === "plugin").length,
       );
     }
-    const edit = buildFacetHeaderEdit(ctx.inputValue, caret, ctx.locale, facet);
+    const edit = buildFacetHeaderEdit(analysis, editCtx, ctx.locale, facet, preparedEdit);
     return {
       id: `facet:${facet}`,
       groupId: "filters",
@@ -318,13 +322,14 @@ function buildModItem(mod: ModItem, groupId: string, locale: Locale): PaletteIte
 
 function buildFilterValueItems(
   ctx: PaletteContextInput,
+  analysis: QueryAnalysis,
   editCtx: EditContext,
   facet: FilterFacet,
 ): PaletteItem[] {
   const locale = ctx.locale;
   const term = editCtx.token;
   const makeValueProps = (val: string, isWildcard = false) => {
-    const edit = buildFacetValueEdit(ctx, editCtx, facet, val, isWildcard);
+    const edit = buildFacetValueEdit(ctx, analysis, editCtx, facet, val, isWildcard);
     return {
       fillRule: "query" as const,
       fillValue: edit.nextInput,
@@ -458,7 +463,7 @@ function buildCommandMenuModel(
   };
   const pushSorts = () => {
     if (omitSorts) return;
-    const sorts = buildSortFieldItems(ctx, caret, sectionTerm("sorts"));
+    const sorts = buildSortFieldItems(ctx, analysis, editCtx, sectionTerm("sorts"));
     if (sorts.length > 0) {
       groups.push({
         id: "sorts",
@@ -468,7 +473,7 @@ function buildCommandMenuModel(
     }
   };
   const pushFilters = () => {
-    const facets = buildFilterFacetItems(ctx, caret, sectionTerm("filters"));
+    const facets = buildFilterFacetItems(ctx, analysis, editCtx, sectionTerm("filters"));
     if (facets.length > 0) {
       groups.push({
         id: "filters",
@@ -478,10 +483,9 @@ function buildCommandMenuModel(
     }
   };
 
+  const trimmedBeforeLen = ctx.inputValue.slice(0, caret).trimEnd().length;
   const trailingSection = !editCtx.section
-    ? findQuerySections(ctx.inputValue.slice(0, caret).trimEnd()).find(
-        (s) => s.end === ctx.inputValue.slice(0, caret).trimEnd().length,
-      )
+    ? analysis.sections.find((s) => s.end === trimmedBeforeLen)
     : undefined;
   const preferSorts = editCtx.section?.kind === "sorts" || trailingSection?.kind === "sorts";
 
@@ -513,7 +517,7 @@ function buildQueryPreviewModel(
 ): PaletteModelResult {
   const locale = ctx.locale;
   const rawQuery = ctx.inputValue.trim();
-  const applyQueryText = canonicalizeQueryForApply(rawQuery);
+  const applyQueryText = analysis.applyQuery;
   const blocked = analysis.hasHardErrors;
 
   const applyItem: PaletteItem = {
@@ -545,12 +549,9 @@ function buildQueryPreviewModel(
     });
   }
 
-  const closedPlan = analyzeQuery(autoCloseTrailingQuery(rawQuery), undefined, {
-    forApply: true,
-  }).plan;
-  const matched = evaluatePaletteMatches(ctx, rawQuery);
-  const sorted = closedPlan.sort
-    ? sortCrossServerEntries(matched, closedPlan.sort.field, closedPlan.sort.dir, locale)
+  const matched = evaluatePaletteMatches(ctx, analysis.plan);
+  const sorted = analysis.plan.sort
+    ? sortCrossServerEntries(matched, analysis.plan.sort.field, analysis.plan.sort.dir, locale)
     : sortCrossServerEntries(matched, ctx.sortBy, ctx.sortDir, locale);
 
   const uniqueServers: ServerCatalog[] = [];
@@ -615,7 +616,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
   const rawInput = inputCtx.inputValue;
   const caret = clampCaret(rawInput, inputCtx.caret);
   const analysis = analyzeQuery(rawInput, caret);
-  const ctx = withEffectiveServerContext(inputCtx);
+  const ctx = withEffectiveServerContext(inputCtx, analysis.plan.filter);
   const locale = ctx.locale;
   const trimmed = rawInput.trim();
 
@@ -643,7 +644,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
     );
   }
 
-  const editCtx = analyzeEditContext(rawInput, caret);
+  const editCtx = analyzeEditContext(analysis, caret);
 
   // 2. Explicit `:` / `：` command trigger (never inside double quotes).
   if (editCtx.mode === "command" && editCtx.explicitColon) {
@@ -654,7 +655,8 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
   if (editCtx.mode === "sort-value" && editCtx.sortField) {
     const items = buildSortDirectionItems(
       ctx,
-      caret,
+      analysis,
+      editCtx,
       editCtx.sortField,
       editCtx.rawKey,
       editCtx.token,
@@ -669,15 +671,15 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
   }
 
   if (editCtx.mode === "sort-field" && editCtx.section?.kind === "sorts") {
-    const beforeInSec = rawInput.slice(editCtx.section.contentStart, caret);
-    const hasCompleteSort = (() => {
-      const sortClause = matchTrailingSortClause(beforeInSec.trimEnd());
-      return Boolean(sortClause && resolveSortPair(sortClause.rawKey, sortClause.rawValue));
-    })();
+    const hasCompleteSort = hasCompletedSortBeforeCaret(
+      analysis.tokens,
+      editCtx.section.contentStart,
+      caret,
+    );
     if (hasCompleteSort && !editCtx.token) {
       return buildQueryPreviewModel(inputCtx, analysis);
     }
-    const items = buildSortFieldItems(ctx, caret, editCtx.token);
+    const items = buildSortFieldItems(ctx, analysis, editCtx, editCtx.token);
     return createPaletteResult(analysis, {
       mode: "sorts",
       groups: items.length > 0 ? [{ id: "sorts", heading: t(locale, "palette.sorts"), items }] : [],
@@ -690,7 +692,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
     editCtx.field &&
     !(!editCtx.quoted && rawInput[caret] === '"')
   ) {
-    const items = buildFilterValueItems(ctx, editCtx, editCtx.field);
+    const items = buildFilterValueItems(ctx, analysis, editCtx, editCtx.field);
     let zeroMatchAction: ZeroMatchAction | null = null;
     if (items.length === 0 && editCtx.token.trim().length > 0) {
       if (editCtx.quoted) {
@@ -703,7 +705,14 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
           enterApply: canonicalizeQueryForApply(rawInput),
         };
       } else {
-        const quoted = buildFacetValueEdit(ctx, editCtx, editCtx.field, editCtx.token, false);
+        const quoted = buildFacetValueEdit(
+          ctx,
+          analysis,
+          editCtx,
+          editCtx.field,
+          editCtx.token,
+          false,
+        );
         zeroMatchAction = {
           kind: "auto-quote",
           tabFill: { nextInput: quoted.nextInput, caret: quoted.caret },
@@ -747,7 +756,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
       });
     }
     if (catAlias === "sorts") {
-      const sorts = buildSortFieldItems(ctx, caret, segVal);
+      const sorts = buildSortFieldItems(ctx, analysis, editCtx, segVal);
       return createPaletteResult(analysis, {
         mode: "sorts",
         groups:
@@ -757,7 +766,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
       });
     }
     if (catAlias === "filters") {
-      const facets = buildFilterFacetItems(ctx, caret, segVal);
+      const facets = buildFilterFacetItems(ctx, analysis, editCtx, segVal);
       return createPaletteResult(analysis, {
         mode: "filters",
         groups:
@@ -770,7 +779,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
 
   // 6. Root `NOT ` / `NOT (` / `NOT ser` -> Filter Facets (excluding Sorts).
   if (editCtx.mode === "command" && !editCtx.section && editCtx.negatedTrigger) {
-    const facets = buildFilterFacetItems(ctx, caret, editCtx.token);
+    const facets = buildFilterFacetItems(ctx, analysis, editCtx, editCtx.token);
     return createPaletteResult(analysis, {
       mode: "filters",
       groups:
@@ -785,16 +794,21 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
     const innerBefore = rawInput.slice(editCtx.section.contentStart, caret);
     const hasTrailingTrigger =
       editCtx.negatedTrigger ||
-      hasTrailingBinaryOperator(innerBefore) ||
+      hasTrailingBinaryOpBeforeCaret(
+        rawInput,
+        analysis.tokens,
+        editCtx.section.contentStart,
+        caret,
+      ) ||
       /\(\s*$/.test(innerBefore) ||
       editCtx.token.length > 0 ||
       innerBefore.trim().length === 0;
     if (hasTrailingTrigger) {
-      const facets = buildFilterFacetItems(ctx, caret, editCtx.token);
+      const facets = buildFilterFacetItems(ctx, analysis, editCtx, editCtx.token);
       const isOperatorWord = /^(?:and|or|not)$/i.test(editCtx.token);
       const operatorTabFill =
         facets.length === 0 && isOperatorWord
-          ? handleOperatorAutoCapOnSpace(rawInput, caret)
+          ? handleOperatorAutoCapOnSpace(analysis, caret)
           : null;
       return createPaletteResult(analysis, {
         mode: "filters",
@@ -829,11 +843,11 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
   if (actions.length > 0) {
     groups.push({ id: "actions", heading: t(locale, "palette.actions"), items: actions });
   }
-  const sorts = buildSortFieldItems(ctx, caret, trimmed);
+  const sorts = buildSortFieldItems(ctx, analysis, editCtx, trimmed);
   if (sorts.length > 0) {
     groups.push({ id: "sorts", heading: t(locale, "palette.sorts"), items: sorts });
   }
-  const facets = buildFilterFacetItems(ctx, caret, trimmed);
+  const facets = buildFilterFacetItems(ctx, analysis, editCtx, trimmed);
   if (facets.length > 0) {
     groups.push({ id: "filters", heading: t(locale, "palette.filters"), items: facets });
   }
@@ -852,7 +866,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
       }),
       items: mods.map((m) => {
         const base = buildModItem(m, "mods", locale);
-        const filled = `${filterWrap}:(${modKey}:${formatQuotedValue(base.primaryText)})`;
+        const filled = `${filterWrap}:(${modKey}:${formatQuotedQueryValue(base.primaryText)})`;
         return {
           ...base,
           fillRule: "query" as const,
@@ -863,7 +877,7 @@ export function buildPaletteModel(inputCtx: PaletteContextInput): PaletteModelRe
     });
   }
 
-  const fallbackQuery = `${filterWrap}:(${modKey}:${formatQuotedValue(trimmed)})`;
+  const fallbackQuery = `${filterWrap}:(${modKey}:${formatQuotedQueryValue(trimmed)})`;
   const fallbackItem: PaletteItem = {
     id: "filter-fallback",
     groupId: "filter-fallback",

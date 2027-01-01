@@ -9,6 +9,7 @@ import { compareMods } from "./modFilter.js";
 import type { SortDir, SortField } from "./ordering.js";
 import { parseQueryPlan } from "./query/analyze.js";
 import { matchesModQuery } from "./query/match.js";
+import type { QueryNode } from "./query/types.js";
 import { getModSearchCandidates, getServerSearchCandidates } from "./searchCandidates.js";
 import type { SideTag } from "./side.js";
 import { getSideTags } from "./side.js";
@@ -25,19 +26,15 @@ export interface ServerModGroup {
   totalInServer: number;
 }
 
-export function evaluateCrossServerQuery(
+export function evaluateCrossServerFilter(
   servers: readonly ServerCatalog[],
-  paletteQuery: string,
+  filter: QueryNode | null,
   locale: Locale = DEFAULT_LOCALE,
 ): CrossServerModEntry[] {
-  const plan = parseQueryPlan(paletteQuery);
   const results: CrossServerModEntry[] = [];
   for (const server of servers) {
     for (const mod of server.mods) {
-      if (
-        plan.filter &&
-        !matchesModQuery(mod, plan.filter, { server, allServers: servers, locale })
-      ) {
+      if (filter && !matchesModQuery(mod, filter, { server, allServers: servers, locale })) {
         continue;
       }
       results.push({
@@ -48,6 +45,15 @@ export function evaluateCrossServerQuery(
     }
   }
   return results;
+}
+
+export function evaluateCrossServerQuery(
+  servers: readonly ServerCatalog[],
+  paletteQuery: string,
+  locale: Locale = DEFAULT_LOCALE,
+): CrossServerModEntry[] {
+  const plan = parseQueryPlan(paletteQuery);
+  return evaluateCrossServerFilter(servers, plan.filter, locale);
 }
 
 export function filterCrossServerEntries(

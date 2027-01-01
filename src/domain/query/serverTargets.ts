@@ -4,7 +4,7 @@ import { getServerNameCandidates } from "../searchCandidates.js";
 import { resolveSideAlias } from "./aliases.js";
 import type { QueryNode } from "./types.js";
 
-export function serverValueTargetsServer(
+function serverValueTargetsServer(
   rawValue: string,
   server: ServerCatalog,
   allServers: readonly ServerCatalog[],
@@ -104,10 +104,6 @@ export function extractServerTargetsFromQuery(
   locale: Locale = DEFAULT_LOCALE,
 ): ServerCatalog[] {
   return resolveEffectiveServerPool(node, servers, locale) ?? [];
-}
-
-export function hasStructuredPredicates(node: QueryNode | null): boolean {
-  return node !== null;
 }
 
 /**

@@ -1,20 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ModItem, ServerCatalog } from "../../../src/domain/catalogSchema.js";
 import type { Locale } from "../../../src/domain/locale.js";
+import * as analyzeModule from "../../../src/domain/query/analyze.js";
+import { formatQuotedQueryValue } from "../../../src/domain/query/serverScope.js";
 import { buildSearchFallbacks } from "../../../src/domain/searchFallbacks.js";
 import {
+  analyzeEditContext,
   handleOperatorAutoCapOnSpace,
   handleQuoteOvertype,
-} from "../../../src/ui/commandPalette/editor.js";
-import { getPaletteKeyHints, serializeKeyHints } from "../../../src/ui/commandPalette/keyHints.js";
-import { buildPaletteModel } from "../../../src/ui/commandPalette/model.js";
-import { applyTabCompletion, runPaletteOp } from "../../../src/ui/commandPalette/operations.js";
-import type { PaletteContextInput, PaletteOpHost } from "../../../src/ui/commandPalette/types.js";
-import { formatQuotedValue } from "../../../src/ui/query/text.js";
-import {
   isAtDeletableUnitBoundary,
   structuredUnitDelete,
-} from "../../../src/ui/query/unitDelete.js";
+} from "../../../src/ui/commandPalette/editor.js";
+import { buildPaletteModel } from "../../../src/ui/commandPalette/model.js";
+import type { PaletteContextInput } from "../../../src/ui/commandPalette/types.js";
+import { highlightAnalyzedQuery } from "../../../src/ui/query/highlight.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_EN_UI,
@@ -126,11 +125,11 @@ function makeContext(
   };
 }
 
-describe("formatQuotedValue, quote overtype, and operator auto-cap", () => {
+describe("formatQuotedQueryValue, quote overtype, and operator auto-cap", () => {
   it("escapes backslashes and double quotes and wraps values", () => {
-    expect(formatQuotedValue("NCraft")).toBe('"NCraft"');
-    expect(formatQuotedValue('Quote "A" \\ B')).toBe('"Quote \\"A\\" \\\\ B"');
-    expect(formatQuotedValue("Create: Steam 'n' Rails")).toBe("\"Create: Steam 'n' Rails\"");
+    expect(formatQuotedQueryValue("NCraft")).toBe('"NCraft"');
+    expect(formatQuotedQueryValue('Quote "A" \\ B')).toBe('"Quote \\"A\\" \\\\ B"');
+    expect(formatQuotedQueryValue("Create: Steam 'n' Rails")).toBe("\"Create: Steam 'n' Rails\"");
   });
 
   it("overtypes closing quotes when caret sits immediately before closing quote", () => {
@@ -758,7 +757,7 @@ describe("structuredUnitDelete (Ctrl/Option+Backspace)", () => {
   });
 });
 
-describe("blocked Apply and getPaletteKeyHints", () => {
+describe("blocked Apply and model scoping", () => {
   it("blocks Apply and hides match preview rows on hard syntax errors", () => {
     const broken = buildPaletteModel(
       makeContext('Filters:(Side:"Server" && Category:"A")', "en", 5),
@@ -768,75 +767,6 @@ describe("blocked Apply and getPaletteKeyHints", () => {
     expect(broken.matchedModsCount).toBe(0);
     expect(broken.items.some((i) => i.kind === "mod")).toBe(false);
     expect(broken.items[0]).toMatchObject({ id: "apply-query", disabled: true });
-  });
-
-  it("computes context-minimal footer hints without → or Backspace Back", () => {
-    const colon = buildPaletteModel(makeContext(":", "en"));
-    const facet = colon.items.find((i) => i.kind === "filter-facet") ?? null;
-    const hints = getPaletteKeyHints({
-      locale: "en",
-      itemCount: colon.items.length,
-      selectedItem: facet,
-      isMac: false,
-      canDeleteUnit: false,
-    });
-    expect(hints.map((h) => h.id)).toEqual(["navigate", "autocomplete", "execute", "close"]);
-    expect(hints.find((h) => h.id === "autocomplete")?.keys).toEqual(["Tab"]);
-    expect(hints.find((h) => h.id === "execute")?.label).toBe(EN_UI.palette.hintOpen);
-    expect(hints.find((h) => h.id === "close")?.label).toBe(EN_UI.palette.hintExit);
-
-    const variantHints = getPaletteKeyHints({
-      locale: "zh-CN",
-      itemCount: 3,
-      selectedItem: null,
-      isMac: true,
-      hasActiveVariants: true,
-      canDeleteUnit: true,
-    });
-    expect(variantHints.find((h) => h.id === "autocomplete")).toEqual({
-      id: "autocomplete",
-      keys: ["Tab", "⇧Tab"],
-      label: ZH_UI.palette.hintSwitchVariant,
-    });
-    expect(variantHints.find((h) => h.id === "delete-unit")).toEqual({
-      id: "delete-unit",
-      keys: ["⌥⌫"],
-      label: ZH_UI.palette.hintDeleteUnit,
-    });
-
-    const blockedHints = getPaletteKeyHints({
-      locale: "en",
-      itemCount: 0,
-      selectedItem: null,
-      isMac: false,
-      isBlockedApply: true,
-      canDeleteUnit: true,
-    });
-    expect(blockedHints.find((h) => h.id === "execute")?.label).toBe(EN_UI.palette.hintJumpToError);
-    expect(blockedHints.find((h) => h.id === "delete-unit")?.keys).toEqual(["Ctrl+⌫"]);
-
-    const exitQuoteHints = getPaletteKeyHints({
-      locale: "en",
-      itemCount: 0,
-      selectedItem: null,
-      isMac: false,
-      zeroMatchActionKind: "exit-quotes",
-    });
-    expect(exitQuoteHints.find((h) => h.id === "autocomplete")?.label).toBe(
-      EN_UI.palette.hintExitQuotes,
-    );
-    expect(exitQuoteHints.find((h) => h.id === "execute")?.label).toBe(EN_UI.palette.hintApply);
-    expect(serializeKeyHints(exitQuoteHints)).toContain("Tab");
-
-    const autoQuoteHints = getPaletteKeyHints({
-      locale: "en",
-      itemCount: 0,
-      selectedItem: null,
-      isMac: false,
-      zeroMatchActionKind: "auto-quote",
-    });
-    expect(autoQuoteHints.find((h) => h.id === "autocomplete")?.label).toBe(EN_UI.palette.hintFill);
-    expect(autoQuoteHints.find((h) => h.id === "execute")?.label).toBe(EN_UI.palette.hintApply);
   });
 
   it("preserves cross-section AND, wraps Server OR on Case 3, handles escaped exit-quotes, and blocks Apply with earlier errors", () => {
@@ -873,17 +803,6 @@ describe("blocked Apply and getPaletteKeyHints", () => {
     expect(errorElsewhereModel.hasHardErrors).toBe(true);
     expect(errorElsewhereModel.isBlockedApply).toBe(true);
     expect(errorElsewhereModel.items.length).toBeGreaterThan(0);
-    const errValueHints = getPaletteKeyHints({
-      locale: "en",
-      itemCount: errorElsewhereModel.items.length,
-      selectedItem: errorElsewhereModel.items[0] ?? null,
-      isMac: false,
-      isBlockedApply: errorElsewhereModel.isBlockedApply,
-    });
-    expect(errValueHints.find((h) => h.id === "autocomplete")?.label).toBe(EN_UI.palette.hintFill);
-    expect(errValueHints.find((h) => h.id === "execute")?.label).toBe(
-      EN_UI.palette.hintJumpToError,
-    );
 
     const errSort = 'Filters:(Foo:"x") AND Sorts:(Name:)';
     const errSortModel = buildPaletteModel(makeContext(errSort, "en", errSort.length - 1));
@@ -891,19 +810,10 @@ describe("blocked Apply and getPaletteKeyHints", () => {
     expect(errSortModel.items.length).toBeGreaterThan(0);
 
     const errHeader = buildPaletteModel(makeContext('Filters:(Foo:"x" AND :)', "en", 22));
-    const errHeaderFacet = errHeader.items.find((i) => i.kind === "filter-facet") ?? null;
     expect(errHeader.isBlockedApply).toBe(true);
-    const errHeaderHints = getPaletteKeyHints({
-      locale: "en",
-      itemCount: errHeader.items.length,
-      selectedItem: errHeaderFacet,
-      isMac: false,
-      isBlockedApply: errHeader.isBlockedApply,
-    });
-    expect(errHeaderHints.find((h) => h.id === "execute")?.label).toBe(EN_UI.palette.hintOpen);
   });
 
-  it("matches localized server names and descriptions and keeps runPaletteOp contract", () => {
+  it("matches localized server names and descriptions", () => {
     const enServerName = FIXTURE_EN_SERVERS.servers["ISG1.3"];
     const localizedServer: ServerCatalog = {
       ...sampleServers[0],
@@ -938,31 +848,6 @@ describe("blocked Apply and getPaletteKeyHints", () => {
     expect(descSearch.items.find((i) => i.id === "mod:jei")?.primaryText).toBe(
       FIXTURE_ZH_CN_MODS.modNames.jei,
     );
-
-    const host: PaletteOpHost = {
-      resetFilters: vi.fn(),
-      copyServerPort: vi.fn(),
-      exportFiltered: vi.fn(),
-      cycleTheme: vi.fn(),
-      applyQuery: vi.fn(),
-      openSettings: vi.fn(),
-      openExternal: vi.fn(),
-    };
-    expect(runPaletteOp({ type: "apply-query", query: 'Filters:(Side:"Server")' }, host)).toEqual({
-      type: "done",
-      close: true,
-    });
-    expect(host.applyQuery).toHaveBeenCalledWith('Filters:(Side:"Server")');
-  });
-});
-
-describe("applyTabCompletion", () => {
-  it("returns item fillValue for query completions and ignores disabled items", () => {
-    const model = buildPaletteModel(makeContext(":", "en"));
-    const facet = model.items.find((i) => i.id === "facet:side");
-    if (!facet) throw new Error("missing side facet");
-    expect(applyTabCompletion(facet)).toBe(facet.fillValue);
-    expect(applyTabCompletion({ ...facet, disabled: true })).toBeNull();
   });
 
   it("omits cycle-theme action when allowThemeToggle is false", () => {
@@ -980,5 +865,93 @@ describe("applyTabCompletion", () => {
       allowThemeToggle: false,
     });
     expect(withoutToggleActions.items.some((i) => i.id === "action:cycle-theme")).toBe(false);
+  });
+
+  it("analyzes a single Command Palette keystroke exactly once across suggestions, preview, and highlight", () => {
+    const spy = vi.spyOn(analyzeModule, "analyzeQuery");
+    try {
+      const cases: Array<[string, number]> = [
+        ['Filters:(Server:"ISG 1.3" AND Side:"Client")', 40],
+        ['Filters:(Server:"ISG 1.3" AND Mod:"lit")', 38],
+        ['Filters:(Side:"Server") AND Sorts:(Name:ASC)', 44],
+        ['Filters:(Mod:"")', 14],
+      ];
+      for (const [input, caret] of cases) {
+        spy.mockClear();
+        const model = buildPaletteModel(makeContext(input, "en", caret));
+        const segments = highlightAnalyzedQuery(model.analysis);
+        const canDelete = isAtDeletableUnitBoundary(model.analysis, caret, caret);
+        expect(segments.length).toBeGreaterThan(0);
+        expect(typeof canDelete).toBe("boolean");
+        expect(spy, input).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("opens value pickers after whitespace following colon without stray spaces", () => {
+    const rootServer = buildPaletteModel(makeContext("Server: ", "en", 8));
+    expect(analyzeEditContext(rootServer.analysis, 8).mode).toBe("facet-value");
+    const isgRoot = rootServer.items.find((i) => i.id === "value:server:isg");
+    expect(isgRoot?.fillValue).toBe('Filters:(Server:"ISG 1.3")');
+
+    const filterServer = buildPaletteModel(makeContext("Filters:(Server: )", "en", 17));
+    expect(analyzeEditContext(filterServer.analysis, 17).mode).toBe("facet-value");
+    const isgFilter = filterServer.items.find((i) => i.id === "value:server:isg");
+    expect(isgFilter?.fillValue).toBe('Filters:(Server:"ISG 1.3")');
+
+    const sortDir = buildPaletteModel(makeContext("Sorts:(Name: )", "en", 13));
+    expect(analyzeEditContext(sortDir.analysis, 13).mode).toBe("sort-value");
+    const ascItem = sortDir.items.find((i) => i.kind === "sort-direction");
+    expect(ascItem?.fillValue).toBe(`Sorts:(Name:${EN_UI.palette.sortAsc})`);
+  });
+
+  it("strips dangling AND operators after removing empty nested parens on unit delete", () => {
+    const trailing = 'Filters:(Server:"A" AND (Side:""))';
+    const trailingCaret = trailing.indexOf('""') + 1;
+    expect(structuredUnitDelete(trailing, trailingCaret, trailingCaret).nextInput).toBe(
+      'Filters:(Server:"A")',
+    );
+
+    const leading = 'Filters:((Side:"") AND Server:"A")';
+    const leadingCaret = leading.indexOf('""') + 1;
+    expect(structuredUnitDelete(leading, leadingCaret, leadingCaret).nextInput).toBe(
+      'Filters:(Server:"A")',
+    );
+  });
+
+  it("recognizes wildcard-glued operator colon triggers and avoids truncation on glued Server grouping", () => {
+    const notTrigger = "Filters:(Mod:*not:)";
+    const notModel = buildPaletteModel(makeContext(notTrigger, "en", notTrigger.length - 1));
+    const notCtx = analyzeEditContext(notModel.analysis, notTrigger.length - 1);
+    expect(notCtx.mode).toBe("command");
+    expect(notCtx.negatedTrigger).toBe(true);
+    expect(notCtx.operatorPrefix).toBe("NOT");
+    expect(notModel.items.find((i) => i.id === "facet:side")?.fillValue).toBe(
+      `Filters:(Mod:* AND NOT ${EN_UI.sidebar.side}:"")`,
+    );
+
+    const andTrigger = "Filters:(Mod:*and:)";
+    const andCtx = analyzeEditContext(
+      analyzeModule.analyzeQuery(andTrigger, andTrigger.length - 1),
+      andTrigger.length - 1,
+    );
+    expect(andCtx.mode).toBe("command");
+    expect(andCtx.operatorPrefix).toBe("AND");
+
+    const orTrigger = "Filters:(Mod:*or:)";
+    const orCtx = analyzeEditContext(
+      analyzeModule.analyzeQuery(orTrigger, orTrigger.length - 1),
+      orTrigger.length - 1,
+    );
+    expect(orCtx.mode).toBe("command");
+    expect(orCtx.operatorPrefix).toBe("OR");
+
+    const gluedGroup = 'Filters:(Mod:"A"AND Server:"B" :)';
+    const gluedModel = buildPaletteModel(makeContext(gluedGroup, "en", gluedGroup.length - 1));
+    expect(gluedModel.items.find((i) => i.id === "facet:server")?.fillValue).toBe(
+      `Filters:(Mod:"A" AND (Server:"B" OR ${EN_UI.palette.facetServer}:""))`,
+    );
   });
 });

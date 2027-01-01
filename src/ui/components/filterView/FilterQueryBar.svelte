@@ -4,7 +4,7 @@
   import { t } from "../../../i18n/messages.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
-  import { querySegmentClass, tokenizeQueryHighlight } from "../../query/highlightSegments.js";
+  import { querySegmentClass, tokenizeQueryHighlight } from "../../query/highlight.js";
 
   let {
     query,

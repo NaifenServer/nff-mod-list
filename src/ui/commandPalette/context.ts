@@ -1,19 +1,21 @@
 import type { ModItem } from "../../domain/catalogSchema.js";
 import {
   type CrossServerModEntry,
+  evaluateCrossServerFilter,
   evaluateCrossServerQuery,
   filterCrossServerEntries,
 } from "../../domain/crossServer.js";
 import { getServerDisplayName } from "../../domain/localize/catalog.js";
 import { computeAvailableCategories, computeSideCounts } from "../../domain/modFilter.js";
-import { analyzeQuery } from "../../domain/query/analyze.js";
 import { autoCloseTrailingQuery } from "../../domain/query/apply.js";
 import { resolveEffectiveServerPool } from "../../domain/query/serverTargets.js";
+import type { QueryNode, QueryPlan } from "../../domain/query/types.js";
 import type { PaletteContextInput } from "./types.js";
 
-export function withEffectiveServerContext(ctx: PaletteContextInput): PaletteContextInput {
-  const closed = autoCloseTrailingQuery(ctx.inputValue);
-  const filter = analyzeQuery(closed, undefined, { forApply: true }).plan.filter;
+export function withEffectiveServerContext(
+  ctx: PaletteContextInput,
+  filter: QueryNode | null,
+): PaletteContextInput {
   const pool = resolveEffectiveServerPool(filter, ctx.servers, ctx.locale);
   if (!pool) return ctx;
   if (pool.length === 1) {
@@ -53,10 +55,12 @@ export function withEffectiveServerContext(ctx: PaletteContextInput): PaletteCon
 
 export function evaluatePaletteMatches(
   ctx: PaletteContextInput,
-  query: string,
+  queryOrPlan: string | QueryPlan,
 ): CrossServerModEntry[] {
-  const closed = autoCloseTrailingQuery(query);
-  const pool = evaluateCrossServerQuery(ctx.servers, closed, ctx.locale);
+  const pool =
+    typeof queryOrPlan === "string"
+      ? evaluateCrossServerQuery(ctx.servers, autoCloseTrailingQuery(queryOrPlan), ctx.locale)
+      : evaluateCrossServerFilter(ctx.servers, queryOrPlan.filter, ctx.locale);
   return filterCrossServerEntries(pool, {
     viewSearch: "",
     sideFilters: ctx.sideFilters,

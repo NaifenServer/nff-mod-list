@@ -1,8 +1,7 @@
-import type { ActiveSortField, SortDir } from "../ordering.js";
-import { isSortDirectionPrefix, resolveSortDirection } from "./aliases.js";
+import type { ActiveSortField, SortDir } from "../../ordering.js";
+import { isSortDirectionPrefix, resolveSortDirection } from "../aliases.js";
+import type { QueryDiagnostic, QueryToken } from "../types.js";
 import { recordDroppedToken } from "./filterParser.js";
-import type { QueryToken } from "./lexer.js";
-import type { QueryDiagnostic } from "./types.js";
 
 export function parseSortSectionTokens(
   tokens: readonly QueryToken[],
