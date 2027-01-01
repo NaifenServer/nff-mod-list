@@ -1,11 +1,17 @@
 <script lang="ts">
-  import { ChevronDown } from "@lucide/svelte";
-  import type { ModItem } from "../../../domain/catalogSchema.js";
+  import { ArrowUpRight, ChevronDown } from "@lucide/svelte";
+  import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
   import { getModDescriptionDisplay } from "../../../domain/localize/descriptions.js";
-  import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/names.js";
+  import {
+    getModDisplayNames,
+    getServerDisplayName,
+    hasModLocalizedZhName,
+  } from "../../../domain/localize/names.js";
+  import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
+  import LoaderIcon from "../LoaderIcon.svelte";
   import BilingualText from "../BilingualText.svelte";
   import ModDescription from "../ModDescription.svelte";
   import ModIcon from "../ModIcon.svelte";
@@ -22,6 +28,9 @@
     selectedCategories,
     locale,
     isPluginGroup = false,
+    rowToggleId,
+    server = null,
+    onSelectServer,
     onToggleSide,
     onToggleCategory,
     onCollapse,
@@ -32,6 +41,9 @@
     selectedCategories: readonly string[];
     locale: Locale;
     isPluginGroup?: boolean;
+    rowToggleId?: string;
+    server?: ServerCatalog | null;
+    onSelectServer?: (serverId: string) => void;
     onToggleSide: (side: SideTag) => void;
     onToggleCategory: (category: string) => void;
     onCollapse: () => void;
@@ -72,7 +84,7 @@
         <div class="flex min-w-0 flex-1 items-start gap-2.5">
           <button
             type="button"
-            data-row-toggle={mod.id}
+            data-row-toggle={rowToggleId ?? mod.id}
             onclick={onCollapse}
             aria-expanded="true"
             aria-label={names.primary}
@@ -112,6 +124,30 @@
                   {locale}
                   {onToggleSide}
                 />
+              {/if}
+              {#if server}
+                {#if onSelectServer}
+                  <button
+                    type="button"
+                    onclick={() => onSelectServer(server.id)}
+                    class="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground transition-colors hover:border-ring hover:text-foreground"
+                  >
+                    {#each getServerLoaders(server) as loader (`${loader.kind}:${loader.name}`)}
+                      <LoaderIcon name={loader.name} size="xs" />
+                    {/each}
+                    <span>{getServerDisplayName(server, locale)}</span>
+                    <ArrowUpRight class="size-3" aria-hidden="true" />
+                  </button>
+                {:else}
+                  <span
+                    class="inline-flex items-center gap-1 rounded-full border border-border bg-background/80 px-2 py-0.5 text-[0.6875rem] font-medium text-muted-foreground"
+                  >
+                    {#each getServerLoaders(server) as loader (`${loader.kind}:${loader.name}`)}
+                      <LoaderIcon name={loader.name} size="xs" />
+                    {/each}
+                    <span>{getServerDisplayName(server, locale)}</span>
+                  </span>
+                {/if}
               {/if}
             </div>
 

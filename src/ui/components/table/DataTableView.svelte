@@ -50,6 +50,7 @@
     type TableColumnFeatures,
     tableColumnFeatures,
   } from "../../views/table/columns.js";
+  import DataTableFilterView from "./DataTableFilterView.svelte";
   import TableDataRows from "./TableDataRows.svelte";
   import TableGridHeader from "./TableGridHeader.svelte";
   import TableHeader from "./TableHeader.svelte";
@@ -81,8 +82,13 @@
   const settings = $derived(getSettings());
 
   let searchInputRef = $state<HTMLInputElement | null>(null);
+  let filterHostRef = $state<{ focusSearch: () => void } | null>(null);
 
   export function focusSearch(): void {
+    if (store.activeMode === "filter") {
+      filterHostRef?.focusSearch();
+      return;
+    }
     searchInputRef?.focus();
     searchInputRef?.select();
   }
@@ -353,172 +359,184 @@
   />
 {/snippet}
 
-<div class="data-table-root flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
-  <TableHeader
-    server={store.activeServer}
-    {locale}
-    {allLeafColumns}
-    {hiddenColumnCount}
-    exportDisabled={!store.activeServer || store.filteredMods.length === 0}
-    onCopyPort={() => store.copyServerPort()}
-    onExport={(fmt) => {
-      store.exportFiltered(fmt, collectDisplayedMods(store.isActiveHybrid, modRows, pluginRows));
-    }}
-    onShowAllColumns={handleShowAllColumns}
-  />
-
-  <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
-    <TableToolbar
-      {store}
-      {locale}
-      modCount={modRows.length}
-      pluginCount={pluginRows.length}
-      bind:searchInputRef={searchInputRef}
-      onJumpToGroup={jumpToGroup}
-      onResetAll={handleResetAll}
-    />
-
-    <!-- Main Spreadsheet Grid -->
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div
-      bind:this={gridScrollEl}
-      data-companion-scroll=""
-      role="region"
-      aria-label={store.activeServer
-      ? getServerDisplayName(store.activeServer, locale)
-      : t(locale, "app.title")}
-      tabindex="0"
-      class="relative min-h-0 flex-1 overflow-auto bg-background"
-    >
-      <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
-        <TableGridHeader
-          bind:theadEl={theadEl}
-          {headerGroups}
-          {locale}
-          sideFilters={store.sideFilters}
-          categoryFilters={store.categoryFilters}
-          activeFilterKind={activeFilterPopover?.kind ?? null}
-          {filterPopoverId}
-          getSortState={getSortState}
-          onSort={handleHeaderSort}
-          onOpenFilter={openFilterPopover}
-        />
-
-        {#if modRows.length === 0 && pluginRows.length === 0}
-          <tbody>
-            <tr>
-              <td colspan={visibleColumnCount} class="py-20 text-center select-none">
-                <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
-                  <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
-                  <Button variant="outline" size="sm" onclick={handleResetAll}>
-                    <RotateCcw class="size-3.5" aria-hidden="true" />
-                    <span>{t(locale, "list.resetFilters")}</span>
-                  </Button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        {:else if store.isActiveHybrid}
-          {#if modRows.length > 0}
-            <tbody data-group="mods">
-              <TableHybridGroupRow
-                bind:rowEl={modGroupEl}
-                kind="mod"
-                loaderName={loaderNames.mod}
-                count={modRows.length}
-                collapsed={modsCollapsed}
-                colspan={visibleColumnCount}
-                {theadHeight}
-                {locale}
-                onToggle={() => (modsCollapsed = !modsCollapsed)}
-              />
-              {#if !modsCollapsed}
-                {@render dataRows(modRows, false)}
-              {/if}
-            </tbody>
-          {/if}
-
-          {#if pluginRows.length > 0}
-            <tbody data-group="plugins">
-              <TableHybridGroupRow
-                bind:rowEl={pluginGroupEl}
-                kind="plugin"
-                loaderName={loaderNames.plugin}
-                count={pluginRows.length}
-                collapsed={pluginsCollapsed}
-                colspan={visibleColumnCount}
-                {theadHeight}
-                {locale}
-                onToggle={() => (pluginsCollapsed = !pluginsCollapsed)}
-              />
-              {#if !pluginsCollapsed}
-                {@render dataRows(pluginRows, true)}
-              {/if}
-            </tbody>
-          {/if}
-        {:else}
-          <tbody>
-            {@render dataRows(modRows, false)}
-          </tbody>
-        {/if}
-      </table>
-    </div>
-  </main>
-
-  <!-- Bottom Server Sheet Tabs -->
-  <TableSheetTabs
-    servers={store.servers}
-    activeServerId={store.activeServer?.id ?? ""}
-    {locale}
-    hasActiveFilterView={store.paletteQuery.trim().length > 0}
-    filterMatchCount={store.filterViewResults.length}
-    filterTotalCount={store.filterViewPool.length}
-    onSelect={(id) => store.selectServer(id)}
-    onOpenFilterView={() => store.openFilterView()}
-    {onPrefetchFilterView}
-    onClearFilterView={() => store.exitFilterView(true)}
-  />
-
-  <!-- Bottom Status Bar -->
-  <TableStatusBar
-    server={store.activeServer}
-    filteredCount={store.filteredMods.length}
-    filteredModCount={store.filteredModItems.length}
-    filteredPluginCount={store.filteredPluginItems.length}
-    {locale}
+{#if store.activeMode === "filter"}
+  <DataTableFilterView
+    bind:this={filterHostRef}
+    {store}
     {onOpenSettings}
     {onOpenCommandPalette}
     {onPrefetchSettings}
     {onPrefetchCommandPalette}
+    {onPrefetchFilterView}
   />
-</div>
+{:else}
+  <div class="data-table-root flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background text-foreground">
+    <TableHeader
+      server={store.activeServer}
+      {locale}
+      {allLeafColumns}
+      {hiddenColumnCount}
+      exportDisabled={!store.activeServer || store.filteredMods.length === 0}
+      onCopyPort={() => store.copyServerPort()}
+      onExport={(fmt) => {
+        store.exportFiltered(fmt, collectDisplayedMods(store.isActiveHybrid, modRows, pluginRows));
+      }}
+      onShowAllColumns={handleShowAllColumns}
+    />
 
-{#if activeFilterPopover}
-  {@const isSide = activeFilterPopover.kind === "side"}
-  <TableHeaderFilterPopover
-    id={filterPopoverId}
-    anchorEl={activeFilterPopover.anchorEl}
-    title={t(locale, isSide ? "table.filterSideTitle" : "table.filterCategoryTitle")}
-    options={isSide ? sideOptions : categoryOptions}
-    selected={isSide ? store.sideFilters : store.categoryFilters}
-    {locale}
-    dimZeroCount={isSide}
-    onToggle={(value) => {
-      if (isSide) {
-        store.toggleSideFilter(value as SideTag);
-      } else {
-        store.toggleCategoryFilter(value);
-      }
-    }}
-    onClear={() => {
-      if (isSide) {
-        store.clearSideFilters();
-      } else {
-        store.clearCategoryFilters();
-      }
-    }}
-    onClose={() => (activeFilterPopover = null)}
-  />
+    <main class="flex min-h-0 flex-1 flex-col overflow-hidden">
+      <TableToolbar
+        {store}
+        {locale}
+        modCount={modRows.length}
+        pluginCount={pluginRows.length}
+        bind:searchInputRef={searchInputRef}
+        onJumpToGroup={jumpToGroup}
+        onResetAll={handleResetAll}
+      />
+
+      <!-- Main Spreadsheet Grid -->
+      <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+      <div
+        bind:this={gridScrollEl}
+        data-companion-scroll=""
+        role="region"
+        aria-label={store.activeServer
+        ? getServerDisplayName(store.activeServer, locale)
+        : t(locale, "app.title")}
+        tabindex="0"
+        class="relative min-h-0 flex-1 overflow-auto bg-background"
+      >
+        <table class="w-full min-w-[1040px] table-fixed border-separate border-spacing-0 text-left">
+          <TableGridHeader
+            bind:theadEl={theadEl}
+            {headerGroups}
+            {locale}
+            sideFilters={store.sideFilters}
+            categoryFilters={store.categoryFilters}
+            activeFilterKind={activeFilterPopover?.kind ?? null}
+            {filterPopoverId}
+            getSortState={getSortState}
+            onSort={handleHeaderSort}
+            onOpenFilter={openFilterPopover}
+          />
+
+          {#if modRows.length === 0 && pluginRows.length === 0}
+            <tbody>
+              <tr>
+                <td colspan={visibleColumnCount} class="py-20 text-center select-none">
+                  <div class="mx-auto flex max-w-sm flex-col items-center gap-2.5 text-xs text-muted-foreground">
+                    <p>{t(locale, store.isActiveHybrid ? "list.emptyHybrid" : "list.emptyMods")}</p>
+                    <Button variant="outline" size="sm" onclick={handleResetAll}>
+                      <RotateCcw class="size-3.5" aria-hidden="true" />
+                      <span>{t(locale, "list.resetFilters")}</span>
+                    </Button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          {:else if store.isActiveHybrid}
+            {#if modRows.length > 0}
+              <tbody data-group="mods">
+                <TableHybridGroupRow
+                  bind:rowEl={modGroupEl}
+                  kind="mod"
+                  loaderName={loaderNames.mod}
+                  count={modRows.length}
+                  collapsed={modsCollapsed}
+                  colspan={visibleColumnCount}
+                  {theadHeight}
+                  {locale}
+                  onToggle={() => (modsCollapsed = !modsCollapsed)}
+                />
+                {#if !modsCollapsed}
+                  {@render dataRows(modRows, false)}
+                {/if}
+              </tbody>
+            {/if}
+
+            {#if pluginRows.length > 0}
+              <tbody data-group="plugins">
+                <TableHybridGroupRow
+                  bind:rowEl={pluginGroupEl}
+                  kind="plugin"
+                  loaderName={loaderNames.plugin}
+                  count={pluginRows.length}
+                  collapsed={pluginsCollapsed}
+                  colspan={visibleColumnCount}
+                  {theadHeight}
+                  {locale}
+                  onToggle={() => (pluginsCollapsed = !pluginsCollapsed)}
+                />
+                {#if !pluginsCollapsed}
+                  {@render dataRows(pluginRows, true)}
+                {/if}
+              </tbody>
+            {/if}
+          {:else}
+            <tbody>
+              {@render dataRows(modRows, false)}
+            </tbody>
+          {/if}
+        </table>
+      </div>
+    </main>
+
+    <!-- Bottom Server Sheet Tabs -->
+    <TableSheetTabs
+      servers={store.servers}
+      activeServerId={store.activeServer?.id ?? ""}
+      {locale}
+      hasActiveFilterView={store.paletteQuery.trim().length > 0}
+      filterMatchCount={store.filterViewResults.length}
+      filterTotalCount={store.filterViewPool.length}
+      onSelect={(id) => store.selectServer(id)}
+      onOpenFilterView={() => store.openFilterView()}
+      {onPrefetchFilterView}
+      onClearFilterView={() => store.exitFilterView(true)}
+    />
+
+    <!-- Bottom Status Bar -->
+    <TableStatusBar
+      server={store.activeServer}
+      filteredCount={store.filteredMods.length}
+      filteredModCount={store.filteredModItems.length}
+      filteredPluginCount={store.filteredPluginItems.length}
+      {locale}
+      {onOpenSettings}
+      {onOpenCommandPalette}
+      {onPrefetchSettings}
+      {onPrefetchCommandPalette}
+    />
+  </div>
+
+  {#if activeFilterPopover}
+    {@const isSide = activeFilterPopover.kind === "side"}
+    <TableHeaderFilterPopover
+      id={filterPopoverId}
+      anchorEl={activeFilterPopover.anchorEl}
+      title={t(locale, isSide ? "table.filterSideTitle" : "table.filterCategoryTitle")}
+      options={isSide ? sideOptions : categoryOptions}
+      selected={isSide ? store.sideFilters : store.categoryFilters}
+      {locale}
+      dimZeroCount={isSide}
+      onToggle={(value) => {
+        if (isSide) {
+          store.toggleSideFilter(value as SideTag);
+        } else {
+          store.toggleCategoryFilter(value);
+        }
+      }}
+      onClear={() => {
+        if (isSide) {
+          store.clearSideFilters();
+        } else {
+          store.clearCategoryFilters();
+        }
+      }}
+      onClose={() => (activeFilterPopover = null)}
+    />
+  {/if}
 {/if}
 
 <style>

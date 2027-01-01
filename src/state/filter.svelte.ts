@@ -9,6 +9,7 @@ export function createFilterController() {
   let activeServerId = $state<string>("");
   let searchQuery = $state("");
   let paletteQuery = $state("");
+  let filterViewServerId = $state<string | null>(null);
   let filterViewSearch = $state("");
   let sideFilters = $state<SideTag[]>([]);
   let categoryFilters = $state<string[]>([]);
@@ -67,6 +68,7 @@ export function createFilterController() {
 
   function applyQuery(query: string): void {
     const trimmed = query.trim();
+    filterViewServerId = null;
     if (!trimmed) {
       paletteQuery = "";
       filterViewSearch = "";
@@ -88,6 +90,10 @@ export function createFilterController() {
       applyQuery(query);
       return;
     }
+    if (activeMode === "filter") {
+      filterViewServerId = null;
+      return;
+    }
     activeMode = "filter";
   }
 
@@ -95,9 +101,18 @@ export function createFilterController() {
     activeMode = "server";
     if (clearQuery) {
       paletteQuery = "";
+      filterViewServerId = null;
       filterViewSearch = "";
       categoryFilters = [];
     }
+  }
+
+  function setFilterViewServer(serverId: string | null): void {
+    filterViewServerId = serverId;
+  }
+
+  function toggleFilterViewServer(serverId: string): void {
+    filterViewServerId = filterViewServerId === serverId ? null : serverId;
   }
 
   function resetFilters(): void {
@@ -125,8 +140,11 @@ export function createFilterController() {
     set searchQuery(v: string) {
       searchQuery = v;
     },
-    get paletteQuery() {
+    get basePaletteQuery() {
       return paletteQuery;
+    },
+    get filterViewServerId() {
+      return filterViewServerId;
     },
     get filterViewSearch() {
       return filterViewSearch;
@@ -157,6 +175,8 @@ export function createFilterController() {
     applyQuery,
     openFilterView,
     exitFilterView,
+    setFilterViewServer,
+    toggleFilterViewServer,
     resetFilters,
   };
 }

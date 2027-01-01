@@ -14,6 +14,9 @@
     filteredModCount,
     filteredPluginCount,
     locale,
+    filterMode = false,
+    filterTotalCount,
+    matchedServerCount,
     onOpenSettings,
     onOpenCommandPalette,
     onPrefetchSettings,
@@ -24,6 +27,9 @@
     filteredModCount: number;
     filteredPluginCount: number;
     locale: Locale;
+    filterMode?: boolean;
+    filterTotalCount?: number;
+    matchedServerCount?: number;
     onOpenSettings: () => void;
     onOpenCommandPalette?: () => void;
     onPrefetchSettings?: () => void;
@@ -59,7 +65,19 @@
   </ExpandableIconGroup>
 
   <div class="flex min-w-0 flex-wrap items-center gap-y-1">
-    {#if server}
+    {#if filterMode}
+      <div class="flex items-center gap-1.5 whitespace-nowrap tabular-nums">
+        <span>
+          {
+            t(locale, "filterView.statusSummary", {
+              shown: filteredCount,
+              total: filterTotalCount ?? filteredCount,
+              serversText: tp(locale, "filterView.serversCount", matchedServerCount ?? 0),
+            })
+          }
+        </span>
+      </div>
+    {:else if server}
       <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap tabular-nums">
         {#if hybrid}
           <span>

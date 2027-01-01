@@ -51,7 +51,7 @@
   } = $props();
 
   const isMac = isMacPlatform();
-  const isMinecraft = $derived(store.view === "minecraft" && store.activeMode !== "filter");
+  const isMinecraft = $derived(store.view === "minecraft");
   const draft = createPaletteDraft();
   const controller = createPaletteController();
 

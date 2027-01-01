@@ -12,6 +12,12 @@ import {
   filterAndSortMods,
 } from "../domain/modFilter.js";
 import type { SortDir, SortField } from "../domain/ordering.js";
+import { parseQueryPlan } from "../domain/query/analyze.js";
+import { applyServerFilterToQuery } from "../domain/query/serverScope.js";
+import {
+  resolveEffectiveServerPool,
+  resolvePinnedServerId,
+} from "../domain/query/serverTargets.js";
 import { isHybridServer } from "../domain/serverConfig.js";
 import type { SideTag } from "../domain/side.js";
 import type { CatalogMode } from "./filter.svelte.js";
@@ -20,7 +26,8 @@ export interface CatalogDerivationInputs {
   get catalog(): PublishedCatalog | null;
   get activeServerId(): string;
   get activeMode(): CatalogMode;
-  get paletteQuery(): string;
+  get basePaletteQuery(): string;
+  get filterViewServerId(): string | null;
   get filterViewSearch(): string;
   get sideFilters(): SideTag[];
   get categoryFilters(): string[];
@@ -37,20 +44,93 @@ export function createCatalogDerivations(input: CatalogDerivationInputs) {
     servers.find((s) => s.id === input.activeServerId) ?? servers[0] ?? null,
   );
 
+  const hasFilterView = $derived(
+    input.activeMode === "filter" || input.basePaletteQuery.trim().length > 0,
+  );
+
+  const filterViewBasePlan = $derived(
+    hasFilterView ? parseQueryPlan(input.basePaletteQuery) : null,
+  );
+
+  const filterViewBasePool = $derived<CrossServerModEntry[]>(
+    hasFilterView ? evaluateCrossServerQuery(servers, input.basePaletteQuery, input.locale) : [],
+  );
+
+  const filterViewBasePoolCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of filterViewBasePool) {
+      counts[entry.server.id] = (counts[entry.server.id] ?? 0) + 1;
+    }
+    return counts;
+  });
+
+  const filterViewServers = $derived.by(() => {
+    const explicitPool = resolveEffectiveServerPool(
+      filterViewBasePlan?.filter ?? null,
+      servers,
+      input.locale,
+    );
+    const candidates = explicitPool ?? servers;
+    return candidates.filter((srv) => (filterViewBasePoolCounts[srv.id] ?? 0) > 0);
+  });
+
+  const filterViewPinnedServerId = $derived.by(() => {
+    const pinned = resolvePinnedServerId(filterViewBasePlan?.filter ?? null, servers, input.locale);
+    return pinned && filterViewServers.some((srv) => srv.id === pinned) ? pinned : null;
+  });
+
+  const filterViewScopedServer = $derived<ServerCatalog | null>(
+    input.filterViewServerId && input.filterViewServerId !== filterViewPinnedServerId
+      ? (filterViewServers.find((srv) => srv.id === input.filterViewServerId) ?? null)
+      : null,
+  );
+
+  const filterViewActiveServer = $derived<ServerCatalog | null>(
+    filterViewScopedServer ??
+      (filterViewPinnedServerId
+        ? (filterViewServers.find((srv) => srv.id === filterViewPinnedServerId) ?? null)
+        : null),
+  );
+
+  const effectivePaletteQuery = $derived(
+    filterViewScopedServer
+      ? applyServerFilterToQuery(
+          input.basePaletteQuery,
+          filterViewScopedServer,
+          input.locale,
+          servers,
+        )
+      : input.basePaletteQuery,
+  );
+
+  const filterViewBaseResults = $derived<CrossServerModEntry[]>(
+    filterCrossServerEntries(filterViewBasePool, {
+      viewSearch: input.filterViewSearch,
+      sideFilters: input.sideFilters,
+      categoryFilters: input.categoryFilters,
+      locale: input.locale,
+    }),
+  );
+
+  const filterViewBaseServerMatchCounts = $derived.by(() => {
+    const counts: Record<string, number> = {};
+    for (const entry of filterViewBaseResults) {
+      counts[entry.server.id] = (counts[entry.server.id] ?? 0) + 1;
+    }
+    return counts;
+  });
+
   const filterViewPool = $derived<CrossServerModEntry[]>(
-    input.activeMode === "filter" || input.paletteQuery.trim().length > 0
-      ? evaluateCrossServerQuery(servers, input.paletteQuery, input.locale)
-      : [],
+    filterViewScopedServer
+      ? filterViewBasePool.filter((entry) => entry.server.id === filterViewScopedServer.id)
+      : filterViewBasePool,
   );
 
   const filterViewResults = $derived<CrossServerModEntry[]>(
     sortCrossServerEntries(
-      filterCrossServerEntries(filterViewPool, {
-        viewSearch: input.filterViewSearch,
-        sideFilters: input.sideFilters,
-        categoryFilters: input.categoryFilters,
-        locale: input.locale,
-      }),
+      filterViewScopedServer
+        ? filterViewBaseResults.filter((entry) => entry.server.id === filterViewScopedServer.id)
+        : filterViewBaseResults,
       input.sortBy,
       input.sortDir,
       input.locale,
@@ -112,6 +192,27 @@ export function createCatalogDerivations(input: CatalogDerivationInputs) {
     },
     get activeServer() {
       return activeServer;
+    },
+    get effectivePaletteQuery() {
+      return effectivePaletteQuery;
+    },
+    get filterViewServers() {
+      return filterViewServers;
+    },
+    get filterViewBaseResults() {
+      return filterViewBaseResults;
+    },
+    get filterViewBaseServerMatchCounts() {
+      return filterViewBaseServerMatchCounts;
+    },
+    get filterViewScopedServer() {
+      return filterViewScopedServer;
+    },
+    get filterViewActiveServer() {
+      return filterViewActiveServer;
+    },
+    get filterViewPinnedServerId() {
+      return filterViewPinnedServerId;
     },
     get filterViewPool() {
       return filterViewPool;

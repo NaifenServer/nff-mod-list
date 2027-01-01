@@ -137,7 +137,7 @@
   const warmCompanionOverlay = () => prefetchQuietly(preloadCompanionOverlay);
 
   function openSettings(): void {
-    if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef) {
+    if (store.view === "minecraft" && minecraftViewRef) {
       minecraftViewRef.openOptions();
       return;
     }
@@ -160,7 +160,7 @@
   }
 
   function openCompanionSettings(): void {
-    if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef) {
+    if (store.view === "minecraft" && minecraftViewRef) {
       minecraftViewRef.openOptions("companion");
       return;
     }
@@ -237,7 +237,7 @@
     if (!store.settings.keyboardShortcuts) return;
 
     if ((event.metaKey || event.ctrlKey) && eKeyLower(event) === "k" && !settingsOpen) {
-      if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef?.hasOpenOverlay()) {
+      if (store.view === "minecraft" && minecraftViewRef?.hasOpenOverlay()) {
         return;
       }
       event.preventDefault();
@@ -259,7 +259,7 @@
       !settingsOpen &&
       !commandPaletteOpen
     ) {
-      if (store.view === "minecraft" && store.activeMode !== "filter") {
+      if (store.view === "minecraft") {
         if (minecraftViewRef?.hasOpenOverlay()) return;
         event.preventDefault();
         if (minecraftViewRef) {
@@ -271,6 +271,17 @@
         }
         return;
       }
+      if (store.view === "table") {
+        event.preventDefault();
+        if (dataTableRef) {
+          dataTableRef.focusSearch();
+        } else {
+          void ensureDataTableView()
+            .then(() => dataTableRef?.focusSearch())
+            .catch(reportSurfaceLoadError);
+        }
+        return;
+      }
       event.preventDefault();
       if (store.activeMode === "filter") {
         if (filterViewRef) {
@@ -278,16 +289,6 @@
         } else {
           void ensureFilterView()
             .then(() => filterViewRef?.focusSearch())
-            .catch(reportSurfaceLoadError);
-        }
-        return;
-      }
-      if (store.view === "table") {
-        if (dataTableRef) {
-          dataTableRef.focusSearch();
-        } else {
-          void ensureDataTableView()
-            .then(() => dataTableRef?.focusSearch())
             .catch(reportSurfaceLoadError);
         }
         return;
@@ -318,13 +319,13 @@
     const view = store.view;
     const activeMode = store.activeMode;
     const companionEnabled = store.settings.companionEnabled;
-    if (view === "table" && activeMode !== "filter") {
+    if (view === "table") {
       void ensureDataTableView().catch(reportSurfaceLoadError);
     }
-    if (view === "minecraft" && activeMode !== "filter") {
+    if (view === "minecraft") {
       void ensureMinecraftView().catch(reportSurfaceLoadError);
     }
-    if (activeMode === "filter") {
+    if (view === "list" && activeMode === "filter") {
       void ensureFilterView().catch(reportSurfaceLoadError);
     }
     if (companionEnabled) {
@@ -458,7 +459,7 @@
           : "h-dvh transition-[height,margin,border-radius,box-shadow] duration-260 ease-out",
       ].join(" ")}
     >
-      {#if store.view === "table" && store.activeMode !== "filter"}
+      {#if store.view === "table"}
         {#if DataTableViewComponent}
           <DataTableViewComponent
             bind:this={dataTableRef}
@@ -472,14 +473,13 @@
         {:else}
           <div class="flex h-full min-h-0 min-w-0 flex-1 bg-background"></div>
         {/if}
-      {:else if store.view === "minecraft" && store.activeMode !== "filter"}
+      {:else if store.view === "minecraft"}
         {#if MinecraftViewComponent}
           <MinecraftViewComponent
             bind:this={minecraftViewRef}
             {store}
             onOpenCommandPalette={openCommandPalette}
             onPrefetchCommandPalette={warmCommandPalette}
-            onPrefetchFilterView={warmFilterView}
             onEnsureCompanionState={ensureCompanionState}
           />
         {:else}

@@ -652,6 +652,8 @@ html[data-active-view="minecraft"] [data-focus-ring] {
 
 kbd {
   user-select: none;
+  font-family: var(--font-mono-stack);
+  font-feature-settings: normal;
 }
 
 [popover].tooltip {

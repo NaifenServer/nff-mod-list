@@ -54,6 +54,7 @@ export function matchesModQuery(
   node: QueryNode,
   context?: {
     server?: Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">;
+    allServers?: readonly Pick<ServerCatalog, "id" | "name" | "loader" | "mcVersion">[];
     locale?: Locale;
   },
 ): boolean {
@@ -80,9 +81,18 @@ export function matchesModQuery(
         case "server": {
           const q = node.value.trim().toLowerCase();
           if (context?.server) {
-            const matchesServer = getServerNameCandidates(context.server, locale).some(
-              (candidate) => candidate.toLowerCase().includes(q),
+            const candidateNames = getServerNameCandidates(context.server, locale).map(
+              (candidate) => candidate.toLowerCase(),
             );
+            const exactAny = context.allServers?.some((srv) =>
+              getServerNameCandidates(srv, locale).some(
+                (candidate) => candidate.toLowerCase() === q,
+              ),
+            );
+            if (exactAny) {
+              return candidateNames.includes(q);
+            }
+            const matchesServer = candidateNames.some((candidate) => candidate.includes(q));
             if (matchesServer) return true;
           }
           if (resolveSideAlias(node.value) !== null) {

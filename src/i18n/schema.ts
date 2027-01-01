@@ -376,6 +376,10 @@ export const UiLocaleCatalogSchema = z
         exportHeader_one: z.string(),
         exportHeader_other: z.string(),
         exportColServer: z.string(),
+        serversCount_one: z.string(),
+        serversCount_other: z.string(),
+        statusSummary: z.string(),
+        matchedServersAria: z.string(),
       })
       .strict(),
     mod: z
