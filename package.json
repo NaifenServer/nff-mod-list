@@ -8,7 +8,7 @@
     "dev": "node scripts/dev/seed-dev-catalog.ts && vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5173",
-    "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.json",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.check.json",
     "lint": "biome check . && dprint check --allow-no-files && actionlint && pnpm design:lint",
     "design:lint": "designmd lint DESIGN.md",
     "fix": "biome check --write . && dprint fmt --allow-no-files",
@@ -40,6 +40,7 @@
     "@biomejs/biome": "^2.6.12",
     "@cloudflare/workers-types": "^5.20261225.1",
     "@google/design.md": "0.5.0",
+    "@sveltejs/ts-content-mapper": "^0.2.2",
     "@sveltejs/vite-devtools-svelte": "^0.11.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tailwindcss/vite": "4.3.5",
@@ -48,9 +49,10 @@
     "dprint": "^0.67.2",
     "knip": "^6.59.0",
     "lefthook": "^2.3.3",
+    "oxc-parser": "0.163.0",
     "svelte-check": "^4.8.2",
     "tailwindcss": "4.3.5",
-    "typescript": "^6.0.3",
+    "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vitest": "^5.1.2"
   }

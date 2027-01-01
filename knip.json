@@ -7,5 +7,6 @@
     "scripts/sync-zh-mcmod-index.d.ts",
     "scripts/import-mod-locales.d.ts"
   ],
-  "ignoreBinaries": ["actionlint", "uv"]
+  "ignoreBinaries": ["actionlint", "uv"],
+  "ignoreDependencies": ["@sveltejs/ts-content-mapper"]
 }
