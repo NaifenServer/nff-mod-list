@@ -88,7 +88,7 @@
 </script>
 
 {#if mods.length === 0}
-  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs">
+  <div class="flex-1 min-h-0 flex flex-col items-center justify-center rounded-xl border bg-card p-10 text-center text-xs text-muted-foreground shadow-xs select-none">
     <p class="mb-2">{t(locale, "list.emptyMods")}</p>
     <Button variant="outline" size="sm" onclick={onResetFilters}>
       <RotateCcw aria-hidden="true" />
@@ -101,7 +101,7 @@
     data-companion-surface="ledge"
     data-companion-scroll=""
     onscroll={handleScroll}
-    class="flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
+    class="relative flex-1 min-h-0 overflow-y-auto rounded-xl border bg-card shadow-xs"
   >
     <div class="relative w-full" style={`height:${$virtualizer.getTotalSize()}px;`}>
       {#each $virtualizer.getVirtualItems() as virtualRow (virtualRow.key)}

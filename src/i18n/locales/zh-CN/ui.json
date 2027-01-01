@@ -373,7 +373,11 @@
     "editQuery": "编辑搜索条件",
     "exportHeader_one": "筛选视图（共{count}项）",
     "exportHeader_other": "筛选视图（共{count}项）",
-    "exportColServer": "服务器"
+    "exportColServer": "服务器",
+    "serversCount_one": "{count}个服务器",
+    "serversCount_other": "{count}个服务器",
+    "statusSummary": "已显示{shown}/{total}（{serversText}）",
+    "matchedServersAria": "匹配的服务器"
   },
   "mod": {
     "missingZhBadge": "无中文名"

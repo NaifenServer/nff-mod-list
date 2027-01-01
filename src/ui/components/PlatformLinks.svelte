@@ -54,7 +54,7 @@
 
 <div
   class={[
-    "inline-flex items-center",
+    "inline-flex items-center select-none",
     responsiveCompact
       ? "flex-col gap-1 sm:flex-row sm:flex-wrap sm:gap-1.5"
       : "flex-wrap gap-1.5",

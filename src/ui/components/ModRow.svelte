@@ -7,6 +7,7 @@
   import { t, translateCategory } from "../../i18n/messages.js";
   import { Badge, badgeVariants } from "../shadcn/lib/badge.js";
   import { getModDisplaySettings } from "../shared/modDisplaySettings.js";
+  import BilingualText from "./BilingualText.svelte";
   import ModDescription from "./ModDescription.svelte";
   import ModIcon from "./ModIcon.svelte";
   import PlatformLinks from "./PlatformLinks.svelte";
@@ -53,17 +54,21 @@
       <ModIcon iconUrl={mod.iconUrl} name={names.primary} />
     {/if}
     <div class="min-w-0 space-y-1">
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-baseline gap-2">
         <h3 class="text-sm font-semibold text-foreground">
-          {names.primary}
+          <BilingualText text={names.primary} {locale} mode="heading" />
         </h3>
         {#if settings.showSecondaryName && names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>
         {:else if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
-          <Badge variant="muted" class="text-[0.625rem]">{t(locale, "mod.missingZhBadge")}</Badge>
+          <Badge variant="muted" class="self-center text-[0.625rem]">{
+            t(locale, "mod.missingZhBadge")
+          }</Badge>
         {/if}
         {#if settings.showVersion}
-          <span class="font-mono text-[0.6875rem] text-muted-foreground">v{mod.version}</span>
+          <span class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">v{
+              mod.version
+            }</span>
         {/if}
         {#if !hideSideBadge && settings.showSideBadges}
           <SideBadge
@@ -71,6 +76,7 @@
             activeSides={selectedSides}
             {locale}
             {onToggleSide}
+            class="self-center"
           />
         {/if}
       </div>

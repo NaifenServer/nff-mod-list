@@ -34,7 +34,10 @@ export function evaluateCrossServerQuery(
   const results: CrossServerModEntry[] = [];
   for (const server of servers) {
     for (const mod of server.mods) {
-      if (plan.filter && !matchesModQuery(mod, plan.filter, { server, locale })) {
+      if (
+        plan.filter &&
+        !matchesModQuery(mod, plan.filter, { server, allServers: servers, locale })
+      ) {
         continue;
       }
       results.push({

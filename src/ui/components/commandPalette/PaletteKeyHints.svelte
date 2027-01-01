@@ -12,13 +12,13 @@
 </script>
 
 <!-- Dynamic Keyboard Controls Footer -->
-<div class="commandPaletteFooter flex flex-wrap items-center justify-between gap-2 border-t bg-muted/35 px-3.5 py-2 text-[0.6875rem] text-muted-foreground">
-  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+<div class="commandPaletteFooter flex shrink-0 flex-nowrap items-center justify-between gap-2 border-t bg-muted/35 px-3 py-2 text-[0.6875rem] leading-4 text-muted-foreground select-none">
+  <div class="commandPaletteHints flex min-w-0 items-center gap-x-2 overflow-x-auto whitespace-nowrap">
     {#each hints as hint (hint.id)}
-      <span class="commandPaletteHint inline-flex items-center gap-1">
+      <span class="commandPaletteHint inline-flex shrink-0 items-center gap-1">
         {#each hint.keys as k (k)}
           <kbd
-            class="rounded border bg-background px-1.5 py-0.5 font-mono text-[0.625rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
+            class="rounded border bg-background px-1 py-0.5 font-mono font-mono-trim text-[0.625rem] text-foreground shadow-2xs [@media(pointer:coarse)]:hidden"
           >
             {k}
           </kbd>
@@ -27,7 +27,9 @@
       </span>
     {/each}
   </div>
-  <span class="hidden sm:inline font-mono text-[0.625rem] opacity-70">
+  <span
+    class="commandPaletteBooleanHint shrink-0 whitespace-nowrap font-mono text-[0.625rem] opacity-70"
+  >
     {t(locale, "palette.booleanHint")}
   </span>
 </div>

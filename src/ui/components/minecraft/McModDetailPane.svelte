@@ -18,6 +18,7 @@
     resolveServerBlockIcon,
   } from "../../views/minecraft/state.js";
   import type { McDetailTab } from "../../views/minecraft/types.js";
+  import BilingualText from "../BilingualText.svelte";
   import ModDescription from "../ModDescription.svelte";
   import PlatformIcon from "../PlatformIcon.svelte";
   import McModIcon from "./McModIcon.svelte";
@@ -202,7 +203,9 @@
       {/if}
       <div class="mc-detail-head-body">
         <div class="mc-detail-title-row">
-          <h2 class="mc-shadow mc-detail-title">{names.primary}</h2>
+          <h2 class="mc-shadow mc-detail-title">
+            <BilingualText text={names.primary} {locale} mode="heading" />
+          </h2>
           {#if !isPlugin && settings.showSideBadges}
             <McSideBadge
               side={mod.side}

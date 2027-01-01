@@ -8,6 +8,7 @@
   import { getServerDisplayName } from "../../../domain/localize/names.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";
+  import BilingualText from "../BilingualText.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
   import { Badge } from "../../shadcn/lib/badge.js";
   import { Button } from "../../shadcn/lib/button.js";
@@ -133,7 +134,7 @@
 
 <header
   data-companion-surface="ledge"
-  class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1"
+  class="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border bg-muted/60 px-3 py-1 select-none"
 >
   <div class="flex min-w-0 items-center gap-2.5">
     <div class="flex shrink-0 items-center font-semibold text-foreground">
@@ -143,8 +144,8 @@
     {#if server}
       <span class="h-4 w-px shrink-0 bg-border"></span>
       <div class="flex min-w-0 items-center gap-1.5">
-        <h1 class="truncate text-xs font-semibold text-foreground">
-          {getServerDisplayName(server, locale)}
+        <h1 class="truncate text-xs font-semibold text-foreground select-text">
+          <BilingualText text={getServerDisplayName(server, locale)} {locale} mode="heading" />
         </h1>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge variant="secondary" class="hidden sm:inline-flex">
@@ -152,7 +153,10 @@
             {loader.name}
           </Badge>
         {/each}
-        <Badge variant="outline" class="hidden font-mono text-muted-foreground md:inline-flex">
+        <Badge
+          variant="outline"
+          class="hidden font-mono font-mono-trim text-muted-foreground md:inline-flex"
+        >
           MC {server.mcVersion}
         </Badge>
       </div>
@@ -175,7 +179,7 @@
           data-tooltip-side="bottom"
           class="touch-target-compact min-h-7 px-2 font-mono text-xs"
         >
-          <span>{server.port}</span>
+          <span class="font-mono-trim">{server.port}</span>
           {#if portCopied}
             <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
           {:else}
@@ -219,7 +223,7 @@
         <Columns3 class="size-3.5" aria-hidden="true" />
         <span>{t(locale, "table.columnsButton")}</span>
         {#if hiddenColumnCount > 0}
-          <span class="font-mono text-[0.6875rem]">
+          <span class="font-mono font-mono-trim text-[0.6875rem]">
             {allLeafColumns.length - hiddenColumnCount}/{allLeafColumns.length}
           </span>
         {/if}
@@ -234,7 +238,7 @@
           aria-label={t(locale, "table.showColumnsTitle")}
           style:left={`${menuPos.x}px`}
           style:top={`${menuPos.y}px`}
-          class="fixed inset-auto m-0 z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md"
+          class="fixed inset-auto m-0 z-50 w-48 rounded-md border border-border bg-popover p-1 text-xs text-popover-foreground shadow-md select-none"
         >
           <div class="flex items-center justify-between border-b border-border px-2 py-1.5 text-[0.6875rem] text-muted-foreground">
             <span>{t(locale, "table.showColumnsTitle")}</span>

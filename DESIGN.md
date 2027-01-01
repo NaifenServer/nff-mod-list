@@ -6,7 +6,7 @@ description: Bilingual (en / zh-CN) Minecraft multi-server mod directory built o
 
 # Design System
 
-**Status:** Locked | **Related:** `@AGENTS.md`, `@GLOSSARY.md`, `@docs/spec/SPEC-0001-nff-mod-list.md`, `@docs/spec/SPEC-0010-command-palette-query-builder.md`
+**Status:** Locked | **Related:** `@AGENTS.md`, `@GLOSSARY.md`, `@docs/spec/SPEC-0001-nff-mod-list.md`, `@docs/spec/SPEC-0010-command-palette-query-builder.md`, `@docs/spec/SPEC-0011-cjk-font-serving.md`, `@docs/adr/ADR-0011-self-hosted-cjk-font-serving.md`
 
 ## Overview
 
@@ -83,63 +83,64 @@ colors:
 
 ## Typography
 
-Render immediately with a CJK-first system sans stack (`PingFang SC`, `Hiragino Sans GB`, `Noto Sans CJK SC`, `Microsoft YaHei UI`, `system-ui`), upgrading progressively to `Inter` and `JetBrains Mono` once loaded.
+Render immediately with a CJK-first system sans stack (`Noto Sans CJK SC`, `PingFang SC`, `Hiragino Sans GB`, `Microsoft YaHei UI`, `Microsoft YaHei`, `Segoe UI`, `system-ui`, `sans-serif`, dropping `Helvetica`) and a CJK-safe system mono stack (`ui-monospace`, `SFMono-Regular`, `Menlo`, `Consolas`, `Noto Sans CJK SC`, `PingFang SC`, `Microsoft YaHei UI`, `monospace`), upgrading progressively via decoupled `.fonts-ready` (Tier 1 Latin/Mono) and `.cjk-fonts-ready` (Tier 2 CJK) to self-hosted clamped variable webfonts (`350..700`): unified `Noto Sans SC Latin` + `Noto Sans SC` (`一级字表` 3,500-char CJK subset, dropping `Inter`) and `JetBrains Mono` paired with reused `Noto Sans SC` for mono CJK.
 
-- **CJK/ASCII spacing & scale**: Apply `text-autospace: normal` and `text-spacing-trim: space-all` globally. Use `rem` units for all UI font sizes rather than sub-12px pixel overrides.
-- **Line wrapping & monospace**: Balance headings (`text-wrap: balance`), cap body descriptions at `70ch`, and allow wrapping inside `code` (`overflow-wrap: anywhere`). Use trimmed single-line tabular monospace (`line-height: 1`, `text-box-trim: trim-both`) for versions, ports, and counters, and untrimmed multiline monospace (`line-height: 1.35`) for wrapping filenames and IDs.
+- **CJK/ASCII spacing & scale**: Apply `text-autospace: normal` globally, `text-spacing-trim: trim-start` and `chws` on CJK/mixed scopes, `font-size-adjust: from-font` on sans body (`:root, body`), and `font-size-adjust: none` on `.font-mono` / `.mcChatInputBar` so `JetBrains Mono`'s x-height never distorts inline CJK glyphs. Scope Latin disambiguation OpenType features (`cv05`, `cv08`, `zero`) strictly to `.font-mono` / `.mcChatInputBar`, preserving `chws` alongside them on CJK/mixed mono scopes (`:lang(zh)`, `:lang(ja)`, `:lang(ko)`, `[data-script="cjk"]`, `[data-script="mixed"]`). Use `rem` units for all UI font sizes rather than sub-12px pixel overrides.
+- **Optical adjustments**: Clamp variable font weights to `350..700` (light `400`/`500`/`600`, dark-mode optical thinning `365`/`470`/`560`, bold `700` with no `800` rules) via `--weight-body`, `--weight-medium`, and `--weight-heading` to reduce halation on dark surfaces (Minecraft View resets weights to `400`/`500`/`600`). Scope negative display tracking (`-0.025em`) strictly to pure Latin headings and use slight positive tracking (`0.015em`) on CJK/mixed headings. Restrict `text-box-trim: trim-both` optical centering on buttons strictly to single-line pure-Latin shadcn action buttons (`[data-slot="button"][data-script="latin"]`), leaving container buttons and CJK/mixed buttons neutral (`text-box-trim: none`).
+- **Line wrapping, prose underlines & figures**: Balance headings (`text-wrap: balance`, plus `word-break: auto-phrase` for CJK/mixed), cap body descriptions at `70ch`, and allow wrapping inside `code` (`overflow-wrap: anywhere`). Render bilingual headings and descriptions through `<BilingualText>` for WCAG 3.1.2 `lang` tagging, `Intl.Segmenter` phrase boundaries with kinsoku punctuation attachment (`line-break: strict`), and Latin orphan guards. Keep CJK prose underlines uninterrupted below the em-box (`text-underline-position: under`) while pure-Latin and mixed prose links carve rounded descender gaps via 8× offscreen canvas ink-scanning (`data-underlined`); button and pill links stay excluded. Use `<RollingNumber>` (`tabular-nums` + right-aligned `1lh` rolling digit columns with `aria-hidden` visuals and `sr-only` announcements) for live counters. Use opt-in `.font-mono-trim` (`line-height: 1`, `text-box-trim: trim-both`, `text-box-edge: cap alphabetic`) strictly for guaranteed Latin/numeric versions, ports, badges, `<kbd>`, and counters; keep plain `.font-mono` with `tabular-nums` and no global `text-box-trim` (preventing CJK clipping in `ModIcon`, `FilterQueryBar`, and `PaletteResultRow`), and use untrimmed `.font-mono-multiline` (`line-height: 1.35`) for wrapping filenames and IDs.
 
 ```yaml
 typography:
   headline-lg:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 1.125rem
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: -0.015em
   headline-md:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 1rem
     fontWeight: 600
     lineHeight: 1.35
     letterSpacing: -0.015em
   headline-sm:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.875rem
     fontWeight: 600
     lineHeight: 1.35
   body-md:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.875rem
     fontWeight: 400
     lineHeight: 1.43
   body-sm:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.75rem
     fontWeight: 400
     lineHeight: 1.4
   label-md:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.75rem
     fontWeight: 500
     lineHeight: 1.2
   label-sm:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.6875rem
     fontWeight: 500
     lineHeight: 1.2
   label-xs:
-    fontFamily: "Inter, PingFang SC, Hiragino Sans GB, Noto Sans CJK SC, Microsoft YaHei UI, system-ui, sans-serif"
+    fontFamily: "Noto Sans SC Latin, Noto Sans SC, Noto Sans CJK SC, PingFang SC, Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Segoe UI, system-ui, sans-serif"
     fontSize: 0.625rem
     fontWeight: 500
     lineHeight: 1.2
   mono-inline:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontFamily: "JetBrains Mono, Noto Sans SC, ui-monospace, SFMono-Regular, Menlo, Consolas, Noto Sans CJK SC, PingFang SC, Microsoft YaHei UI, monospace"
     fontSize: 0.6875rem
     fontWeight: 400
     lineHeight: 1
     fontFeature: "tnum"
   mono-multiline:
-    fontFamily: "JetBrains Mono, ui-monospace, SFMono-Regular, Menlo, monospace"
+    fontFamily: "JetBrains Mono, Noto Sans SC, ui-monospace, SFMono-Regular, Menlo, Consolas, Noto Sans CJK SC, PingFang SC, Microsoft YaHei UI, monospace"
     fontSize: 0.625rem
     fontWeight: 400
     lineHeight: 1.35
@@ -150,7 +151,7 @@ typography:
 
 Desktop viewports use a viewport-locked split frame (`100dvh`, `overflow-hidden`) centered inside a framed `max-w-[90rem]` stage on wide screens (`> 90rem`), pairing a `17rem` left sidebar (`container: sidebar-host / size`) with a scrollable virtualized main list (`list-main` container query). Sidebar scrolling adapts deliberately by viewport: on tall desktop viewports (`>= 45rem` sidebar height) the sidebar locks to viewport height (`overflow: clip`) while `Servers`, `Side`, and `Categories` scroll independently with thin scrollbars and sticky radial-gradient scrollability shadow hints (`scroll-state` container queries with scroll-driven animation fallback), and the footer stacks labeled rows (`Command Palette` with `<kbd>` shortcut over `Settings`); on short desktop viewports (`< 45rem`) and inside the mobile drawer, the entire sidebar scrolls as a single container (`overflow-y: auto`) with no cramped inner section scrollbars, and the footer keeps both icon and label visible, laying `Settings` (closest to bottom-left) beside `Command Palette` when horizontal space fits and stacking `Command Palette` over `Settings` otherwise. Short `list-main` viewports (`block-size < 42rem` / `< 36rem` / `< 32rem`) tighten vertical padding and condense `ServerHeader` without transitioning `font-size`. Mobile viewports (`< 64rem`) collapse the sidebar into a safe-area-padded top bar (drawer toggle with active filter count badge, Command Palette, and Settings triggers) that opens a full-height left slide-in overlay drawer (`w-[min(20rem,84vw)]`, `180ms` slide-in animation respecting reduced motion, backdrop scrim, close button, and `Escape` dismiss), collapse the List View search input into a flexible icon+placeholder button so search, Hybrid jumps, and sort controls share one row, and condense `ServerHeader` on scroll into a single horizontal line (truncated title, compact loader icon and MC version badges hidden only below `20.5rem`/`18rem` extreme widths, port copy button without label text, and square icon-only `ExportMenu` buttons).
 
-- **Full-page views**: Alternative page views (`list` default, `table` data grid, `minecraft` vanilla Minecraft split-pane browser) register in `@src/ui/views/registry.ts` and switch from Settings. Data Table View allocates column widths with a left-to-right content-priority waterfall (`src/ui/views/table/columnSizing.ts`) so truncated columns expand to show full content before short columns gain whitespace, scaling visible category pills with allocated width while keeping `icon` and `links` fixed. Minecraft View caps `.mc-shell` seamlessly at `max-width: 90rem` (`margin-inline: auto`, adding side borders only past `90rem` with zero sudden shrink/padding jump) over the dark dirt backdrop. On narrow viewports (`inline-size <= 51.25rem` / `<= 820px`), Minecraft View keeps the mod rail visible (right-aligned `.mc-rail-count`, top `Command Palette` left / `Settings` right icon buttons) and opens mod details as a `67dvh` bottom sheet sliding up over a scrim (`200ms` animation respecting reduced motion, chunky stone `Back` bar, and `Prev`/`Next` stepper controls). On short landscape viewports (`block-size <= 36rem` and `inline-size > 51.25rem`), Minecraft View uses a compact `42% / 58%` Game-HUD split that moves `Command Palette` and `Settings` icon buttons into the top rail row (hiding the 2-row rail footer while keeping Server Select, Search, Filter, and Sort intact), aligns bottom-flush sliding tabs beside a compact detail header, and moves platform links inside the Overview tab.
+- **Full-page views**: Alternative page views (`list` default, `table` data grid, `minecraft` vanilla Minecraft split-pane browser) register in `@src/ui/views/registry.ts` and switch from Settings. Data Table View allocates column widths with a left-to-right content-priority waterfall (`src/ui/views/table/columnSizing.ts`) so truncated columns expand to show full content before short columns gain whitespace, scaling visible category pills with allocated width while keeping `icon` and `links` fixed. Minecraft View caps `.mc-shell` seamlessly at `max-width: 90rem` (`margin-inline: auto`, adding side borders only past `90rem` with zero sudden shrink/padding jump) over the dark dirt backdrop. On narrow viewports (`inline-size <= 51.25rem` / `<= 820px`), Minecraft View keeps the mod rail visible (right-aligned `.mc-rail-count`, top `Command Palette` left / `Settings` right icon buttons) and opens mod details as a `67dvh` bottom sheet sliding up over a scrim (`200ms` animation respecting reduced motion, chunky stone `Back` bar, and `Prev`/`Next` stepper controls). On short landscape viewports (`block-size <= 36rem` and `inline-size > 51.25rem`), Minecraft View uses a compact `42% / 58%` Game-HUD split that moves `Command Palette` and `Settings` icon buttons into the top rail row (hiding the 2-row rail footer while keeping Server Select, Search, Filter, and Sort intact), aligns bottom-flush sliding tabs beside a compact detail header, and moves platform links inside the Overview tab. Each View hosts its own native Filter View when `activeMode === "filter"`: List View renders collapsible per-server cards beside the Sidebar, Data Table View renders the shared Filter Query bar as its Formula Bar with a sticky `Server` column inside its spreadsheet chrome and a raised, rounded-top Filter sheet tab beside server filter chips, and Minecraft View renders the shared Filter Query logic in an obsidian Minecraft command bar with its clear filter view button as row 1, creative-style beveled server filter tabs as row 2, a dark rail with search plus Minecraft Filter and Sort icon buttons and no active filter/sort chip row, and a settings/Command Palette footer matching the normal Minecraft rail beside its detail pane. In all three views, Filter View server selectors show only servers eligible under the applied query, reflect selection back into `FilterQueryBar` as `AND Server:"..."`, and visually distinguish server-filter toggles from normal server switching (nested dashed primary rail in List Sidebar, dashed toggle chips beside the raised Filter View sheet tab in Data Table View, and creative server-filter tabs in Minecraft View).
 - **Touch targets**: Under `@media (pointer: coarse)`, enforce `44px` (`2.75rem`) minimum touch targets on primary controls and `36px` (`2.25rem`) on compact controls, hide `<kbd>` shortcut badges, and hide the desktop-only companion overlay.
 
 ```yaml
@@ -168,10 +169,10 @@ spacing:
 
 ## Elevation & Depth
 
-Hierarchy relies on tonal surface shifts and crisp `1px` `--border` strokes rather than heavy drop shadows.
+Hierarchy relies on tonal surface shifts, crisp `1px` `--border` strokes, and layered elevation shadows derived from a single shared virtual light source (`--light-x: 0.2`, `--light-y: 1`, `--shadow-color`, `--shadow-strength`, mapped to Tailwind `--shadow-2xs` through `--shadow-2xl`) so cards, popovers, and dialogs share consistent lighting in both light and dark modes.
 
 - **Surfaces & sticky headers**: Separate `--card` containers from `--background` with `1px` borders and `shadow-xs`. Sticky Hybrid group headers (`z-10`) use translucent tinted fills with `backdrop-blur`.
-- **Overlays & stacking**: Modals (`CommandPalette`, `SettingsModal`) sit at `z-50` over a dimmed blurred scrim; Settings Preview mode docks non-modally at `bottom-0 z-50` below the framed live viewport. The optional desktop companion sits at `z-30` below dialogs and Top Layer popovers. Top Layer tooltips, toggletips, and bottom-right toasts use `--popover`, `1px` `--border`, and soft elevation shadows.
+- **Overlays & stacking**: Modals (`CommandPalette`, `SettingsModal`) sit at `z-50` over a dimmed blurred scrim; Settings Preview mode docks non-modally at `bottom-0 z-50` below the framed live viewport. To prevent jitter as hints or suggestions change, `CommandPalette` in `list`/`table` views freezes top, left, and right via layout centering (`translate: none`) so only the bottom edge moves, while `minecraft` view freezes bottom, left, and right so only the suggestion panel top edge moves; both keep the input count badge height aligned to a single text line, reserve `scrollbar-gutter: stable` on `#command-palette-listbox`, and keep the key-hint footer strictly single-line with container-queried trailing syntax hints. The optional desktop companion sits at `z-30` below dialogs and Top Layer popovers. Top Layer tooltips, toggletips, and bottom-right toasts use `--popover`, `1px` `--border`, and soft elevation shadows.
 
 ## Shapes
 
@@ -190,10 +191,11 @@ rounded:
 
 ## Motion
 
-Motion stays brief (`75ms`–`200ms`) and compositor-friendly: animate opacity, transforms, and grid-row collapses rather than `font-size` or row `height`.
+Motion stays brief (`75ms`–`200ms`) and compositor-friendly: animate opacity, transforms, and grid-row collapses rather than `font-size` or row `height`. As the sole exception, `<RollingNumber>` digit tracks use a `550ms` odometer slide (snapping immediately under reduced motion).
 
 - **Micro-interactions**: Top Layer tooltips, toggletips, and toasts enter with subtle opacity and `2px`–`4px` vertical transitions via `@starting-style`. Scroll-reactive header condensation uses hysteresis so rapid scroll jitter never flickers. Description swaps and post-load locale switches fade over `150ms ease-out`.
-- **Reduced motion**: Under `@media (prefers-reduced-motion: reduce)` or `:root[data-motion="reduce"]`, shorten Top Layer popovers to `60ms` opacity-only fades, skip dialog/palette keyframes and Web Animations, collapse remaining durations to `0ms`, and rest the companion statically in `idle`.
+- **Interactive progressive-enhancement defaults**: A single lazy-loaded damped spring scheduler (`src/ui/defaults/`) drives a traveling concentric `:focus-visible` ring (preserving square `#ffff55` styling in Minecraft View), mixed-script selection highlights normalized across Latin/CJK font metrics, and an IME-safe mirrored-div gliding caret (hiding and restoring native `caret-color: auto` during CJK composition). The selection overlay mounts inside positioned scroll containers for compositor-locked scrolling and overflow clipping (falling back to fixed viewport plus ancestor-overflow clipping for cross-container selections), snaps directly during active pointer drags, and stays normal-blended with translucent fills (no `mix-blend-mode`) so sticky `backdrop-blur` dividers keep their glass effect during text selection. The traveling focus ring and gliding caret track active ancestor CSS animations and transitions so dialogs and docks stay aligned on first open. Native cursors are always preserved, and native focus outlines, selections, and carets remain intact before JavaScript loads, in forced-colors mode, and after teardown.
+- **Reduced motion**: Under `@media (prefers-reduced-motion: reduce)` or `:root[data-motion="reduce"]`, shorten Top Layer popovers to `60ms` opacity-only fades, skip dialog/palette keyframes and Web Animations, snap rolling digits and all spring targets immediately, collapse remaining durations to `0ms`, and rest the companion statically in `idle`.
 
 ```yaml
 motion:
@@ -239,6 +241,7 @@ Shared UI primitives live under `@src/ui/shadcn/` (vendored shadcn-svelte button
 - **Buttons & inputs**: Use the token variants below for primary, secondary, outline, and destructive actions. `ExportMenu` collapses early to square icon-only buttons (`aria-label` preserved) when `list-main` drops below `52rem` (or viewport `<= 56rem`). Search inputs sit inside `<search>` landmarks with a conditional clear button and `/` `<kbd>` hint; on narrow List View (`< 40rem`), the search bar collapses into a flexible icon+placeholder button on the same row as the Hybrid jump and sort controls, expanding to a full-width input on click, `/`, or non-empty query.
 - **Badges & rows**: `SideBadge` and category pills share `leading-[1.35]` to prevent descender clipping and highlight borders on hover. List View `ModRow` keeps `PlatformLinks` on the right side across all widths, stacking compact icon-only buttons vertically on narrow viewports (`< 40rem`) and laying labeled buttons horizontally at `>= 40rem`. Desktop `ModRow` reveals `PlatformLinks` on hover or `:has(:focus-visible)` strictly inside `@media (hover: hover)`; touch devices always keep links visible. Hybrid Plugin rows omit `SideBadge`.
 - **Tooltips, toggletips & toasts**: Delegated tooltips use Top Layer `popover="hint"` with Floating UI positioning, WCAG 1.4.13 `120ms` hover grace, and `Escape` dismissal. Structured multi-line help uses `popover="hint"` + `interestfor` + `popovertarget`. Toasts use `[popover="manual"]` (`role="status"`, `aria-live="polite"`) anchored at bottom-right safe areas, pausing their `2400ms` timer on hover or focus with an explicit dismiss control.
+- **Text selectability**: Keep user content selectable (`select-text` / default) — mod primary and secondary names, versions, descriptions, filenames, server titles, export previews, help toggletips, toast message text, and error messages. Restrict `user-select: none` to UI chrome — sidebars, toolbars, buttons, badges, pills, tabs, sticky dividers, table headers, status bars, icons, counters, `<kbd>` hints, and hover tooltips. Guard interactive click handlers (`ModDescription` lock toggle, `DataTableView` row expand/collapse) when text is selected, and exclude non-selectable subtrees from the spring selection overlay so drags across mixed siblings never highlight chrome.
 - **Accessibility baseline**: Preserve semantic lists (`<ul>`/`<li>`), `aria-current`, `aria-pressed`, `aria-expanded`, `aria-controls`, `aria-hidden="true"` on decorative SVGs, `alt=""` on icons paired with text labels, visible `2px` `:focus-visible` outlines (`outline-offset: 2px`), and `Escape` dismissal for all drawers and overlays.
 
 ```yaml
@@ -432,3 +435,4 @@ components:
 - Don't append inline theme badges or status pills inside the Sidebar footer Settings button, or append `(Dark)` / `(Light)` to `Follow system` / `跟随系统`.
 - Don't transition `font-size` during header condensation, animate `height` on expandable table detail rows, or add layout-affecting CSS properties (`padding`, `border`, `margin`, `letter-spacing`) to `.queryToken` mirror spans.
 - Don't gate `PlatformLinks` visibility behind hover on touch devices (keep hover reveal strictly inside `@media (hover: hover)`).
+- Don't apply `mix-blend-mode` to `[data-selection-overlay]`; keep selection highlights normal-blended with translucent fills so sticky `backdrop-blur` Hybrid headers retain their glass effect during text selection.

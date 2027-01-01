@@ -38,7 +38,7 @@
       aria-expanded={!collapsed}
       onclick={onToggle}
       class={[
-        "flex w-full flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-left backdrop-blur cursor-pointer",
+        "flex w-full flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 text-left backdrop-blur cursor-pointer select-none",
         isPlugin
           ? "border-violet-500/20 bg-violet-500/[0.08] hover:bg-violet-500/[0.12]"
           : "border-sky-500/20 bg-sky-500/[0.08] hover:bg-sky-500/[0.12]",
@@ -83,7 +83,7 @@
         <Badge
           variant="outline"
           class={[
-            "font-mono text-[0.625rem]",
+            "font-mono font-mono-trim text-[0.625rem]",
             isPlugin
               ? "border-violet-500/35 bg-violet-500/10 text-violet-700 hover:border-violet-500/70 dark:text-violet-300 dark:hover:border-violet-400/75"
               : "border-sky-500/35 bg-sky-500/10 text-sky-700 hover:border-sky-500/70 dark:text-sky-300 dark:hover:border-sky-400/75",

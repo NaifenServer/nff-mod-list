@@ -135,7 +135,7 @@
                 >
                   <Filter class="size-3" aria-hidden="true" />
                   {#if activeFilterCount > 0}
-                    <span class="font-mono text-[0.625rem] font-semibold">
+                    <span class="font-mono font-mono-trim text-[0.625rem] font-semibold">
                       {activeFilterCount}
                     </span>
                   {/if}

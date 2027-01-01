@@ -373,7 +373,11 @@
     "editQuery": "Edit Query",
     "exportHeader_one": "Filter View ({count} item)",
     "exportHeader_other": "Filter View ({count} items)",
-    "exportColServer": "Server"
+    "exportColServer": "Server",
+    "serversCount_one": "{count} server",
+    "serversCount_other": "{count} servers",
+    "statusSummary": "Showing {shown}/{total} across {serversText}",
+    "matchedServersAria": "Matched servers"
   },
   "mod": {
     "missingZhBadge": "No zh-CN"

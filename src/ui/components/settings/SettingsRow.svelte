@@ -30,7 +30,7 @@
   )}
 >
   <div class="min-w-0 space-y-0.5">
-    <div class="flex items-center gap-1.5 text-xs font-medium text-foreground">
+    <div class="flex items-center gap-1.5 text-xs font-medium text-foreground select-none">
       <span class="truncate">{label}</span>
       {#if badge}
         <Badge variant="muted">{badge}</Badge>

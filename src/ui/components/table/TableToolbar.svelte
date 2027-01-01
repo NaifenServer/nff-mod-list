@@ -28,7 +28,7 @@
 <!-- Formula / Filter Toolbar Strip -->
 <div
   data-companion-surface="ledge"
-  class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1"
+  class="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-background px-3 py-1 select-none"
 >
   <search class="relative flex-1 min-w-[200px]">
     <Search
@@ -55,7 +55,7 @@
     {:else}
       <kbd
         aria-hidden="true"
-        class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+        class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
       >
         /
       </kbd>

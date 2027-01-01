@@ -8,6 +8,7 @@
   import { formatSyncTime } from "../../i18n/format.js";
   import { t, tp } from "../../i18n/messages.js";
   import { Badge } from "../shadcn/lib/badge.js";
+  import BilingualText from "./BilingualText.svelte";
   import ExportMenu from "./ExportMenu.svelte";
   import LoaderIcon from "./LoaderIcon.svelte";
 
@@ -85,7 +86,7 @@
   data-companion-surface="ledge"
   data-condensed={condensed ? "true" : undefined}
   class={[
-    "list-server-header shrink-0 rounded-xl border bg-card px-3 sm:px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none",
+    "list-server-header shrink-0 rounded-xl border bg-card px-3 sm:px-4 shadow-xs transition-[padding] duration-200 ease-out motion-reduce:transition-none select-none",
     condensed ? "py-2.5" : "py-3 sm:py-4",
   ].join(" ")}
 >
@@ -104,11 +105,11 @@
       >
         <h2
           class={[
-            "min-w-0 font-semibold tracking-tight",
+            "min-w-0 font-semibold tracking-tight select-text",
             condensed ? "truncate text-base" : "text-lg",
           ].join(" ")}
         >
-          {getServerDisplayName(server, locale)}
+          <BilingualText text={getServerDisplayName(server, locale)} {locale} mode="heading" />
         </h2>
         {#each loaders as loader (`${loader.kind}:${loader.name}`)}
           <Badge
@@ -121,7 +122,7 @@
         {/each}
         <Badge
           variant="outline"
-          class="list-server-header-badge list-server-header-mc-badge shrink-0 font-mono"
+          class="list-server-header-badge list-server-header-mc-badge shrink-0 font-mono font-mono-trim"
         >
           <span class="list-server-header-mc-prefix">MC </span>{server.mcVersion}
         </Badge>
@@ -165,7 +166,7 @@
             data-tooltip-side="bottom"
             class="touch-target-compact inline-flex min-h-6 min-w-6 items-center gap-1 rounded px-1 py-0.5 sm:px-1.5 font-medium text-foreground hover:bg-muted cursor-pointer"
           >
-            <span class="font-mono">{server.port}</span>
+            <span class="font-mono font-mono-trim">{server.port}</span>
             {#if copied}
               <Check class="size-3 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
             {:else}

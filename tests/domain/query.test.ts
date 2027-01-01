@@ -16,10 +16,12 @@ import {
 } from "../../src/domain/query/diagnostics.js";
 import { matchesModQuery } from "../../src/domain/query/match.js";
 import { findQuerySections } from "../../src/domain/query/sections.js";
+import { applyServerFilterToQuery } from "../../src/domain/query/serverScope.js";
 import {
   extractServerTargetsFromQuery,
   hasStructuredPredicates,
   resolveEffectiveServerPool,
+  resolvePinnedServerId,
 } from "../../src/domain/query/serverTargets.js";
 import { buildSearchFallbacks } from "../../src/domain/searchFallbacks.js";
 import {
@@ -350,6 +352,141 @@ describe("strict query grammar parsing and matching", () => {
       expect(resolveEffectiveServerPool(sideAliasAst, sampleServers)).toBeNull();
       expect(extractServerTargetsFromQuery(sideAliasAst, sampleServers)).toEqual([]);
     }
+
+    const unmatchedAst = parseSearchQuery('Server:"DoesNotExist"');
+    expect(unmatchedAst).not.toBeNull();
+    if (unmatchedAst) {
+      expect(resolveEffectiveServerPool(unmatchedAst, sampleServers)).toEqual([]);
+    }
+
+    const partialServers: ServerCatalog[] = [
+      { ...sampleServers[0], id: "atm", name: "ATM" },
+      { ...sampleServers[1], id: "atm9", name: "ATM 9" },
+      {
+        ...sampleServers[0],
+        id: "other",
+        name: "Other",
+      },
+    ];
+    const partialAst = parseSearchQuery('Server:"ATM"');
+    expect(partialAst).not.toBeNull();
+    if (partialAst) {
+      // Exact match takes precedence over partial match.
+      expect(resolveEffectiveServerPool(partialAst, partialServers)?.map((s) => s.id)).toEqual([
+        "atm",
+      ]);
+      expect(resolvePinnedServerId(partialAst, partialServers)).toBe("atm");
+    }
+    const multiPartialAst = parseSearchQuery('Server:"AT"');
+    expect(multiPartialAst).not.toBeNull();
+    if (multiPartialAst) {
+      expect(resolveEffectiveServerPool(multiPartialAst, partialServers)?.map((s) => s.id)).toEqual(
+        ["atm", "atm9"],
+      );
+      expect(resolvePinnedServerId(multiPartialAst, partialServers)).toBeNull();
+    }
+  });
+
+  it("enforces exact server match priority when allServers is provided to matchesModQuery", () => {
+    const srvAtm: ServerCatalog = {
+      id: "atm",
+      name: "ATM",
+      loader: "NeoForge",
+      mcVersion: "1.21.1",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [],
+    };
+    const srvAtm9: ServerCatalog = {
+      ...srvAtm,
+      id: "atm9",
+      name: "ATM 9",
+    };
+    const mod = makeMod({ id: "jei", nameEn: "JEI" });
+    const ast = parseSearchQuery('Server:"ATM"');
+    expect(ast).not.toBeNull();
+    if (ast) {
+      expect(
+        matchesModQuery(mod, ast, { server: srvAtm, allServers: [srvAtm, srvAtm9], locale: "en" }),
+      ).toBe(true);
+      expect(
+        matchesModQuery(mod, ast, { server: srvAtm9, allServers: [srvAtm, srvAtm9], locale: "en" }),
+      ).toBe(false);
+    }
+  });
+
+  it("composes server filter clauses with AND and proper parenthesization", () => {
+    const isg = sampleServers[0];
+    const ncraft = sampleServers[1];
+    const quotedServer: ServerCatalog = {
+      id: "srv-q",
+      name: 'Alpha "One"',
+      loader: "Fabric",
+      mcVersion: "1.21.1",
+      port: null,
+      lastSyncedAt: "2026-12-10T00:00:00Z",
+      mods: [],
+    };
+    const dupA: ServerCatalog = { ...isg, id: "dup-a", name: "Fallback ISG" };
+    const dupB: ServerCatalog = { ...ncraft, id: "dup-b", name: "Fallback ISG" };
+
+    expect(applyServerFilterToQuery("", isg, "en", sampleServers)).toBe(
+      'Filters:(Server:"Fallback ISG")',
+    );
+    expect(applyServerFilterToQuery('Filters:(Mod:"JEI")', ncraft, "en", sampleServers)).toBe(
+      'Filters:(Mod:"JEI" AND Server:"NCraft")',
+    );
+    expect(
+      applyServerFilterToQuery(
+        'Filters:(Server:"Fallback ISG" OR Server:"NCraft")',
+        isg,
+        "en",
+        sampleServers,
+      ),
+    ).toBe('Filters:((Server:"Fallback ISG" OR Server:"NCraft") AND Server:"Fallback ISG")');
+    expect(
+      applyServerFilterToQuery(
+        'Filters:((Server:"Fallback ISG" OR Server:"NCraft"))',
+        isg,
+        "en",
+        sampleServers,
+      ),
+    ).toBe('Filters:((Server:"Fallback ISG" OR Server:"NCraft") AND Server:"Fallback ISG")');
+    expect(
+      applyServerFilterToQuery('Filters:(NOT Server:"NCraft")', isg, "en", sampleServers),
+    ).toBe('Filters:(NOT Server:"NCraft" AND Server:"Fallback ISG")');
+    expect(applyServerFilterToQuery("Sorts:(Name:ASC)", isg, "en", sampleServers)).toBe(
+      'Filters:(Server:"Fallback ISG") AND Sorts:(Name:ASC)',
+    );
+    expect(
+      applyServerFilterToQuery(
+        'Filters:(Mod:"JEI") AND Sorts:(Name:ASC)',
+        ncraft,
+        "en",
+        sampleServers,
+      ),
+    ).toBe('Filters:(Mod:"JEI" AND Server:"NCraft") AND Sorts:(Name:ASC)');
+    expect(
+      applyServerFilterToQuery(
+        'Server:"Fallback ISG" OR Server:"NCraft"',
+        isg,
+        "en",
+        sampleServers,
+      ),
+    ).toBe('Filters:((Server:"Fallback ISG" OR Server:"NCraft") AND Server:"Fallback ISG")');
+    expect(
+      applyServerFilterToQuery('筛选:(模组:"JEI")', { ...isg, id: "ISG1.3" }, "zh-CN", [
+        { ...isg, id: "ISG1.3" },
+        ncraft,
+      ]),
+    ).toBe(`筛选:(模组:"JEI" AND 服务器:"${FIXTURE_ZH_CN_SERVERS.servers["ISG1.3"]}")`);
+    expect(applyServerFilterToQuery('Filters:(Server:"NCraft")', ncraft, "en", sampleServers)).toBe(
+      'Filters:(Server:"NCraft")',
+    );
+    expect(applyServerFilterToQuery("", quotedServer, "en", [quotedServer])).toBe(
+      'Filters:(Server:"Alpha \\"One\\"")',
+    );
+    expect(applyServerFilterToQuery("", dupA, "en", [dupA, dupB])).toBe('Filters:(Server:"dup-a")');
   });
 });
 

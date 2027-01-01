@@ -17,7 +17,7 @@
 {#snippet shortcutRow(label: string, keyLabel: string)}
   <SettingsRow {label}>
     <kbd
-      class="rounded border bg-muted px-2 py-0.5 font-mono text-[0.6875rem] text-muted-foreground"
+      class="rounded border bg-muted px-2 py-0.5 font-mono font-mono-trim text-[0.6875rem] text-muted-foreground"
     >
       {keyLabel}
     </kbd>
@@ -25,7 +25,7 @@
 {/snippet}
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subKeybindingsGlobal")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -36,7 +36,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subKeybindingsPalette")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">

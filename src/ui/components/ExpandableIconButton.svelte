@@ -56,7 +56,7 @@
   onblur={handleBlur}
   aria-label={label}
   class={[
-    "touch-target-compact group inline-flex min-w-0 max-w-full cursor-pointer items-center justify-center rounded-md border border-input bg-background px-2 font-medium text-foreground shadow-2xs transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50",
+    "touch-target-compact group inline-flex min-w-0 max-w-full cursor-pointer items-center justify-center rounded-md border border-input bg-background px-2 font-medium text-foreground shadow-2xs select-none transition-colors hover:bg-accent hover:text-accent-foreground disabled:pointer-events-none disabled:opacity-50",
     size === "sm" ? "min-h-7 text-xs" : "min-h-6 text-[0.6875rem]",
     className,
   ].filter(Boolean).join(" ")}

@@ -124,7 +124,7 @@
   style:left={`${pos.x}px`}
   style:top={`${pos.y}px`}
   style:width={popoverWidth !== null ? `${popoverWidth}px` : undefined}
-  class="fixed inset-auto m-0 z-50 w-56 rounded-md border border-border bg-popover text-xs text-popover-foreground shadow-md"
+  class="fixed inset-auto m-0 z-50 w-56 rounded-md border border-border bg-popover text-xs text-popover-foreground shadow-md select-none"
 >
   <div class="flex items-center justify-between gap-2 border-b border-border bg-muted/60 px-2.5 py-1.5">
     <span class="truncate font-medium text-foreground">{title}</span>
@@ -191,7 +191,9 @@
             </span>
             <span class="truncate">{opt.label}</span>
           </span>
-          <span class="shrink-0 font-mono text-[0.6875rem] text-muted-foreground">{opt.count}</span>
+          <span class="shrink-0 font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">{
+            opt.count
+          }</span>
         </button>
       {/each}
     {/if}

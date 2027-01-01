@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Boxes, ChevronDown, ChevronRight, Plug, X } from "@lucide/svelte";
+  import { Boxes, ChevronDown, ChevronRight, Plug } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { tick } from "svelte";
   import { get } from "svelte/store";
@@ -9,15 +9,14 @@
     getServerDisplayName,
     hasModLocalizedZhName,
   } from "../../../domain/localize/names.js";
-  import type { SortDir, SortField } from "../../../domain/ordering.js";
-  import type { SideTag } from "../../../domain/side.js";
-  import { t, translateSideTag } from "../../../i18n/messages.js";
+  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
   import { resolveServerBlockIcon } from "../../views/minecraft/state.js";
   import type { McPopoverKind, McRailEntry } from "../../views/minecraft/types.js";
+  import BilingualText from "../BilingualText.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
   import McModIcon from "./McModIcon.svelte";
   import McPixelIcon from "./McPixelIcon.svelte";
@@ -40,7 +39,6 @@
     onOpenServers,
     onOpenCommandPalette,
     onPrefetchCommandPalette,
-    onPrefetchFilterView,
     onOpenOptions,
   }: {
     store: CatalogStore;
@@ -58,7 +56,6 @@
     onOpenServers: () => void;
     onOpenCommandPalette: () => void;
     onPrefetchCommandPalette?: () => void;
-    onPrefetchFilterView?: () => void;
     onOpenOptions: () => void;
   } = $props();
 
@@ -77,17 +74,6 @@
   const isCompact = $derived(settings.listDensity === "compact");
   const hasFilter = $derived(store.sideFilters.length > 0 || store.categoryFilters.length > 0);
   const hasCustomSort = $derived(store.sortBy !== "name" || store.sortDir !== "asc");
-  const hasPaletteQuery = $derived(store.paletteQuery.trim().length > 0);
-
-  function sortFieldLabel(field: SortField): string {
-    if (field === "side") return t(locale, "toolbar.sortSide");
-    if (field === "version") return t(locale, "minecraft.sortVersion");
-    return t(locale, "toolbar.sortName");
-  }
-
-  function sortDirArrow(dir: SortDir): string {
-    return dir === "asc" ? "↑" : "↓";
-  }
 
   const estimateHeight = $derived(isCompact ? 40 : 54);
 
@@ -194,7 +180,11 @@
       {#if activeServer}
         <McPixelIcon kind={resolveServerBlockIcon(activeServer)} size={18} />
         <h1 class="mc-shadow mc-rail-srv-title">
-          {getServerDisplayName(activeServer, locale)}
+          <BilingualText
+            text={getServerDisplayName(activeServer, locale)}
+            {locale}
+            mode="heading"
+          />
         </h1>
       {:else}
         <h1 class="mc-shadow mc-rail-srv-title">
@@ -305,98 +295,6 @@
       {/if}
     </button>
   </div>
-
-  {#if hasFilter || hasCustomSort || hasPaletteQuery || store.hasActiveFilters}
-    <div class="mc-active-chips">
-      {#if hasPaletteQuery}
-        <div class="mc-filter-view-chip-group">
-          <button
-            type="button"
-            class="mc-filter-view-chip-open"
-            onclick={() => {
-              store.openFilterView();
-            }}
-            onpointerenter={onPrefetchFilterView}
-            onfocus={onPrefetchFilterView}
-          >
-            {t(locale, "minecraft.openFilterView", { count: store.filterViewResults.length })}
-          </button>
-          <button
-            type="button"
-            class="mc-filter-view-chip-clear"
-            aria-label={t(locale, "filterView.clear")}
-            data-tooltip={t(locale, "filterView.clear")}
-            data-tooltip-side="top"
-            onclick={() => {
-              store.exitFilterView(true);
-            }}
-          >
-            <X class="mc-chip-clear-icon" aria-hidden="true" />
-          </button>
-        </div>
-      {/if}
-
-      {#each store.sideFilters as side (side)}
-        {@const sideLabel = translateSideTag(side as SideTag, locale)}
-        {@const chipText = t(locale, "minecraft.chipSide", { value: sideLabel })}
-        <button
-          type="button"
-          class="mc-filter-chip"
-          aria-label={t(locale, "minecraft.removeFilter", { label: chipText })}
-          onclick={() => {
-            store.toggleSideFilter(side);
-          }}
-        >
-          <span>{chipText} ×</span>
-        </button>
-      {/each}
-
-      {#each store.categoryFilters as catId (catId)}
-        {@const catLabel = store.availableCategories.find((c) => c.id === catId)?.label ?? catId}
-        {@const chipText = t(locale, "minecraft.chipCategory", { value: catLabel })}
-        <button
-          type="button"
-          class="mc-filter-chip"
-          aria-label={t(locale, "minecraft.removeFilter", { label: chipText })}
-          onclick={() => {
-            store.toggleCategoryFilter(catId);
-          }}
-        >
-          <span>{chipText} ×</span>
-        </button>
-      {/each}
-
-      {#if hasCustomSort}
-        {@const chipText = t(locale, "minecraft.chipSort", {
-          field: sortFieldLabel(store.sortBy),
-          dir: sortDirArrow(store.sortDir),
-        })}
-        <button
-          type="button"
-          class="mc-filter-chip"
-          aria-label={t(locale, "minecraft.removeFilter", { label: chipText })}
-          onclick={() => {
-            store.setSort("name", "asc");
-          }}
-        >
-          <span>{chipText} ×</span>
-        </button>
-      {/if}
-
-      {#if store.hasActiveFilters || hasCustomSort}
-        <button
-          type="button"
-          class="mc-filter-chip mc-filter-reset-chip"
-          onclick={() => {
-            store.resetFilters();
-            store.setSort("name", "asc");
-          }}
-        >
-          {t(locale, "toolbar.reset")}
-        </button>
-      {/if}
-    </div>
-  {/if}
 
   <McScrollBox
     bind:viewportEl={listEl}

@@ -132,7 +132,7 @@
 </script>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subCompanionGeneral")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -150,7 +150,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subCompanionSkin")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -261,7 +261,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subCompanionDisplay")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -321,7 +321,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subCompanionBehavior")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">
@@ -399,7 +399,7 @@
 </section>
 
 <section class="space-y-2">
-  <h3 class="text-xs font-medium text-foreground">
+  <h3 class="text-xs font-medium text-foreground select-none">
     {t(store.locale, "settings.subCompanionAnimations")}
   </h3>
   <div class="divide-y divide-border rounded-xl border bg-card/50">

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
+  import { Check, CircleHelp, Filter, Menu, Settings, Terminal, X } from "@lucide/svelte";
   import { getServerDisplayName } from "../../domain/localize/names.js";
   import { getServerLoaders, isHybridServer } from "../../domain/serverConfig.js";
   import { SIDE_FACET_ORDER } from "../../domain/side.js";
@@ -12,6 +12,7 @@
   import { isMacPlatform } from "../shared/platform.js";
   import { paletteShortcutLabel } from "../shared/shortcutLabels.js";
   import LoaderIcon from "./LoaderIcon.svelte";
+  import RollingNumber from "./RollingNumber.svelte";
 
   let {
     store,
@@ -86,7 +87,7 @@
 
 <div class="sidebar-host relative z-30 shrink-0 lg:h-full lg:w-68">
   <!-- Mobile Top Header -->
-  <div class="relative z-40 shrink-0 flex items-center justify-between gap-2 border-b bg-card px-3 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 lg:hidden">
+  <div class="relative z-40 shrink-0 flex items-center justify-between gap-2 border-b bg-card px-3 sm:px-4 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 select-none lg:hidden">
     <div class="flex min-w-0 items-center gap-2">
       <Button
         variant="outline"
@@ -160,7 +161,7 @@
     id="sidebar-panel"
     data-companion-surface="wall"
     class={[
-      "sidebar-shell border-r flex flex-col lg:h-full lg:w-full",
+      "sidebar-shell border-r flex flex-col select-none lg:h-full lg:w-full",
       mobileDrawerOpen
         ? "sidebar-drawer-open fixed inset-y-0 left-0 z-50 flex h-dvh w-[min(20rem,84vw)] bg-card shadow-2xl lg:static lg:z-auto lg:h-full lg:w-full lg:bg-card/60 lg:shadow-none"
         : "hidden lg:flex lg:bg-card/60",
@@ -218,9 +219,11 @@
                       {t(store.locale, "filterView.title")}
                     </span>
                   </span>
-                  <span class="font-mono text-[0.6875rem] text-muted-foreground">
-                    {store.filterViewResults.length}
-                  </span>
+                  <RollingNumber
+                    value={store.filterViewResults.length}
+                    live
+                    class="font-mono text-[0.6875rem] text-muted-foreground"
+                  />
                 </button>
                 <button
                   type="button"
@@ -236,99 +239,214 @@
             </li>
           {/if}
 
-          {#each store.servers as srv (srv.id)}
-            {@const active = store.activeMode === "server" && store.activeServer?.id === srv.id}
-            {@const inFilterView = store.activeMode === "filter"}
-            {@const filterMatchCount = store.filterViewServerMatchCounts[srv.id] ?? 0}
-            {@const hybrid = isHybridServer(srv)}
-            {@const loaders = getServerLoaders(srv)}
-            {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
-            {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
-            {@const total = Math.max(1, srv.mods.length)}
-            <li>
-              <button
-                type="button"
-                aria-current={active ? "true" : undefined}
-                onclick={() => {
-                  store.selectServer(srv.id);
-                  mobileDrawerOpen = false;
-                }}
-                class={[
-                  "touch-target group w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
-                  active
-                    ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
-                    : inFilterView && filterMatchCount === 0
-                      ? "border-transparent opacity-50 hover:opacity-100 hover:bg-muted/60"
-                      : "border-transparent hover:bg-muted/60",
-                ].join(" ")}
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <span class="truncate text-xs font-medium">{
-                    getServerDisplayName(srv, store.locale)
-                  }</span>
-                  <span class="font-mono text-[0.6875rem] text-muted-foreground">
-                    {inFilterView ? `${filterMatchCount}/${srv.mods.length}` : srv.mods.length}
-                  </span>
-                </div>
-                <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.6875rem] text-muted-foreground">
-                  {#if hybrid}
-                    {#each loaders as loader, idx (`${loader.kind}:${loader.name}`)}
-                      {#if idx > 0}
-                        <span class="text-muted-foreground">+</span>
-                      {/if}
-                      <span
-                        class={[
-                          "inline-flex items-center gap-1 transition-colors duration-200",
-                          loader.kind === "plugin"
-                            ? active
-                              ? "font-medium text-violet-600 dark:text-violet-400"
-                              : "text-muted-foreground group-hover:text-violet-600 dark:group-hover:text-violet-400 group-focus-visible:text-violet-600 dark:group-focus-visible:text-violet-400"
-                            : active
-                              ? "font-medium text-sky-600 dark:text-sky-400"
-                              : "text-muted-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400 group-focus-visible:text-sky-600 dark:group-focus-visible:text-sky-400",
-                        ].join(" ")}
-                      >
-                        <LoaderIcon name={loader.name} size="xs" />
-                        {loader.name}
-                      </span>
-                    {/each}
-                  {:else}
-                    <span class="inline-flex items-center gap-1">
-                      <LoaderIcon name={srv.loader} size="xs" />
-                      {srv.loader}
-                    </span>
-                  {/if}
-                  <span>·</span>
-                  <span class="font-mono">{srv.mcVersion}</span>
-                </div>
-                {#if hybrid}
-                  <div
-                    class={[
-                      "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
-                      active
-                        ? "mt-1.5 grid-rows-[1fr] opacity-100"
-                        : "mt-0 grid-rows-[0fr] opacity-0 group-hover:mt-1.5 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-1.5 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100",
-                    ].join(" ")}
+          {#if store.activeMode === "filter"}
+            {#if store.filterViewServers.length > 0}
+              <li class="pt-0.5">
+                <div class="ml-2.5 space-y-1.5 border-l border-dashed border-primary/35 pl-2.5">
+                  <ul
+                    aria-label={t(store.locale, "filterView.matchedServersAria")}
+                    class="space-y-1"
                   >
-                    <div class="overflow-hidden">
-                      <div class="flex h-1 w-full overflow-hidden rounded-full bg-muted">
-                        <div
-                          class="bg-sky-500/80"
-                          style={`width:${Math.round((modCount / total) * 100)}%`}
+                    {#each store.filterViewServers as srv (srv.id)}
+                      {@const active = store.filterViewActiveServer?.id === srv.id}
+                      {@const pinned = store.filterViewPinnedServerId === srv.id}
+                      {@const filterMatchCount = store.filterViewBaseServerMatchCounts[srv.id] ?? 0}
+                      {@const hybrid = isHybridServer(srv)}
+                      {@const loaders = getServerLoaders(srv)}
+                      {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
+                      {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
+                      {@const total = Math.max(1, srv.mods.length)}
+                      <li>
+                        <button
+                          type="button"
+                          aria-pressed={active}
+                          onclick={() => {
+                            if (!pinned) store.toggleFilterViewServer(srv.id);
+                            mobileDrawerOpen = false;
+                          }}
+                          class={[
+                            "touch-target group w-full rounded-lg border px-2.5 py-2 text-left transition-colors cursor-pointer",
+                            active
+                              ? "border-primary/50 bg-primary/10 text-foreground shadow-xs"
+                              : filterMatchCount === 0
+                                ? "border-dashed border-border/75 bg-muted/20 opacity-50 hover:opacity-100 hover:border-primary/40 hover:bg-primary/5"
+                                : "border-dashed border-border/75 bg-muted/20 hover:border-primary/40 hover:bg-primary/5",
+                          ].join(" ")}
                         >
-                        </div>
-                        <div
-                          class="bg-violet-500/85"
-                          style={`width:${Math.round((pluginCount / total) * 100)}%`}
+                          <div class="flex items-center justify-between gap-2">
+                            <span class="flex min-w-0 items-center gap-1.5">
+                              {#if active}
+                                <Check class="size-3 shrink-0 text-primary" aria-hidden="true" />
+                              {:else}
+                                <Filter
+                                  class="size-3 shrink-0 text-muted-foreground/70 group-hover:text-primary"
+                                  aria-hidden="true"
+                                />
+                              {/if}
+                              <span class="truncate text-xs font-medium">{
+                                getServerDisplayName(srv, store.locale)
+                              }</span>
+                            </span>
+                            <span
+                              class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground"
+                            >
+                              {`${filterMatchCount}/${srv.mods.length}`}
+                            </span>
+                          </div>
+                          <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.6875rem] text-muted-foreground">
+                            {#if hybrid}
+                              {#each loaders as loader, idx (`${loader.kind}:${loader.name}`)}
+                                {#if idx > 0}
+                                  <span class="text-muted-foreground">+</span>
+                                {/if}
+                                <span
+                                  class={[
+                                    "inline-flex items-center gap-1 transition-colors duration-200",
+                                    loader.kind === "plugin"
+                                      ? active
+                                        ? "font-medium text-violet-600 dark:text-violet-400"
+                                        : "text-muted-foreground group-hover:text-violet-600 dark:group-hover:text-violet-400 group-focus-visible:text-violet-600 dark:group-focus-visible:text-violet-400"
+                                      : active
+                                        ? "font-medium text-sky-600 dark:text-sky-400"
+                                        : "text-muted-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400 group-focus-visible:text-sky-600 dark:group-focus-visible:text-sky-400",
+                                  ].join(" ")}
+                                >
+                                  <LoaderIcon name={loader.name} size="xs" />
+                                  {loader.name}
+                                </span>
+                              {/each}
+                            {:else}
+                              <span class="inline-flex items-center gap-1">
+                                <LoaderIcon name={srv.loader} size="xs" />
+                                {srv.loader}
+                              </span>
+                            {/if}
+                            <span>·</span>
+                            <span class="font-mono font-mono-trim">{srv.mcVersion}</span>
+                          </div>
+                          {#if hybrid}
+                            <div
+                              class={[
+                                "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
+                                active
+                                  ? "mt-1.5 grid-rows-[1fr] opacity-100"
+                                  : "mt-0 grid-rows-[0fr] opacity-0 group-hover:mt-1.5 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-1.5 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100",
+                              ].join(" ")}
+                            >
+                              <div class="overflow-hidden">
+                                <div class="flex h-1 w-full overflow-hidden rounded-full bg-muted">
+                                  <div
+                                    class="bg-sky-500/80"
+                                    style={`width:${Math.round((modCount / total) * 100)}%`}
+                                  >
+                                  </div>
+                                  <div
+                                    class="bg-violet-500/85"
+                                    style={`width:${Math.round((pluginCount / total) * 100)}%`}
+                                  >
+                                  </div>
+                                </div>
+                              </div>
+                            </div>
+                          {/if}
+                        </button>
+                      </li>
+                    {/each}
+                  </ul>
+                </div>
+              </li>
+            {/if}
+          {:else}
+            {#each store.servers as srv (srv.id)}
+              {@const active = store.activeMode === "server" && store.activeServer?.id === srv.id}
+              {@const hybrid = isHybridServer(srv)}
+              {@const loaders = getServerLoaders(srv)}
+              {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
+              {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
+              {@const total = Math.max(1, srv.mods.length)}
+              <li>
+                <button
+                  type="button"
+                  aria-current={active ? "true" : undefined}
+                  onclick={() => {
+                    store.selectServer(srv.id);
+                    mobileDrawerOpen = false;
+                  }}
+                  class={[
+                    "touch-target group w-full rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
+                    active
+                      ? "border-primary/40 bg-accent text-accent-foreground shadow-xs"
+                      : "border-transparent hover:bg-muted/60",
+                  ].join(" ")}
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="truncate text-xs font-medium">{
+                      getServerDisplayName(srv, store.locale)
+                    }</span>
+                    <span class="font-mono font-mono-trim text-[0.6875rem] text-muted-foreground">
+                      {srv.mods.length}
+                    </span>
+                  </div>
+                  <div class="mt-0.5 flex flex-wrap items-center gap-1 text-[0.6875rem] text-muted-foreground">
+                    {#if hybrid}
+                      {#each loaders as loader, idx (`${loader.kind}:${loader.name}`)}
+                        {#if idx > 0}
+                          <span class="text-muted-foreground">+</span>
+                        {/if}
+                        <span
+                          class={[
+                            "inline-flex items-center gap-1 transition-colors duration-200",
+                            loader.kind === "plugin"
+                              ? active
+                                ? "font-medium text-violet-600 dark:text-violet-400"
+                                : "text-muted-foreground group-hover:text-violet-600 dark:group-hover:text-violet-400 group-focus-visible:text-violet-600 dark:group-focus-visible:text-violet-400"
+                              : active
+                                ? "font-medium text-sky-600 dark:text-sky-400"
+                                : "text-muted-foreground group-hover:text-sky-600 dark:group-hover:text-sky-400 group-focus-visible:text-sky-600 dark:group-focus-visible:text-sky-400",
+                          ].join(" ")}
                         >
+                          <LoaderIcon name={loader.name} size="xs" />
+                          {loader.name}
+                        </span>
+                      {/each}
+                    {:else}
+                      <span class="inline-flex items-center gap-1">
+                        <LoaderIcon name={srv.loader} size="xs" />
+                        {srv.loader}
+                      </span>
+                    {/if}
+                    <span>·</span>
+                    <span class="font-mono font-mono-trim">{srv.mcVersion}</span>
+                  </div>
+                  {#if hybrid}
+                    <div
+                      class={[
+                        "grid transition-[grid-template-rows,opacity,margin] duration-200 ease-out motion-reduce:transition-none",
+                        active
+                          ? "mt-1.5 grid-rows-[1fr] opacity-100"
+                          : "mt-0 grid-rows-[0fr] opacity-0 group-hover:mt-1.5 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-focus-visible:mt-1.5 group-focus-visible:grid-rows-[1fr] group-focus-visible:opacity-100",
+                      ].join(" ")}
+                    >
+                      <div class="overflow-hidden">
+                        <div class="flex h-1 w-full overflow-hidden rounded-full bg-muted">
+                          <div
+                            class="bg-sky-500/80"
+                            style={`width:${Math.round((modCount / total) * 100)}%`}
+                          >
+                          </div>
+                          <div
+                            class="bg-violet-500/85"
+                            style={`width:${Math.round((pluginCount / total) * 100)}%`}
+                          >
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                {/if}
-              </button>
-            </li>
-          {/each}
+                  {/if}
+                </button>
+              </li>
+            {/each}
+          {/if}
         </ul>
       </section>
 
@@ -403,13 +521,12 @@
               />
               <span>{t(store.locale, "sidebar.all")}</span>
             </span>
-            <span class="font-mono text-[0.6875rem] text-muted-foreground">
-              {
-                store.activeMode === "filter"
-                ? store.filterViewPool.length
-                : (store.activeServer?.mods.length ?? 0)
-              }
-            </span>
+            <RollingNumber
+              value={store.activeMode === "filter"
+              ? store.filterViewPool.length
+              : (store.activeServer?.mods.length ?? 0)}
+              class="font-mono text-[0.6875rem] text-muted-foreground"
+            />
           </label>
 
           {#each SIDE_FACET_ORDER as side (side)}
@@ -428,7 +545,10 @@
                 <Checkbox {checked} onCheckedChange={() => store.toggleSideFilter(side)} />
                 <span>{translateSideTag(side, store.locale)}</span>
               </span>
-              <span class="font-mono text-[0.6875rem] text-muted-foreground">{count}</span>
+              <RollingNumber
+                value={count}
+                class="font-mono text-[0.6875rem] text-muted-foreground"
+              />
             </label>
           {/each}
         </div>
@@ -472,7 +592,10 @@
                   ].join(" ")}
                 >
                   <span>{cat.label}</span>
-                  <span class="font-mono text-[0.625rem] opacity-70">{cat.count}</span>
+                  <RollingNumber
+                    value={cat.count}
+                    class="font-mono text-[0.625rem] opacity-70"
+                  />
                 </button>
               {/each}
             </div>
@@ -506,7 +629,7 @@
             </span>
             <kbd
               aria-hidden="true"
-              class="sidebar-footer-shortcut ml-auto rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground"
+              class="sidebar-footer-shortcut ml-auto rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground"
             >
               {paletteShortcutLabel(isMac)}
             </kbd>

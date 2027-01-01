@@ -19,7 +19,8 @@
   import SortControls from "./SortControls.svelte";
   import { Button } from "../shadcn/lib/button.js";
   import { Input } from "../shadcn/lib/input.js";
-  import { preloadRemoteFonts } from "../shared/fontsPreload.js";
+  import { preloadCjkFonts, preloadLatinFonts } from "../shared/fontsPreload.js";
+  import { catalogNeedsCjkFont } from "../shared/fontsSample.js";
   import { memoizeAsync, prefetchQuietly, scheduleIdlePrefetch } from "../shared/lazyPrefetch.js";
   import { setModDisplaySettings } from "../shared/modDisplaySettings.js";
   import { hidePopoverSafe, showPopoverSafe } from "../shared/popover.js";
@@ -138,7 +139,7 @@
   const warmCompanionOverlay = () => prefetchQuietly(preloadCompanionOverlay);
 
   function openSettings(): void {
-    if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef) {
+    if (store.view === "minecraft" && minecraftViewRef) {
       minecraftViewRef.openOptions();
       return;
     }
@@ -161,7 +162,7 @@
   }
 
   function openCompanionSettings(): void {
-    if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef) {
+    if (store.view === "minecraft" && minecraftViewRef) {
       minecraftViewRef.openOptions("companion");
       return;
     }
@@ -238,7 +239,7 @@
     if (!store.settings.keyboardShortcuts) return;
 
     if ((event.metaKey || event.ctrlKey) && eKeyLower(event) === "k" && !settingsOpen) {
-      if (store.view === "minecraft" && store.activeMode !== "filter" && minecraftViewRef?.hasOpenOverlay()) {
+      if (store.view === "minecraft" && minecraftViewRef?.hasOpenOverlay()) {
         return;
       }
       event.preventDefault();
@@ -260,7 +261,7 @@
       !settingsOpen &&
       !commandPaletteOpen
     ) {
-      if (store.view === "minecraft" && store.activeMode !== "filter") {
+      if (store.view === "minecraft") {
         if (minecraftViewRef?.hasOpenOverlay()) return;
         event.preventDefault();
         if (minecraftViewRef) {
@@ -272,6 +273,17 @@
         }
         return;
       }
+      if (store.view === "table") {
+        event.preventDefault();
+        if (dataTableRef) {
+          dataTableRef.focusSearch();
+        } else {
+          void ensureDataTableView()
+            .then(() => dataTableRef?.focusSearch())
+            .catch(reportSurfaceLoadError);
+        }
+        return;
+      }
       event.preventDefault();
       if (store.activeMode === "filter") {
         if (filterViewRef) {
@@ -279,16 +291,6 @@
         } else {
           void ensureFilterView()
             .then(() => filterViewRef?.focusSearch())
-            .catch(reportSurfaceLoadError);
-        }
-        return;
-      }
-      if (store.view === "table") {
-        if (dataTableRef) {
-          dataTableRef.focusSearch();
-        } else {
-          void ensureDataTableView()
-            .then(() => dataTableRef?.focusSearch())
             .catch(reportSurfaceLoadError);
         }
         return;
@@ -322,13 +324,13 @@
     const view = store.view;
     const activeMode = store.activeMode;
     const companionEnabled = store.settings.companionEnabled;
-    if (view === "table" && activeMode !== "filter") {
+    if (view === "table") {
       void ensureDataTableView().catch(reportSurfaceLoadError);
     }
-    if (view === "minecraft" && activeMode !== "filter") {
+    if (view === "minecraft") {
       void ensureMinecraftView().catch(reportSurfaceLoadError);
     }
-    if (activeMode === "filter") {
+    if (view === "list" && activeMode === "filter") {
       void ensureFilterView().catch(reportSurfaceLoadError);
     }
     if (companionEnabled) {
@@ -347,6 +349,12 @@
 
   $effect(() => {
     store.syncDocumentTitle(store.locale, store.activeServer);
+  });
+
+  $effect(() => {
+    if (store.locale === "zh-CN") {
+      void preloadCjkFonts();
+    }
   });
 
   $effect(() => {
@@ -387,15 +395,27 @@
   onMount(() => {
     let destroyed = false;
     let cancelIdlePrefetch: (() => void) | null = null;
+    let cleanupDefaults: (() => void) | null = null;
     const cleanupTooltips = installDelegatedTooltips(document.body);
+    void import("../defaults/index.js")
+      .then(({ installBilingualDefaults }) => {
+        if (!destroyed) {
+          cleanupDefaults = installBilingualDefaults(document.body);
+        }
+      })
+      .catch(() => {});
     store.initLocale();
+    void preloadLatinFonts();
+    if (store.locale === "zh-CN") {
+      void preloadCjkFonts();
+    }
     const cleanupTheme = store.initTheme();
     store.initView();
     store.initSettings();
     shellReady = true;
     void store.load().then(() => {
-      if (store.catalog) {
-        void preloadRemoteFonts(store.catalog);
+      if (store.locale !== "zh-CN" && catalogNeedsCjkFont(store.catalog, store.locale)) {
+        void preloadCjkFonts();
       }
       if (!destroyed) {
         cancelIdlePrefetch = scheduleIdlePrefetch([
@@ -412,6 +432,7 @@
     return () => {
       destroyed = true;
       cancelIdlePrefetch?.();
+      cleanupDefaults?.();
       cleanupTooltips();
       cleanupTheme();
     };
@@ -421,11 +442,11 @@
 <svelte:window onkeydown={handleWindowKeydown} />
 
 {#if store.loading}
-  <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground">
+  <div class="flex h-dvh items-center justify-center text-xs text-muted-foreground select-none">
     {t(store.locale, "app.loading")}
   </div>
 {:else if store.loadError}
-  <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive">
+  <div class="flex h-dvh items-center justify-center p-6 text-xs text-destructive select-text">
     {t(store.locale, "app.loadFailed", { error: store.loadError })}
   </div>
 {:else}
@@ -444,7 +465,7 @@
           : "h-dvh transition-[height,margin,border-radius,box-shadow] duration-260 ease-out",
       ].join(" ")}
     >
-      {#if store.view === "table" && store.activeMode !== "filter"}
+      {#if store.view === "table"}
         {#if DataTableViewComponent}
           <DataTableViewComponent
             bind:this={dataTableRef}
@@ -458,14 +479,13 @@
         {:else}
           <div class="flex h-full min-h-0 min-w-0 flex-1 bg-background"></div>
         {/if}
-      {:else if store.view === "minecraft" && store.activeMode !== "filter"}
+      {:else if store.view === "minecraft"}
         {#if MinecraftViewComponent}
           <MinecraftViewComponent
             bind:this={minecraftViewRef}
             {store}
             onOpenCommandPalette={openCommandPalette}
             onPrefetchCommandPalette={warmCommandPalette}
-            onPrefetchFilterView={warmFilterView}
             onEnsureCompanionState={ensureCompanionState}
           />
         {:else}
@@ -516,7 +536,7 @@
                   <!-- Search + Quick-Jump + Sort Toolbar -->
                   <div
                     data-companion-surface="ledge"
-                    class="list-toolbar shrink-0 flex flex-nowrap items-center justify-between gap-1.5 sm:flex-wrap sm:gap-2.5"
+                    class="list-toolbar shrink-0 flex flex-nowrap items-center justify-between gap-1.5 sm:flex-wrap sm:gap-2.5 select-none"
                   >
                     {#if !showNarrowSearchInput}
                       <Button
@@ -602,7 +622,7 @@
                         {/if}
                         <kbd
                           aria-hidden="true"
-                          class="pointer-events-none hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
+                          class="pointer-events-none hidden sm:block absolute right-2.5 top-1/2 -translate-y-1/2 rounded border bg-muted px-1.5 py-0.5 font-mono font-mono-trim text-[0.625rem] text-muted-foreground [@media(pointer:coarse)]:hidden"
                         >
                           /
                         </kbd>

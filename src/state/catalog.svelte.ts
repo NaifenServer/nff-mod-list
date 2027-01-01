@@ -45,8 +45,11 @@ export function createCatalogStore() {
     get activeMode() {
       return filterController.activeMode;
     },
-    get paletteQuery() {
-      return filterController.paletteQuery;
+    get basePaletteQuery() {
+      return filterController.basePaletteQuery;
+    },
+    get filterViewServerId() {
+      return filterController.filterViewServerId;
     },
     get filterViewSearch() {
       return filterController.filterViewSearch;
@@ -139,7 +142,7 @@ export function createCatalogStore() {
       modsOverride,
       activeMode: filterController.activeMode,
       filterViewResults: derivations.filterViewResults,
-      paletteQuery: filterController.paletteQuery,
+      paletteQuery: derivations.effectivePaletteQuery,
       locale: localeController.locale,
       activeServer: derivations.activeServer,
       filteredMods: derivations.filteredMods,
@@ -175,7 +178,25 @@ export function createCatalogStore() {
       filterController.searchQuery = v;
     },
     get paletteQuery() {
-      return filterController.paletteQuery;
+      return derivations.effectivePaletteQuery;
+    },
+    get filterViewServers() {
+      return derivations.filterViewServers;
+    },
+    get filterViewBaseResults() {
+      return derivations.filterViewBaseResults;
+    },
+    get filterViewBaseServerMatchCounts() {
+      return derivations.filterViewBaseServerMatchCounts;
+    },
+    get filterViewScopedServer() {
+      return derivations.filterViewScopedServer;
+    },
+    get filterViewActiveServer() {
+      return derivations.filterViewActiveServer;
+    },
+    get filterViewPinnedServerId() {
+      return derivations.filterViewPinnedServerId;
     },
     get filterViewSearch() {
       return filterController.filterViewSearch;
@@ -195,6 +216,8 @@ export function createCatalogStore() {
     applyQuery: filterController.applyQuery,
     openFilterView: filterController.openFilterView,
     exitFilterView: filterController.exitFilterView,
+    setFilterViewServer: filterController.setFilterViewServer,
+    toggleFilterViewServer: filterController.toggleFilterViewServer,
     get sideFilters() {
       return filterController.sideFilters;
     },
