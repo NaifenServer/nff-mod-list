@@ -1,9 +1,8 @@
-import { type RawInventoryRequest, RawInventoryRequestSchema } from "../domain/workerSchema.js";
+import type { RawInventoryRequest } from "../domain/workerSchema.js";
 import { rebuildPublishedCatalog } from "./catalogRebuild.js";
 import { enrichUncachedBatch } from "./enrichmentOrchestration.js";
 import type { WorkerEnv } from "./env.js";
-import { needsModEnrichment, readModCacheIndex, writeModCacheIndex } from "./modCache.js";
-import { readR2Json } from "./r2Json.js";
+import { createR2CatalogStore, needsModEnrichment } from "./r2Catalog.js";
 
 export interface SyncOutcome {
   status: number;
@@ -14,12 +13,10 @@ export async function synchronizeInventory(
   inventory: RawInventoryRequest,
   env: WorkerEnv,
 ): Promise<SyncOutcome> {
-  const rawKey = `raw/${inventory.serverId}.json`;
+  const store = createR2CatalogStore(env.MOD_CATALOG);
 
   // Fast path: unchanged inventoryHash and complete enrichment -> 1 R2 read, 0 external calls
-  const existing = await readR2Json(env.MOD_CATALOG, rawKey, (raw) =>
-    RawInventoryRequestSchema.parse(raw),
-  );
+  const existing = await store.readRawInventory(inventory.serverId);
   if (
     existing &&
     existing.inventoryHash === inventory.inventoryHash &&
@@ -30,9 +27,8 @@ export async function synchronizeInventory(
   }
 
   // Load aggregated mod cache index (1 R2 read)
-  const cacheIndex = await readModCacheIndex(env.MOD_CATALOG);
+  const cache = await store.readModCache();
   const hasCfKey = Boolean(env.CURSEFORGE_API_KEY);
-  const existingCacheMap = new Map(Object.entries(cacheIndex.records));
 
   const seenSha = new Set<string>();
   const metadataNeeds: typeof inventory.mods = [];
@@ -40,7 +36,7 @@ export async function synchronizeInventory(
   for (const mod of inventory.mods) {
     if (seenSha.has(mod.sha512)) continue;
     seenSha.add(mod.sha512);
-    const cached = cacheIndex.records[mod.sha512];
+    const cached = cache.records.get(mod.sha512);
     if (needsModEnrichment(cached, hasCfKey)) {
       metadataNeeds.push(mod);
     } else if (!cached?.translationChecked) {
@@ -51,8 +47,8 @@ export async function synchronizeInventory(
     metadataNeeds.length > 0
       ? metadataNeeds
       : translationNeeds.sort((a, b) =>
-          (cacheIndex.records[a.sha512]?.cachedAt ?? "").localeCompare(
-            cacheIndex.records[b.sha512]?.cachedAt ?? "",
+          (cache.records.get(a.sha512)?.cachedAt ?? "").localeCompare(
+            cache.records.get(b.sha512)?.cachedAt ?? "",
           ),
         );
 
@@ -63,7 +59,7 @@ export async function synchronizeInventory(
     const result = await enrichUncachedBatch({
       uncachedMods: uncached,
       curseforgeApiKey: env.CURSEFORGE_API_KEY,
-      existingCache: existingCacheMap,
+      existingCache: cache.records,
       translationOnly: metadataNeeds.length === 0 && translationNeeds.length > 0,
     });
     hadTransientError = result.hadTransientError;
@@ -71,11 +67,10 @@ export async function synchronizeInventory(
 
     if (result.recordsToPersist.length > 0) {
       for (const rec of result.recordsToPersist) {
-        cacheIndex.records[rec.sha512] = rec;
-        existingCacheMap.set(rec.sha512, rec);
+        cache.records.set(rec.sha512, rec);
       }
-      cacheIndex.updatedAt = new Date().toISOString();
-      await writeModCacheIndex(env.MOD_CATALOG, cacheIndex);
+      cache.updatedAt = new Date().toISOString();
+      await store.writeModCache(cache);
     }
 
     const remaining = uncached.length - result.attemptedCount;
@@ -105,7 +100,7 @@ export async function synchronizeInventory(
   }
 
   const translationComplete = inventory.mods.every(
-    (mod) => existingCacheMap.get(mod.sha512)?.translationChecked === true,
+    (mod) => cache.records.get(mod.sha512)?.translationChecked === true,
   );
   const storedInventory: RawInventoryRequest = hadTransientError
     ? { ...inventory, enrichmentIncomplete: true }
@@ -117,12 +112,10 @@ export async function synchronizeInventory(
         ...(translationComplete ? { translationVersion: 1 } : {}),
       };
 
-  await env.MOD_CATALOG.put(rawKey, JSON.stringify(storedInventory), {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
-  });
+  await store.writeRawInventory(storedInventory);
 
-  const catalog = await rebuildPublishedCatalog(env.MOD_CATALOG, {
-    cacheBySha512: existingCacheMap,
+  const catalog = await rebuildPublishedCatalog(store, {
+    cacheBySha512: cache.records,
     rawOverrides: new Map([[inventory.serverId, storedInventory]]),
   });
   return {

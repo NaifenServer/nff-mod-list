@@ -22,13 +22,10 @@ export interface EnrichBatchResult {
 export async function enrichUncachedBatch(options: {
   uncachedMods: readonly RawModFile[];
   curseforgeApiKey?: string;
-  fetchImpl?: typeof fetch;
   existingCache?: ReadonlyMap<string, CachedModRecord>;
-  maxBatchSize?: number;
   translationOnly?: boolean;
 }): Promise<EnrichBatchResult> {
-  const fetcher = options.fetchImpl ?? fetch;
-  const batch = options.uncachedMods.slice(0, options.maxBatchSize ?? MAX_UNCACHED_PER_SYNC);
+  const batch = options.uncachedMods.slice(0, MAX_UNCACHED_PER_SYNC);
   if (batch.length === 0) {
     return {
       attemptedCount: 0,
@@ -47,10 +44,10 @@ export async function enrichUncachedBatch(options: {
         projects: new Map<string, ModrinthProjectResponse>(),
         failedSha: new Set<string>(),
       }
-    : await fetchModrinthLookup(fetcher, batch);
+    : await fetchModrinthLookup(fetch, batch);
   const curseforgeLookup =
     !translationOnly && options.curseforgeApiKey
-      ? await fetchCurseForgeLookup(fetcher, batch, options.curseforgeApiKey)
+      ? await fetchCurseForgeLookup(fetch, batch, options.curseforgeApiKey)
       : { byFingerprint: new Map<number, CurseForgeModResponse>(), failedSha: new Set<string>() };
 
   const now = new Date().toISOString();
@@ -147,8 +144,8 @@ export async function enrichUncachedBatch(options: {
     ),
   ];
   const [mrTranslations, cfTranslations] = await Promise.all([
-    fetchMcimModrinthTranslations(fetcher, mrProjectIds),
-    fetchMcimCurseForgeTranslations(fetcher, cfModIds),
+    fetchMcimModrinthTranslations(fetch, mrProjectIds),
+    fetchMcimCurseForgeTranslations(fetch, cfModIds),
   ]);
 
   for (const entry of pending) {

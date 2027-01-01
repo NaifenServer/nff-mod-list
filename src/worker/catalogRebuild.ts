@@ -6,37 +6,30 @@ import {
   discoverServerConfigs,
   resolveServerSources,
 } from "../domain/serverConfig.js";
-import {
-  type CachedModRecord,
-  type CommunityIndexEntry,
-  CommunityIndexEntrySchema,
-  type ModOverride,
-  OverridesConfigSchema,
-  type RawInventoryRequest,
-  ServersConfigSchema,
+import type {
+  CachedModRecord,
+  CommunityIndexEntry,
+  ModOverride,
+  RawInventoryRequest,
 } from "../domain/workerSchema.js";
-import { readModCacheIndex } from "./modCache.js";
-import { readR2Json, readRawInventories } from "./r2Json.js";
+import type { R2CatalogStore } from "./r2Catalog.js";
 
 /**
- * Rebuild `published/catalog.json` purely from R2 state (0 external subrequests).
+ * Rebuild the Published Catalog purely from R2 state (0 external subrequests).
  */
 export async function rebuildPublishedCatalog(
-  bucket: R2Bucket,
+  store: R2CatalogStore,
   options?: {
     cacheBySha512?: ReadonlyMap<string, CachedModRecord>;
     rawOverrides?: ReadonlyMap<string, RawInventoryRequest>;
   },
 ): Promise<PublishedCatalog> {
-  const serversCfg = (await readR2Json(bucket, "config/servers.json", (raw) =>
-    ServersConfigSchema.parse(raw),
-  )) ?? { servers: [] };
+  const serversCfg = (await store.readServersConfig()) ?? { servers: [] };
+  const overridesCfg = (await store.readOverridesConfig()) ?? {
+    overrides: {} as Record<string, ModOverride>,
+  };
 
-  const overridesCfg = (await readR2Json(bucket, "config/overrides.json", (raw) =>
-    OverridesConfigSchema.parse(raw),
-  )) ?? { overrides: {} as Record<string, ModOverride> };
-
-  const rawByInventoryId = await readRawInventories(bucket, options?.rawOverrides);
+  const rawByInventoryId = await store.readRawInventories(options?.rawOverrides);
   const resolvedServers = applyServerConfigOverrides(
     discoverServerConfigs(rawByInventoryId),
     serversCfg.servers,
@@ -63,8 +56,7 @@ export async function rebuildPublishedCatalog(
 
   let cacheBySha512 = options?.cacheBySha512;
   if (!cacheBySha512) {
-    const cacheIndex = await readModCacheIndex(bucket);
-    cacheBySha512 = new Map(Object.entries(cacheIndex.records));
+    cacheBySha512 = (await store.readModCache()).records;
   }
 
   // Determine only the sharded index buckets (0-f) needed by present modIds/slugs
@@ -84,14 +76,10 @@ export async function rebuildPublishedCatalog(
   const communityIndex = new Map<string, CommunityIndexEntry>();
   await Promise.all(
     [...neededBuckets].map(async (shard) => {
-      const obj = await bucket.get(`index/zh-mcmod/${shard}.json`);
-      if (!obj) return;
-      const rawMap = (await obj.json()) as Record<string, unknown>;
-      for (const [key, val] of Object.entries(rawMap)) {
-        const parsed = CommunityIndexEntrySchema.safeParse(val);
-        if (parsed.success) {
-          communityIndex.set(key.toLowerCase(), parsed.data);
-        }
+      const entries = await store.readCommunityIndexShard(shard);
+      if (!entries) return;
+      for (const [key, val] of entries) {
+        communityIndex.set(key, val);
       }
     }),
   );
@@ -118,9 +106,7 @@ export async function rebuildPublishedCatalog(
     servers,
   };
 
-  await bucket.put("published/catalog.json", JSON.stringify(catalog), {
-    httpMetadata: { contentType: "application/json; charset=utf-8" },
-  });
+  await store.writePublishedCatalog(catalog);
 
   return catalog;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { WorkerEnv } from "../../src/worker/env.js";
 import worker from "../../src/worker/index.js";
-import { MOD_CACHE_KEY } from "../../src/worker/modCache.js";
+import { MOD_CACHE_KEY } from "../../src/worker/r2Catalog.js";
 
 class MemoryR2Bucket {
   private store = new Map<string, { body: string; contentType?: string; etag: string }>();
@@ -40,9 +40,13 @@ class MemoryR2Bucket {
     this.getCount += 1;
     const entry = this.store.get(key);
     if (!entry) return null;
-    const onlyIf = options?.onlyIf as { etagDoesNotMatch?: string } | undefined;
+    const onlyIf = options?.onlyIf;
+    const etagDoesNotMatch =
+      onlyIf instanceof Headers
+        ? onlyIf.get("if-none-match")
+        : (onlyIf as { etagDoesNotMatch?: string } | undefined)?.etagDoesNotMatch;
     const base = this.makeObject(key, entry);
-    if (onlyIf?.etagDoesNotMatch && onlyIf.etagDoesNotMatch === `"${entry.etag}"`) {
+    if (etagDoesNotMatch && etagDoesNotMatch === `"${entry.etag}"`) {
       return base as unknown as R2ObjectBody;
     }
     return {
@@ -145,6 +149,120 @@ describe("Cloudflare Worker routes", () => {
       env,
     );
     expect(unauth.status).toBe(401);
+  });
+
+  it("serves HEAD and conditional 304 for the published catalog", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+    const catalog = { schemaVersion: 1, generatedAt: "2026-12-10T00:00:00Z", servers: [] };
+    await bucket.put("published/catalog.json", JSON.stringify(catalog), {
+      httpMetadata: { contentType: "application/json; charset=utf-8" },
+    });
+
+    const head = await worker.fetch(
+      new Request("http://localhost/catalog.json", { method: "HEAD" }),
+      env,
+    );
+    expect(head.status).toBe(200);
+    expect(head.body).toBeNull();
+    expect(head.headers.get("cache-control")).toBe(
+      "public, max-age=60, stale-while-revalidate=300",
+    );
+    const etag = head.headers.get("etag");
+    expect(etag).not.toBeNull();
+    expect(bucket.headCount).toBe(1);
+
+    const notModified = await worker.fetch(
+      new Request("http://localhost/catalog.json", {
+        headers: { "if-none-match": etag ?? "" },
+      }),
+      env,
+    );
+    expect(notModified.status).toBe(304);
+    expect(notModified.body).toBeNull();
+    expect(notModified.headers.get("etag")).toBe(etag);
+
+    const get = await worker.fetch(new Request("http://localhost/catalog.json"), env);
+    expect(get.status).toBe(200);
+    expect(await get.json()).toEqual(catalog);
+  });
+
+  it("accepts JSONC comments and trailing commas in R2 config objects", async () => {
+    const bucket = new MemoryR2Bucket();
+    const env = makeEnv(bucket);
+    await bucket.put(
+      "config/servers.json",
+      `{
+        // server overlay
+        "servers": [
+          { "id": "s1", "loader": "Forge", "mcVersion": "1.20.1", "port": 25565, },
+        ],
+      }`,
+    );
+    await bucket.put(
+      "config/overrides.json",
+      `{
+        /* mod overrides */
+        "overrides": {
+          "mod0": { "side": "server_only", },
+        },
+      }`,
+    );
+    await bucket.put(
+      "raw/s1.json",
+      JSON.stringify({
+        serverId: "s1",
+        inventoryHash: "hash-jsonc-0000000001",
+        scannedAt: "2026-12-10T00:00:00Z",
+        mods: [
+          {
+            filename: "mod0.jar",
+            sizeBytes: 10,
+            sha512: "1".repeat(128),
+            murmur2: 1,
+            jarMeta: {
+              loaderHint: "forge",
+              modId: "mod0",
+              displayName: "Mod 0",
+              version: "1.0.0",
+              description: null,
+              sideHint: "unknown",
+            },
+          },
+        ],
+      }),
+    );
+
+    const rebuild = await worker.fetch(
+      new Request("http://localhost/api/rebuild", {
+        method: "POST",
+        headers: { authorization: "Bearer secret-rebuild-token" },
+      }),
+      env,
+    );
+    expect(rebuild.status).toBe(200);
+    expect(await rebuild.json()).toMatchObject({ status: "rebuilt", serverCount: 1 });
+
+    const catResp = await worker.fetch(new Request("http://localhost/catalog.json"), env);
+    const catalog = (await catResp.json()) as {
+      servers: Array<{
+        id: string;
+        loader: string;
+        mcVersion: string;
+        port: number | null;
+        mods: Array<{ modId: string; side: string }>;
+      }>;
+    };
+    expect(catalog.servers[0]).toMatchObject({
+      id: "s1",
+      loader: "Forge",
+      mcVersion: "1.20.1",
+      port: 25565,
+    });
+    expect(catalog.servers[0]?.mods[0]).toMatchObject({
+      modId: "mod0",
+      side: "server_only",
+    });
   });
 
   it("returns unchanged immediately without external fetches when inventoryHash matches", async () => {
