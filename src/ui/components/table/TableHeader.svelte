@@ -7,6 +7,7 @@
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";
   import { Badge } from "../../shadcn/lib/badge.js";
+  import { createPortCopyFeedback } from "../../shared/portCopyFeedback.svelte.js";
   import type { TableColumnFeatures } from "../../views/table/columns.js";
   import { buildLeafColumnMenuItems } from "../../views/table/headerActions.js";
   import BilingualText from "../BilingualText.svelte";
@@ -44,40 +45,21 @@
   const loaders = $derived(server ? getServerLoaders(server) : []);
   const columnMenuItems = $derived(buildLeafColumnMenuItems(allLeafColumns, locale));
 
-  let portCopied = $state(false);
-  let portCopyTimer: ReturnType<typeof setTimeout> | undefined;
-  let lastServerId = "";
-
-  function clearPortCopyTimer(): void {
-    if (portCopyTimer) {
-      clearTimeout(portCopyTimer);
-      portCopyTimer = undefined;
-    }
-  }
+  const portCopy = createPortCopyFeedback();
 
   async function handleCopyPort(): Promise<void> {
-    const ok = await onCopyPort();
-    if (!ok) return;
-    clearPortCopyTimer();
-    portCopied = true;
-    portCopyTimer = setTimeout(() => {
-      portCopied = false;
-      portCopyTimer = undefined;
-    }, 2000);
+    await portCopy.trigger(onCopyPort);
   }
 
   onDestroy(() => {
-    clearPortCopyTimer();
+    portCopy.cleanup();
   });
 
   $effect(() => {
-    const serverId = server?.id ?? "";
-    if (serverId !== lastServerId) {
-      lastServerId = serverId;
-      clearPortCopyTimer();
-      portCopied = false;
-    }
+    portCopy.setServerId(server?.id ?? "");
   });
+
+  const portCopied = $derived(portCopy.copied);
 </script>
 
 <header

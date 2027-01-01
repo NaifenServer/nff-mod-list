@@ -1,4 +1,4 @@
-import { isReducedMotion } from "./motion.js";
+import { isReducedMotion } from "../shared/motionPolicy.js";
 import {
   buildSelectionPolygonPath,
   type ClipBox,
@@ -262,7 +262,7 @@ export function installSpringSelection(doc: Document, scheduler: SpringScheduler
       path.setAttribute("d", "");
       return false;
     }
-    if (isReducedMotion(doc, win)) {
+    if (isReducedMotion({ doc, win })) {
       for (const l of animatedLines) {
         snapSpring(l.left);
         snapSpring(l.right);
@@ -368,7 +368,7 @@ export function installSpringSelection(doc: Document, scheduler: SpringScheduler
       hostChanged ||
       !hasSelection ||
       lines.length !== animatedLines.length ||
-      isReducedMotion(doc, win);
+      isReducedMotion({ doc, win });
 
     hasSelection = true;
     svg.setAttribute("data-active", "");

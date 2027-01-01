@@ -3,10 +3,12 @@
   import type { ModItem } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
   import type { SideTag } from "../../domain/side.js";
+  import type { MotionMode } from "../../domain/userSettings.js";
   import { t } from "../../i18n/messages.js";
   import { Badge } from "../shadcn/lib/badge.js";
   import { Button } from "../shadcn/lib/button.js";
   import { hasLoaderIcon } from "../shared/loaderIcons.js";
+  import { resolveScrollBehavior } from "../shared/motionPolicy.js";
   import LoaderIcon from "./LoaderIcon.svelte";
   import ModRow from "./ModRow.svelte";
   import RollingNumber from "./RollingNumber.svelte";
@@ -16,6 +18,7 @@
     plugins,
     modLoader,
     pluginLoader,
+    motionMode,
     serverId,
     selectedSides = [],
     selectedCategories = [],
@@ -29,6 +32,7 @@
     plugins: readonly ModItem[];
     modLoader: string;
     pluginLoader: string;
+    motionMode: MotionMode;
     serverId: string;
     selectedSides?: readonly SideTag[];
     selectedCategories?: readonly string[];
@@ -52,10 +56,10 @@
     if (target === "mod") modsCollapsed = false;
     if (target === "plugin") pluginsCollapsed = false;
     if (el && scrollContainer) {
-      const reducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      el.scrollIntoView({ behavior: reducedMotion ? "auto" : "smooth", block: "start" });
+      el.scrollIntoView({
+        behavior: resolveScrollBehavior({ motionMode }),
+        block: "start",
+      });
     }
   }
 

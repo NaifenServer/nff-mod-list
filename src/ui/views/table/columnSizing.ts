@@ -1,7 +1,8 @@
 import type { ModItem } from "../../../domain/catalogSchema.js";
 import type { Locale } from "../../../domain/locale.js";
-import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/catalog.js";
+import { getModDisplayNames } from "../../../domain/localize/catalog.js";
 import { translateCategory } from "../../../i18n/messages.js";
+import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
 import type { TableColumnId } from "./columns.js";
 
 export const MIN_TABLE_WIDTH = 1040;
@@ -132,7 +133,7 @@ function computeIdealWidths(
 
   for (const mod of mods) {
     const names = getModDisplayNames(mod, locale);
-    const missingZh = showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod);
+    const missingZh = shouldShowMissingZhBadge(mod, locale, showMissingZhBadge);
     const nameW = Math.ceil(28 + 20 + measure(names.primary, "sans") + (missingZh ? 56 : 0) + 12);
     if (nameW > ideals.name) ideals.name = nameW;
 

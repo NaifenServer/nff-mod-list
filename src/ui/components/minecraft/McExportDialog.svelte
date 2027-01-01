@@ -6,7 +6,7 @@
   import { formatExportMarkdown, formatExportText } from "../../../domain/exportFormat.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
+  import { syncModalDialog } from "../../shared/modalDialog.js";
   import McScrollBox from "./McScrollBox.svelte";
 
   let {
@@ -51,19 +51,13 @@
   $effect(() => {
     const dialog = dialogEl;
     if (!dialog) return;
-    return attachDialogLightDismiss(dialog);
-  });
-
-  $effect(() => {
-    const dialog = dialogEl;
-    if (!dialog) return;
-    if (open) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    return syncModalDialog({
+      dialog,
+      open,
+      onClose: () => {
+        if (open) open = false;
+      },
+    });
   });
 
   async function copyOutput(): Promise<void> {
@@ -80,9 +74,6 @@
   bind:this={dialogEl}
   closedby="any"
   aria-labelledby="mc-export-title"
-  onclose={() => {
-    if (open) open = false;
-  }}
   class="mc-dialog mc-dialog-export"
 >
   <div class="mc-export-box">

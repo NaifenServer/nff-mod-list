@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import {
     Check,
     Columns3,
@@ -14,7 +13,7 @@
   import type { Locale } from "../../../domain/locale.js";
   import { t } from "../../../i18n/messages.js";
   import { Button } from "../../shadcn/lib/button.js";
-  import { hidePopoverSafe, showPopoverSafe } from "../../shared/popover.js";
+  import { attachAnchoredPopover } from "../../shared/popover.js";
   import {
     resolveNextMenuItemIndex,
     TABLE_NARROW_MEDIA_QUERY,
@@ -74,65 +73,43 @@
     return candidates.filter((el) => !el.disabled && el.offsetParent !== null);
   }
 
-  function setupMenuPopover(options: {
+  function attachMenu(options: {
     anchor: HTMLElement;
     pop: HTMLElement;
     setPos: (pos: { x: number; y: number }) => void;
     onClose: () => void;
   }): () => void {
     const { anchor, pop, setPos, onClose } = options;
-    showPopoverSafe(pop);
-
-    void tick().then(() => {
-      getFocusableMenuItems(pop)[0]?.focus();
+    return attachAnchoredPopover({
+      popoverEl: pop,
+      referenceEl: anchor,
+      focusReturnEl: anchor,
+      placement: "bottom-end",
+      offsetPx: 4,
+      shiftPadding: 8,
+      onPosition: (next) => {
+        setPos({ x: next.x, y: next.y });
+      },
+      onClose,
+      focusInitial: (menuEl) => {
+        void tick().then(() => {
+          getFocusableMenuItems(menuEl)[0]?.focus();
+        });
+      },
+      onKeyDown: (event, menuEl) => {
+        if (event.key === "Tab") {
+          onClose();
+          return;
+        }
+        const items = getFocusableMenuItems(menuEl);
+        const current = items.indexOf(document.activeElement as HTMLButtonElement);
+        const nextIndex = resolveNextMenuItemIndex(current, event.key, items.length);
+        if (nextIndex !== null) {
+          event.preventDefault();
+          items[nextIndex]?.focus();
+        }
+      },
     });
-
-    const update = async () => {
-      const result = await computePosition(anchor, pop, {
-        placement: "bottom-end",
-        strategy: "fixed",
-        middleware: [offset(4), flip(), shift({ padding: 8 })],
-      });
-      setPos({ x: result.x, y: result.y });
-    };
-
-    const stopAutoUpdate = autoUpdate(anchor, pop, () => {
-      void update();
-    });
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (pop.contains(target) || anchor.contains(target)) return;
-      onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-        anchor.focus();
-        return;
-      }
-      if (event.key === "Tab") {
-        onClose();
-        return;
-      }
-      const items = getFocusableMenuItems(pop);
-      const current = items.indexOf(document.activeElement as HTMLButtonElement);
-      const nextIndex = resolveNextMenuItemIndex(current, event.key, items.length);
-      if (nextIndex !== null) {
-        event.preventDefault();
-        items[nextIndex]?.focus();
-      }
-    };
-
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      stopAutoUpdate();
-      hidePopoverSafe(pop);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
   }
 
   $effect(() => {
@@ -140,7 +117,7 @@
     const anchor = columnsBtnEl;
     const pop = columnsMenuEl;
     if (!anchor || !pop) return;
-    return setupMenuPopover({
+    return attachMenu({
       anchor,
       pop,
       setPos: (pos) => {
@@ -157,7 +134,7 @@
     const anchor = overflowBtnEl;
     const pop = overflowMenuEl;
     if (!anchor || !pop) return;
-    return setupMenuPopover({
+    return attachMenu({
       anchor,
       pop,
       setPos: (pos) => {

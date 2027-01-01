@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { Check } from "@lucide/svelte";
+  import { onDestroy, untrack } from "svelte";
+  import type { ServerCatalog } from "../../../domain/catalogSchema.js";
   import { getServerDisplayName } from "../../../domain/localize/catalog.js";
-  import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
-  import { t, tp } from "../../../i18n/messages.js";
+  import { getServerLoaders } from "../../../domain/serverConfig.js";
+  import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
+  import { formatServerSummary } from "../../shared/catalogPresentation.js";
+  import { syncModalDialog } from "../../shared/modalDialog.js";
+  import { createPortCopyFeedback } from "../../shared/portCopyFeedback.svelte.js";
   import { resolveServerBlockIcon } from "../../views/minecraft/state.js";
   import McPixelIcon from "./McPixelIcon.svelte";
   import McScrollBox from "./McScrollBox.svelte";
@@ -20,26 +25,35 @@
 
   let dialogEl = $state<HTMLDialogElement | null>(null);
   let selectedId = $state("");
+  const portCopy = createPortCopyFeedback();
 
   const locale = $derived(store.locale);
 
+  async function handleCopyPort(server: ServerCatalog): Promise<void> {
+    await portCopy.trigger(() => store.copyServerPort(server), server.id);
+  }
+
   $effect(() => {
-    const dialog = dialogEl;
-    if (!dialog) return;
-    return attachDialogLightDismiss(dialog);
+    portCopy.setServerId(selectedId);
+  });
+
+  onDestroy(() => {
+    portCopy.cleanup();
   });
 
   $effect(() => {
     const dialog = dialogEl;
     if (!dialog) return;
-    if (open) {
-      selectedId = store.activeServer?.id ?? store.servers[0]?.id ?? "";
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    return syncModalDialog({
+      dialog,
+      open,
+      onOpen: () => {
+        selectedId = untrack(() => store.activeServer?.id ?? store.servers[0]?.id ?? "");
+      },
+      onClose: () => {
+        if (open) open = false;
+      },
+    });
   });
 
   function confirmSelection(serverId: string): void {
@@ -52,9 +66,6 @@
   bind:this={dialogEl}
   closedby="any"
   aria-labelledby="mc-mp-title"
-  onclose={() => {
-    if (open) open = false;
-  }}
   class="mc-dialog mc-dialog-fullscreen mc-dirt-outer"
 >
   <h1 id="mc-mp-title" class="mc-mp-header mc-shadow">
@@ -65,17 +76,9 @@
     <ul class="mc-mp-list">
       {#each store.servers as srv (srv.id)}
         {@const selected = selectedId === srv.id}
-        {@const hybrid = isHybridServer(srv)}
         {@const loaders = getServerLoaders(srv)}
-        {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
-        {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
-        {@const summary = hybrid
-        ? t(locale, "header.hybridSummary", {
-            total: srv.mods.length,
-            modsText: tp(locale, "header.modsCount", modCount),
-            pluginsText: tp(locale, "header.pluginsCount", pluginCount),
-          })
-        : tp(locale, "header.singleSummary", srv.mods.length)}
+        {@const summary = formatServerSummary(srv, locale)}
+        {@const portCopied = portCopy.isCopied(srv.id)}
         <li class={["mc-srv-card", selected ? "mc-selected" : ""].join(" ")}>
           <button
             type="button"
@@ -122,18 +125,14 @@
                 type="button"
                 class="mc-btn mc-btn-xs mc-btn-dark mc-srv-port-btn"
                 aria-label={t(locale, "header.copyPortAria", { port: srv.port })}
-                data-tooltip={t(locale, "header.copyPortTooltip")}
+                data-tooltip={portCopied ? t(locale, "header.portCopiedTooltip") : t(locale, "header.copyPortTooltip")}
                 data-tooltip-side="top"
-                onclick={() => {
-                  void navigator.clipboard
-                    .writeText(String(srv.port))
-                    .then(() =>
-                      store.showToast(t(locale, "toast.portCopied", { port: String(srv.port) })),
-                    )
-                    .catch(() => store.showToast(t(locale, "toast.clipboardUnavailable"), "error"));
-                }}
+                onclick={() => void handleCopyPort(srv)}
               >
                 {t(locale, "header.portLabel")} {srv.port}
+                {#if portCopied}
+                  <Check class="size-3" aria-hidden="true" />
+                {/if}
               </button>
             {/if}
           </div>

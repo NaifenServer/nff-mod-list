@@ -1,6 +1,5 @@
 import type { ModItem, ServerCatalog } from "../../domain/catalogSchema.js";
 import { sortCrossServerEntries } from "../../domain/crossServer.js";
-import { getBestModLink } from "../../domain/links.js";
 import type { Locale } from "../../domain/locale.js";
 import { getModDisplayNames, getServerDisplayName } from "../../domain/localize/catalog.js";
 import {
@@ -34,6 +33,7 @@ import {
   resolveSortPair,
 } from "../query/grammar.js";
 import { clampCaret, formatQuotedValue } from "../query/text.js";
+import { getBestModLink } from "../shared/catalogPresentation.js";
 import { evaluatePaletteMatches, withEffectiveServerContext } from "./context.js";
 import {
   buildFacetHeaderEdit,

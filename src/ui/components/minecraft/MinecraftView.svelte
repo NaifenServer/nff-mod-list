@@ -3,13 +3,10 @@
   import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import type { SettingsSectionId } from "../../shared/settingsCatalog.js";
   import { getDirtTileDataUrl } from "../../views/minecraft/dirtTile.js";
   import { buildRailEntries, resolveSelectedMod } from "../../views/minecraft/state.js";
-  import type {
-    McDetailTab,
-    McOptionsSectionId,
-    McPopoverKind,
-  } from "../../views/minecraft/types.js";
+  import type { McDetailTab, McPopoverKind } from "../../views/minecraft/types.js";
   import McExportDialog from "./McExportDialog.svelte";
   import McModDetailPane from "./McModDetailPane.svelte";
   import McModRail from "./McModRail.svelte";
@@ -53,7 +50,7 @@
   let lastServerId = "";
   let serverDialogOpen = $state(false);
   let optionsDialogOpen = $state(false);
-  let optionsSection = $state<McOptionsSectionId>("general");
+  let optionsSection = $state<SettingsSectionId>("general");
   let exportDialogOpen = $state(false);
   let exportFormat = $state<"text" | "markdown">("text");
 
@@ -69,6 +66,7 @@
       isHybrid: store.isActiveHybrid,
       modsCollapsed,
       pluginsCollapsed,
+      locale: store.locale,
     }),
   );
 
@@ -122,7 +120,7 @@
     railRef?.focusSearch();
   }
 
-  export function openOptions(targetSection?: McOptionsSectionId): void {
+  export function openOptions(targetSection?: SettingsSectionId): void {
     openPopover = null;
     if (targetSection) optionsSection = targetSection;
     serverDialogOpen = false;

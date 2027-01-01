@@ -3,13 +3,10 @@
   import { createVirtualizer } from "@tanstack/svelte-virtual";
   import { tick } from "svelte";
   import { get } from "svelte/store";
-  import {
-    getModDisplayNames,
-    getServerDisplayName,
-    hasModLocalizedZhName,
-  } from "../../../domain/localize/catalog.js";
+  import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
@@ -81,6 +78,7 @@
       scopedServer,
       modsCollapsed,
       pluginsCollapsed,
+      locale,
     }),
   );
   const selectableEntries = $derived(
@@ -429,7 +427,7 @@
                     {@const mod = entry.mod}
                     {@const names = getModDisplayNames(mod, locale)}
                     {@const missingZh =
-                    locale === "zh-CN" && settings.showMissingZhBadge && !hasModLocalizedZhName(mod)}
+                    shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
                     {@const showServerPrefix = scopedServer === null}
                     {@const showSecondary = settings.showSecondaryName && Boolean(names.secondary)}
                     {@const showSub = showServerPrefix || showSecondary || settings.showVersion}

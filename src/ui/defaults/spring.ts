@@ -1,4 +1,4 @@
-import { isReducedMotion } from "./motion.js";
+import { isReducedMotion } from "../shared/motionPolicy.js";
 
 export interface Spring {
   value: number;
@@ -70,7 +70,7 @@ export function createSpringScheduler(doc?: Document | null, win?: Window | null
     const dt = lastTime === 0 ? 1 / 60 : (now - lastTime) / 1000;
     lastTime = now;
 
-    const reduced = isReducedMotion(doc, win);
+    const reduced = isReducedMotion({ doc, win });
     let keepRunning = false;
 
     for (const ticker of Array.from(tickers)) {
@@ -92,7 +92,7 @@ export function createSpringScheduler(doc?: Document | null, win?: Window | null
   const wake = () => {
     if (destroyed || tickers.size === 0) return;
     if (rafId !== null) return;
-    if (isReducedMotion(doc, win)) {
+    if (isReducedMotion({ doc, win })) {
       for (const ticker of Array.from(tickers)) {
         ticker(1);
         tickers.delete(ticker);

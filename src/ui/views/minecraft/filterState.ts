@@ -1,6 +1,8 @@
 import type { ServerCatalog } from "../../../domain/catalogSchema.js";
 import type { CrossServerModEntry } from "../../../domain/crossServer.js";
+import { DEFAULT_LOCALE, type Locale } from "../../../domain/locale.js";
 import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
+import { resolveLoaderNames } from "../../shared/catalogPresentation.js";
 
 export type McFilterRailEntry =
   | {
@@ -23,6 +25,7 @@ export function buildMcFilterRailEntries(input: {
   scopedServer: ServerCatalog | null;
   modsCollapsed?: boolean;
   pluginsCollapsed?: boolean;
+  locale?: Locale;
 }): McFilterRailEntry[] {
   const { scopedServer } = input;
   if (!scopedServer) {
@@ -47,8 +50,9 @@ export function buildMcFilterRailEntries(input: {
   const modEntries = serverEntries.filter((entry) => entry.mod.kind !== "plugin");
   const pluginEntries = serverEntries.filter((entry) => entry.mod.kind === "plugin");
   const loaders = getServerLoaders(scopedServer);
-  const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod";
-  const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin";
+  const loaderNames = resolveLoaderNames(loaders, input.locale ?? DEFAULT_LOCALE);
+  const modLoader = loaderNames.mod;
+  const pluginLoader = loaderNames.plugin;
   const modsCollapsed = Boolean(input.modsCollapsed);
   const pluginsCollapsed = Boolean(input.pluginsCollapsed);
 

@@ -3,6 +3,7 @@
   import type { Locale } from "../../domain/locale.js";
   import { getModDescriptionDisplay } from "../../domain/localize/catalog.js";
   import type { TranslatedDescMode } from "../../domain/userSettings.js";
+  import { isReducedMotion } from "../shared/motionPolicy.js";
   import BilingualText from "./BilingualText.svelte";
 
   let {
@@ -48,10 +49,7 @@
 
   function shouldAnimateDescription(): boolean {
     if (typeof window === "undefined") return false;
-    const motion = document.documentElement.dataset.motion;
-    if (motion === "reduce") return false;
-    if (motion === "standard") return true;
-    return !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    return !isReducedMotion();
   }
 
   $effect.pre(() => {

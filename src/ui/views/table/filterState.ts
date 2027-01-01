@@ -5,7 +5,7 @@ import { getModDisplayNames, getServerDisplayName } from "../../../domain/locali
 import { translateCategory } from "../../../i18n/messages.js";
 import type { ModDisplaySettings } from "../../shared/modDisplaySettings.js";
 import type { TableColumnId } from "./columns.js";
-import { buildSettingsColumnVisibility } from "./state.js";
+import { buildSettingsColumnVisibility } from "./controller.svelte.js";
 
 export type TableFilterLocalSortKey =
   | "server"

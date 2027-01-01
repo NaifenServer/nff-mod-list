@@ -4,6 +4,7 @@
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
   import { resetCompanionPreferences } from "../../companion/preferences.js";
   import { memoizeAsync, prefetchQuietly } from "../../shared/lazyPrefetch.js";
+  import { syncModalDialog } from "../../shared/modalDialog.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import {
     applyModDisplaySelectValue,
@@ -27,7 +28,6 @@
     toggleModDisplayControl,
     type SettingsSectionId,
   } from "../../shared/settingsCatalog.js";
-  import { attachDialogLightDismiss } from "../../views/minecraft/dialogLightDismiss.js";
   import McScrollBox from "./McScrollBox.svelte";
 
   type McOptionsCompanionPanelComponent =
@@ -74,19 +74,13 @@
   $effect(() => {
     const dialog = dialogEl;
     if (!dialog) return;
-    return attachDialogLightDismiss(dialog);
-  });
-
-  $effect(() => {
-    const dialog = dialogEl;
-    if (!dialog) return;
-    if (open) {
-      if (!dialog.open) {
-        dialog.showModal();
-      }
-    } else if (dialog.open) {
-      dialog.close();
-    }
+    return syncModalDialog({
+      dialog,
+      open,
+      onClose: () => {
+        if (open) open = false;
+      },
+    });
   });
 
   $effect(() => {
@@ -122,9 +116,6 @@
   bind:this={dialogEl}
   closedby="any"
   aria-labelledby="mc-opt-title"
-  onclose={() => {
-    if (open) open = false;
-  }}
   class="mc-dialog mc-dialog-fullscreen mc-dirt-outer"
 >
   <div class="mc-opt-header">

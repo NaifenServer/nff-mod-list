@@ -1,4 +1,4 @@
-import { getBestModLink } from "../../domain/links.js";
+import { getBestModLink } from "../shared/catalogPresentation.js";
 import type { PaletteExecuteOp, PaletteItem, PaletteOpHost, PaletteOpOutcome } from "./types.js";
 
 export function applyTabCompletion(item: PaletteItem): string | null {

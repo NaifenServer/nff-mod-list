@@ -3,6 +3,7 @@
   import { onDestroy, onMount } from "svelte";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import { resolveReducedMotion } from "../../shared/motionPolicy.js";
   import { getActorDimensions, isAirborneState, isMovingState } from "../../companion/constants.js";
   import {
     beginPointerDrag,
@@ -99,11 +100,9 @@
 
   const POS_SCALE = RIG_PIXEL_UNIT / 1.75;
 
-  const reducedMotion = $derived.by(() => {
-    if (store.settings.motionMode === "reduce") return true;
-    if (store.settings.motionMode === "standard") return false;
-    return osPrefersReducedMotion;
-  });
+  const reducedMotion = $derived(
+    resolveReducedMotion(store.settings.motionMode, osPrefersReducedMotion),
+  );
 
   const dims = $derived(getActorDimensions(store.settings.companionSize));
 

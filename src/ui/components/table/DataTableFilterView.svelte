@@ -11,13 +11,8 @@
     Search,
     X,
   } from "@lucide/svelte";
-  import { onDestroy, tick, untrack } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
-  import {
-    getModDisplayNames,
-    getServerDisplayName,
-    hasModLocalizedZhName,
-  } from "../../../domain/localize/catalog.js";
+  import { onDestroy } from "svelte";
+  import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t, tp } from "../../../i18n/messages.js";
@@ -25,20 +20,18 @@
   import { Badge } from "../../shadcn/lib/badge.js";
   import { Button } from "../../shadcn/lib/button.js";
   import { Input } from "../../shadcn/lib/input.js";
+  import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
   import type { TableColumnId } from "../../views/table/columns.js";
   import {
-    COLLAPSED_ROW_SETTLE_MS,
-    isInteractiveRowClickTarget,
-    resolveRowTogglePlan,
-    shouldRestoreRowToggleFocus,
-  } from "../../views/table/expansion.js";
-  import {
     buildCategoryFilterOptions,
     buildSideFilterOptions,
+    createTableColumnVisibilityController,
+    createTableRowExpansionController,
     type FilterKind,
     type FilterOption,
-  } from "../../views/table/filters.js";
+    storeSortKey,
+  } from "../../views/table/controller.svelte.js";
   import {
     nextTableFilterLocalSort,
     resolveTableFilterColumnVisibility,
@@ -47,11 +40,6 @@
     type TableFilterLocalSort,
     type TableFilterLocalSortKey,
   } from "../../views/table/filterState.js";
-  import {
-    buildSettingsColumnVisibility,
-    pruneChangedSettingsOverrides,
-    storeSortKey,
-  } from "../../views/table/state.js";
   import { buildFilterColumnMenuItems } from "../../views/table/headerActions.js";
   import LoaderIcon from "../LoaderIcon.svelte";
   import ModIcon from "../ModIcon.svelte";
@@ -94,47 +82,30 @@
   let activeFilterPopover = $state<{ kind: FilterKind; anchorEl: HTMLElement } | null>(null);
 
   let localSort = $state<TableFilterLocalSort | null>(null);
-  let userColumnOverrides = $state<Record<string, boolean>>({});
 
-  const expandedRowIds = new SvelteSet<string>();
-  const expandedCategoryRowIds = new SvelteSet<string>();
-  const collapsedRowIds = new SvelteSet<string>();
-  const collapsedTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const columnVisibility = createTableColumnVisibilityController(getSettings);
+  const expansion = createTableRowExpansionController({
+    getScrollContainer: () => gridScrollEl,
+  });
 
   export function focusSearch(): void {
     searchInputRef?.focus();
     searchInputRef?.select();
   }
 
-  function clearCollapsedState(): void {
-    for (const timer of collapsedTimers.values()) {
-      clearTimeout(timer);
-    }
-    collapsedTimers.clear();
-    collapsedRowIds.clear();
-  }
-
   onDestroy(() => {
-    clearCollapsedState();
+    expansion.destroy();
   });
 
-  const settingsColVis = $derived(buildSettingsColumnVisibility(settings));
-  let prevSettingsColVis: Record<string, boolean> | null = null;
   $effect(() => {
-    const current = settingsColVis;
-    const nextOverrides = pruneChangedSettingsOverrides(
-      prevSettingsColVis,
-      current,
-      untrack(() => userColumnOverrides),
-    );
-    if (nextOverrides !== null) {
-      userColumnOverrides = nextOverrides;
-    }
-    prevSettingsColVis = { ...current };
+    columnVisibility.reconcileSettings();
   });
 
   const colVis = $derived(
-    resolveTableFilterColumnVisibility(settings, userColumnOverrides as Partial<Record<TableColumnId, boolean>>),
+    resolveTableFilterColumnVisibility(
+      settings,
+      columnVisibility.overrides as Partial<Record<TableColumnId, boolean>>,
+    ),
   );
   const visibleColumnCount = $derived(
     1 + TABLE_FILTER_COLUMN_IDS.filter((id) => colVis[id]).length,
@@ -142,29 +113,16 @@
   const hideableColumns = TABLE_FILTER_COLUMN_IDS.filter((id) => id !== "name");
   const hiddenColumnCount = $derived(hideableColumns.filter((id) => !colVis[id]).length);
   const columnMenuItems = $derived(
-    buildFilterColumnMenuItems(TABLE_FILTER_COLUMN_IDS, colVis, locale, toggleColumn),
+    buildFilterColumnMenuItems(
+      TABLE_FILTER_COLUMN_IDS,
+      colVis,
+      locale,
+      columnVisibility.toggleColumn,
+    ),
   );
 
-  function toggleColumn(colId: TableColumnId): void {
-    if (colId === "name") return;
-    const nextVisible = !colVis[colId];
-    const nextOverrides = { ...userColumnOverrides };
-    if (nextVisible === (settingsColVis[colId] ?? true)) {
-      delete nextOverrides[colId];
-    } else {
-      nextOverrides[colId] = nextVisible;
-    }
-    userColumnOverrides = nextOverrides;
-  }
-
   function handleShowAllColumns(): void {
-    const nextOverrides: Record<string, boolean> = {};
-    for (const id of hideableColumns) {
-      if (settingsColVis[id] === false) {
-        nextOverrides[id] = true;
-      }
-    }
-    userColumnOverrides = nextOverrides;
+    columnVisibility.showAll(hideableColumns);
   }
 
   let prevStoreSort = "";
@@ -205,57 +163,6 @@
       return store.sortDir;
     }
     return null;
-  }
-
-  function toggleRowExpand(rowKey: string): void {
-    const activeEl =
-      typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-    const shouldRestoreFocus = shouldRestoreRowToggleFocus(activeEl, rowKey);
-    const plan = resolveRowTogglePlan(expandedRowIds.has(rowKey));
-
-    const prevTimer = collapsedTimers.get(rowKey);
-    if (prevTimer) {
-      clearTimeout(prevTimer);
-      collapsedTimers.delete(rowKey);
-    }
-
-    if (plan.expanded) {
-      collapsedRowIds.delete(rowKey);
-      expandedRowIds.add(rowKey);
-    } else {
-      expandedRowIds.delete(rowKey);
-      if (plan.collapsedAnimation) {
-        collapsedRowIds.add(rowKey);
-        collapsedTimers.set(
-          rowKey,
-          setTimeout(() => {
-            collapsedRowIds.delete(rowKey);
-            collapsedTimers.delete(rowKey);
-          }, COLLAPSED_ROW_SETTLE_MS),
-        );
-      }
-    }
-
-    if (shouldRestoreFocus) {
-      void tick().then(() => {
-        gridScrollEl
-          ?.querySelector<HTMLButtonElement>(`button[data-row-toggle="${CSS.escape(rowKey)}"]`)
-          ?.focus();
-      });
-    }
-  }
-
-  function handleRowClick(rowKey: string, event: MouseEvent): void {
-    if (isInteractiveRowClickTarget(event.target)) return;
-    toggleRowExpand(rowKey);
-  }
-
-  function toggleCategoryExpand(rowKey: string): void {
-    if (expandedCategoryRowIds.has(rowKey)) {
-      expandedCategoryRowIds.delete(rowKey);
-    } else {
-      expandedCategoryRowIds.add(rowKey);
-    }
   }
 
   function openFilterPopover(kind: FilterKind, anchorEl: HTMLElement): void {
@@ -709,7 +616,7 @@
               {@const mod = entry.mod}
               {@const names = getModDisplayNames(mod, locale)}
               {@const isPlugin = mod.kind === "plugin"}
-              {@const expanded = expandedRowIds.has(entry.key)}
+              {@const expanded = expansion.expandedRowIds.has(entry.key)}
               {#if expanded}
                 <TableDetailRow
                   {mod}
@@ -723,13 +630,13 @@
                   onSelectServer={(id) => store.selectServer(id)}
                   onToggleSide={(s) => store.toggleSideFilter(s)}
                   onToggleCategory={(c) => store.toggleCategoryFilter(c)}
-                  onCollapse={() => toggleRowExpand(entry.key)}
+                  onCollapse={() => expansion.toggleRow(entry.key)}
                 />
               {:else}
-                {@const justCollapsed = collapsedRowIds.has(entry.key)}
+                {@const justCollapsed = expansion.collapsedRowIds.has(entry.key)}
                 <tr
                   data-companion-surface="row"
-                  onclick={(event) => handleRowClick(entry.key, event)}
+                  onclick={(event) => expansion.handleRowClick(entry.key, event)}
                   class={[
                     "cursor-pointer transition-colors",
                     isPlugin
@@ -794,7 +701,7 @@
                       <button
                         type="button"
                         data-row-toggle={entry.key}
-                        onclick={() => toggleRowExpand(entry.key)}
+                        onclick={() => expansion.toggleRow(entry.key)}
                         aria-expanded={false}
                         aria-label={names.primary}
                         class="touch-target-compact inline-flex min-h-6 min-w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -816,7 +723,7 @@
                       >
                         {names.primary}
                       </span>
-                      {#if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
+                      {#if shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
                         <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                           {t(locale, "mod.missingZhBadge")}
                         </Badge>
@@ -904,9 +811,9 @@
                         selectedCategories={store.categoryFilters}
                         {locale}
                         mode="cell"
-                        expanded={expandedCategoryRowIds.has(entry.key)}
+                        expanded={expansion.expandedCategoryRowIds.has(entry.key)}
                         onToggleCategory={(c) => store.toggleCategoryFilter(c)}
-                        onToggleExpand={() => toggleCategoryExpand(entry.key)}
+                        onToggleExpand={() => expansion.toggleCategory(entry.key)}
                       />
                     </td>
                   {/if}

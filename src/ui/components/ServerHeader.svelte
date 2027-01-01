@@ -4,10 +4,12 @@
   import type { ServerCatalog } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
   import { getServerDisplayName } from "../../domain/localize/catalog.js";
-  import { getServerLoaders, isHybridServer } from "../../domain/serverConfig.js";
+  import { getServerLoaders } from "../../domain/serverConfig.js";
   import { formatSyncTime } from "../../i18n/format.js";
-  import { t, tp } from "../../i18n/messages.js";
+  import { t } from "../../i18n/messages.js";
   import { Badge } from "../shadcn/lib/badge.js";
+  import { formatServerSummary } from "../shared/catalogPresentation.js";
+  import { createPortCopyFeedback } from "../shared/portCopyFeedback.svelte.js";
   import BilingualText from "./BilingualText.svelte";
   import ExportMenu from "./ExportMenu.svelte";
   import LoaderIcon from "./LoaderIcon.svelte";
@@ -28,53 +30,23 @@
     onExport: (format: "markdown" | "text") => void;
   } = $props();
 
-  let copied = $state(false);
-  let copyTimer: ReturnType<typeof setTimeout> | undefined;
-  let lastServerId = "";
-
-  function clearCopyTimer(): void {
-    if (copyTimer) {
-      clearTimeout(copyTimer);
-      copyTimer = undefined;
-    }
-  }
+  const portCopy = createPortCopyFeedback();
 
   async function handleCopyPort(): Promise<void> {
-    const ok = await onCopyPort();
-    if (!ok) return;
-    clearCopyTimer();
-    copied = true;
-    copyTimer = setTimeout(() => {
-      copied = false;
-      copyTimer = undefined;
-    }, 2000);
+    await portCopy.trigger(onCopyPort);
   }
 
   $effect(() => {
-    if (server.id !== lastServerId) {
-      lastServerId = server.id;
-      clearCopyTimer();
-      copied = false;
-    }
+    portCopy.setServerId(server.id);
   });
 
   onDestroy(() => {
-    clearCopyTimer();
+    portCopy.cleanup();
   });
 
-  const hybrid = $derived(isHybridServer(server));
+  const copied = $derived(portCopy.copied);
   const loaders = $derived(getServerLoaders(server));
-  const modCount = $derived(server.mods.filter((m) => m.kind !== "plugin").length);
-  const pluginCount = $derived(server.mods.filter((m) => m.kind === "plugin").length);
-  const summaryText = $derived(
-    hybrid
-      ? t(locale, "header.hybridSummary", {
-          total: server.mods.length,
-          modsText: tp(locale, "header.modsCount", modCount),
-          pluginsText: tp(locale, "header.pluginsCount", pluginCount),
-        })
-      : tp(locale, "header.singleSummary", server.mods.length),
-  );
+  const summaryText = $derived(formatServerSummary(server, locale));
   const syncedText = $derived(
     t(locale, "header.lastSynced", {
       time: formatSyncTime(server.lastSyncedAt, locale),

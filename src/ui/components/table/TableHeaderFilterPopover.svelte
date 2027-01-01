@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import { Check } from "@lucide/svelte";
   import { tick } from "svelte";
   import type { Locale } from "../../../domain/locale.js";
   import { t } from "../../../i18n/messages.js";
   import { Input } from "../../shadcn/lib/input.js";
-  import { hidePopoverSafe, showPopoverSafe } from "../../shared/popover.js";
-  import type { FilterOption } from "../../views/table/filters.js";
+  import { attachAnchoredPopover } from "../../shared/popover.js";
+  import type { FilterOption } from "../../views/table/controller.svelte.js";
 
   let {
     id,
@@ -52,66 +51,34 @@
     catSearch = "";
     const columnEl = anchor.closest("th");
 
-    showPopoverSafe(pop);
-
-    void tick().then(() => {
-      const target = pop.querySelector<HTMLElement>(
-        "input[type='search'], button[role='checkbox']",
-      );
-      target?.focus();
+    return attachAnchoredPopover({
+      popoverEl: pop,
+      referenceEl: anchor,
+      observeEl: columnEl,
+      focusReturnEl: anchor,
+      placement: "bottom-end",
+      offsetPx: 4,
+      shiftPadding: 8,
+      measureWidth: () => {
+        if (!columnEl) return null;
+        const rect = columnEl.getBoundingClientRect();
+        const style = getComputedStyle(columnEl);
+        const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
+        const borderRight = Number.parseFloat(style.borderRightWidth) || 0;
+        const innerWidth = rect.width - borderLeft - borderRight;
+        return innerWidth > 0 ? innerWidth : null;
+      },
+      onPosition: (next) => {
+        pos = { x: next.x, y: next.y };
+        popoverWidth = next.width;
+      },
+      onClose,
+      focusInitial: (el) => {
+        void tick().then(() => {
+          el.querySelector<HTMLElement>("input[type='search'], button[role='checkbox']")?.focus();
+        });
+      },
     });
-
-    const measureColumnWidth = (): number | null => {
-      if (!columnEl) return null;
-      const rect = columnEl.getBoundingClientRect();
-      const style = getComputedStyle(columnEl);
-      const borderLeft = Number.parseFloat(style.borderLeftWidth) || 0;
-      const borderRight = Number.parseFloat(style.borderRightWidth) || 0;
-      const innerWidth = rect.width - borderLeft - borderRight;
-      return innerWidth > 0 ? innerWidth : null;
-    };
-
-    const update = async () => {
-      const colWidth = measureColumnWidth();
-      const nextWidth = colWidth !== null ? `${colWidth}px` : "";
-      if (pop.style.width !== nextWidth) {
-        pop.style.width = nextWidth;
-      }
-      popoverWidth = colWidth;
-      const result = await computePosition(anchor, pop, {
-        placement: "bottom-end",
-        strategy: "fixed",
-        middleware: [offset(4), flip(), shift({ padding: 8 })],
-      });
-      pos = { x: result.x, y: result.y };
-    };
-
-    const stopAutoUpdate = autoUpdate(columnEl ?? anchor, pop, () => {
-      void update();
-    });
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (pop.contains(target) || anchor.contains(target)) return;
-      onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        onClose();
-        anchor.focus();
-      }
-    };
-
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-
-    return () => {
-      stopAutoUpdate();
-      hidePopoverSafe(pop);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
   });
 </script>
 

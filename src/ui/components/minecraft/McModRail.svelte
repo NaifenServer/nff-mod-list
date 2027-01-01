@@ -4,13 +4,10 @@
   import { tick } from "svelte";
   import { get } from "svelte/store";
   import type { ServerCatalog } from "../../../domain/catalogSchema.js";
-  import {
-    getModDisplayNames,
-    getServerDisplayName,
-    hasModLocalizedZhName,
-  } from "../../../domain/localize/catalog.js";
+  import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { t } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";
   import { isMacPlatform } from "../../shared/platform.js";
   import { paletteShortcutLabel } from "../../shared/shortcutLabels.js";
@@ -376,7 +373,7 @@
                 {@const mod = entry.mod}
                 {@const names = getModDisplayNames(mod, locale)}
                 {@const missingZh =
-                locale === "zh-CN" && settings.showMissingZhBadge && !hasModLocalizedZhName(mod)}
+                shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
                 {@const showSub =
                 (settings.showSecondaryName && Boolean(names.secondary)) || settings.showVersion}
                 <button

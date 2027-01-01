@@ -6,6 +6,7 @@
   import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
+  import { resolveLoaderNames } from "../../shared/catalogPresentation.js";
   import { hasLoaderIcon } from "../../shared/loaderIcons.js";
   import BilingualText from "../BilingualText.svelte";
   import LoaderIcon from "../LoaderIcon.svelte";
@@ -38,12 +39,7 @@
   const pluginEntries = $derived(group.entries.filter((e) => e.mod.kind === "plugin"));
   const hybrid = $derived(isHybridServer(group.server) || pluginEntries.length > 0);
   const loaders = $derived(getServerLoaders(group.server));
-  const modLoader = $derived(
-    loaders.find((l) => l.kind === "mod")?.name ?? t(locale, "export.kindMod"),
-  );
-  const pluginLoader = $derived(
-    loaders.find((l) => l.kind === "plugin")?.name ?? t(locale, "export.kindPlugin"),
-  );
+  const loaderNames = $derived(resolveLoaderNames(loaders, locale));
 </script>
 
 <section data-companion-surface="ledge" class="rounded-xl border bg-card shadow-xs overflow-hidden">
@@ -87,12 +83,12 @@
     {#if hybrid}
       {#if modEntries.length > 0}
         <div class="flex items-center gap-1.5 border-b border-sky-500/15 bg-sky-500/[0.07] px-4 py-1.5 text-[0.6875rem] font-medium text-sky-700 dark:text-sky-300 select-none">
-          {#if hasLoaderIcon(modLoader)}
-            <LoaderIcon name={modLoader} size="md" />
+          {#if hasLoaderIcon(loaderNames.mod)}
+            <LoaderIcon name={loaderNames.mod} size="md" />
           {:else}
             <Boxes class="size-3.5 shrink-0" aria-hidden="true" />
           {/if}
-          <span>{t(locale, "list.modsSection", { loader: modLoader })}</span>
+          <span>{t(locale, "list.modsSection", { loader: loaderNames.mod })}</span>
           <RollingNumber
             value={modEntries.length}
             class="font-mono text-[0.625rem] opacity-80"
@@ -119,12 +115,12 @@
             modEntries.length > 0 ? "border-t" : "",
           ].join(" ")}
         >
-          {#if hasLoaderIcon(pluginLoader)}
-            <LoaderIcon name={pluginLoader} size="md" />
+          {#if hasLoaderIcon(loaderNames.plugin)}
+            <LoaderIcon name={loaderNames.plugin} size="md" />
           {:else}
             <Plug class="size-3.5 shrink-0" aria-hidden="true" />
           {/if}
-          <span>{t(locale, "list.pluginsSection", { loader: pluginLoader })}</span>
+          <span>{t(locale, "list.pluginsSection", { loader: loaderNames.plugin })}</span>
           <RollingNumber
             value={pluginEntries.length}
             class="font-mono text-[0.625rem] opacity-80"

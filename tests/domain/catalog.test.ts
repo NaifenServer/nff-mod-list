@@ -16,7 +16,6 @@ import {
 import { formatExportMarkdown, formatExportText } from "../../src/domain/exportFormat.js";
 import { getIndexBucketKey } from "../../src/domain/indexBucket.js";
 import { stripJsoncComments } from "../../src/domain/jsonc.js";
-import { getBestModLink } from "../../src/domain/links.js";
 import { getModSearchFallbacks } from "../../src/domain/localize/catalog.js";
 import { computeSideCounts, filterAndSortMods } from "../../src/domain/modFilter.js";
 import {
@@ -38,6 +37,7 @@ import {
   type RawJarMeta,
   ServerConfigEntrySchema,
 } from "../../src/domain/workerSchema.js";
+import { getBestModLink } from "../../src/ui/shared/catalogPresentation.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_EN_UI,

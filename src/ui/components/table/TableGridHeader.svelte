@@ -13,8 +13,9 @@
   import {
     type FilterKind,
     getActiveFilterCount,
-  } from "../../views/table/filters.js";
-  import type { TableColumn, TableSortState } from "../../views/table/state.js";
+    type TableColumn,
+    type TableSortState,
+  } from "../../views/table/controller.svelte.js";
 
   let {
     headerGroups,

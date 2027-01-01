@@ -1,9 +1,6 @@
+import { isReducedMotion } from "../shared/motionPolicy.js";
 import { hidePopoverSafe, promotePopoverSafe } from "../shared/popover.js";
-import {
-  hasRunningAncestorAnimation,
-  installAncestorMotionListeners,
-  isReducedMotion,
-} from "./motion.js";
+import { hasRunningAncestorAnimation, installAncestorMotionListeners } from "./motion.js";
 import { createSpring, type SpringScheduler, snapSpring, stepSpring } from "./spring.js";
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", ""]);
@@ -102,7 +99,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     clearBlink();
     if (!visible) return;
     caretEl.style.opacity = "1";
-    if (isReducedMotion(doc, win)) return;
+    if (isReducedMotion({ doc, win })) return;
     blinkTimer = win.setTimeout(() => {
       let on = false;
       caretEl.style.opacity = "0";
@@ -145,7 +142,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
       }
       return true;
     }
-    if (isReducedMotion(doc, win)) {
+    if (isReducedMotion({ doc, win })) {
       snapSpring(x);
       snapSpring(y);
       snapSpring(h);
@@ -240,7 +237,7 @@ export function installSpringCaret(doc: Document, scheduler: SpringScheduler): (
     promotePopoverSafe(caretEl);
     caretEl.style.backgroundColor = win.getComputedStyle(activeInput).color;
 
-    if (snap || wasHidden || isReducedMotion(doc, win)) {
+    if (snap || wasHidden || isReducedMotion({ doc, win })) {
       snapSpring(x, pos.cx);
       snapSpring(y, pos.cy);
       snapSpring(h, pos.ch);

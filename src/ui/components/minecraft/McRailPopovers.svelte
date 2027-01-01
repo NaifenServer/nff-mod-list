@@ -1,12 +1,11 @@
 <script lang="ts">
-  import { autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom";
   import { CircleHelp } from "@lucide/svelte";
   import { tick } from "svelte";
   import type { Locale } from "../../../domain/locale.js";
   import type { SortDir, SortField } from "../../../domain/ordering.js";
   import { SIDE_FACET_ORDER, type SideTag } from "../../../domain/side.js";
   import { t, translateSideTag } from "../../../i18n/messages.js";
-  import { hidePopoverSafe, showPopoverSafe } from "../../shared/popover.js";
+  import { attachAnchoredPopover } from "../../shared/popover.js";
   import type { McPopoverKind } from "../../views/minecraft/types.js";
   import McScrollBox from "./McScrollBox.svelte";
 
@@ -72,55 +71,31 @@
     if (!pop || !reference || !currentKind) return;
 
     catSearch = "";
-    showPopoverSafe(pop);
-
-    void tick().then(() => {
-      pop.querySelector<HTMLElement>("input[type='search'], button")?.focus();
+    return attachAnchoredPopover({
+      popoverEl: pop,
+      referenceEl: reference,
+      focusReturnEl: triggerEl,
+      ignoreReferenceEl: false,
+      ignoreOutsideEls: [filterBtnEl, sortBtnEl],
+      placement: "bottom-start",
+      offsetPx: 6,
+      shiftPadding: 8,
+      measureWidth: (ref) =>
+        Math.min(
+          Math.max(230, Math.round(ref.getBoundingClientRect().width)),
+          Math.max(230, window.innerWidth - 16),
+        ),
+      onPosition: (next) => {
+        pos = { x: next.x, y: next.y };
+        width = next.width;
+      },
+      onClose,
+      focusInitial: (el) => {
+        void tick().then(() => {
+          el.querySelector<HTMLElement>("input[type='search'], button")?.focus();
+        });
+      },
     });
-
-    const update = async () => {
-      const refRect = reference.getBoundingClientRect();
-      width = Math.min(
-        Math.max(230, Math.round(refRect.width)),
-        Math.max(230, window.innerWidth - 16),
-      );
-      const result = await computePosition(reference, pop, {
-        placement: "bottom-start",
-        strategy: "fixed",
-        middleware: [offset(6), flip(), shift({ padding: 8 })],
-      });
-      pos = { x: result.x, y: result.y };
-    };
-
-    const stopAutoUpdate = autoUpdate(reference, pop, () => {
-      void update();
-    });
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target as Node | null;
-      if (!target) return;
-      if (pop.contains(target)) return;
-      if (filterBtnEl?.contains(target) || sortBtnEl?.contains(target)) return;
-      onClose();
-    };
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-        triggerEl?.focus();
-      }
-    };
-
-    window.addEventListener("pointerdown", onPointerDown, true);
-    window.addEventListener("keydown", onKeyDown, true);
-
-    return () => {
-      stopAutoUpdate();
-      hidePopoverSafe(pop);
-      window.removeEventListener("pointerdown", onPointerDown, true);
-      window.removeEventListener("keydown", onKeyDown, true);
-    };
   });
 </script>
 

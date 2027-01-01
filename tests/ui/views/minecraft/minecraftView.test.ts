@@ -146,6 +146,40 @@ describe("minecraft view state helpers", () => {
     );
   });
 
+  it("localizes missing hybrid loader fallback names in rail entries", () => {
+    const modA = makeMod({ id: "a", kind: "mod" });
+    const pluginB = makeMod({ id: "b", kind: "plugin", side: "server_only" });
+    const hybrid = makeServer({
+      id: "h1",
+      loader: "Paper",
+      loaders: [{ kind: "plugin", name: "Paper" }],
+      mods: [modA, pluginB],
+    });
+
+    const railEntries = buildRailEntries({
+      server: hybrid,
+      filteredMods: [modA, pluginB],
+      filteredModItems: [modA],
+      filteredPluginItems: [pluginB],
+      isHybrid: true,
+      locale: "zh-CN",
+    });
+    const railHeaders = railEntries.filter((entry) => entry.kind === "header");
+    expect(railHeaders.map((entry) => entry.loader)).toEqual(["模组", "Paper"]);
+
+    const entries = [
+      { key: "h1::a", server: hybrid, mod: modA },
+      { key: "h1::b", server: hybrid, mod: pluginB },
+    ];
+    const filterEntries = buildMcFilterRailEntries({
+      entries,
+      scopedServer: hybrid,
+      locale: "zh-CN",
+    });
+    const filterHeaders = filterEntries.filter((item) => item.kind === "header");
+    expect(filterHeaders.map((item) => item.loader)).toEqual(["模组", "Paper"]);
+  });
+
   it("preserves selected mod when present and falls back to the first item", () => {
     const a = makeMod({ id: "a" });
     const b = makeMod({ id: "b" });

@@ -1,4 +1,4 @@
-import { isReducedMotion } from "./motion.js";
+import { isReducedMotion } from "../shared/motionPolicy.js";
 import { classifyScript, splitScriptRuns } from "./script.js";
 import type { SpringScheduler } from "./spring.js";
 import {
@@ -425,7 +425,7 @@ export function installBilingualUnderlines(
       : null;
 
   const startHoverAnim = (link: HTMLAnchorElement) => {
-    if (isReducedMotion(doc, win) || !enhanced.has(link)) return;
+    if (isReducedMotion({ doc, win }) || !enhanced.has(link)) return;
     const baseY = baseYByLink.get(link) ?? 0;
     const totalWidth = Number.parseFloat(link.dataset.underlineWidth ?? "0") || 120;
     const duration = Math.min(800, Math.max(360, (totalWidth / 1500) * 1000 + 240));
@@ -439,7 +439,7 @@ export function installBilingualUnderlines(
 
     const tick = () => {
       const current = activeAnims.get(link);
-      if (current !== anim || !link.isConnected || isReducedMotion(doc, win)) {
+      if (current !== anim || !link.isConnected || isReducedMotion({ doc, win })) {
         if (link.isConnected && enhanced.has(link)) {
           link.style.setProperty("--underline-y", `${baseY.toFixed(2)}px`);
         }

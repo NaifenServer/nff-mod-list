@@ -3,10 +3,11 @@
   import { FlexRender, type Row } from "@tanstack/svelte-table";
   import type { ModItem } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { getModDisplayNames, hasModLocalizedZhName } from "../../../domain/localize/catalog.js";
+  import { getModDisplayNames } from "../../../domain/localize/catalog.js";
   import type { SideTag } from "../../../domain/side.js";
   import { t } from "../../../i18n/messages.js";
   import { Badge } from "../../shadcn/lib/badge.js";
+  import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
   import type {
     ModColumnMeta,
@@ -127,7 +128,7 @@
               >
                 {names.primary}
               </span>
-              {#if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
+              {#if shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
                 <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                   {t(locale, "mod.missingZhBadge")}
                 </Badge>

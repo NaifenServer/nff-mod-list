@@ -3,15 +3,14 @@
   import { tick } from "svelte";
   import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
   import { normalizeCategoryKey } from "../../../domain/categories.js";
-  import {
-    getModDisplayNames,
-    getServerDisplayName,
-    hasModLocalizedZhName,
-  } from "../../../domain/localize/catalog.js";
-  import { getModSearchFallbacks } from "../../../domain/localize/catalog.js";
+  import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
   import { formatSyncTime } from "../../../i18n/format.js";
   import { t, translateCategory } from "../../../i18n/messages.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
+  import {
+    resolveModPlatformLinks,
+    shouldShowMissingZhBadge,
+  } from "../../shared/catalogPresentation.js";
   import {
     computeServerPresence,
     formatSingleModMarkdown,
@@ -57,38 +56,12 @@
   const names = $derived(mod ? getModDisplayNames(mod, locale) : null);
   const isPlugin = $derived(mod?.kind === "plugin");
   const missingZh = $derived(
-    Boolean(mod) &&
-      locale === "zh-CN" &&
-      settings.showMissingZhBadge &&
-      mod !== null &&
-      !hasModLocalizedZhName(mod),
+    mod !== null && shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge),
   );
 
-  const platformItems = $derived.by(() => {
-    if (!mod) return [];
-    const fallbacks = getModSearchFallbacks(mod);
-    const all = [
-      {
-        key: "modrinth" as const,
-        label: "Modrinth",
-        direct: mod.links.modrinth,
-        fallback: fallbacks.modrinth,
-      },
-      {
-        key: "curseforge" as const,
-        label: "CurseForge",
-        direct: mod.links.curseforge,
-        fallback: fallbacks.curseforge,
-      },
-      {
-        key: "mcmod" as const,
-        label: t(locale, "platform.mcmod"),
-        direct: mod.links.mcmod,
-        fallback: fallbacks.mcmod,
-      },
-    ];
-    return all.filter((item) => Boolean(item.direct) || settings.showSearchFallbacks);
-  });
+  const platformItems = $derived(
+    mod ? resolveModPlatformLinks(mod, locale, settings.showSearchFallbacks) : [],
+  );
 
   const presence = $derived(
     mod && activeServer ? computeServerPresence(mod, store.servers, activeServer.id) : [],
@@ -132,26 +105,21 @@
 
 {#snippet platformLinksBar()}
   {#each platformItems as item (item.key)}
-    {@const isDirect = Boolean(item.direct)}
-    {@const href = item.direct ?? item.fallback}
-    {@const tip = isDirect
-    ? t(locale, "platform.openTooltip", { platform: item.label })
-    : t(locale, "platform.searchTooltip", { platform: item.label })}
     <a
-      {href}
+      href={item.url}
       target="_blank"
       rel="noopener noreferrer"
-      aria-label={tip}
-      data-tooltip={tip}
+      aria-label={item.tooltip}
+      data-tooltip={item.tooltip}
       data-tooltip-side="bottom"
       class={[
         "mc-btn mc-platform-btn",
-        isDirect ? `mc-btn-platform-${item.key}` : "mc-btn-dark mc-btn-fallback",
+        item.direct ? `mc-btn-platform-${item.key}` : "mc-btn-dark mc-btn-fallback",
       ].join(" ")}
     >
       <PlatformIcon platform={item.key} size="xs" />
       <span>{item.label}</span>
-      {#if !isDirect}
+      {#if !item.direct}
         <span class="mc-platform-fallback-mark" aria-hidden="true">
           <Search class="mc-platform-fallback-icon" />
         </span>

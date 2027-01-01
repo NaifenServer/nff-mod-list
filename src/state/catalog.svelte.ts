@@ -237,9 +237,9 @@ export function createCatalogStore() {
     }
   }
 
-  function copyServerPort(): Promise<boolean> {
+  function copyServerPort(server: ServerCatalog | null = activeServer): Promise<boolean> {
     return copyServerPortAction({
-      server: activeServer,
+      server,
       locale: preferences.locale,
       showToast: toastController.showToast,
     });

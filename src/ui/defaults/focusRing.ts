@@ -1,9 +1,6 @@
+import { isReducedMotion } from "../shared/motionPolicy.js";
 import { hidePopoverSafe, promotePopoverSafe } from "../shared/popover.js";
-import {
-  hasRunningAncestorAnimation,
-  installAncestorMotionListeners,
-  isReducedMotion,
-} from "./motion.js";
+import { hasRunningAncestorAnimation, installAncestorMotionListeners } from "./motion.js";
 import { createSpring, type SpringScheduler, snapSpring, stepSpring } from "./spring.js";
 
 const RING_OFFSET = 2;
@@ -109,7 +106,7 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
       }
       const stillAnimating =
         performance.now() < trackingDeadline && hasRunningAncestorAnimation(activeTarget);
-      if (snapWhileTracking || isReducedMotion(doc, win)) {
+      if (snapWhileTracking || isReducedMotion({ doc, win })) {
         snapSpring(x, metrics.tx);
         snapSpring(y, metrics.ty);
         snapSpring(w, metrics.tw);
@@ -140,7 +137,7 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
       }
       return stillAnimating || a || b || c || d || e;
     }
-    if (isReducedMotion(doc, win)) {
+    if (isReducedMotion({ doc, win })) {
       snapSpring(x);
       snapSpring(y);
       snapSpring(w);
@@ -172,7 +169,7 @@ export function installSpringFocusRing(doc: Document, scheduler: SpringScheduler
       return;
     }
 
-    if (snap || isReducedMotion(doc, win)) {
+    if (snap || isReducedMotion({ doc, win })) {
       snapSpring(x, metrics.tx);
       snapSpring(y, metrics.ty);
       snapSpring(w, metrics.tw);

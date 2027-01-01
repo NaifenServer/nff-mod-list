@@ -122,6 +122,44 @@ describe("table column width priority sizing", () => {
     expect(res.widths.filename).toBeGreaterThan(156);
   });
 
+  it("reserves missing-Chinese badge width only when the shared predicate applies", () => {
+    const mod: ModItem = {
+      ...makeMod({ nameEn: "A".repeat(20) }),
+      modId: "sodium",
+      nameZh: null,
+      nameEn: "A".repeat(20),
+    };
+
+    const zhWithBadge = computeTableColumnWidths({
+      visibleColumnIds: ALL_COLS,
+      mods: [mod],
+      locale: "zh-CN",
+      showMissingZhBadge: true,
+      containerWidth: 1400,
+      measureText: fixedMeasure,
+    });
+    const zhWithoutBadge = computeTableColumnWidths({
+      visibleColumnIds: ALL_COLS,
+      mods: [mod],
+      locale: "zh-CN",
+      showMissingZhBadge: false,
+      containerWidth: 1400,
+      measureText: fixedMeasure,
+    });
+    const enWithBadge = computeTableColumnWidths({
+      visibleColumnIds: ALL_COLS,
+      mods: [mod],
+      locale: "en",
+      showMissingZhBadge: true,
+      containerWidth: 1400,
+      measureText: fixedMeasure,
+    });
+
+    expect(zhWithBadge.widths.name).toBe(316);
+    expect(zhWithoutBadge.widths.name).toBe(260);
+    expect(enWithBadge.widths.name).toBe(260);
+  });
+
   it("keeps MIN_TABLE_WIDTH on narrow viewports so horizontal scroll remains intact", () => {
     const res = computeTableColumnWidths({
       visibleColumnIds: ALL_COLS,

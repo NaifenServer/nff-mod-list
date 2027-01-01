@@ -1,14 +1,11 @@
 <script lang="ts">
   import type { ModItem } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
-  import {
-    getModDescriptionDisplay,
-    getModDisplayNames,
-    hasModLocalizedZhName,
-  } from "../../domain/localize/catalog.js";
+  import { getModDescriptionDisplay, getModDisplayNames } from "../../domain/localize/catalog.js";
   import type { SideTag } from "../../domain/side.js";
   import { t, translateCategory } from "../../i18n/messages.js";
   import { Badge, badgeVariants } from "../shadcn/lib/badge.js";
+  import { shouldShowMissingZhBadge } from "../shared/catalogPresentation.js";
   import { getModDisplaySettings } from "../shared/modDisplaySettings.js";
   import BilingualText from "./BilingualText.svelte";
   import ModDescription from "./ModDescription.svelte";
@@ -63,7 +60,7 @@
         </h3>
         {#if settings.showSecondaryName && names.secondary}
           <span class="text-xs text-muted-foreground">{names.secondary}</span>
-        {:else if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
+        {:else if shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
           <Badge variant="muted" class="self-center text-[0.625rem]">{
             t(locale, "mod.missingZhBadge")
           }</Badge>

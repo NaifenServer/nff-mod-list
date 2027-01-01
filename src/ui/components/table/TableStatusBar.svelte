@@ -2,9 +2,9 @@
   import { Settings, Terminal } from "@lucide/svelte";
   import type { ServerCatalog } from "../../../domain/catalogSchema.js";
   import type { Locale } from "../../../domain/locale.js";
-  import { isHybridServer } from "../../../domain/serverConfig.js";
   import { formatSyncTime } from "../../../i18n/format.js";
   import { t, tp } from "../../../i18n/messages.js";
+  import { formatServerStatusSummary } from "../../shared/catalogPresentation.js";
   import ExpandableIconButton from "../ExpandableIconButton.svelte";
   import ExpandableIconGroup from "../ExpandableIconGroup.svelte";
 
@@ -36,7 +36,17 @@
     onPrefetchCommandPalette?: () => void;
   } = $props();
 
-  const hybrid = $derived(server ? isHybridServer(server) : false);
+  const statusSummary = $derived(
+    server && !filterMode
+      ? formatServerStatusSummary({
+          server,
+          filteredCount,
+          filteredModCount,
+          filteredPluginCount,
+          locale,
+        })
+      : "",
+  );
 </script>
 
 <footer
@@ -79,27 +89,7 @@
       </div>
     {:else if server}
       <div class="flex items-center gap-1.5 pr-3 whitespace-nowrap tabular-nums">
-        {#if hybrid}
-          <span>
-            {
-              t(locale, "table.shownHybrid", {
-                shown: filteredCount,
-                total: server.mods.length,
-                modsText: tp(locale, "table.hybridModsCount", filteredModCount),
-                pluginsText: tp(locale, "table.hybridPluginsCount", filteredPluginCount),
-              })
-            }
-          </span>
-        {:else}
-          <span>
-            {
-              tp(locale, "table.shownMods", filteredCount, {
-                shown: filteredCount,
-                total: server.mods.length,
-              })
-            }
-          </span>
-        {/if}
+        <span>{statusSummary}</span>
       </div>
 
       <div class="flex items-center gap-1.5 whitespace-nowrap sm:border-l sm:border-border sm:pl-3">

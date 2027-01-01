@@ -6,7 +6,6 @@
     getModDescriptionDisplay,
     getModDisplayNames,
     getServerDisplayName,
-    hasModLocalizedZhName,
   } from "../../../domain/localize/catalog.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import type { SideTag } from "../../../domain/side.js";
@@ -18,6 +17,7 @@
   import PlatformLinks from "../PlatformLinks.svelte";
   import SideBadge from "../SideBadge.svelte";
   import { Badge } from "../../shadcn/lib/badge.js";
+  import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
   import TableCategoryPills from "./TableCategoryPills.svelte";
 
@@ -107,7 +107,7 @@
               {#if settings.showSecondaryName && names.secondary}
                 <span class="text-xs text-muted-foreground">{names.secondary}</span>
               {/if}
-              {#if settings.showMissingZhBadge && locale === "zh-CN" && !hasModLocalizedZhName(mod)}
+              {#if shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
                 <Badge variant="muted" class="min-h-4 px-1 text-[0.625rem] font-normal">
                   {t(locale, "mod.missingZhBadge")}
                 </Badge>

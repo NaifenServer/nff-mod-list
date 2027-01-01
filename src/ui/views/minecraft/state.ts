@@ -1,8 +1,9 @@
 import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
 import { formatModTitle } from "../../../domain/exportFormat.js";
-import type { Locale } from "../../../domain/locale.js";
+import { DEFAULT_LOCALE, type Locale } from "../../../domain/locale.js";
 import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
 import { translateSideRequirement } from "../../../i18n/messages.js";
+import { resolveLoaderNames } from "../../shared/catalogPresentation.js";
 import type { McBlockIconKind, McRailEntry, McServerPresenceEntry } from "./types.js";
 
 const BLOCK_CYCLE: readonly McBlockIconKind[] = ["grass", "copper", "obsidian", "amethyst"];
@@ -38,6 +39,7 @@ export function buildRailEntries(input: {
   isHybrid: boolean;
   modsCollapsed?: boolean;
   pluginsCollapsed?: boolean;
+  locale?: Locale;
 }): McRailEntry[] {
   if (!input.server) return [];
   if (!input.isHybrid) {
@@ -49,8 +51,9 @@ export function buildRailEntries(input: {
     }));
   }
   const loaders = getServerLoaders(input.server);
-  const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod";
-  const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin";
+  const loaderNames = resolveLoaderNames(loaders, input.locale ?? DEFAULT_LOCALE);
+  const modLoader = loaderNames.mod;
+  const pluginLoader = loaderNames.plugin;
   const modsCollapsed = Boolean(input.modsCollapsed);
   const pluginsCollapsed = Boolean(input.pluginsCollapsed);
   const entries: McRailEntry[] = [];

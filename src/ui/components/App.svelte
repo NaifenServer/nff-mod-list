@@ -23,10 +23,11 @@
   import { catalogNeedsCjkFont } from "../shared/fontsSample.js";
   import { memoizeAsync, prefetchQuietly, scheduleIdlePrefetch } from "../shared/lazyPrefetch.js";
   import { setModDisplaySettings } from "../shared/modDisplaySettings.js";
+  import { isReducedMotion } from "../shared/motionPolicy.js";
   import { hidePopoverSafe, showPopoverSafe } from "../shared/popover.js";
   import { installDelegatedTooltips } from "../shared/tooltip.js";
-  import type { SettingsSectionId } from "./settings/SettingsModal.svelte";
-  import type { McOptionsSectionId } from "../views/minecraft/types.js";
+  import { resolveLoaderNames } from "../shared/catalogPresentation.js";
+  import type { SettingsSectionId } from "../shared/settingsCatalog.js";
 
   type SettingsModalComponent = typeof import("./settings/SettingsModal.svelte").default;
   type CommandPaletteComponent = typeof import("./commandPalette/CommandPalette.svelte").default;
@@ -42,7 +43,7 @@
   let dataTableRef = $state<{ focusSearch: () => void } | null>(null);
   let minecraftViewRef = $state<{
     focusSearch: () => void;
-    openOptions: (section?: McOptionsSectionId) => void;
+    openOptions: (section?: SettingsSectionId) => void;
     hasOpenOverlay: () => boolean;
   } | null>(null);
   let settingsOpen = $state(false);
@@ -369,12 +370,7 @@
     if (locale === previousLocale) return;
     previousLocale = locale;
     if (typeof document === "undefined") return;
-    const motion = document.documentElement.dataset.motion;
-    const reduce =
-      motion === "reduce" ||
-      (motion !== "standard" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    if (!reduce) {
+    if (!isReducedMotion()) {
       document.body.animate([{ opacity: 0.78 }, { opacity: 1 }], {
         duration: 150,
         easing: "ease-out",
@@ -522,8 +518,7 @@
                 {:else if store.activeServer}
                   {@const srv = store.activeServer}
                   {@const loaders = getServerLoaders(srv)}
-                  {@const modLoader = loaders.find((l) => l.kind === "mod")?.name ?? "Mod"}
-                  {@const pluginLoader = loaders.find((l) => l.kind === "plugin")?.name ?? "Plugin"}
+                  {@const loaderNames = resolveLoaderNames(loaders, store.locale)}
 
                   <ServerHeader
                     server={srv}
@@ -696,8 +691,9 @@
                       bind:this={hybridListRef}
                       mods={store.filteredModItems}
                       plugins={store.filteredPluginItems}
-                      {modLoader}
-                      {pluginLoader}
+                      modLoader={loaderNames.mod}
+                      pluginLoader={loaderNames.plugin}
+                      motionMode={store.settings.motionMode}
                       serverId={srv.id}
                       locale={store.locale}
                       selectedSides={store.sideFilters}

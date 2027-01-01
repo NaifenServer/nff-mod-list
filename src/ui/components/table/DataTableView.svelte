@@ -1,50 +1,28 @@
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
   import {
-    type ColumnVisibilityState,
     createTable,
-    createTableState,
     type Row,
-    type SortingState,
-    type Updater,
   } from "@tanstack/svelte-table";
-  import { onDestroy, tick, untrack } from "svelte";
-  import { SvelteSet } from "svelte/reactivity";
+  import { onDestroy } from "svelte";
   import type { ModItem } from "../../../domain/catalogSchema.js";
   import { getServerDisplayName } from "../../../domain/localize/catalog.js";
   import type { SideTag } from "../../../domain/side.js";
   import { getServerLoaders } from "../../../domain/serverConfig.js";
   import { t } from "../../../i18n/messages.js";
   import { Button } from "../../shadcn/lib/button.js";
+  import { resolveLoaderNames } from "../../shared/catalogPresentation.js";
   import { getModDisplaySettings } from "../../shared/modDisplaySettings.js";
+  import { resolveScrollBehavior } from "../../shared/motionPolicy.js";
   import type { CatalogStore } from "../../../state/catalog.svelte.js";
-  import {
-    COLLAPSED_ROW_SETTLE_MS,
-    isInteractiveRowClickTarget,
-    resolveRowScrollBehavior,
-    resolveRowTogglePlan,
-    shouldRestoreRowToggleFocus,
-  } from "../../views/table/expansion.js";
   import {
     buildCategoryFilterOptions,
     buildSideFilterOptions,
+    collectDisplayedMods,
+    createDataTableController,
     type FilterKind,
     type FilterOption,
-    resolveLoaderNames,
-  } from "../../views/table/filters.js";
-  import {
-    buildSettingsColumnVisibility,
-    collectDisplayedMods,
-    columnVisibilityOverridesFromUpdater,
-    getColumnSortState,
-    mergeColumnVisibility,
-    pruneChangedSettingsOverrides,
-    resolveHeaderSortAction,
-    showAllColumnOverrides,
-    storeSortKey,
-    type TableColumn,
-    type TableSortState,
-  } from "../../views/table/state.js";
+  } from "../../views/table/controller.svelte.js";
   import {
     computeTableColumnWidths,
     MIN_TABLE_WIDTH,
@@ -98,52 +76,33 @@
     searchInputRef?.select();
   }
 
-  const [localSorting, setLocalSorting] = createTableState<SortingState>([]);
-  let userColumnOverrides = $state<ColumnVisibilityState>({});
+  let gridScrollEl = $state<HTMLDivElement | null>(null);
+  let gridWidth = $state(MIN_TABLE_WIDTH);
+  let theadEl = $state<HTMLTableSectionElement | null>(null);
+  let theadHeight = $state(33);
+  let modGroupEl = $state<HTMLTableRowElement | null>(null);
+  let pluginGroupEl = $state<HTMLTableRowElement | null>(null);
 
-  const settingsColVis = $derived<ColumnVisibilityState>(
-    buildSettingsColumnVisibility(settings),
-  );
-
-  const effectiveColumnVisibility = $derived<ColumnVisibilityState>(
-    mergeColumnVisibility(settingsColVis, userColumnOverrides),
-  );
-
-  let prevSettingsColVis: ColumnVisibilityState | null = null;
-  $effect(() => {
-    const current = settingsColVis;
-    const nextOverrides = pruneChangedSettingsOverrides(
-      prevSettingsColVis,
-      current,
-      untrack(() => userColumnOverrides),
-    );
-    if (nextOverrides !== null) {
-      userColumnOverrides = nextOverrides;
-    }
-    prevSettingsColVis = { ...current };
+  const tableController = createDataTableController({
+    getSettings,
+    getStoreSort: () => ({ sortBy: store.sortBy, sortDir: store.sortDir }),
+    onStoreSort: (field) => store.toggleSort(field),
+    getScrollContainer: () => gridScrollEl,
   });
 
-  function handleColumnVisibilityChange(updater: Updater<ColumnVisibilityState>): void {
-    userColumnOverrides = columnVisibilityOverridesFromUpdater(
-      effectiveColumnVisibility,
-      updater,
-      settingsColVis,
-      userColumnOverrides,
-    );
-  }
+  $effect(() => {
+    tableController.columnVisibility.reconcileSettings();
+  });
+
+  $effect(() => {
+    tableController.syncStoreSort();
+  });
 
   function handleShowAllColumns(): void {
-    userColumnOverrides = showAllColumnOverrides(allLeafColumns, settingsColVis);
+    tableController.columnVisibility.showAll(
+      allLeafColumns.filter((col) => col.getCanHide()).map((col) => col.id),
+    );
   }
-
-  let prevStoreSort = "";
-  $effect(() => {
-    const key = storeSortKey(store.sortBy, store.sortDir);
-    if (prevStoreSort !== "" && key !== prevStoreSort) {
-      setLocalSorting([]);
-    }
-    prevStoreSort = key;
-  });
 
   const modData = $derived(store.isActiveHybrid ? store.filteredModItems : store.filteredMods);
   const pluginData = $derived(store.isActiveHybrid ? store.filteredPluginItems : ([] as ModItem[]));
@@ -158,14 +117,14 @@
       getRowId: (row) => row.id,
       state: {
         get sorting() {
-          return localSorting();
+          return tableController.localSorting;
         },
         get columnVisibility() {
-          return effectiveColumnVisibility;
+          return tableController.columnVisibility.effectiveVisibility;
         },
       },
-      onSortingChange: setLocalSorting,
-      onColumnVisibilityChange: handleColumnVisibilityChange,
+      onSortingChange: tableController.setLocalSorting,
+      onColumnVisibilityChange: tableController.columnVisibility.applyUpdater,
     });
   }
 
@@ -181,20 +140,9 @@
     allLeafColumns.filter((col) => col.getCanHide() && !col.getIsVisible()).length,
   );
 
-  const expandedRowIds = new SvelteSet<string>();
-  const expandedCategoryRowIds = new SvelteSet<string>();
-  const collapsedRowIds = new SvelteSet<string>();
-  const collapsedTimers = new Map<string, ReturnType<typeof setTimeout>>();
   let modsCollapsed = $state(false);
   let pluginsCollapsed = $state(false);
   let lastServerId = "";
-
-  let gridScrollEl = $state<HTMLDivElement | null>(null);
-  let gridWidth = $state(MIN_TABLE_WIDTH);
-  let theadEl = $state<HTMLTableSectionElement | null>(null);
-  let theadHeight = $state(33);
-  let modGroupEl = $state<HTMLTableRowElement | null>(null);
-  let pluginGroupEl = $state<HTMLTableRowElement | null>(null);
 
   const displayedMods = $derived(collectDisplayedMods(store.isActiveHybrid, modRows, pluginRows));
   const visibleColumnIds = $derived(
@@ -216,16 +164,8 @@
     anchorEl: HTMLElement;
   } | null>(null);
 
-  function clearCollapsedState(): void {
-    for (const timer of collapsedTimers.values()) {
-      clearTimeout(timer);
-    }
-    collapsedTimers.clear();
-    collapsedRowIds.clear();
-  }
-
   onDestroy(() => {
-    clearCollapsedState();
+    tableController.expansion.destroy();
   });
 
   $effect(() => {
@@ -258,82 +198,13 @@
     const serverId = store.activeServer?.id ?? "";
     if (serverId !== lastServerId) {
       lastServerId = serverId;
-      expandedRowIds.clear();
-      expandedCategoryRowIds.clear();
-      clearCollapsedState();
+      tableController.expansion.reset();
       modsCollapsed = false;
       pluginsCollapsed = false;
       activeFilterPopover = null;
       gridScrollEl?.scrollTo({ top: 0 });
     }
   });
-
-  function toggleRowExpand(rowId: string): void {
-    const activeEl =
-      typeof document !== "undefined" ? (document.activeElement as HTMLElement | null) : null;
-    const shouldRestoreFocus = shouldRestoreRowToggleFocus(activeEl, rowId);
-    const plan = resolveRowTogglePlan(expandedRowIds.has(rowId));
-
-    const prevTimer = collapsedTimers.get(rowId);
-    if (prevTimer) {
-      clearTimeout(prevTimer);
-      collapsedTimers.delete(rowId);
-    }
-
-    if (plan.expanded) {
-      collapsedRowIds.delete(rowId);
-      expandedRowIds.add(rowId);
-    } else {
-      expandedRowIds.delete(rowId);
-      if (plan.collapsedAnimation) {
-        collapsedRowIds.add(rowId);
-        collapsedTimers.set(
-          rowId,
-          setTimeout(() => {
-            collapsedRowIds.delete(rowId);
-            collapsedTimers.delete(rowId);
-          }, COLLAPSED_ROW_SETTLE_MS),
-        );
-      }
-    }
-
-    if (shouldRestoreFocus) {
-      void tick().then(() => {
-        gridScrollEl
-          ?.querySelector<HTMLButtonElement>(`button[data-row-toggle="${CSS.escape(rowId)}"]`)
-          ?.focus();
-      });
-    }
-  }
-
-  function toggleCategoryExpand(rowId: string): void {
-    if (expandedCategoryRowIds.has(rowId)) {
-      expandedCategoryRowIds.delete(rowId);
-    } else {
-      expandedCategoryRowIds.add(rowId);
-    }
-  }
-
-  function handleRowClick(rowId: string, event: MouseEvent): void {
-    if (isInteractiveRowClickTarget(event.target)) return;
-    if (typeof window !== "undefined" && window.getSelection()?.toString().trim().length) return;
-    toggleRowExpand(rowId);
-  }
-
-  function handleHeaderSort(column: TableColumn): void {
-    const action = resolveHeaderSortAction(column, localSorting());
-    if (!action) return;
-    if (action.kind === "store") {
-      setLocalSorting([]);
-      store.toggleSort(action.field);
-      return;
-    }
-    setLocalSorting(action.sorting);
-  }
-
-  function getSortState(column: TableColumn): TableSortState {
-    return getColumnSortState(column, localSorting(), store.sortBy, store.sortDir);
-  }
 
   function openFilterPopover(kind: FilterKind, target: HTMLElement): void {
     if (activeFilterPopover?.kind === kind) {
@@ -344,10 +215,7 @@
   }
 
   function jumpToGroup(group: "mod" | "plugin"): void {
-    const systemPrefersReducedMotion =
-      typeof window !== "undefined" &&
-      Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
-    const behavior = resolveRowScrollBehavior(store.settings.motionMode, systemPrefersReducedMotion);
+    const behavior = resolveScrollBehavior({ motionMode: store.settings.motionMode });
     if (group === "mod") {
       modsCollapsed = false;
       modGroupEl?.scrollIntoView({ behavior, block: "start" });
@@ -384,12 +252,12 @@
     onToggleCategory={(category) => store.toggleCategoryFilter(category)}
     {visibleColumnCount}
     maxCategoryPills={columnSizing.maxVisibleCategoryPills}
-    {expandedRowIds}
-    {collapsedRowIds}
-    {expandedCategoryRowIds}
-    onToggleRow={toggleRowExpand}
-    onRowClick={handleRowClick}
-    onToggleCategoryExpand={toggleCategoryExpand}
+    expandedRowIds={tableController.expansion.expandedRowIds}
+    collapsedRowIds={tableController.expansion.collapsedRowIds}
+    expandedCategoryRowIds={tableController.expansion.expandedCategoryRowIds}
+    onToggleRow={tableController.expansion.toggleRow}
+    onRowClick={tableController.expansion.handleRowClick}
+    onToggleCategoryExpand={tableController.expansion.toggleCategory}
   />
 {/snippet}
 
@@ -462,8 +330,8 @@
             categoryFilters={store.categoryFilters}
             activeFilterKind={activeFilterPopover?.kind ?? null}
             {filterPopoverId}
-            getSortState={getSortState}
-            onSort={handleHeaderSort}
+            getSortState={tableController.getColumnSortState}
+            onSort={tableController.handleHeaderSort}
             onOpenFilter={openFilterPopover}
           />
 
