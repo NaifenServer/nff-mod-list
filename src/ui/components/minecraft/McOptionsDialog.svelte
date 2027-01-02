@@ -258,9 +258,9 @@
     {:else if section === "display"}
       <div class="mc-opt-grid">
         {#each MOD_DISPLAY_CONTROLS as control (control.id)}
-          {@const disabled = isModDisplayControlDisabled(control, settings)}
+          {const disabled = $derived(isModDisplayControlDisabled(control, settings))}
           {#if control.kind === "toggle"}
-            {@const checked = settings[control.setting]}
+            {const checked = $derived(settings[control.setting])}
             <button
               type="button"
               class="mc-btn mc-opt-cycle-btn"

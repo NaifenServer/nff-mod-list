@@ -193,8 +193,8 @@
               {t(locale, "sidebar.all")}
             </button>
             {#each SIDE_FACET_ORDER as side (side)}
-              {@const active = sideFilters.includes(side)}
-              {@const dimmed = sideCounts[side] === 0 && !active}
+              {const active = $derived(sideFilters.includes(side))}
+              {const dimmed = $derived(sideCounts[side] === 0 && !active)}
               <button
                 type="button"
                 aria-pressed={active}
@@ -242,7 +242,7 @@
                   </button>
                 {/if}
                 {#each visibleCategories as cat (cat.id)}
-                  {@const active = categoryFilters.includes(cat.id)}
+                  {const active = $derived(categoryFilters.includes(cat.id))}
                   <button
                     type="button"
                     aria-pressed={active}

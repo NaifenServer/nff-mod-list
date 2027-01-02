@@ -31,13 +31,15 @@
 
 <div class="divide-y divide-border rounded-xl border bg-card/50">
   {#each controls as control (control.id)}
-    {@const label = resolveModDisplayControlLabel(store.locale, control)}
-    {@const description = resolveModDisplayControlDescription(
-      store.locale,
-      control,
-      store.settings,
-    )}
-    {@const disabled = isModDisplayControlDisabled(control, store.settings)}
+    {const label = $derived(resolveModDisplayControlLabel(store.locale, control))}
+    {
+      const description = $derived(resolveModDisplayControlDescription(
+        store.locale,
+        control,
+        store.settings,
+      ))
+    }
+    {const disabled = $derived(isModDisplayControlDisabled(control, store.settings))}
     <SettingsRow {label} {description} {compact} dimmed={disabled}>
       {#if control.kind === "toggle"}
         <Switch

@@ -82,8 +82,8 @@
     data-compact-meanings={compactMeanings ? "true" : "false"}
   >
     {#each activeVariants.variants as variant, idx (variant.id)}
-      {@const isSelected = selectedItemId === variant.id}
-      {@const isActive = idx === activeVariants.activeIdx}
+      {const isSelected = $derived(selectedItemId === variant.id)}
+      {const isActive = $derived(idx === activeVariants.activeIdx)}
       <button
         id={`cmd-opt-${variant.id}`}
         type="button"

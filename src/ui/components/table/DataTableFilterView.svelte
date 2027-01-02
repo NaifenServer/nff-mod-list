@@ -181,7 +181,7 @@
 </script>
 
 {#snippet sortHeaderButton(colId: "server" | TableColumnId, label: string, onClick: () => void)}
-  {@const sortDir = getHeaderSortState(colId)}
+  {const sortDir = $derived(getHeaderSortState(colId))}
   <button
     type="button"
     onclick={onClick}
@@ -613,10 +613,10 @@
             </tr>
           {:else}
             {#each sortedEntries as entry (entry.key)}
-              {@const mod = entry.mod}
-              {@const names = getModDisplayNames(mod, locale)}
-              {@const isPlugin = mod.kind === "plugin"}
-              {@const expanded = expansion.expandedRowIds.has(entry.key)}
+              {const mod = $derived(entry.mod)}
+              {const names = $derived(getModDisplayNames(mod, locale))}
+              {const isPlugin = $derived(mod.kind === "plugin")}
+              {const expanded = $derived(expansion.expandedRowIds.has(entry.key))}
               {#if expanded}
                 <TableDetailRow
                   {mod}
@@ -633,7 +633,7 @@
                   onCollapse={() => expansion.toggleRow(entry.key)}
                 />
               {:else}
-                {@const justCollapsed = expansion.collapsedRowIds.has(entry.key)}
+                {const justCollapsed = $derived(expansion.collapsedRowIds.has(entry.key))}
                 <tr
                   data-companion-surface="row"
                   onclick={(event) => expansion.handleRowClick(entry.key, event)}
@@ -898,7 +898,7 @@
 </div>
 
 {#if activeFilterPopover}
-  {@const isSide = activeFilterPopover.kind === "side"}
+  {const isSide = $derived(activeFilterPopover.kind === "side")}
   <TableHeaderFilterPopover
     id={filterPopoverId}
     anchorEl={activeFilterPopover.anchorEl}

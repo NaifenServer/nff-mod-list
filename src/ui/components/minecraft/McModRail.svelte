@@ -1,7 +1,8 @@
 <script lang="ts">
   import { Boxes, ChevronDown, ChevronRight, Plug } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
-  import { tick } from "svelte";
+  import { tick, untrack } from "svelte";
+  import type { Attachment } from "svelte/attachments";
   import { get } from "svelte/store";
   import type { ServerCatalog } from "../../../domain/catalogSchema.js";
   import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
@@ -83,18 +84,16 @@
     getItemKey: (index) => entries[index]?.key ?? index,
   });
 
-  function measureRow(
-    node: HTMLDivElement,
-    _index: number,
-  ): { update(nextIndex: number): void; destroy(): void } {
-    get(virtualizer).measureElement(node);
-    return {
-      update() {
+  function measureRow(_index: number): Attachment<HTMLDivElement> {
+    return (node) => {
+      untrack(() => {
         get(virtualizer).measureElement(node);
-      },
-      destroy() {
-        get(virtualizer).measureElement(null);
-      },
+      });
+      return () => {
+        untrack(() => {
+          get(virtualizer).measureElement(null);
+        });
+      };
     };
   }
 
@@ -319,11 +318,11 @@
     {:else}
       <div style={`position:relative;width:100%;height:${$virtualizer.getTotalSize()}px;`}>
         {#each $virtualizer.getVirtualItems() as virtualRow (virtualRow.key)}
-          {@const entry = entries[virtualRow.index]}
+          {const entry = $derived(entries[virtualRow.index])}
           {#if entry}
             <div
               data-index={virtualRow.index}
-              use:measureRow={virtualRow.index}
+              {@attach measureRow(virtualRow.index)}
               style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);padding-bottom:5px;`}
             >
               {#if entry.kind === "header"}
@@ -370,12 +369,16 @@
                   {/if}
                 </button>
               {:else}
-                {@const mod = entry.mod}
-                {@const names = getModDisplayNames(mod, locale)}
-                {@const missingZh =
-                shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge)}
-                {@const showSub =
-                (settings.showSecondaryName && Boolean(names.secondary)) || settings.showVersion}
+                {const mod = $derived(entry.mod)}
+                {const names = $derived(getModDisplayNames(mod, locale))}
+                {
+                  const missingZh = $derived(
+                  shouldShowMissingZhBadge(mod, locale, settings.showMissingZhBadge))
+                }
+                {
+                  const showSub = $derived(
+                  (settings.showSecondaryName && Boolean(names.secondary)) || settings.showVersion)
+                }
                 <button
                   type="button"
                   data-companion-surface="row"

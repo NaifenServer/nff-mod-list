@@ -23,16 +23,18 @@
 
 <span class="mc-side-badge-group">
   {#each tags as tag (tag)}
-    {@const label = translateSideTag(tag, locale)}
-    {@const active = activeSides.includes(tag)}
-    {@const cls = [
-      "mc-side-badge",
-      `mc-side-${tag}`,
-      compact ? "mc-side-compact" : "",
-      active ? "mc-side-active" : "",
-    ]
-      .filter(Boolean)
-      .join(" ")}
+    {const label = $derived(translateSideTag(tag, locale))}
+    {const active = $derived(activeSides.includes(tag))}
+    {
+      const cls = $derived([
+        "mc-side-badge",
+        `mc-side-${tag}`,
+        compact ? "mc-side-compact" : "",
+        active ? "mc-side-active" : "",
+      ]
+        .filter(Boolean)
+        .join(" "))
+    }
     {#if onToggleSide}
       <button
         type="button"

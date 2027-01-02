@@ -129,8 +129,8 @@
       </div>
     {:else}
       {#each visibleOptions as opt (opt.value)}
-        {@const checked = selected.includes(opt.value)}
-        {@const dimmed = dimZeroCount && opt.count === 0 && !checked}
+        {const checked = $derived(selected.includes(opt.value))}
+        {const dimmed = $derived(dimZeroCount && opt.count === 0 && !checked)}
         <button
           type="button"
           role="checkbox"

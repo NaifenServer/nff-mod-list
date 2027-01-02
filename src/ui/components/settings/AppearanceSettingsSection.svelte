@@ -68,8 +68,8 @@
     {/if}
     <div class="grid grid-cols-3 gap-2 sm:gap-3">
       {#each themeOptions as mode (mode)}
-        {@const active = isDarkOnly ? mode === "dark" : theme === mode}
-        {@const disabled = isThemeModeDisabled(view, mode)}
+        {const active = $derived(isDarkOnly ? mode === "dark" : theme === mode)}
+        {const disabled = $derived(isThemeModeDisabled(view, mode))}
         <button
           type="button"
           {disabled}
@@ -115,7 +115,7 @@
   <div class="rounded-xl border bg-card/50 p-4">
     <div class="grid grid-cols-3 gap-2 sm:gap-3">
       {#each viewCards as card (card.id)}
-        {@const active = view === card.id}
+        {const active = $derived(view === card.id)}
         <button
           type="button"
           onclick={() => onSetView(card.id)}

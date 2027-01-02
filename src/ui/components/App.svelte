@@ -516,9 +516,9 @@
                     <div class="flex-1 min-h-0"></div>
                   {/if}
                 {:else if store.activeServer}
-                  {@const srv = store.activeServer}
-                  {@const loaders = getServerLoaders(srv)}
-                  {@const loaderNames = resolveLoaderNames(loaders, store.locale)}
+                  {const srv = $derived(store.activeServer)}
+                  {const loaders = $derived(getServerLoaders(srv))}
+                  {const loaderNames = $derived(resolveLoaderNames(loaders, store.locale))}
 
                   <ServerHeader
                     server={srv}

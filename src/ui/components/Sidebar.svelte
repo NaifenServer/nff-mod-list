@@ -192,7 +192,7 @@
         </h2>
         <ul class="sidebar-scroll space-y-1">
           {#if store.paletteQuery.trim().length > 0 || store.activeMode === "filter"}
-            {@const filterActive = store.activeMode === "filter"}
+            {const filterActive = $derived(store.activeMode === "filter")}
             <li>
               <div
                 class={[
@@ -248,14 +248,20 @@
                     class="space-y-1"
                   >
                     {#each store.filterViewServers as srv (srv.id)}
-                      {@const active = store.filterViewActiveServer?.id === srv.id}
-                      {@const pinned = store.filterViewPinnedServerId === srv.id}
-                      {@const filterMatchCount = store.filterViewBaseServerMatchCounts[srv.id] ?? 0}
-                      {@const hybrid = isHybridServer(srv)}
-                      {@const loaders = getServerLoaders(srv)}
-                      {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
-                      {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
-                      {@const total = Math.max(1, srv.mods.length)}
+                      {const active = $derived(store.filterViewActiveServer?.id === srv.id)}
+                      {const pinned = $derived(store.filterViewPinnedServerId === srv.id)}
+                      {
+                        const filterMatchCount = $derived(store.filterViewBaseServerMatchCounts[srv.id] ?? 0)
+                      }
+                      {const hybrid = $derived(isHybridServer(srv))}
+                      {const loaders = $derived(getServerLoaders(srv))}
+                      {
+                        const modCount = $derived(srv.mods.filter((m) => m.kind !== "plugin").length)
+                      }
+                      {
+                        const pluginCount = $derived(srv.mods.filter((m) => m.kind === "plugin").length)
+                      }
+                      {const total = $derived(Math.max(1, srv.mods.length))}
                       <li>
                         <button
                           type="button"
@@ -358,12 +364,14 @@
             {/if}
           {:else}
             {#each store.servers as srv (srv.id)}
-              {@const active = store.activeMode === "server" && store.activeServer?.id === srv.id}
-              {@const hybrid = isHybridServer(srv)}
-              {@const loaders = getServerLoaders(srv)}
-              {@const modCount = srv.mods.filter((m) => m.kind !== "plugin").length}
-              {@const pluginCount = srv.mods.filter((m) => m.kind === "plugin").length}
-              {@const total = Math.max(1, srv.mods.length)}
+              {
+                const active = $derived(store.activeMode === "server" && store.activeServer?.id === srv.id)
+              }
+              {const hybrid = $derived(isHybridServer(srv))}
+              {const loaders = $derived(getServerLoaders(srv))}
+              {const modCount = $derived(srv.mods.filter((m) => m.kind !== "plugin").length)}
+              {const pluginCount = $derived(srv.mods.filter((m) => m.kind === "plugin").length)}
+              {const total = $derived(Math.max(1, srv.mods.length))}
               <li>
                 <button
                   type="button"
@@ -530,8 +538,8 @@
           </label>
 
           {#each SIDE_FACET_ORDER as side (side)}
-            {@const count = store.sideCounts[side]}
-            {@const checked = store.sideFilters.includes(side)}
+            {const count = $derived(store.sideCounts[side])}
+            {const checked = $derived(store.sideFilters.includes(side))}
             <label
               class={[
                 "touch-target flex items-center justify-between rounded-md px-2 py-1.5 text-xs transition-colors cursor-pointer select-none",
@@ -579,7 +587,7 @@
           <div class="sidebar-scroll">
             <div class="flex flex-wrap gap-1.5 py-0.5">
               {#each store.availableCategories as cat (cat.id)}
-                {@const active = store.categoryFilters.includes(cat.id)}
+                {const active = $derived(store.categoryFilters.includes(cat.id))}
                 <button
                   type="button"
                   onclick={() => store.toggleCategoryFilter(cat.id)}

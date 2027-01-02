@@ -1,6 +1,8 @@
 <script lang="ts">
   import { RotateCcw } from "@lucide/svelte";
   import { createVirtualizer } from "@tanstack/svelte-virtual";
+  import { untrack } from "svelte";
+  import type { Attachment } from "svelte/attachments";
   import { get } from "svelte/store";
   import type { ModItem } from "../../domain/catalogSchema.js";
   import type { Locale } from "../../domain/locale.js";
@@ -43,18 +45,16 @@
     getItemKey: (index) => mods[index]?.id ?? index,
   });
 
-  function measureRow(
-    node: HTMLDivElement,
-    _index: number,
-  ): { update(nextIndex: number): void; destroy(): void } {
-    get(virtualizer).measureElement(node);
-    return {
-      update() {
+  function measureRow(_index: number): Attachment<HTMLDivElement> {
+    return (node) => {
+      untrack(() => {
         get(virtualizer).measureElement(node);
-      },
-      destroy() {
-        get(virtualizer).measureElement(null);
-      },
+      });
+      return () => {
+        untrack(() => {
+          get(virtualizer).measureElement(null);
+        });
+      };
     };
   }
 
@@ -105,11 +105,11 @@
   >
     <div class="relative w-full" style={`height:${$virtualizer.getTotalSize()}px;`}>
       {#each $virtualizer.getVirtualItems() as virtualRow (virtualRow.key)}
-        {@const mod = mods[virtualRow.index]}
+        {const mod = $derived(mods[virtualRow.index])}
         {#if mod}
           <div
             data-index={virtualRow.index}
-            use:measureRow={virtualRow.index}
+            {@attach measureRow(virtualRow.index)}
             style={`position:absolute;top:0;left:0;width:100%;transform:translateY(${virtualRow.start}px);`}
             class={virtualRow.index > 0 ? "border-t" : ""}
           >

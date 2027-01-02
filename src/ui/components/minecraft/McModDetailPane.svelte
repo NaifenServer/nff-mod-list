@@ -293,8 +293,8 @@
           {#if settings.showCategories && mod.categories.length > 0}
             <div data-companion-surface="ledge" class="mc-overview-cats">
               {#each mod.categories as rawCat (rawCat)}
-                {@const catId = normalizeCategoryKey(rawCat)}
-                {@const active = store.categoryFilters.includes(catId)}
+                {const catId = $derived(normalizeCategoryKey(rawCat))}
+                {const active = $derived(store.categoryFilters.includes(catId))}
                 <button
                   type="button"
                   data-companion-target="badge"

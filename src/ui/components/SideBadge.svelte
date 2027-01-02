@@ -38,9 +38,9 @@
 
 <span class={["inline-flex items-center gap-1", className].filter(Boolean).join(" ")}>
   {#each tags as tag (tag)}
-    {@const label = translateSideTag(tag, locale)}
+    {const label = $derived(translateSideTag(tag, locale))}
     {#if onToggleSide}
-      {@const active = activeSides.includes(tag)}
+      {const active = $derived(activeSides.includes(tag))}
       <button
         type="button"
         data-companion-target="badge"

@@ -57,9 +57,9 @@
 </script>
 
 {#each rows as row (row.id)}
-  {@const mod = row.original}
-  {@const names = getModDisplayNames(mod, locale)}
-  {@const expanded = expandedRowIds.has(row.id)}
+  {const mod = $derived(row.original)}
+  {const names = $derived(getModDisplayNames(mod, locale))}
+  {const expanded = $derived(expandedRowIds.has(row.id))}
   {#if expanded}
     <TableDetailRow
       {mod}
@@ -73,7 +73,7 @@
       onCollapse={() => onToggleRow(row.id)}
     />
   {:else}
-    {@const justCollapsed = collapsedRowIds.has(row.id)}
+    {const justCollapsed = $derived(collapsedRowIds.has(row.id))}
     <tr
       data-companion-surface="row"
       onclick={(event) => onRowClick(row.id, event)}
@@ -86,9 +86,9 @@
       ].join(" ")}
     >
       {#each row.getVisibleCells() as cell (cell.id)}
-        {@const colId = cell.column.id}
-        {@const meta = cell.column.columnDef.meta as ModColumnMeta | undefined}
-        {@const compact = settings.listDensity === "compact"}
+        {const colId = $derived(cell.column.id)}
+        {const meta = $derived(cell.column.columnDef.meta as ModColumnMeta | undefined)}
+        {const compact = $derived(settings.listDensity === "compact")}
         <td
           class={[
             compact ? "h-8" : "h-10",

@@ -425,7 +425,7 @@
   </div>
 
   {#if activeFilterPopover}
-    {@const isSide = activeFilterPopover.kind === "side"}
+    {const isSide = $derived(activeFilterPopover.kind === "side")}
     <TableHeaderFilterPopover
       id={filterPopoverId}
       anchorEl={activeFilterPopover.anchorEl}

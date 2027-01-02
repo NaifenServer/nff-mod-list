@@ -46,13 +46,15 @@
   {#each headerGroups as headerGroup (headerGroup.id)}
     <tr>
       {#each headerGroup.headers as header (header.id)}
-        {@const meta = header.column.columnDef.meta as ModColumnMeta | undefined}
-        {@const sortDir = getSortState(header.column)}
-        {@const isSortable = Boolean(meta?.storeSort || meta?.localSortable)}
-        {@const filterKind = meta?.filterKind}
-        {@const activeFilterCount =
-        getActiveFilterCount(filterKind, sideFilters, categoryFilters)}
-        {@const colLabel = meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : ""}
+        {const meta = $derived(header.column.columnDef.meta as ModColumnMeta | undefined)}
+        {const sortDir = $derived(getSortState(header.column))}
+        {const isSortable = $derived(Boolean(meta?.storeSort || meta?.localSortable))}
+        {const filterKind = $derived(meta?.filterKind)}
+        {
+          const activeFilterCount = $derived(
+          getActiveFilterCount(filterKind, sideFilters, categoryFilters))
+        }
+        {const colLabel = $derived(meta ? t(locale, TABLE_COLUMN_LABEL_KEYS[meta.id]) : "")}
         <th
           scope="col"
           aria-sort={sortDir === "asc" ? "ascending" : sortDir === "desc" ? "descending" : undefined}

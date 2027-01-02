@@ -75,10 +75,10 @@
   <McScrollBox class="mc-mp-list-wrap mc-dirt-recessed" viewportClass="mc-mp-list-inner">
     <ul class="mc-mp-list">
       {#each store.servers as srv (srv.id)}
-        {@const selected = selectedId === srv.id}
-        {@const loaders = getServerLoaders(srv)}
-        {@const summary = formatServerSummary(srv, locale)}
-        {@const portCopied = portCopy.isCopied(srv.id)}
+        {const selected = $derived(selectedId === srv.id)}
+        {const loaders = $derived(getServerLoaders(srv))}
+        {const summary = $derived(formatServerSummary(srv, locale))}
+        {const portCopied = $derived(portCopy.isCopied(srv.id))}
         <li class={["mc-srv-card", selected ? "mc-selected" : ""].join(" ")}>
           <button
             type="button"

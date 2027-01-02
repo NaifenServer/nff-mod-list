@@ -30,7 +30,7 @@
   </span>
 {:else if mode === "full"}
   {#each categories as cat (cat)}
-    {@const active = selectedCategories.includes(cat)}
+    {const active = $derived(selectedCategories.includes(cat))}
     <button
       type="button"
       onclick={() => onToggleCategory(cat)}
@@ -47,7 +47,7 @@
 {:else if expanded}
   <div class="flex flex-wrap items-center gap-1 py-0.5">
     {#each categories as cat (cat)}
-      {@const active = selectedCategories.includes(cat)}
+      {const active = $derived(selectedCategories.includes(cat))}
       <button
         type="button"
         onclick={() => onToggleCategory(cat)}
@@ -79,7 +79,7 @@
 {:else}
   <div class="flex min-w-0 items-center gap-1 overflow-hidden">
     {#each categories.slice(0, maxVisible) as cat (cat)}
-      {@const active = selectedCategories.includes(cat)}
+      {const active = $derived(selectedCategories.includes(cat))}
       <button
         type="button"
         onclick={() => onToggleCategory(cat)}

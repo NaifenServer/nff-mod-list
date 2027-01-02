@@ -48,7 +48,7 @@
         </div>
         <ul class="flex flex-row gap-1 md:flex-col md:gap-0.5">
           {#each filteredNavItems as item (item.id)}
-            {@const active = activeSection === item.id}
+            {const active = $derived(activeSection === item.id)}
             <li>
               <button
                 type="button"

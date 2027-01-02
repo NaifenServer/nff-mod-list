@@ -96,7 +96,7 @@
         <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
           {#if settings.showCategories}
             {#each mod.categories as cat (cat)}
-              {@const active = selectedCategories.includes(cat)}
+              {const active = $derived(selectedCategories.includes(cat))}
               {#if onToggleCategory}
                 <button
                   type="button"

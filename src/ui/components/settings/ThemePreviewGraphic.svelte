@@ -17,7 +17,7 @@
 </script>
 
 {#snippet miniatureUi(tone: "light" | "dark")}
-  {@const isDark = tone === "dark"}
+  {const isDark = $derived(tone === "dark")}
   <div
     class={[
       "flex h-full w-full select-none overflow-hidden",

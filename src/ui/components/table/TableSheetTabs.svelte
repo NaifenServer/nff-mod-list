@@ -97,10 +97,10 @@
       {/if}
 
       {#each servers as server (server.id)}
-        {@const active = activeFilterServerId === server.id}
-        {@const pinned = pinnedFilterServerId === server.id}
-        {@const matchCount = filterServerMatchCounts?.[server.id] ?? 0}
-        {@const loaders = getServerLoaders(server)}
+        {const active = $derived(activeFilterServerId === server.id)}
+        {const pinned = $derived(pinnedFilterServerId === server.id)}
+        {const matchCount = $derived(filterServerMatchCounts?.[server.id] ?? 0)}
+        {const loaders = $derived(getServerLoaders(server))}
         <li class="mb-1 shrink-0">
           <button
             type="button"
@@ -132,8 +132,8 @@
       {/each}
     {:else}
       {#each servers as server (server.id)}
-        {@const active = server.id === activeServerId}
-        {@const loaders = getServerLoaders(server)}
+        {const active = $derived(server.id === activeServerId)}
+        {const loaders = $derived(getServerLoaders(server))}
         <li class="shrink-0">
           <button
             type="button"
