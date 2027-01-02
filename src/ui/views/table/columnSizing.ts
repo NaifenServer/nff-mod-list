@@ -1,6 +1,6 @@
-import type { ModItem } from "../../../domain/catalogSchema.js";
-import type { Locale } from "../../../domain/locale.js";
-import { getModDisplayNames } from "../../../domain/localize/catalog.js";
+import type { ModItem } from "../../../domain/shared/catalogSchema.js";
+import type { Locale } from "../../../i18n/locale.js";
+import { getModDisplayNames } from "../../../i18n/catalog.js";
 import { translateCategory } from "../../../i18n/messages.js";
 import { shouldShowMissingZhBadge } from "../../shared/catalogPresentation.js";
 import type { TableColumnId } from "./columns.js";

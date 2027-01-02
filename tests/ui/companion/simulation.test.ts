@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { getDefaultAnimationPack } from "../../../src/ui/companion/assets.js";
+import { getDefaultAnimationPack } from "../../../src/ui/companion/assets/index.js";
 import {
   ACTOR_H,
   ACTOR_W,

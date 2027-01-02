@@ -7,12 +7,12 @@ import type {
 } from "@tanstack/svelte-table";
 import { tick, untrack } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
-import type { ModItem } from "../../../domain/catalogSchema.js";
-import type { Locale } from "../../../domain/locale.js";
+import type { ModItem } from "../../../domain/shared/catalogSchema.js";
+import type { Locale } from "../../../i18n/locale.js";
 import type { ActiveSortField, SortDir, SortField } from "../../../domain/ordering.js";
-import { SIDE_FACET_ORDER, type SideTag } from "../../../domain/side.js";
+import { SIDE_FACET_ORDER, type SideTag } from "../../../domain/shared/side.js";
 import { translateSideTag } from "../../../i18n/messages.js";
-import type { ModDisplaySettings } from "../../shared/modDisplaySettings.js";
+import type { ModDisplaySettings } from "../../settings/modDisplaySettings.js";
 import type { ModColumnMeta, TableColumnFeatures, TableColumnId } from "./columns.js";
 
 export type TableColumn = Column<TableColumnFeatures, ModItem, unknown>;

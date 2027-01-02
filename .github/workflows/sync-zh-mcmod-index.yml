@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "scripts/sync-zh-mcmod-index.js"
+      - "scripts/ci/sync-zh-mcmod-index.ts"
       - "scripts/dev/sync.ts"
       - ".github/workflows/sync-zh-mcmod-index.yml"
   schedule:

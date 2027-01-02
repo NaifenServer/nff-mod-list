@@ -32,14 +32,14 @@ A multi-server Minecraft mod directory displaying all installed mods across host
 
 **Community Index**: A pre-compiled lookup catalog mapping Mod identifiers to Simplified Chinese names and `mcmod.cn` entries without live scraping. _Avoid_: Scraper cache, dump
 
-**View**: A registered full-page presentation identified by a `PageView` id in `PAGE_VIEWS` (`src/ui/shared/settingsCatalog.ts`) and selected in Settings. _Avoid_: Layout, page layout (retired as View identifiers; reserve layout for visual arrangement)
+**View**: A registered full-page presentation identified by a `PageView` id in `PAGE_VIEWS` (`src/ui/settings/settingsCatalog.ts`) and selected in Settings. _Avoid_: Layout, page layout (retired as View identifiers; reserve layout for visual arrangement)
 
 **List View**: The default `list` View pairing the persistent Sidebar with the Server Header, search/sort toolbar, and virtualized Mod list or grouped Hybrid Server sections. _Avoid_: Default layout, legacy list
 
 **Data Table View**: The full-page `table` View replacing the normal server shell with a dense, sticky-header TanStack Table grid, header filter popovers, expandable detail rows, server sheet tabs, and status bar while active filters and sort still apply. _Avoid_: Spreadsheet view, data table layout
 
-**Minecraft View**: The full-page `minecraft` View inspired by vanilla Minecraft UI, pairing a two-tone dark dirt virtualized mod rail whose search row carries Filter and Sort buttons without active chip rows below, stone Filter and Sort popovers, a tabbed cross-server detail pane, a Multiplayer Server Select dialog, an Options dialog, an Export dialog, and the unified Command Palette styled with Minecraft tokens. _Avoid_: Pixel view, pixel inventory layout
+**Minecraft View**: The full-page `minecraft` View styled after vanilla Minecraft UI, pairing a dark dirt virtualized mod rail, stone Filter and Sort popovers, a tabbed cross-server detail pane, Server Select/Options/Export dialogs, and a Minecraft-styled Command Palette. _Avoid_: Pixel view, pixel inventory layout
 
-**Filter View**: The cross-server query results surface (`activeMode === "filter"`) rendered natively inside the active View: grouped per-server cards in List View, a Formula Bar with a sticky Server column in Data Table View, and the shared Filter Query logic in an obsidian Minecraft command bar with its clear filter view button as row 1 above creative-style beveled server tabs, a dark rail with search plus Minecraft Filter and Sort icon buttons and no active filter/sort chip row, and a settings/Command Palette footer matching the normal Minecraft rail in Minecraft View. _Avoid_: Filter layout, search page
+**Filter View**: The cross-server query results surface (`activeMode === "filter"`) rendered natively inside the active View: per-server cards in List View, a Formula Bar with a sticky Server column in Data Table View, and an obsidian command bar with creative-style server tabs in Minecraft View. _Avoid_: Filter layout, search page
 
 **Companion**: An optional CSS 3D animated Minecraft character overlaid on desktop viewports that walks across UI ledges, rows, and walls, performs autonomous motions, and supports custom PNG skins and animation packs. _Avoid_: Pet, mascot, sprite

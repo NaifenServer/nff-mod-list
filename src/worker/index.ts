@@ -1,4 +1,4 @@
-import { RawInventoryRequestSchema } from "../domain/workerSchema.js";
+import { RawInventoryRequestSchema } from "../domain/shared/workerSchema.js";
 import { rebuildPublishedCatalog } from "./catalogRebuild.js";
 import type { WorkerEnv } from "./env.js";
 import { isAuthorized, jsonResponse, setCatalogHeaders } from "./http.js";

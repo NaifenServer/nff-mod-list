@@ -5,8 +5,7 @@
     "src/worker/index.ts",
     "svelte.config.ts",
     "scripts/dev/*.ts",
-    "scripts/sync-zh-mcmod-index.d.ts",
-    "scripts/import-mod-locales.d.ts"
+    "scripts/ci/*.ts"
   ],
   "ignoreDependencies": [
     "@biomejs/biome",

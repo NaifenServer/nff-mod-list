@@ -3,14 +3,14 @@ import {
   type PublishedCatalog,
   PublishedCatalogSchema,
   type ServerCatalog,
-} from "../domain/catalogSchema.js";
+} from "../domain/shared/catalogSchema.js";
 import {
   type CrossServerModEntry,
   evaluateCrossServerQuery,
   filterCrossServerEntries,
   sortCrossServerEntries,
 } from "../domain/crossServer.js";
-import type { Locale } from "../domain/locale.js";
+import type { Locale } from "../i18n/locale.js";
 import {
   computeAvailableCategories,
   computeSideCounts,
@@ -22,12 +22,12 @@ import {
   resolveEffectiveServerPool,
   resolvePinnedServerId,
 } from "../domain/query/serverTargets.js";
-import { isHybridServer } from "../domain/serverConfig.js";
+import { isHybridServer } from "../domain/shared/serverConfig.js";
 import { t } from "../i18n/messages.js";
 import {
   copyServerPort as copyServerPortAction,
   exportFiltered as exportFilteredAction,
-} from "./exportActions.js";
+} from "../ui/shared/exportActions.js";
 import { createFilterController } from "./filter.svelte.js";
 import { createPreferencesController } from "./preferences.svelte.js";
 import { createToastController } from "./toast.svelte.js";

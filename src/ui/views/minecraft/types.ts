@@ -1,4 +1,4 @@
-import type { ModItem, ServerCatalog } from "../../../domain/catalogSchema.js";
+import type { ModItem, ServerCatalog } from "../../../domain/shared/catalogSchema.js";
 
 export type McDetailTab = "overview" | "files" | "servers";
 

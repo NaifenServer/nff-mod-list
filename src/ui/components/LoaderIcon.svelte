@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { BRAND_ICON_SIZE_CLASS, type BrandIconSize } from "../shared/brandIcon.js";
-  import { getLoaderIconSvg } from "../shared/loaderIcons.js";
+  import { BRAND_ICON_SIZE_CLASS, type BrandIconSize } from "../icons/brandIcons.js";
+  import { getLoaderIconSvg } from "../icons/loaderIcons.js";
 
   let {
     name,

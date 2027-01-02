@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, type Locale } from "./locale.js";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale.js";
 
 const collators = new Map<Locale, Intl.Collator>();
 

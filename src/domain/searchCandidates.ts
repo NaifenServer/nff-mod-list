@@ -1,12 +1,12 @@
 import { translateCategory } from "../i18n/messages.js";
-import type { ModItem, ServerCatalog } from "./catalogSchema.js";
-import { normalizeCategoryKey } from "./categories.js";
-import { DEFAULT_LOCALE, type Locale } from "./locale.js";
+import type { ModItem, ServerCatalog } from "./shared/catalogSchema.js";
+import { normalizeCategoryKey } from "./shared/categories.js";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale.js";
 import {
   getModDescriptionDisplay,
   getModDisplayNames,
   getServerDisplayName,
-} from "./localize/catalog.js";
+} from "../i18n/catalog.js";
 
 export function getServerNameCandidates(
   server: Pick<ServerCatalog, "id" | "name">,

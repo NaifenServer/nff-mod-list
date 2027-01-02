@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModItem } from "../../../../src/domain/catalogSchema.js";
+import type { ModItem } from "../../../../src/domain/shared/catalogSchema.js";
 import {
   computeTableColumnWidths,
   MIN_TABLE_WIDTH,

@@ -76,19 +76,7 @@
       }
     },
     {
-      "includes": [
-        "src/worker/**",
-        "src/domain/catalogBuild.ts",
-        "src/domain/catalogSchema.ts",
-        "src/domain/categories.ts",
-        "src/domain/indexBucket.ts",
-        "src/domain/jsonc.ts",
-        "src/domain/modText.ts",
-        "src/domain/searchFallbacks.ts",
-        "src/domain/serverConfig.ts",
-        "src/domain/side.ts",
-        "src/domain/workerSchema.ts"
-      ],
+      "includes": ["src/worker/**", "src/domain/shared/**"],
       "linter": {
         "rules": {
           "style": {
@@ -107,10 +95,7 @@
                       "**/i18n/**",
                       "**/locales",
                       "**/locales/*",
-                      "**/locales/**",
-                      "**/localize",
-                      "**/localize/*",
-                      "**/localize/**"
+                      "**/locales/**"
                     ],
                     "message": "Worker and Worker-shared domain modules must never import frontend localization or Locale Catalog modules."
                   }

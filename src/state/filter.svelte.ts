@@ -1,6 +1,6 @@
 import type { SortDir, SortField } from "../domain/ordering.js";
 import { parseQueryPlan } from "../domain/query/analyze.js";
-import type { SideTag } from "../domain/side.js";
+import type { SideTag } from "../domain/shared/side.js";
 
 export type CatalogMode = "server" | "filter";
 

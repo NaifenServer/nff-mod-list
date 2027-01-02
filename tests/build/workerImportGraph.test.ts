@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
 const WORKER_ENTRY = resolve(REPO_ROOT, "src/worker/index.ts");
-const FORBIDDEN_ROOTS = ["src/i18n", "src/domain/localize"] as const;
+const FORBIDDEN_ROOTS = ["src/i18n"] as const;
 
 function collectDynamicImportSpecifiers(node: unknown, specifiers: string[]): void {
   if (Array.isArray(node)) {
@@ -119,8 +119,8 @@ export { mergeServerCatalog } from "../domain/catalogBuild.js";
     const files = [...graph].map((file) => relative(REPO_ROOT, file).split(sep).join("/"));
 
     expect(files).toContain("src/worker/catalogRebuild.ts");
-    expect(files).toContain("src/domain/catalogBuild.ts");
-    expect(files).toContain("src/domain/searchFallbacks.ts");
+    expect(files).toContain("src/domain/shared/catalogBuild.ts");
+    expect(files).toContain("src/domain/shared/searchFallbacks.ts");
 
     const leaks = [...graph].map(forbiddenLocalizationRoot).filter((file) => file !== null);
     expect(leaks).toEqual([]);

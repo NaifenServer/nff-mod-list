@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { splitRollingCharacters } from "../defaults/figures.js";
+  import { splitRollingCharacters } from "../enhancements/figures.js";
 
   let {
     value,

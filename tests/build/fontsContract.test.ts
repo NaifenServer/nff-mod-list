@@ -12,8 +12,8 @@ const INDEX_HTML_PATH = join(ROOT, "index.html");
 const HEADERS_PATH = join(ROOT, "public", "_headers");
 const WRANGLER_PATH = join(ROOT, "wrangler.jsonc");
 const LEVEL1_PATH = join(ROOT, "scripts", "fonts", "tongyong-level1-3500.txt");
-const STYLE_CSS_PATH = join(ROOT, "src", "style.css");
-const MINECRAFT_CSS_PATH = join(ROOT, "src", "ui", "components", "minecraft", "minecraft.css");
+const STYLE_CSS_PATH = join(ROOT, "src", "styles", "app.css");
+const MINECRAFT_CSS_PATH = join(ROOT, "src", "ui", "views", "minecraft", "minecraft.css");
 
 const MAX_CF_ASSET_BYTES = 25 * 1024 * 1024;
 const BUDGET_BYTES: Record<string, number> = {

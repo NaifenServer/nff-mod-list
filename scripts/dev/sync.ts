@@ -125,12 +125,12 @@ function getStepForTarget(target: Target): StepConfig {
     case "build":
       return {
         command: process.execPath,
-        args: ["scripts/sync-zh-mcmod-index.js"],
+        args: ["scripts/ci/sync-zh-mcmod-index.ts"],
       };
     case "upload":
       return {
         command: process.execPath,
-        args: ["scripts/sync-zh-mcmod-index.js", "--upload"],
+        args: ["scripts/ci/sync-zh-mcmod-index.ts", "--upload"],
       };
   }
 }

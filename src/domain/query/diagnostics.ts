@@ -1,5 +1,5 @@
 import { t } from "../../i18n/messages.js";
-import type { Locale } from "../locale.js";
+import type { Locale } from "../../i18n/locale.js";
 import type { QueryDiagnostic } from "./types.js";
 
 export function formatQueryDiagnostic(diagnostic: QueryDiagnostic, locale: Locale): string {

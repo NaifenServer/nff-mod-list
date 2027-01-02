@@ -1,12 +1,12 @@
 import { t, tp, translateSideRequirement } from "../i18n/messages.js";
-import type { ModItem, ServerCatalog } from "./catalogSchema.js";
-import { DEFAULT_LOCALE, type Locale } from "./locale.js";
+import type { ModItem, ServerCatalog } from "./shared/catalogSchema.js";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale.js";
 import {
   getModDisplayNames,
   getModLocalizedDescription,
   getServerDisplayName,
-} from "./localize/catalog.js";
-import { isHybridServer } from "./serverConfig.js";
+} from "../i18n/catalog.js";
+import { isHybridServer } from "./shared/serverConfig.js";
 
 export function formatModTitle(mod: ModItem, locale: Locale): string {
   const names = getModDisplayNames(mod, locale);

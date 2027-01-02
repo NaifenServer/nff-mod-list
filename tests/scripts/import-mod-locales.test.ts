@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeModLocales, serializeLocaleJson } from "../../scripts/import-mod-locales.js";
+import { mergeModLocales, serializeLocaleJson } from "../../scripts/ci/import-mod-locales.js";
 
 describe("import-mod-locales merge", () => {
   it("refreshes changed en names/descriptions and appends missing ones in catalog order", () => {

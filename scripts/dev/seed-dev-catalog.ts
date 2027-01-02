@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import type { ModItem, PublishedCatalog, ServerCatalog } from "../../src/domain/catalogSchema.js";
+import type { ModItem, PublishedCatalog, ServerCatalog } from "../../src/domain/shared/catalogSchema.js";
 
 const DEFAULT_GENERATED_AT = "2026-01-01T00:00:00.000Z";
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");

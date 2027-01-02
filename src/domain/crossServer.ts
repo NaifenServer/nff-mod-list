@@ -1,18 +1,18 @@
 import { t, tp, translateSideRequirement } from "../i18n/messages.js";
-import type { ModItem, ServerCatalog } from "./catalogSchema.js";
-import { normalizeCategoryKey } from "./categories.js";
+import type { ModItem, ServerCatalog } from "./shared/catalogSchema.js";
+import { normalizeCategoryKey } from "./shared/categories.js";
 import { getCollator } from "./collator.js";
 import { type ExportOptions, formatExportDescription, formatModTitle } from "./exportFormat.js";
-import { DEFAULT_LOCALE, type Locale } from "./locale.js";
-import { getServerDisplayName } from "./localize/catalog.js";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale.js";
+import { getServerDisplayName } from "../i18n/catalog.js";
 import { compareMods } from "./modFilter.js";
 import type { SortDir, SortField } from "./ordering.js";
 import { parseQueryPlan } from "./query/analyze.js";
 import { matchesModQuery } from "./query/match.js";
 import type { QueryNode } from "./query/types.js";
 import { getModSearchCandidates, getServerSearchCandidates } from "./searchCandidates.js";
-import type { SideTag } from "./side.js";
-import { getSideTags } from "./side.js";
+import type { SideTag } from "./shared/side.js";
+import { getSideTags } from "./shared/side.js";
 
 export interface CrossServerModEntry {
   key: string;

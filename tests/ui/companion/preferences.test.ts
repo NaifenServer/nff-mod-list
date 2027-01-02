@@ -5,7 +5,7 @@ import {
   COMPANION_SKIN_STORAGE_KEY,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
-} from "../../../src/ui/companion/assets.js";
+} from "../../../src/ui/companion/assets/index.js";
 import {
   registerCompanionRuntimeReset,
   resetCompanionPreferences,

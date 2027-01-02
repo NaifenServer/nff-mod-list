@@ -1,6 +1,6 @@
 import type { Column } from "@tanstack/svelte-table";
 import { describe, expect, it, vi } from "vitest";
-import type { ModItem } from "../../../../src/domain/catalogSchema.js";
+import type { ModItem } from "../../../../src/domain/shared/catalogSchema.js";
 import type { TableColumnFeatures, TableColumnId } from "../../../../src/ui/views/table/columns.js";
 import {
   buildFilterColumnMenuItems,

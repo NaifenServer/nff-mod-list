@@ -1,9 +1,9 @@
 import type { ThemeMode } from "../domain/appearance.js";
-import type { SideRequirement } from "../domain/catalogSchema.js";
-import type { CanonicalCategoryKey } from "../domain/categories.js";
-import { normalizeCategoryKey } from "../domain/categories.js";
-import { DEFAULT_LOCALE, type Locale } from "../domain/locale.js";
-import type { SideTag } from "../domain/side.js";
+import type { SideRequirement } from "../domain/shared/catalogSchema.js";
+import type { CanonicalCategoryKey } from "../domain/shared/categories.js";
+import { normalizeCategoryKey } from "../domain/shared/categories.js";
+import { DEFAULT_LOCALE, type Locale } from "./locale.js";
+import type { SideTag } from "../domain/shared/side.js";
 import enMods from "./locales/en/mods.json" with { type: "json" };
 import enServers from "./locales/en/servers.json" with { type: "json" };
 import enUi from "./locales/en/ui.json" with { type: "json" };

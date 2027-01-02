@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Search } from "@lucide/svelte";
-  import type { ModItem } from "../../domain/catalogSchema.js";
-  import type { Locale } from "../../domain/locale.js";
+  import type { ModItem } from "../../domain/shared/catalogSchema.js";
+  import type { Locale } from "../../i18n/locale.js";
   import { resolveModPlatformLinks, type PlatformKey } from "../shared/catalogPresentation.js";
   import PlatformIcon from "./PlatformIcon.svelte";
 

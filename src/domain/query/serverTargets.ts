@@ -1,5 +1,5 @@
-import type { ServerCatalog } from "../catalogSchema.js";
-import { DEFAULT_LOCALE, type Locale } from "../locale.js";
+import type { ServerCatalog } from "../shared/catalogSchema.js";
+import { DEFAULT_LOCALE, type Locale } from "../../i18n/locale.js";
 import { getServerNameCandidates } from "../searchCandidates.js";
 import { resolveSideAlias } from "./aliases.js";
 import type { QueryNode } from "./types.js";

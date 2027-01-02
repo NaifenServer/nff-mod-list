@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ModItem, PublishedCatalog } from "../../src/domain/catalogSchema.js";
+import type { ModItem, PublishedCatalog } from "../../src/domain/shared/catalogSchema.js";
 import { DEFAULT_USER_SETTINGS, type UserSettings } from "../../src/domain/userSettings.js";
 import { createCatalogStore } from "../../src/state/catalog.svelte.js";
 import {

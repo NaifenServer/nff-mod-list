@@ -1,5 +1,5 @@
-import type { PublishedCatalog } from "../domain/catalogSchema.js";
-import { stripJsoncComments, stripTrailingCommas } from "../domain/jsonc.js";
+import type { PublishedCatalog } from "../domain/shared/catalogSchema.js";
+import { stripJsoncComments, stripTrailingCommas } from "../domain/shared/jsonc.js";
 import {
   type CachedModRecord,
   CachedModRecordSchema,
@@ -12,7 +12,7 @@ import {
   RawInventoryRequestSchema,
   type ServersConfig,
   ServersConfigSchema,
-} from "../domain/workerSchema.js";
+} from "../domain/shared/workerSchema.js";
 import { normalizeHttpUrl } from "./http.js";
 
 const PUBLISHED_CATALOG_KEY = "published/catalog.json";
