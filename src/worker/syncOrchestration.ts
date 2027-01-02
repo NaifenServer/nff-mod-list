@@ -1,4 +1,4 @@
-import type { RawInventoryRequest } from "../domain/workerSchema.js";
+import type { RawInventoryRequest } from "../domain/shared/workerSchema.js";
 import { rebuildPublishedCatalog } from "./catalogRebuild.js";
 import { enrichUncachedBatch } from "./enrichmentOrchestration.js";
 import type { WorkerEnv } from "./env.js";

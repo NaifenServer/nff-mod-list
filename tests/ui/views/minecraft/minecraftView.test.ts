@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModItem, ServerCatalog } from "../../../../src/domain/catalogSchema.js";
+import type { ModItem, ServerCatalog } from "../../../../src/domain/shared/catalogSchema.js";
 import {
   buildMcFilterRailEntries,
   resolveSelectedFilterEntry,
@@ -17,7 +17,7 @@ import {
   formatSingleModMarkdown,
   resolveSelectedMod,
   resolveServerBlockIcon,
-} from "../../../../src/ui/views/minecraft/state.js";
+} from "../../../../src/ui/views/minecraft/model.js";
 
 function makeMod(overrides: Partial<ModItem> = {}): ModItem {
   const id = overrides.id ?? "jei";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModItem, ServerCatalog } from "../../../../src/domain/catalogSchema.js";
+import type { ModItem, ServerCatalog } from "../../../../src/domain/shared/catalogSchema.js";
 import type { CrossServerModEntry } from "../../../../src/domain/crossServer.js";
 import { DEFAULT_USER_SETTINGS } from "../../../../src/domain/userSettings.js";
 import {

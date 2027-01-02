@@ -2,7 +2,7 @@ import {
   type CachedTranslation,
   McimCurseForgeTranslationSchema,
   McimModrinthTranslationSchema,
-} from "../../domain/workerSchema.js";
+} from "../../domain/shared/workerSchema.js";
 
 const MCIM_USER_AGENT = "nff-mod-list/0.1.0";
 const MCIM_MODRINTH_TRANSLATE_URL = "https://mod.mcimirror.top/translate/modrinth";

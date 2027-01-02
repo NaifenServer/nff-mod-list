@@ -1,13 +1,13 @@
 import { translateCategory, translateSideTag } from "../../i18n/messages.js";
-import type { ModItem, ServerCatalog } from "../catalogSchema.js";
-import { CANONICAL_CATEGORY_KEYS, normalizeCategoryKey } from "../categories.js";
-import { DEFAULT_LOCALE, type Locale } from "../locale.js";
+import type { ModItem, ServerCatalog } from "../shared/catalogSchema.js";
+import { CANONICAL_CATEGORY_KEYS, normalizeCategoryKey } from "../shared/categories.js";
+import { DEFAULT_LOCALE, type Locale } from "../../i18n/locale.js";
 import {
   getModSearchCandidates,
   getServerNameCandidates,
   matchesSearchCandidates,
 } from "../searchCandidates.js";
-import { getSideTags, SIDE_FACET_ORDER } from "../side.js";
+import { getSideTags, SIDE_FACET_ORDER } from "../shared/side.js";
 import { resolveSideAlias } from "./aliases.js";
 import type { QueryNode } from "./types.js";
 

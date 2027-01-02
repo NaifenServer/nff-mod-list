@@ -1,6 +1,6 @@
 import type { Column } from "@tanstack/svelte-table";
-import type { ModItem } from "../../../domain/catalogSchema.js";
-import type { Locale } from "../../../domain/locale.js";
+import type { ModItem } from "../../../domain/shared/catalogSchema.js";
+import type { Locale } from "../../../i18n/locale.js";
 import { t } from "../../../i18n/messages.js";
 import {
   type ModColumnMeta,

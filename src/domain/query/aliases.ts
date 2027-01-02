@@ -1,5 +1,5 @@
 import { type MessageKey, t } from "../../i18n/messages.js";
-import { SUPPORTED_LOCALES } from "../locale.js";
+import { SUPPORTED_LOCALES } from "../../i18n/locale.js";
 import {
   type ActiveSortField,
   COMMAND_CATEGORY_ORDER,
@@ -9,7 +9,7 @@ import {
   SORT_FIELD_ORDER,
   type SortDir,
 } from "../ordering.js";
-import { SIDE_FACET_ORDER, type SideTag } from "../side.js";
+import { SIDE_FACET_ORDER, type SideTag } from "../shared/side.js";
 import type { QuerySectionKind } from "./types.js";
 
 export const FACET_LABEL_KEYS: Record<FilterFacet, MessageKey> = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ModItem, ServerCatalog } from "../../../src/domain/catalogSchema.js";
-import { buildSearchFallbacks } from "../../../src/domain/searchFallbacks.js";
+import type { ModItem, ServerCatalog } from "../../../src/domain/shared/catalogSchema.js";
+import { buildSearchFallbacks } from "../../../src/domain/shared/searchFallbacks.js";
 import { t, tp } from "../../../src/i18n/messages.js";
 import {
   countServerModKinds,

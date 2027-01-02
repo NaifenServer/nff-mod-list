@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SortDir, SortField } from "../../../../src/domain/ordering.js";
-import type { SideTag } from "../../../../src/domain/side.js";
+import type { SideTag } from "../../../../src/domain/shared/side.js";
 import { DEFAULT_USER_SETTINGS } from "../../../../src/domain/userSettings.js";
-import type { ModDisplaySettings } from "../../../../src/ui/shared/modDisplaySettings.js";
+import type { ModDisplaySettings } from "../../../../src/ui/settings/modDisplaySettings.js";
 import {
   buildCategoryFilterOptions,
   buildSideFilterOptions,

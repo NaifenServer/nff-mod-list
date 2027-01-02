@@ -1,7 +1,7 @@
-import type { ModItem, ServerCatalog, ServerLoader } from "../../domain/catalogSchema.js";
-import { DEFAULT_LOCALE, type Locale } from "../../domain/locale.js";
-import { getModSearchFallbacks, hasModLocalizedZhName } from "../../domain/localize/catalog.js";
-import { isHybridServer } from "../../domain/serverConfig.js";
+import type { ModItem, ServerCatalog, ServerLoader } from "../../domain/shared/catalogSchema.js";
+import { DEFAULT_LOCALE, type Locale } from "../../i18n/locale.js";
+import { getModSearchFallbacks, hasModLocalizedZhName } from "../../i18n/catalog.js";
+import { isHybridServer } from "../../domain/shared/serverConfig.js";
 import { t, tp } from "../../i18n/messages.js";
 
 export type PlatformKey = "modrinth" | "curseforge" | "mcmod";

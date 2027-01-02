@@ -1,17 +1,17 @@
-import { mergeServerCatalog, type SourceInventoryInput } from "../domain/catalogBuild.js";
-import type { PublishedCatalog, ServerCatalog } from "../domain/catalogSchema.js";
-import { getIndexBucketKey } from "../domain/indexBucket.js";
+import { mergeServerCatalog, type SourceInventoryInput } from "../domain/shared/catalogBuild.js";
+import type { PublishedCatalog, ServerCatalog } from "../domain/shared/catalogSchema.js";
+import { getIndexBucketKey } from "../domain/shared/indexBucket.js";
 import {
   applyServerConfigOverrides,
   discoverServerConfigs,
   resolveServerSources,
-} from "../domain/serverConfig.js";
+} from "../domain/shared/serverConfig.js";
 import type {
   CachedModRecord,
   CommunityIndexEntry,
   ModOverride,
   RawInventoryRequest,
-} from "../domain/workerSchema.js";
+} from "../domain/shared/workerSchema.js";
 import type { R2CatalogStore } from "./r2Catalog.js";
 
 /**

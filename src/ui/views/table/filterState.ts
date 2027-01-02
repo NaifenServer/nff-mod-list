@@ -1,9 +1,9 @@
 import { getCollator } from "../../../domain/collator.js";
 import type { CrossServerModEntry } from "../../../domain/crossServer.js";
-import type { Locale } from "../../../domain/locale.js";
-import { getModDisplayNames, getServerDisplayName } from "../../../domain/localize/catalog.js";
+import type { Locale } from "../../../i18n/locale.js";
+import { getModDisplayNames, getServerDisplayName } from "../../../i18n/catalog.js";
 import { translateCategory } from "../../../i18n/messages.js";
-import type { ModDisplaySettings } from "../../shared/modDisplaySettings.js";
+import type { ModDisplaySettings } from "../../settings/modDisplaySettings.js";
 import type { TableColumnId } from "./columns.js";
 import { buildSettingsColumnVisibility } from "./controller.svelte.js";
 

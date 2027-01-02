@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, type Locale } from "../domain/locale.js";
+import { DEFAULT_LOCALE, type Locale } from "./locale.js";
 
 export function formatSyncTime(iso: string, locale: Locale = DEFAULT_LOCALE): string {
   const date = new Date(iso);

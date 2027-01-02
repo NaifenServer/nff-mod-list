@@ -10,12 +10,12 @@ This specification defines the self-hosted, zero-cost, bilingual (`en` base + `z
 
 ### 1.1 In Scope
 
-- Reproducible font build script `scripts/build-fonts.py` (`pnpm compile`), pinned upstream font-build config, canonical `《通用规范汉字表》一级字表` 3,500-character UTF-8 text file, and SIL OFL 1.1 license notices.
+- Reproducible font build script `scripts/fonts/build.py` (`pnpm compile`), pinned upstream font-build config, canonical `《通用规范汉字表》一级字表` 3,500-character UTF-8 text file, and SIL OFL 1.1 license notices.
 - Three committed script-hashed `.woff2` binaries in `public/fonts/<name>.<hash8>.woff2`, auto-generated `src/styles/fonts.generated.css`, and machine-readable `src/styles/fonts.manifest.json`.
 - `public/_headers` scoped strictly to `/fonts/*` immutable caching and CORS.
 - `index.html` cleanup (removing Google Fonts tags) and script-synced Tier-1 `<link rel="preload">` block.
-- `src/style.css` and `src/ui/components/minecraft/minecraft.css` migration (4-state root stacks, `800 -> 700` weight normalization across 9 rules, `.font-mono` OpenType feature scoping, opt-in `.font-mono-trim`, mono `font-size-adjust: none`, and `CommandPalette` mirror parity).
-- Runtime preload refactor in `src/ui/shared/fontsSample.ts`, `src/ui/shared/fontsPreload.ts`, `src/ui/components/App.svelte`, and `src/ui/defaults/caret.ts`.
+- `src/styles/app.css` and `src/ui/views/minecraft/minecraft.css` migration (4-state root stacks, `800 -> 700` weight normalization across 9 rules, `.font-mono` OpenType feature scoping, opt-in `.font-mono-trim`, mono `font-size-adjust: none`, and `CommandPalette` mirror parity).
+- Runtime preload refactor in `src/ui/fonts/fontsSample.ts`, `src/ui/fonts/fontsPreload.ts`, `src/App.svelte`, and `src/ui/enhancements/caret.ts`.
 - `lefthook.yml` `pre-push` glob updates (`public/fonts/**`, `public/_headers`).
 - Automated Vitest suites (`tests/ui/shared/fonts.test.ts` and a Node-only font-contract suite) plus pre-lock binary and manual browser acceptance gates.
 
@@ -64,7 +64,7 @@ This specification defines the self-hosted, zero-cost, bilingual (`en` base + `z
 ## 4. Font Build Pipeline, Artifact Pinning & Licensing
 
 - **Artifact ownership**: Commit the 3 prebuilt script-hashed `.woff2` files under `public/fonts/`, auto-generated `src/styles/fonts.generated.css`, and `src/styles/fonts.manifest.json` in the repository. `pnpm build`, `pnpm dev`, GitHub Actions CI, and Cloudflare Workers Builds remain fast, deterministic, offline-safe, and Node-only.
-- **Reproducible script**: Run `scripts/build-fonts.py` via `pnpm compile` (`uv run scripts/build-fonts.py`) using PEP 723 inline pinned dependencies (`fonttools`, `brotli`, `chws_tool`).
+- **Reproducible script**: Run `scripts/fonts/build.py` via `pnpm compile` (`uv run scripts/fonts/build.py`) using PEP 723 inline pinned dependencies (`fonttools`, `brotli`, `chws_tool`).
 - **Upstream pinning & licensing**:
   - Pin exact upstream release URLs and SHA-256 checksums in a committed font-build config/manifest for raw `Noto Sans SC` VF and `JetBrains Mono` VF.
   - Prefer `notofonts/noto-cjk` / Google Fonts TTF VF over CFF2 after pre-lock binary verification (§7.2) confirming `.woff2` size, 12–14 px 96 DPI Windows DirectWrite clarity, `OS/2.sxHeight`, and `OFL.txt` no-RFN terms; fall back to Adobe `Source Han Sans SC` 2.005R TTF VF with an internal `name`-table rename per SIL OFL 1.1 RFN `'Source'` if required.
@@ -97,7 +97,7 @@ This specification defines the self-hosted, zero-cost, bilingual (`en` base + `z
 <!-- fonts:preload:end -->
 ```
 
-- Import `./styles/fonts.generated.css` from `src/style.css` so Vite bundles all `@font-face` rules into the main stylesheet and eliminates runtime stylesheet wait logic.
+- Import `./fonts.generated.css` from `src/styles/app.css` so Vite bundles all `@font-face` rules into the main stylesheet and eliminates runtime stylesheet wait logic.
 
 ### 5.2 Four-State Root Font Stacks
 
@@ -137,8 +137,8 @@ Because `"Noto Sans SC"` carries a CJK-only `unicode-range`, `.cjk-fonts-ready` 
 
 Normalize all 9 existing `font-weight: 800` rules down to `700` so every rendered weight sits inside the clamped `350..700` Variable Font range:
 
-- `src/style.css` (3 rules): `.vtParen`, `.companion-doze-bubble`, `.mcChatSlash`.
-- `src/ui/components/minecraft/minecraft.css` (6 rules): `.mc-rail-srv-title`, `.mc-pop-header`, `.mc-detail-title`, `.mc-srv-card-name`, `.mc-opt-title`, `.mc-export-title`.
+- `src/styles/app.css` (3 rules): `.vtParen`, `.companion-doze-bubble`, `.mcChatSlash`.
+- `src/ui/views/minecraft/minecraft.css` (6 rules): `.mc-rail-srv-title`, `.mc-pop-header`, `.mc-detail-title`, `.mc-srv-card-name`, `.mc-opt-title`, `.mc-export-title`.
 
 ### 5.4 OpenType Feature Scoping, `text-box-trim`, `font-size-adjust` & Mirror Parity
 
@@ -151,8 +151,8 @@ Normalize all 9 existing `font-weight: 800` rules down to `700` so every rendere
 
 ## 6. Runtime Preload Lifecycle & Caret Resync
 
-- **`src/ui/shared/fontsSample.ts`**: Replace `collectLatinFontSample` with `catalogNeedsCjkFont(catalog: PublishedCatalog | null, locale: Locale): boolean`, scanning active-locale rendered server display names (`getServerDisplayName`), mod localized names (`getModLocalizedName`), mod localized descriptions (`getModLocalizedDescription`), and categories via `hasCjk` from `src/ui/defaults/script.ts`.
-- **`src/ui/shared/fontsPreload.ts`**:
+- **`src/ui/fonts/fontsSample.ts`**: Replace `collectLatinFontSample` with `catalogNeedsCjkFont(catalog: PublishedCatalog | null, locale: Locale): boolean`, scanning active-locale rendered server display names (`getServerDisplayName`), mod localized names (`getModLocalizedName`), mod localized descriptions (`getModLocalizedDescription`), and categories via `hasCjk` from `src/ui/enhancements/script.ts`.
+- **`src/ui/fonts/fontsPreload.ts`**:
   - Export `FONTS_READY_CLASS = "fonts-ready"`, `CJK_FONTS_READY_CLASS = "cjk-fonts-ready"`, `preloadLatinFonts(doc?)`, and `preloadCjkFonts(doc?)`.
   - Remove `waitForRemoteFontStylesheet` and any `link[data-remote-fonts]` dependency.
   - `preloadLatinFonts(doc?)` loads `'400 12px "Noto Sans SC Latin"'` and `'400 12px "JetBrains Mono"'` with sample `"Aa0"` (1 call per VF covering `350..700`), adding `.fonts-ready` only when all returned face groups are non-empty and every face reports `status === "loaded"`.
@@ -161,12 +161,12 @@ Normalize all 9 existing `font-weight: 800` rules down to `700` so every rendere
   - Short-circuit to `true` when the corresponding ready class is already present on `<html>`.
   - Clear the cached `WeakMap` entry on failure or rejection so a subsequent call (for example, an `en -> zh-CN` switch after transient offline) retries cleanly.
   - Omit any artificial short JavaScript timeout: OS fallback paints immediately with zero FOIT, flipping once when loading finishes; failure leaves the corresponding class off `<html>` without blocking the other tier.
-- **`src/ui/components/App.svelte`**:
+- **`src/App.svelte`**:
   - Inside `onMount`, immediately after `store.initLocale()`, call `void preloadLatinFonts()` in parallel with `store.load()`.
   - When initial `store.locale === "zh-CN"`, also call `void preloadCjkFonts()` immediately on mount in parallel with Tier 1 and `store.load()`.
   - After `store.load()` resolves, if `store.locale !== "zh-CN"` and `catalogNeedsCjkFont(store.catalog, store.locale)`, call `void preloadCjkFonts()`.
   - Add an `$effect` calling `void preloadCjkFonts()` whenever `store.locale === "zh-CN"` (handling runtime `en -> zh-CN` switches).
-- **`src/ui/defaults/caret.ts`**: Defer `onFontDone`'s `syncCaret(true)` call to `requestAnimationFrame` (matching `underline.ts`) so the gliding caret re-measures cleanly after `.fonts-ready` or `.cjk-fonts-ready` flips on `<html>`.
+- **`src/ui/enhancements/caret.ts`**: Defer `onFontDone`'s `syncCaret(true)` call to `requestAnimationFrame` (matching `underline.ts`) so the gliding caret re-measures cleanly after `.fonts-ready` or `.cjk-fonts-ready` flips on `<html>`.
 
 ---
 

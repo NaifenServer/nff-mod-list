@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { Locale } from "../../domain/locale.js";
-  import { segmentBilingualParts } from "../defaults/rag.js";
-  import { classifyScript, resolvePartLang } from "../defaults/script.js";
+  import type { Locale } from "../../i18n/locale.js";
+  import { segmentBilingualParts } from "../enhancements/rag.js";
+  import { classifyScript, resolvePartLang } from "../enhancements/script.js";
 
   let {
     text,

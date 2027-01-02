@@ -16,7 +16,7 @@ import {
   parseUploadedSkinFile,
   readStoredCompanionSkin,
   saveStoredCompanionSkin,
-} from "../../../src/ui/companion/assets.js";
+} from "../../../src/ui/companion/assets/index.js";
 
 function makePngHeader(width: number, height: number): Uint8Array {
   const bytes = new Uint8Array(24);

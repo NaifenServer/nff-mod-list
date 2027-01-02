@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   const result = await runStep(
     {
       command: process.execPath,
-      args: ["scripts/import-mod-locales.js"],
+      args: ["scripts/ci/import-mod-locales.ts"],
     },
     verbose,
   );

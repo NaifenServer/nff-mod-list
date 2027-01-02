@@ -15,7 +15,7 @@ import {
   sizeLabel,
   skinLabel,
   uploadCompanionSkin,
-} from "../../../src/ui/companion/assets.js";
+} from "../../../src/ui/companion/assets/index.js";
 
 function createFeedback(locale: CompanionAssetFeedback["locale"] = "en") {
   const toasts: Array<{ message: string; tone?: "error" }> = [];

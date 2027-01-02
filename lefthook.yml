@@ -40,7 +40,8 @@ pre-push:
       priority: 2
       glob:
         - "data/*.jsonc"
-        - "src/domain/schema.ts"
+        - "src/domain/shared/catalogSchema.ts"
+        - "src/domain/shared/serverConfig.ts"
       run: pnpm exec vitest run tests/domain/config.test.ts
     build:
       priority: 3

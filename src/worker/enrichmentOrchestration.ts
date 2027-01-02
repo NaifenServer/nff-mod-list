@@ -1,5 +1,5 @@
-import { isValidatedTranslation } from "../domain/modText.js";
-import type { CachedModRecord, RawModFile } from "../domain/workerSchema.js";
+import { isValidatedTranslation } from "../domain/shared/modText.js";
+import type { CachedModRecord, RawModFile } from "../domain/shared/workerSchema.js";
 import { type CurseForgeModResponse, fetchCurseForgeLookup } from "./adapters/curseforge.js";
 import { fetchMcimCurseForgeTranslations, fetchMcimModrinthTranslations } from "./adapters/mcim.js";
 import {

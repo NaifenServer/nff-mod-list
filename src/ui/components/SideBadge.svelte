@@ -1,9 +1,9 @@
 <script lang="ts">
   import { HelpCircle, Monitor, Server } from "@lucide/svelte";
-  import type { Locale } from "../../domain/locale.js";
-  import { getSideTags } from "../../domain/side.js";
-  import type { SideRequirement } from "../../domain/catalogSchema.js";
-  import type { SideTag } from "../../domain/side.js";
+  import type { Locale } from "../../i18n/locale.js";
+  import { getSideTags } from "../../domain/shared/side.js";
+  import type { SideRequirement } from "../../domain/shared/catalogSchema.js";
+  import type { SideTag } from "../../domain/shared/side.js";
   import { translateSideTag } from "../../i18n/messages.js";
   import { Badge, type BadgeVariant, badgeVariants } from "../shadcn/lib/badge.js";
 

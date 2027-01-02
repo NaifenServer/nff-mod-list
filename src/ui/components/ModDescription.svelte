@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { ModItem } from "../../domain/catalogSchema.js";
-  import type { Locale } from "../../domain/locale.js";
-  import { getModDescriptionDisplay } from "../../domain/localize/catalog.js";
+  import type { ModItem } from "../../domain/shared/catalogSchema.js";
+  import type { Locale } from "../../i18n/locale.js";
+  import { getModDescriptionDisplay } from "../../i18n/catalog.js";
   import type { TranslatedDescMode } from "../../domain/userSettings.js";
   import { isReducedMotion } from "../shared/motionPolicy.js";
   import BilingualText from "./BilingualText.svelte";

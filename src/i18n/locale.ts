@@ -1,4 +1,7 @@
-import { DEFAULT_LOCALE, type Locale } from "../domain/locale.js";
+export const SUPPORTED_LOCALES = ["en", "zh-CN"] as const;
+export type Locale = (typeof SUPPORTED_LOCALES)[number];
+
+export const DEFAULT_LOCALE: Locale = "en";
 
 export const LOCALE_STORAGE_KEY = "nff-locale";
 

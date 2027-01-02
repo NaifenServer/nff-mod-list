@@ -1,15 +1,15 @@
 import { translateCategory } from "../i18n/messages.js";
-import type { ModItem, ServerCatalog } from "./catalogSchema.js";
-import { normalizeCategoryKey } from "./categories.js";
+import type { ModItem, ServerCatalog } from "./shared/catalogSchema.js";
+import { normalizeCategoryKey } from "./shared/categories.js";
 import { getCollator } from "./collator.js";
-import { DEFAULT_LOCALE, type Locale } from "./locale.js";
-import { getModDisplayNames } from "./localize/catalog.js";
+import { DEFAULT_LOCALE, type Locale } from "../i18n/locale.js";
+import { getModDisplayNames } from "../i18n/catalog.js";
 import type { SortDir, SortField } from "./ordering.js";
 import { parseQueryPlan } from "./query/analyze.js";
 import { matchesModQuery } from "./query/match.js";
 import { findQuerySections } from "./query/sections.js";
 import { getModSearchCandidates } from "./searchCandidates.js";
-import { getSideTags, SIDE_ORDER, type SideTag } from "./side.js";
+import { getSideTags, SIDE_ORDER, type SideTag } from "./shared/side.js";
 
 export function compareMods(
   a: ModItem,

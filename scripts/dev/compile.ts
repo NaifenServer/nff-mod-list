@@ -10,7 +10,7 @@ const uvCmd = isWin ? "uv.exe" : "uv";
 function printHelp(): void {
   console.log(`Usage: pnpm compile [flags]
 
-Compiles self-hosted fonts via \`uv run scripts/build-fonts.py\` (PEP 723
+Compiles self-hosted fonts via \`uv run scripts/fonts/build.py\` (PEP 723
 inline dependencies).
 
 Flags:
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   const result = await runStep(
     {
       command: uvCmd,
-      args: ["run", "scripts/build-fonts.py"],
+      args: ["run", "scripts/fonts/build.py"],
     },
     verbose,
   );

@@ -1,7 +1,7 @@
 import { t } from "../../i18n/messages.js";
-import type { ServerCatalog } from "../catalogSchema.js";
-import type { Locale } from "../locale.js";
-import { getServerDisplayName } from "../localize/catalog.js";
+import type { ServerCatalog } from "../shared/catalogSchema.js";
+import type { Locale } from "../../i18n/locale.js";
+import { getServerDisplayName } from "../../i18n/catalog.js";
 import { FACET_LABEL_KEYS, SECTION_WRAPPER_KEYS } from "./aliases.js";
 import { parseQueryPlan } from "./analyze.js";
 import { canonicalizeQueryForApply } from "./apply.js";

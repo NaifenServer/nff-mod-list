@@ -3,9 +3,9 @@ import {
   buildShardedIndex,
   getIndexBucketKey as getScriptBucketKey,
   parseHmclModCsv,
-} from "../../scripts/sync-zh-mcmod-index.js";
-import { mergeServerCatalog } from "../../src/domain/catalogBuild.js";
-import type { ModItem, ServerCatalog } from "../../src/domain/catalogSchema.js";
+} from "../../scripts/ci/sync-zh-mcmod-index.js";
+import { mergeServerCatalog } from "../../src/domain/shared/catalogBuild.js";
+import type { ModItem, ServerCatalog } from "../../src/domain/shared/catalogSchema.js";
 import {
   evaluateCrossServerQuery,
   filterCrossServerEntries,
@@ -14,29 +14,29 @@ import {
   groupEntriesByServer,
 } from "../../src/domain/crossServer.js";
 import { formatExportMarkdown, formatExportText } from "../../src/domain/exportFormat.js";
-import { getIndexBucketKey } from "../../src/domain/indexBucket.js";
-import { stripJsoncComments } from "../../src/domain/jsonc.js";
-import { getModSearchFallbacks } from "../../src/domain/localize/catalog.js";
+import { getIndexBucketKey } from "../../src/domain/shared/indexBucket.js";
+import { stripJsoncComments } from "../../src/domain/shared/jsonc.js";
+import { getModSearchFallbacks } from "../../src/i18n/catalog.js";
 import { computeSideCounts, filterAndSortMods } from "../../src/domain/modFilter.js";
 import {
   isValidatedTranslation,
   normalizeDescription,
   parseBracketChinesePrefix,
-} from "../../src/domain/modText.js";
-import { buildSearchFallbacks } from "../../src/domain/searchFallbacks.js";
+} from "../../src/domain/shared/modText.js";
+import { buildSearchFallbacks } from "../../src/domain/shared/searchFallbacks.js";
 import {
   applyServerConfigOverrides,
   discoverServerConfigs,
   getServerLoaders,
   isHybridServer,
   resolveServerSources,
-} from "../../src/domain/serverConfig.js";
-import { getSideTags, resolveSideRequirement } from "../../src/domain/side.js";
+} from "../../src/domain/shared/serverConfig.js";
+import { getSideTags, resolveSideRequirement } from "../../src/domain/shared/side.js";
 import {
   type RawInventoryRequest,
   type RawJarMeta,
   ServerConfigEntrySchema,
-} from "../../src/domain/workerSchema.js";
+} from "../../src/domain/shared/workerSchema.js";
 import { getBestModLink } from "../../src/ui/shared/catalogPresentation.js";
 import {
   FIXTURE_EN_SERVERS,

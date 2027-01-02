@@ -1,7 +1,7 @@
-import type { ServerCatalog } from "../../../domain/catalogSchema.js";
+import type { ServerCatalog } from "../../../domain/shared/catalogSchema.js";
 import type { CrossServerModEntry } from "../../../domain/crossServer.js";
-import { DEFAULT_LOCALE, type Locale } from "../../../domain/locale.js";
-import { getServerLoaders, isHybridServer } from "../../../domain/serverConfig.js";
+import { DEFAULT_LOCALE, type Locale } from "../../../i18n/locale.js";
+import { getServerLoaders, isHybridServer } from "../../../domain/shared/serverConfig.js";
 import { resolveLoaderNames } from "../../shared/catalogPresentation.js";
 
 export type McFilterRailEntry =

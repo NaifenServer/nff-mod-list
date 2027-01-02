@@ -1,4 +1,4 @@
-import type { RawModFile } from "../../domain/workerSchema.js";
+import type { RawModFile } from "../../domain/shared/workerSchema.js";
 import { chunkArray } from "../chunk.js";
 
 const CURSEFORGE_CHUNK_SIZE = 50;

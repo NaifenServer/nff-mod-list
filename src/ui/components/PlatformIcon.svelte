@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { BRAND_ICON_SIZE_CLASS, type BrandIconSize } from "../shared/brandIcon.js";
-  import { getPlatformIconSvg, type PlatformIconKey } from "../shared/platformIcons.js";
+  import { BRAND_ICON_SIZE_CLASS, type BrandIconSize } from "../icons/brandIcons.js";
+  import { getPlatformIconSvg, type PlatformIconKey } from "../icons/platformIcons.js";
 
   let {
     platform,

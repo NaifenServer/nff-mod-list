@@ -7,10 +7,10 @@ import {
   type SortFn,
   tableFeatures,
 } from "@tanstack/svelte-table";
-import type { ModItem } from "../../../domain/catalogSchema.js";
+import type { ModItem } from "../../../domain/shared/catalogSchema.js";
 import { getCollator } from "../../../domain/collator.js";
-import type { Locale } from "../../../domain/locale.js";
-import { getModDisplayNames } from "../../../domain/localize/catalog.js";
+import type { Locale } from "../../../i18n/locale.js";
+import { getModDisplayNames } from "../../../i18n/catalog.js";
 import type { ActiveSortField } from "../../../domain/ordering.js";
 import { type MessageKey, translateCategory } from "../../../i18n/messages.js";
 import ModIcon from "../../components/ModIcon.svelte";

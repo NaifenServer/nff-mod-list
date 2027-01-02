@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ModItem, ServerCatalog } from "../../src/domain/catalogSchema.js";
+import type { ModItem, ServerCatalog } from "../../src/domain/shared/catalogSchema.js";
 import { filterAndSortMods, sortMods } from "../../src/domain/modFilter.js";
 import {
   resolveCommandCategoryAlias,
@@ -19,7 +19,7 @@ import {
   resolveEffectiveServerPool,
   resolvePinnedServerId,
 } from "../../src/domain/query/serverTargets.js";
-import { buildSearchFallbacks } from "../../src/domain/searchFallbacks.js";
+import { buildSearchFallbacks } from "../../src/domain/shared/searchFallbacks.js";
 import {
   FIXTURE_EN_SERVERS,
   FIXTURE_EN_UI,
