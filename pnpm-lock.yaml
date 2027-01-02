@@ -108,6 +108,9 @@ settings:
 overrides:
   oxc-parser: 0.163.0
 
+patchedDependencies:
+  knip@6.59.0: fbce0b5ef513da8c87520d677eac0882e90ffb5a1946554661f4b734320c6813
+
 importers:
 
   .:
@@ -178,7 +181,7 @@ importers:
         version: 0.67.2
       knip:
         specifier: ^6.59.0
-        version: 6.59.0
+        version: 6.59.0(patch_hash=fbce0b5ef513da8c87520d677eac0882e90ffb5a1946554661f4b734320c6813)
       lefthook:
         specifier: ^2.3.3
         version: 2.3.3
@@ -3178,7 +3181,7 @@ snapshots:
 
   jose@6.3.1: {}
 
-  knip@6.59.0:
+  knip@6.59.0(patch_hash=fbce0b5ef513da8c87520d677eac0882e90ffb5a1946554661f4b734320c6813):
     dependencies:
       formatly: 0.14.1
       get-tsconfig: 4.14.8

@@ -3,3 +3,5 @@ allowBuilds:
   lefthook: true
 overrides:
   oxc-parser: 0.163.0
+patchedDependencies:
+  knip@6.59.0: patches/knip@6.59.0.patch
